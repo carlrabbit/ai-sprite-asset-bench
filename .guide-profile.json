@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 2,
+  "guideSystem": {
+    "repository": "carlrabbit/agentic-project-guides",
+    "version": "1.3.0",
+    "tag": "v1.3.0",
+    "revision": "4691fc41bf21188587d89ae802cb5a13b063cdf0",
+    "localPath": ".guide/system"
+  },
+  "appliedProfiles": [
+    {
+      "id": "base",
+      "version": "1.3.0",
+      "scopes": [
+        {
+          "kind": "repository"
+        }
+      ]
+    },
+    {
+      "id": "artifact-first-runtime",
+      "version": "1.3.0",
+      "scopes": [
+        {
+          "kind": "repository"
+        }
+      ]
+    }
+  ],
+  "repositoryRole": "capability-provider",
+  "maturityStage": "exploration",
+  "executionModel": {
+    "baselineImplementationModel": "unconfirmed",
+    "defaultImplementationMode": "ai-executed",
+    "documentationSync": "separate-pass",
+    "releaseReadiness": "separate-pass",
+    "humanReview": "milestone-scoped"
+  },
+  "engineeringCommands": {
+    "canonicalInterface": "bun",
+    "implementation": "repository-specific",
+    "supportedLaunchers": [],
+    "testedPlatforms": []
+  },
+  "activeDocumentationLayers": [
+    "engineering",
+    "milestones",
+    "specs",
+    "terminology",
+    "research"
+  ],
+  "inactiveDocumentationLayers": [
+    "tbps",
+    "issue-templates",
+    "unmanaged-guide-copies"
+  ],
+  "planningExtensions": []
+}
