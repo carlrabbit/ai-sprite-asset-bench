@@ -28,16 +28,40 @@ export const FIXTURE_BUNDLE = join(ROOT, "dist", `${FIXTURE_ID}.js`);
 
 /**
  * Finite budgets. Startup/attach waits are each bounded by STARTUP_TIMEOUT_MS and the whole
- * startup + scenarios body by RUN_BUDGET_MS; cleanup phases by the two budgets below. The test
- * runner timeout is derived from them so it can never fire before owned cleanup has finished.
+ * identity-lookup + startup + scenarios body by RUN_BUDGET_MS. Cleanup (`stopHost`) works to
+ * absolute deadlines laid out from its start: initial inspection, graceful phase, forced phase,
+ * then a reserve for final verification; every awaited operation gets only the time remaining to
+ * its deadline. Client release (2 s) and profile removal (about 1.5 s) follow, so the worst case
+ * is CLEANUP_BUDGET_MS and the test-runner timeout is derived from it.
  */
 export const STARTUP_TIMEOUT_MS = 30_000;
 export const RUN_BUDGET_MS = 90_000;
-export const GRACEFUL_TIMEOUT_MS = 5_000;
-export const FORCE_TIMEOUT_MS = 5_000;
-/** Worst case of stopHost: inspections (each <= INSPECT_TIMEOUT_MS), both phases, listener check, removal. */
-export const CLEANUP_BUDGET_MS = 45_000;
-export const TEST_TIMEOUT_MS = RUN_BUDGET_MS + CLEANUP_BUDGET_MS + 15_000;
+export interface StopBudgets {
+  /** Per-operation cap, and the window for the initial inspection. */
+  inspectMs: number;
+  gracefulMs: number;
+  forceMs: number;
+  /** Reserve after the forced phase for final verification (processes, listener, child handle). */
+  verifyMs: number;
+}
+export const STOP_BUDGETS: StopBudgets = {
+  inspectMs: INSPECT_TIMEOUT_MS,
+  gracefulMs: 5_000,
+  forceMs: 5_000,
+  verifyMs: 8_000,
+};
+const RELEASE_TIMEOUT_MS = 2_000;
+const REMOVAL_ALLOWANCE_MS = 2_000;
+/** An operation is not started with less time than this left. */
+const MIN_OP_MS = 200;
+export const CLEANUP_BUDGET_MS =
+  STOP_BUDGETS.inspectMs +
+  STOP_BUDGETS.gracefulMs +
+  STOP_BUDGETS.forceMs +
+  STOP_BUDGETS.verifyMs +
+  RELEASE_TIMEOUT_MS +
+  REMOVAL_ALLOWANCE_MS;
+export const TEST_TIMEOUT_MS = RUN_BUDGET_MS + CLEANUP_BUDGET_MS + 10_000;
 
 const LOOPBACK = new Set(["127.0.0.1", "::1"]);
 
@@ -50,13 +74,16 @@ export function parseDevToolsActivePort(content: string): number | undefined {
 }
 
 /** Locate the installed Blockbench executable (env override first, then the per-user install). */
-export function findBlockbenchExecutable(env = process.env): string {
+export function findBlockbenchExecutable(
+  env = process.env,
+  exists: (path: string) => boolean = existsSync,
+): string {
   const candidates = [
     env.BLOCKBENCH_EXE,
     env.LOCALAPPDATA &&
       join(env.LOCALAPPDATA, "Programs", "Blockbench", "Blockbench.exe"),
   ].filter((c): c is string => Boolean(c));
-  const found = candidates.find((c) => existsSync(c));
+  const found = candidates.find((c) => exists(c));
   if (!found) {
     throw new Error(
       `Blockbench executable not found. Tried: ${candidates.join(", ") || "(none)"}`,
@@ -169,6 +196,10 @@ export async function identifyRoot(
   host.root = await lookup(host.child.pid);
 }
 
+/** True once the spawned child has exited, normally or by a signal/termination (exitCode is then null). */
+export const hasExited = (child: Host["child"]): boolean =>
+  child.exitCode !== null || child.signalCode !== null;
+
 const idKey = (i: Identity) => `${i.pid}:${i.created}`;
 
 /** Currently running owned processes; remembers each one's identity for later verification. */
@@ -196,7 +227,7 @@ export async function awaitDebugEndpoint(host: Host): Promise<number> {
   const deadline = Date.now() + STARTUP_TIMEOUT_MS;
   let port: number | undefined;
   while (port === undefined) {
-    if (host.child.exitCode !== null) {
+    if (hasExited(host.child)) {
       const err = host.stderrTail().trim();
       throw new Error(
         `Blockbench exited early (code ${host.child.exitCode}) before opening a debug endpoint${err ? `; stderr: ${err}` : ""}`,
@@ -235,14 +266,26 @@ export async function awaitDebugEndpoint(host: Host): Promise<number> {
   return port;
 }
 
-/** Poll until no owned process remains, or the absolute deadline passes (false). May throw if inspection fails. */
-async function waitNoOwned(host: Host, deadline: number): Promise<boolean> {
+/**
+ * Poll until no owned process remains (true) or the absolute `end` passes (false). A snapshot
+ * that is cut short by the phase deadline means "phase exhausted", not an inspection failure;
+ * a failure with time left is still thrown.
+ */
+async function waitNoOwned(
+  host: Host,
+  end: number,
+  inspectMs: number,
+): Promise<boolean> {
   for (;;) {
-    const remaining = deadline - Date.now();
-    const timeout = Math.min(INSPECT_TIMEOUT_MS, Math.max(1_000, remaining));
-    if ((await ownedNow(host, timeout)).length === 0) return true;
-    if (Date.now() >= deadline) return false;
-    await Bun.sleep(100);
+    const timeout = Math.min(inspectMs, end - Date.now());
+    if (timeout < MIN_OP_MS) return false;
+    try {
+      if ((await ownedNow(host, timeout)).length === 0) return true;
+    } catch (e) {
+      if (Date.now() >= end - 50) return false;
+      throw e;
+    }
+    await Bun.sleep(Math.max(0, Math.min(100, end - Date.now())));
   }
 }
 
@@ -264,63 +307,127 @@ export interface StopResult {
   failures: string[];
 }
 
+type ChildExit = "exited" | "killed" | "running";
+
 /**
- * Bounded shutdown and verified cleanup. Graceful first (when `host.graceful` is set; the request
- * itself counts against the graceful budget and a stalled one cannot block the fallback), then
- * forced termination of verified owned processes. Never throws; every problem, including
- * inability to inspect, is returned as a failure so the caller cannot go green. The profile is
- * removed only once the owned tree (including previously verified descendants) is confirmed gone.
+ * Confirm the spawned child handle itself reports exit, whatever the process snapshots say.
+ * It gets a short grace to report a natural exit, then is stopped through its own handle (which
+ * cannot hit a reused pid). Never waits past `end`.
+ */
+async function confirmChildExit(host: Host, end: number): Promise<ChildExit> {
+  const wait = async (ms: number) => {
+    await Promise.race([
+      host.child.exited,
+      Bun.sleep(Math.max(0, Math.min(ms, end - Date.now()))),
+    ]);
+  };
+  if (hasExited(host.child)) return "exited";
+  await wait(500);
+  if (hasExited(host.child)) return "exited";
+  host.child.kill();
+  await wait(2_000);
+  return hasExited(host.child) ? "killed" : "running";
+}
+
+/**
+ * Bounded shutdown and verified cleanup, to the composed deadlines described at the budgets.
+ * Graceful first (when `host.graceful` is set; the request counts against its phase and a
+ * stalled one cannot block the fallback), then forced termination of verified owned processes.
+ * Cleanup counts as confirmed only when the owned tree is gone by inspection AND the spawned
+ * child handle reports exit. Never throws; every problem, including inability to inspect or an
+ * exhausted budget, is returned as a failure so the caller cannot go green. The profile is
+ * removed only once exit is confirmed.
  */
 export async function stopHost(
   host: Host,
-  budgets = { gracefulMs: GRACEFUL_TIMEOUT_MS, forceMs: FORCE_TIMEOUT_MS },
+  overrides: Partial<StopBudgets> = {},
 ): Promise<StopResult> {
-  const t0 = performance.now();
+  const b = { ...STOP_BUDGETS, ...overrides };
+  const t0 = Date.now();
+  const initEnd = t0 + b.inspectMs;
+  const gracefulEnd = initEnd + b.gracefulMs;
+  const forceEnd = gracefulEnd + b.forceMs;
+  const hardEnd = forceEnd + b.verifyMs;
+  /** Time for one inspection/termination: at most the per-operation cap, at most what is left. */
+  const slice = (end: number, what: string) => {
+    const ms = Math.min(b.inspectMs, end - Date.now());
+    if (ms < MIN_OP_MS)
+      throw new Error(`cleanup budget exhausted before ${what}`);
+    return ms;
+  };
   const failures: string[] = [];
   let mode: ShutdownMode = "graceful";
   let gone = false;
   try {
-    if ((await ownedNow(host)).length === 0) {
+    if (
+      (await ownedNow(host, slice(initEnd, "the initial inspection")))
+        .length === 0
+    ) {
       mode = "already-exited";
       gone = true;
     } else {
       if (host.graceful) {
-        const deadline = Date.now() + budgets.gracefulMs;
         // The connection closing under the request is expected; a stalled request is abandoned.
         await withDeadline(
           host.graceful,
-          budgets.gracefulMs,
+          Math.max(0, gracefulEnd - Date.now()),
           "graceful quit request",
         ).catch(() => {});
-        gone = await waitNoOwned(host, deadline);
+        gone = await waitNoOwned(host, gracefulEnd, b.inspectMs);
       }
       if (!gone) {
         mode = "forced";
-        const deadline = Date.now() + budgets.forceMs;
-        await forceTerminateOwned(await ownedNow(host), INSPECT_TIMEOUT_MS);
-        gone = await waitNoOwned(host, deadline);
+        const targets = await ownedNow(
+          host,
+          slice(forceEnd, "forced termination"),
+        );
+        await forceTerminateOwned(
+          targets,
+          slice(forceEnd, "forced termination"),
+        );
+        gone = await waitNoOwned(host, forceEnd, b.inspectMs);
       }
-      if (!gone) {
-        const left = (await ownedNow(host)).map((p) => p.pid);
+    }
+    if (gone) {
+      const exit = await confirmChildExit(host, hardEnd);
+      if (exit === "killed") mode = "forced";
+      if (exit === "running") {
+        gone = false;
         failures.push(
-          `owned processes still running after forced termination: ${left.join(", ")}`,
+          `the spawned child still reports running although no owned process was found (pid ${host.child.pid})`,
         );
       }
+    } else {
+      const left = await ownedNow(
+        host,
+        slice(hardEnd, "the final process check"),
+      ).then(
+        (p) => p.map((x) => x.pid),
+        () => undefined,
+      );
+      failures.push(
+        left && left.length > 0
+          ? `owned processes still running after forced termination: ${left.join(", ")}`
+          : "owned processes not confirmed gone within the cleanup budget",
+      );
     }
   } catch (e) {
     gone = false;
     failures.push(`could not verify owned processes exited: ${String(e)}`);
-    if (host.child.exitCode === null) {
+    if (!hasExited(host.child)) {
       // Best effort through the spawned handle (cannot hit a reused pid); the tree stays unverified.
       host.child.kill();
-      await Promise.race([host.child.exited, Bun.sleep(2_000)]);
+      await Promise.race([
+        host.child.exited,
+        Bun.sleep(Math.max(0, Math.min(2_000, hardEnd - Date.now()))),
+      ]);
     }
   }
   if (host.port !== undefined) {
     try {
-      const left = (await snapshotListeners()).filter(
-        (l) => l.port === host.port,
-      );
+      const left = (
+        await snapshotListeners(slice(hardEnd, "the debug listener check"))
+      ).filter((l) => l.port === host.port);
       if (left.length > 0)
         failures.push(
           `debug port ${host.port} is still listening (pids ${left.map((l) => l.pid).join(", ")})`,
@@ -345,7 +452,7 @@ export async function stopHost(
         recursive: true,
         force: true,
         maxRetries: 5,
-        retryDelay: 200,
+        retryDelay: 100,
       });
       if (existsSync(host.profile))
         failures.push(`profile still exists after removal: ${host.profile}`);
@@ -353,7 +460,7 @@ export async function stopHost(
       failures.push(`profile removal failed: ${String(e)}`);
     }
   }
-  return { mode, elapsedMs: performance.now() - t0, failures };
+  return { mode, elapsedMs: Date.now() - t0, failures };
 }
 
 export interface HostOptions {
@@ -364,7 +471,7 @@ export interface HostOptions {
   leadingArgs?: string[];
   lookup?: typeof identify;
   runBudgetMs?: number;
-  stopBudgets?: { gracefulMs: number; forceMs: number };
+  stopBudgets?: Partial<StopBudgets>;
 }
 
 /**
@@ -387,9 +494,12 @@ export async function withHost<T>(
   let failed = false;
   let error: unknown;
   try {
-    await identifyRoot(host, opts.lookup);
+    // One deadline covers the root identity lookup, startup and the scenarios.
     value = await withDeadline(
-      () => body(host),
+      async () => {
+        await identifyRoot(host, opts.lookup);
+        return await body(host);
+      },
       opts.runBudgetMs ?? RUN_BUDGET_MS,
       "startup and scenarios",
     );
@@ -399,7 +509,11 @@ export async function withHost<T>(
   }
   const stop = await stopHost(host, opts.stopBudgets);
   if (host.release) {
-    await withDeadline(host.release, 2_000, "client release").catch(() => {});
+    await withDeadline(
+      host.release,
+      RELEASE_TIMEOUT_MS,
+      "client release",
+    ).catch(() => {});
   }
   const result = combineFailures({ failed, error }, stop.failures);
   if (result) throw result;

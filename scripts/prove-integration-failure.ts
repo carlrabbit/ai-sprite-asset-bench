@@ -1,7 +1,7 @@
 /**
  * Focused failure probes for the real-host suite (no permanent failure-injection framework):
  *  1. A deliberately failing integration assertion makes the aggregate `bun run check` exit nonzero.
- *  2. An executable that exits immediately fails `bun run test:integration` promptly with a
+ *  2. An executable that exits immediately fails `bun run test:integration:blockbench` promptly with a
  *     diagnostic. In both cases no new disposable profile and no new Blockbench-family process
  *     may remain, judged from the filesystem and a process snapshot, not from any result file.
  * Usage: bun run prove:integration-failure
@@ -70,7 +70,7 @@ await probe(
 );
 await probe(
   "early child exit fails promptly with a diagnostic",
-  ["bun", "run", "test:integration"],
+  ["bun", "run", "test:integration:blockbench"],
   { BLOCKBENCH_EXE: "C:\\Windows\\System32\\ping.exe" },
   /exited early/,
   20,

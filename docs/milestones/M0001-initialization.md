@@ -1,7 +1,7 @@
 # Milestone — Technical foundation and research baseline
 
 **ID:** M0001  
-**State:** implementing  
+**State:** done  
 **Type:** migration (greenfield engineering initialization)
 
 ## Implementation responsibility
@@ -204,4 +204,11 @@ Phase B implementation reported completion on 2026-12-13 (reviewed at `2c49ffe`;
 
 **C1 limitations:** the forced fallback was not exercised against a real editor that ignores a graceful quit, only against disposable stand-ins and the isolation stand-in; if the root identity lookup fails, descendants lacking a profile argument cannot be discovered (the profile argument still covers the editor and its Electron children); the unit suite is slower (about 50 s) because it starts real stand-in processes.
 
-**C2 correction result:** Pending implementation and focused verification.
+**C2 correction result (2026-12-13):**
+- *F1:* `stopHost` now works to absolute composed deadlines (8 s initial inspection, 5 s graceful, 5 s forced, 8 s verification reserve); every awaited operation gets only the time remaining, none starts with under 200 ms left, and the graceful request counts against its phase. Client release and profile removal are reserved, the worst case is 30.5 s and the test-runner timeout is derived from it (130.5 s); identity lookup now sits inside the run deadline. Cleanup counts as confirmed only when inspection shows the owned tree gone and the spawned child handle reports exit (including termination by signal, where `exitCode` is null); otherwise the child is stopped through its handle and, if it still reports running, the run fails and the profile is retained. Phase lengths are unchanged.
+- *F2:* tests are separated by actual behavior with Bun as the runner: `tests/unit` (24 tests, about 1.3 s, no process/PowerShell/filesystem), `tests/integration/infrastructure` (19 tests, about 70 s, real Windows operations on stand-ins, no Blockbench), `tests/integration/blockbench` (1 test, about 9 s). Commands: `test:unit`, `test:integration:infrastructure`, `test:integration:blockbench`, `test:integration` (both), `check:static` (unit only), `check` (all three). The 38 C1 checks were preserved by reclassification (pure ones to unit; process-dependent ones to infrastructure); C2 added three infrastructure regressions, one budget-composition unit test and one `findBlockbenchExecutable` case (24 + 19 = 43 non-editor tests plus the editor test). The editor probes now target `test:integration:blockbench` only.
+- *F3:* AC-04, AC-05 and DOC-01 reconciled; engineering policy, README and index updated.
+
+*C2 validation (local Windows 11 x64, Blockbench 5.2.4; no dependency inputs changed):* typecheck and Biome clean; unit 24 pass (1.3 s) without any OS dependency; infrastructure 19 pass (about 70 s) without Blockbench; Blockbench suite 1 pass (about 9 s, graceful shutdown, 0 cleanup failures); `bun run check` exit 0 (about 80 s end to end); `prove:integration-failure` (aggregate check fails on injected failure; early exit fails in about 2 s), `prove:isolation` (concurrent stand-in unchanged) and `prove:unit-failure` pass; no leftover profile or Blockbench process; `%APPDATA%\Blockbench` never created. The new regressions discriminate: slow operations after a stalled graceful request finish within the composed budget plus real inspection time rather than stacking full per-operation timeouts; an invisible-but-live child is recovered through its handle before the profile is removed; a never-exiting child handle fails the run and keeps the profile.
+
+**C2 limitations:** the infrastructure category is slow (about 70 s) because each stop/inspection cycle runs real PowerShell at about 1 s per inspection; no performance tuning was attempted. The forced fallback against a real editor that ignores graceful quit, and the other accepted limitations above, remain unchanged.

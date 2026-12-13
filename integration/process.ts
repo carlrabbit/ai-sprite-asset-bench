@@ -141,8 +141,16 @@ export const INSPECT_TIMEOUT_MS = 8_000;
 /** How long a killed, timed-out subprocess gets to be reaped before we report it unstoppable. */
 const REAP_TIMEOUT_MS = 2_000;
 
-/** Test seam: the shell used for inspection (so a missing shell can be simulated). */
-export const shell = { exe: "powershell" };
+/** Test seam: how an inspection script is run (so a missing or stalled shell can be simulated). */
+export const shell = {
+  command: (script: string): string[] => [
+    "powershell",
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    script,
+  ],
+};
 
 /**
  * Await `work` for at most `ms`. A late result or rejection after the deadline is absorbed, so an
@@ -215,13 +223,7 @@ export async function runPowerShell(
   timeoutMs = INSPECT_TIMEOUT_MS,
 ): Promise<string> {
   const { code, stdout, stderr } = await runBounded(
-    [
-      shell.exe,
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      `$ErrorActionPreference='Stop'; ${script}`,
-    ],
+    shell.command(`$ErrorActionPreference='Stop'; ${script}`),
     timeoutMs,
   );
   if (code !== 0) {

@@ -31,7 +31,7 @@ try {
   console.log(
     `stand-in up: ${before.length} processes (main pid ${standIn.child.pid})`,
   );
-  const suite = Bun.spawn(["bun", "run", "test:integration"], {
+  const suite = Bun.spawn(["bun", "run", "test:integration:blockbench"], {
     cwd: ROOT,
     stdout: "ignore",
     stderr: "ignore",

@@ -13,8 +13,8 @@ import {
   TEST_TIMEOUT_MS,
   waitFor,
   withHost,
-} from "./host";
-import { runScenarios } from "./scenarios";
+} from "../../../integration/host";
+import { runScenarios } from "../../../integration/scenarios";
 
 test(
   "real Blockbench host: plugin lifecycle over CDP",
