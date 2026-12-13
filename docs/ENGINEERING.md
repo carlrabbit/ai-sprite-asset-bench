@@ -20,7 +20,9 @@ M0001 must record actual versions of Bun, TypeScript, Biome, Blockbench and type
 
 Research under docs/research is non-authoritative. Promote resolved operative conclusions into specifications or engineering policy before implementation relies on them. Ordinary PR review suffices; no mandatory human review registry, formal visual approval system, or validation receipts. No planning extensions are selected.
 
-## Delivered foundation (M0001, 2026-12-13)
+## Delivered foundation (M0001 Phase B, 2026-12-13)
+
+Review status: the ordinary CDP lifecycle is accepted at `2c49ffe`; correction C1 remains open for exceptions after spawn, effective operation deadlines, and retained descendant ownership. The descriptions below reflect the Phase B implementation and observed normal runs, not proof of those outstanding exceptional-path guarantees. Reconcile them after C1.
 
 **Tested platform and versions:** Windows 11 Pro 10.0.26300 x64; Bun 1.4.5; TypeScript 7.0.2; Biome 2.6.11; `blockbench-types` 5.2.1 (latest published; the host is 5.2.4, so types may diverge from the host); `playwright-core` 1.66.0; Blockbench Desktop 5.2.4 (Electron 43.4.0, Chromium 150) installed per user at `%LOCALAPPDATA%\Programs\Blockbench\Blockbench.exe`; Git 2.56.1.windows.1. No other platform is supported or tested.
 

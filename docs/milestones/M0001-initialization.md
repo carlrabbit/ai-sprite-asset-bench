@@ -1,7 +1,7 @@
 # Milestone — Technical foundation and research baseline
 
 **ID:** M0001  
-**State:** complete  
+**State:** implementing  
 **Type:** migration (greenfield engineering initialization)
 
 ## Implementation responsibility
@@ -87,6 +87,41 @@ Run against the provisioned local Windows 11 x64 Blockbench 5.2.4 host and locke
 
 Do not re-run the removed Electron route or reproduce five comparison runs. Retain the report as historical evidence, add the adopted decision and final material technical findings to normal engineering/research authority, and remove obsolete current command references. Finalize DOC-01, update the milestone completion note, index and ledger; reconcile all effective obligations. No product implementation, release work, third-party plugin dependency, or CI infrastructure.
 
+## Correction C1 — exceptional host lifecycle (2026-12-13)
+
+Review of implementation head `2c49ffe8127a24bcfe65e689f5e672f0f3b4adc4` accepted the CDP architecture, ordinary real-host lifecycle, and reported Phase B validation. It identified remaining defects in the existing AC-04 contract (bounded lifecycle, verified ownership and cleanup); DOC-01 requires final reconciliation. The cause is incomplete exceptional-path implementation, not a missing product requirement or a need for a new architecture. AC-04 and DOC-01 are reopened; all other accepted obligations and still-applicable evidence remain intact.
+
+### F1 — startup exception after spawn (AC-04)
+
+In `integration/host.ts`, `launchHost()` creates the profile, spawns the child, then awaits `identify(child.pid)`. If identification throws, the catch removes the profile without first proving the child/tree is gone; the caller has no returned host to clean up.
+
+- Establish lifecycle ownership immediately when spawn succeeds. Every subsequent startup failure, including process inspection throwing or timing out before a root identity is available, must enter the owned-resource cleanup path. Preserve the original startup exception and any cleanup failure.
+- Use the actual spawned child handle and verified process identity/profile/descendant evidence as appropriate; never force-kill an unverified PID. Do not equate missing identity or unsuccessful inspection with process exit. Remove only the run's disposable profile, and only after confirming the owned tree is gone. If ownership or exit cannot safely be verified, retain the profile, report the concrete cleanup failure and return nonzero rather than risk unrelated processes or data.
+- A spawn failure before any process exists can remove the newly created profile directly. No broad stale-profile sweep.
+
+### F2 — effective deadlines and retained descendant identity (AC-04)
+
+The current `stopHost()` awaits the graceful callback before its exit deadline begins, `runPowerShell()` and `taskkill` await unbounded subprocess completion, and `waitFor()` can await a nonresolving predicate past its deadline. Forced termination can also lose descendants when an owned parent disappears between snapshots.
+
+- Make the existing startup, inspection, graceful and forced-cleanup bounds effective for the awaited operations themselves. In particular, bound CDP graceful requests and polling/evaluation during startup, PowerShell inspection, force-termination subprocess execution and verification polling. Use clear finite operation/phase budgets with remaining time where appropriate; do not extend a deadline indefinitely on retries. Ensure test-runner timeouts leave sufficient room for owned cleanup rather than aborting before it. No arbitrary timeout increases to mask failures.
+- A timed-out owned inspection or termination subprocess must itself be stopped/reaped safely; a bare Promise.race that abandons a still-running subprocess is insufficient. A stalled graceful CDP request must not prevent the bounded, verified forced fallback. Handle late completions/rejections without unhandled errors. If an operation cannot be verified or canceled safely, report failure and retain affected resources rather than claiming success.
+- Preserve the identities (PID plus creation time) of verified descendants across the cleanup operation, including after parents have exited. Terminate descendants before parents where practicable, recheck identity before any forced signal, and include previously verified descendants in final cleanup verification even if their parent is no longer present and they lack a profile argument. A vanished process is not a failure; a reused PID is not owned. Do not infer ownership of unrelated processes from stale parent PIDs. Keep exact profile-argument identification and existing isolation protections.
+- Keep the implementation local to the current host/process helpers. No Job Object framework, additional dependency, permanent second backend, new product behavior or general-purpose supervisor. Prefer reducing duplication and complexity.
+
+### F3 — final documentation reconciliation (DOC-01)
+
+Correct AC-05's stale test count (Phase B reported 23, not six; use the actual final count if it changes). Use the guide lifecycle state `done` in the milestone and index when all effective obligations are genuinely satisfied; until then `implementing`. Preserve the Phase B completion evidence as historical and add a concise correction result, actual validation and any limitations. Reconcile engineering documentation with the actual final lifecycle guarantees. The optional duplicate-build simplification in the review is not an acceptance requirement; leave it alone unless it is a trivial local improvement preserving independent integration builds.
+
+### Focused correction verification
+
+Use controlled inputs or harmless disposable processes for rare failure paths, never the owner's normal editor or profile. Add only focused lasting regressions where useful; existing checks may be extended. Demonstrate:
+1. Identification/inspection failure after a successful spawn enters cleanup; the original failure is preserved, no premature profile deletion, and either confirmed cleanup or explicit nonzero failure with retained profile if verification is unavailable. Use a recoverable injected failure to demonstrate successful cleanup of the spawned stand-in.
+2. A nonresolving graceful request reaches forced fallback within the configured budget; a deliberately stalled inspection/termination subprocess is bounded and reaped, and a stalled startup polling operation cannot hang indefinitely. Exercise with short controlled budgets/stand-ins, not long sleeps or an intentionally hung real editor. Verify failure reporting and no unhandled rejection.
+3. A verified descendant with no profile argument remains tracked after its parent disappears; a reused identity and unrelated stand-in are never terminated. Test the identity retention logic deterministically and exercise the applicable cleanup path on disposable processes if needed.
+4. Run affected static/unit checks and the real Blockbench CDP suite through `bun run check` once after corrections. Reuse/execute `prove:integration-failure` and `prove:isolation` to validate changed lifecycle behavior (nonzero propagation, no leaked owned resources and unaffected concurrent editor). Report actual results. Reuse Phase A comparisons and unaffected Phase B evidence; no repetition of comparative benchmarks or fresh-clone restoration unless dependency inputs changed.
+
+Reconcile AC-04 and DOC-01 after the correction; do not declare COMPLETE until both are done. No additional decision checkpoint or release qualification.
+
 ## Execution obligation ledger
 
 Ledger: .execution/M0001-initialization.md. All material outcomes are seeded. Update it as work progresses.
@@ -106,7 +141,7 @@ Ledger: .execution/M0001-initialization.md. All material outcomes are seeded. Up
 
 ## Completion note
 
-Completed 2026-12-13 on the provisioned local host (Windows 11 Pro 10.0.26300 x64; Blockbench 5.2.4; Bun 1.4.5; TypeScript 7.0.2; Biome 2.6.11; `playwright-core` 1.66.0; `blockbench-types` 5.2.1). The Phase A decision gate was satisfied the same day (owner selected CDP after reviewing `0496937`); no further approval gate applied to Phase B.
+Phase B implementation reported completion on 2026-12-13 (reviewed at `2c49ffe`; C1 reopened AC-04 and DOC-01). Historical execution evidence from the provisioned local host (Windows 11 Pro 10.0.26300 x64; Blockbench 5.2.4; Bun 1.4.5; TypeScript 7.0.2; Biome 2.6.11; `playwright-core` 1.66.0; `blockbench-types` 5.2.1). The Phase A decision gate was satisfied the same day (owner selected CDP after reviewing `0496937`); no further approval gate applied to Phase B.
 
 **Delivered:** strict TypeScript/Bun project with lockfile, Biome and native line-ending policy, a test-only plugin fixture verified in the real editor, Bun unit tests, and one permanent real-host integration suite (Playwright Core CDP) behind `bun run test:integration`, with the aggregate `bun run check`. Phase B removed the Electron candidate, the comparison runner and comparison-only helpers (the historical code and report remain at `0496937`), and corrected process ownership (exact profile argument plus verified identity), checked inspection, startup supervision against early exit, bounded graceful-then-verified-forced shutdown, cleanup that fails the run, and result-record-free failure probes. Commands, procedure and limitations are in docs/ENGINEERING.md.
 
@@ -115,3 +150,5 @@ Completed 2026-12-13 on the provisioned local host (Windows 11 Pro 10.0.26300 x6
 **Material findings:** Playwright's Electron launcher aborted `bun test` before cleanup on launch failure (Phase A), a factor in selecting CDP; CDP `Browser.close` quits the editor gracefully; Electron child processes carry the profile as `--user-data-dir`, the main process as `--userData`; `Get-NetTCPConnection` reports "no listeners" as an error, which inspection must tell apart from real failures; `blockbench-types` 5.2.1 lags the host 5.2.4.
 
 **Limitations and deferred checks:** Windows 11 x64 / Blockbench 5.2.4 only; sequential single-instance suite; GUI *Load Plugin from File* dialog not driven; a real editor ignoring graceful shutdown was not reproduced; `blockbench-types` has no declared license (dev-only); no CI; packaging and release qualification deferred.
+
+**C1 correction result:** Pending implementation and focused verification.
