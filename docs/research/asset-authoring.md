@@ -2,6 +2,8 @@
 
 **Captured and updated:** 2026-12-13. **Status:** owner-agreed planning direction, with illustrative design proposals and unverified technical assumptions. This is planning knowledge, not an M0001 implementation contract.
 
+**Planning update:** the language and production conventions are now specified in [project authority](../specs/dsl-grammar.md). The earlier proposals and unresolved convention questions below are retained as historical rationale, not current open requirements.
+
 ## Context and direction
 
 Can general-purpose Claude/GPT agents author visually consistent voxel assets without specialist generation services? Prior discussion compared direct AI sprite generation, commercial 3D generators, procedural modeling and structured text. The chosen product direction is general-purpose AI authorship with deterministic processing inside Blockbench; external renderers are excluded.
@@ -44,4 +46,4 @@ Open: grammar and tooling, grid orientation/indexing, density units and scale co
 
 The geometry/animation separation and independent density follow from the sprite-only production target; the actual artist/agent authoring quality and compilation strategy are untested. Revalidate during product design and actual asset production. No separate proof-of-concept is required by the owner; focused investigation may occur within later delivery.
 
-**Authority impact:** no changes to M0001, its ledger or implementation authority. Promote the agreed direction into project specifications/architecture during subsequent product planning before an implementation relies on it.
+**Authority impact (2026-12-13):** the agreed direction and detailed planning conventions have been promoted into the [product specifications](../specs/dsl-grammar.md) and [architecture](../ARCHITECTURE.md). Earlier tentative syntax and convention questions above are historical rationale, superseded where the authority settles them. Host feasibility and actual asset quality remain unverified. M0001 scope is unchanged.

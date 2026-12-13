@@ -6,6 +6,8 @@ References: [RenasDemirbas/BlockBenchMCP](https://github.com/RenasDemirbas/Block
 
 The prior discussion identified documented viewport/offscreen screenshots, camera control, animation frame sampling and batch export options. RenasDemirbas documentation described pixel_art render/export_sheet, directional animation sheets, atlas metadata and consistent pivots/scale. These are candidate reference capabilities, not proven production guarantees; exact invocation, image quality, metadata, licensing and integration are unverified. External tools are references only, not pipeline components.
 
+**Planning update:** the language and production conventions are now specified in [project authority](../specs/sprite-production.md). The earlier proposals and unresolved convention questions below are retained as historical rationale, not current open requirements.
+
 ## Agreed product direction
 
 Produce actual game-ready 2D sprites entirely inside Blockbench; agent screenshots alone are insufficient. No Blender or external rendering pipeline. The owner agreed to pursue reusable animations, modular appearance and a layered sprite runtime with fixed semantic layers and per-pixel depth where feasible. Permit intentional layer splitting where needed to handle occlusion. This is the preferred design direction, not a verified renderer or a fixed runtime/shader contract.
@@ -42,4 +44,4 @@ Exact rendering/export implementation and Blockbench hooks for color and depth, 
 
 Revalidate with the installed host, actual renderer/API and representative assets when planning and delivering product capabilities. Do not impose a separate minimal static sprite milestone solely to constrain the vision.
 
-**Authority impact:** no changes to M0001 or game engine requirements; promote operative production requirements into project authority during subsequent product planning.
+**Authority impact (2026-12-13):** the agreed direction and detailed planning conventions have been promoted into the [product specifications](../specs/sprite-production.md) and [architecture](../ARCHITECTURE.md). Earlier tentative syntax and convention questions above are historical rationale, superseded where the authority settles them. Host feasibility and actual asset quality remain unverified. M0001 scope is unchanged.

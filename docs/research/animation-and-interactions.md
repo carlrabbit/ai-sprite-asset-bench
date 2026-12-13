@@ -2,6 +2,8 @@
 
 **Captured and updated:** 2026-12-13. **Evidence:** planning discussion and earlier documentation review of Blockbench hierarchy/animation/IK facilities; no execution of production animation or solver integration.
 
+**Planning update:** the language and production conventions are now specified in [project authority](../specs/dsl-semantics.md). The earlier proposals and unresolved convention questions below are retained as historical rationale, not current open requirements.
+
 ## Agreed product direction
 
 Reusable animations are a fundamental capability, not a later optimization. Separate rig, appearance and animation so compatible character appearances, clothing, equipment and other articulated assets can reuse motion without copying or authoring animation per asset variant. Geometry may have independent voxel density; rig transforms and animation are independent of that density.
@@ -56,4 +58,4 @@ Open: concrete rig and compatibility contracts, part/bone identity, retargeting 
 
 Revalidate native capabilities against the installed Blockbench version during product design and evaluate actual motion/assets during delivery.
 
-**Authority impact:** planning direction only for now; no change to the M0001 implementation scope. Promote operative animation requirements into project authority before product implementation.
+**Authority impact (2026-12-13):** the agreed direction and detailed planning conventions have been promoted into the [product specifications](../specs/dsl-semantics.md) and [architecture](../ARCHITECTURE.md). Earlier tentative syntax and convention questions above are historical rationale, superseded where the authority settles them. Host feasibility and actual asset quality remain unverified. M0001 scope is unchanged.

@@ -1,11 +1,25 @@
 # Terminology
 
-- **Voxel:** discrete colored volumetric cell in a 3D grid.
-- **Voxel map:** a spatial textual representation of voxel cells, potentially organized by layers. Syntax not decided.
-- **Part:** a conceptual independently transformable piece of an articulated asset; representation not decided.
-- **Blockbench:** the target desktop modeling, animation and rendering environment.
-- **BBModel:** Blockbench's native project document (.bbmodel); its role in the product is undecided.
-- **MCP:** Model Context Protocol; a possible agent-facing interface, separate from the actual asset operations.
-- **Sprite:** a 2D image for use by a game; not synonymous with a diagnostic preview.
-- **Sprite atlas:** a collection of sprite frames with associated placement and timing metadata where applicable.
-- **Production rendering:** in-editor generation of assets for game consumption.
+- **Voxel:** discrete occupied volumetric cell with a material, or an empty cell, in a geometry-local grid.
+- **Voxel map:** a rectangular textual cross-section using single-character palette symbols; repeated slices form a volume.
+- **Geometry:** a discrete volume with its own density, dimensions and origin; independent of rig, appearance and animation.
+- **Density:** voxels per common world unit.
+- **Material / palette:** reusable visual material definition / local map from symbols to materials.
+- **Rig contract:** named bone hierarchy, anchors and IK chains that define semantic motion compatibility.
+- **Rig:** concrete rest transforms and IK configuration implementing a rig contract.
+- **Bone:** transform node with its local origin at its joint/pivot.
+- **Part:** named geometry attachment to a bone, with an independent local transform.
+- **Origin / pivot / anchor:** coordinate reference / rotation center / named oriented attachment or alignment frame.
+- **Appearance:** replaceable named layers and geometry parts fitted to a concrete rig.
+- **Asset:** concrete rig plus appearance, used as an instance in a composition.
+- **Pose / animation:** reusable static transform/target values / time-dependent tracks and events targeting a rig contract.
+- **FK / IK:** forward kinematics (joint transforms) / inverse kinematics (solve a chain for an end-effector target).
+- **Composition:** multiple asset instances, placement, poses, synchronized clips and spatial constraints.
+- **Semantic layer / sublayer:** fixed named render grouping and optional finer partition, independent of the transform hierarchy.
+- **Production profile:** projection, camera directions, sampling, scale, lighting and output conventions.
+- **Sprite frame / atlas:** a sampled color/coverage image and associated channels / a packed collection of frames with metadata.
+- **Depth:** linear camera-axis position relative to a shared origin, not separately normalized per image.
+- **Blockbench:** target desktop modeling, animation and rendering environment.
+- **BBModel:** native Blockbench document; derived rather than authoritative authoring source.
+- **MCP:** Model Context Protocol; agent-facing integration separate from asset operations.
+- **Production rendering:** in-editor generation of artifacts for game consumption.
