@@ -1,7 +1,7 @@
 # Milestone — Technical foundation and research baseline
 
 **ID:** M0001  
-**State:** done  
+**State:** implementing  
 **Type:** migration (greenfield engineering initialization)
 
 ## Implementation responsibility
@@ -32,7 +32,7 @@ Out of scope: designing or implementing voxel formats, geometry, rendering, anim
 - **AC-02:** Biome formatting/linting and platform-native line-ending policy, appropriate ignore rules, and documented effective Git configuration check. Do not silently change host settings.
 - **AC-03:** Established Blockbench Desktop plugin development integration, official API/type dependencies, documented local installation/load, reload, and debugging workflow. Verify a minimal technical fixture against the actual host; no product features or third-party MCP runtime dependency.
 - **AC-04:** Focused, reproducible development/validation commands and automated real-host integration suite using the owner-selected Playwright Core CDP route. Use ordinary Bun scripts, reliable failure exit codes, isolation and cleanup; no permanent dual-backend abstraction. The Phase B correction and verification requirements below are part of this outcome.
-- **AC-05:** Working Bun unit-test setup, independently runnable with a meaningful test-only fixture exercising assertion success and failure propagation (no product functions or arbitrary coverage quota).
+- **AC-05:** Working, independently runnable fast Bun unit-test setup, separated from OS and Blockbench integration tests as specified by C2, with meaningful deterministic checks and assertion failure propagation (no product functions or arbitrary coverage quota).
 - **AC-06:** Execute both Playwright Electron launch and Playwright CDP connection candidates against the same installed Blockbench Desktop version and compiled technical plugin fixture, retain runnable comparison code and record comparative findings in docs/research/blockbench-test-integration.md. A documented, reproducible negative result is valid comparison evidence if a route cannot function after reasonable investigation; do not silently omit either route or represent a mock as a successful host test.
 - **DOC-01:** Reconcile engineering authority and README with the delivered configuration, actual tool versions, tested platform, commands, real integration procedure, prerequisites and limitations; preserve agreed product boundaries and pinned guide.
 - **DOC-02:** Preserve and review the planner-adopted research baseline, including provenance, uncertainty and unresolved product decisions; update only material technical findings from initialization, not product design. No transcript archive or speculative requirements.
@@ -122,6 +122,50 @@ Use controlled inputs or harmless disposable processes for rare failure paths, n
 
 Reconcile AC-04 and DOC-01 after the correction; do not declare COMPLETE until both are done. No additional decision checkpoint or release qualification.
 
+## Correction C2 — deadline composition and test separation (2026-12-13)
+
+Review of `c586da52dfce37c87718089bd697aaeaa333fc98` accepted C1's ownership-from-spawn boundary, exceptional startup recovery, bounded individual commands, retained descendant identities and normal CDP lifecycle. It identified incomplete deadline composition and a related cleanup safety safeguard. The owner additionally decided to separate test categories now, rather than carry the incorrect classification into future milestones. C2 reopens AC-04, AC-05 and DOC-01; other obligations and applicable evidence remain accepted. Preserve the separate planner-authored product research commit.
+
+### F1 — enforce composed lifecycle budgets (AC-04)
+
+In `integration/host.ts`, the 45-second cleanup budget currently only contributes to the test-runner timeout. The 5-second forced phase calls `ownedNow` and `forceTerminateOwned` with independent 8-second inspection limits, then polls again; `waitNoOwned` also grants a minimum extra second after a deadline. The individual bounds do not establish the documented phase or overall cleanup bound.
+
+- Repair the existing deadline composition locally. Use absolute deadlines and pass the remaining budget into awaited operations, including inspection, graceful/forced requests, reaping, polling and final verification. Do not start a fresh full timeout after the phase is exhausted. Reserve time for final verification and reporting, including client release and profile removal. Account for identity lookup and startup in the test-runner timeout; the runner must allow owned cleanup to finish. Retain the existing finite budget intent; if a small redistribution of time between phases is needed for measured Windows operations, document the reason and actual effective bound rather than claiming the original numbers are enforced or simply raising timeouts to hide defects.
+- Do not use a race that merely abandons a still-running inspection or termination subprocess. Preserve C1's bounded termination/reaping, identity checks and descendant retention. If verification cannot be completed within the budget, fail explicitly, preserve the original error and retain the profile when safe cleanup is unconfirmed.
+- An empty ownership snapshot is not sufficient to declare cleanup successful if the actual spawned child handle still reports a running process. Check the handle as well as the verified process identities; use safe owned-handle recovery as needed. Do not delete the profile before exit is confirmed. Never signal unrelated or reused process identities.
+- Keep this a small repair of existing helpers. No new dependencies, process supervision framework, second backend or product behavior.
+
+### F2 — separate test categories (AC-04, AC-05, DOC-01)
+
+Establish this repository-wide engineering convention from the outset. Keep Bun as the runner for every category.
+
+| Directory | Category | Boundary |
+|---|---|---|
+| `tests/unit/` | Unit | Fast deterministic logic, including path/argument normalization, identity matching, failure aggregation and controlled promise deadlines; no real subprocess, PowerShell, OS inspection, filesystem fixture or editor dependency |
+| `tests/integration/infrastructure/` | Infrastructure integration | Real Windows process, filesystem, listener, inspection, termination, timeout and profile-cleanup operations using disposable stand-ins; no Blockbench required |
+| `tests/integration/blockbench/` | Blockbench integration | Real installed Blockbench via Playwright Core CDP; plugin lifecycle and future editor-dependent product tests |
+| `tests/fixtures/` | Shared test fixtures as needed | Preserve the existing deliberate failure fixture outside normal test discovery |
+
+Move/reclassify the existing tests according to actual behavior, not filenames. Split mixed test files as needed, and move the Blockbench test entrypoint into its category. Existing implementation helpers may stay in `integration/`; there is no requirement to relocate or redesign them. Adjust imports and any script paths, TypeScript/Biome inclusion if needed, and keep every existing meaningful check. Do not duplicate tests across suites. A pure test may use controlled promises and synthetic inputs; a test that uses a real process or filesystem operation belongs to infrastructure integration. Do not introduce a new framework or arbitrary coverage/time thresholds.
+
+Required commands:
+- `bun run test:unit` — only unit tests; no Windows/PowerShell or Blockbench execution prerequisite.
+- `bun run test:integration:infrastructure` — infrastructure integration only.
+- `bun run test:integration:blockbench` — real editor integration only; independently builds the current plugin fixture.
+- `bun run test:integration` — both integration suites sequentially, with nonzero exit on failure.
+- `bun run check:static` — build, typecheck, Biome checks and unit tests only.
+- `bun run check` — static checks and all three test categories, with nonzero exit on failure.
+
+Update existing failure and isolation probes to target the appropriate command (editor-specific probes must not rerun unrelated infrastructure tests merely to demonstrate editor behavior). Retain aggregate failure propagation verification. Reconcile README, engineering policy, actual category counts/durations, commands and prerequisites. Record the fast feedback path for future implementers. Avoid unrelated restructuring, test-count growth or performance tuning; the optional duplicate-build optimization remains optional.
+
+### Focused C2 verification
+
+1. Use controlled short deadlines or existing disposable stand-ins to discriminate the composition defect: a sequence of slow operations must respect the common phase/cleanup deadline, including reaping/verification reserves, rather than accumulating independent full timeouts. Verify the live-child/empty-snapshot case cannot report successful cleanup or remove the profile prematurely. Extend the smallest relevant regression tests; do not intentionally hang the real editor.
+2. Run each independently selectable test category and verify the actual discovered counts and elapsed times. Confirm the unit/static path does not execute OS integration or Blockbench tests and the infrastructure path needs no Blockbench. Preserve the 38 meaningful C1 checks through reclassification (actual final counts may change through localized repairs); retain the real editor lifecycle test. No test quotas.
+3. Run the aggregate check on the provisioned local Windows 11 / Blockbench 5.2.4 host and the affected failure/isolation probes. Reuse valid C1/Phase B evidence rather than repeating the comparison, provisioning or fresh-clone restore. Report actual results and remaining limitations.
+
+Reconcile AC-04, AC-05 and DOC-01, update completion note and index, then mark the milestone `done` only when effective obligations are satisfied. No new decision checkpoint or product implementation.
+
 ## Execution obligation ledger
 
 Ledger: .execution/M0001-initialization.md. All material outcomes are seeded. Update it as work progresses.
@@ -159,3 +203,5 @@ Phase B implementation reported completion on 2026-12-13 (reviewed at `2c49ffe`;
 *C1 validation (local Windows 11 x64, Blockbench 5.2.4; no dependency inputs changed, so no fresh-clone restore):* typecheck and Biome clean; 38 unit tests pass, including injected lookup failure with confirmed cleanup, unavailable inspection with explicit failure and retained profile, a never-resolving graceful request reaching the forced fallback within budget, a late graceful rejection without unhandled rejection, a stalled inspection killed and reaped, a stalled startup predicate bounded, a retained descendant terminated while a reused identity and an unrelated process survive, and a run-budget overrun cleaned up; `bun run check` exits 0 with the real CDP suite passing (graceful shutdown, 0 cleanup failures); `prove:integration-failure` and `prove:isolation` pass; `prove:unit-failure` exits nonzero as required; no leftover profile or Blockbench process; `%APPDATA%\Blockbench` was never created.
 
 **C1 limitations:** the forced fallback was not exercised against a real editor that ignores a graceful quit, only against disposable stand-ins and the isolation stand-in; if the root identity lookup fails, descendants lacking a profile argument cannot be discovered (the profile argument still covers the editor and its Electron children); the unit suite is slower (about 50 s) because it starts real stand-in processes.
+
+**C2 correction result:** Pending implementation and focused verification.
