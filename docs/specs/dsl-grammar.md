@@ -103,11 +103,14 @@ constraint    = "follow" anchorRef "to" anchorRef "during" timeRange NL
 production    = "production" id NL INDENT productionField
                 { productionField } DEDENT ;
 productionField = "projection" "orthographic" NL | "elevation" number NL
-                | "directions" integer NL | "pixels_per_unit" number NL
+                | "directions" integer NL | views | "pixels_per_unit" number NL
                 | "fps" number NL | "depth_range" number number NL
-                | "ambient" number NL
+                | "ambient" number NL | "lighting_space" lightingSpace NL
                 | "light" "direction" vec "intensity" number NL
                 | "channels" NL INDENT channel NL { channel NL } DEDENT ;
+views         = "views" NL INDENT view { view } DEDENT ;
+view          = id number NL ;
+lightingSpace = "world" | "asset" | "camera" ;
 channel       = "color" | "depth" ;
 ```
 
@@ -122,6 +125,6 @@ The grammar intentionally admits repeated field lines where the semantic rules g
 - Appearance: exactly one rig for a base; a variant has based_on instead and inherits rig. Layer priority required. A layer has at least one part or sublayer. Part names unique within their layer/sublayer. Variant replacement replaces the whole named layer. Asset has one appearance and optional bounds and footprint.
 - Pose: contract required. Animation: contract, positive duration and loop required; optional base pose; one track per property/target; events may repeat at different times. Interpolation defaults to linear.
 - Composition: at least one instance. Optional duration (zero for static, inferred from clips/constraints otherwise). Instance may have one pose and one clip; optional start transform and alignment. Constraints may repeat if nonconflicting.
-- Production: projection, elevation, directions, pixels_per_unit, fps, depth_range and channels required. Ambient defaults to 1; light entries optional. Color required; depth required for modular depth-compatible output. A color-only profile is useful for a standalone sprite/preview but does not satisfy layered depth output.
+- Production: projection, elevation, pixels_per_unit, fps, depth_range and channels required, plus exactly one of directions or views. The views block has unique names and azimuths. Ambient defaults to 1; lighting_space defaults to world; light entries optional. Ambient 1 with no lights specifies flat/unlit output. See [production contract](sprite-production.md) for view identity, angle ranges and lighting semantics. Color required; depth required for modular depth-compatible output. A color-only profile is useful for a standalone sprite/preview but does not satisfy layered depth output.
 
 Imports and declarations may be interleaved but resolve independent of source order. Geometry operations and appearance modifications retain source order. Semantic reference types, coordinate rules, conflict behavior and errors are specified separately. The [worked example](../examples/articulated-character.md) shows a complete multi-document bundle.

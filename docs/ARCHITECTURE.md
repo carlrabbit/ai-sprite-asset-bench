@@ -60,7 +60,7 @@ Evaluate each render sample from the resolved baseline, not prior editor state. 
 
 MCP is the intended agent-facing mechanism to be designed separately from domain operations. Existing plugins are references; an independent integration using standard SDKs is preferred but transport, server placement and dependency choices remain open. Renderer context in the tested host lacks main-world Node require; this is a real architectural constraint, not a reason to move asset production outside the editor. A thin external transport process may be considered if needed, but geometry realization, animation and rendering remain inside Blockbench. CDP used for integration testing is not a decision to expose a production CDP interface.
 
-Return actionable structured diagnostics and artifact references/results; support preview for iterative agent authorship and actual production for games. Exact MCP tool schema and external permissions are deferred to integration planning.
+Return actionable structured diagnostics and artifact references/results; support standardized rest-pose orientation contact sheets for iterative agent authorship and actual production for games. Resolve named shared production profiles for programmatic individual or batch requests. Camera basis, lighting reference-space conversion and registration derive from the resolved profile and evaluated scene, never the active editor viewport. The adapter maps the canonical +Z-forward, +Y-up asset frame to host conventions; it does not silently rotate individual assets to match a view. No new scripting runtime or mandatory preview/approval workflow. Exact MCP tool schema and external permissions are deferred to integration planning.
 
 ## Engineering and validation boundaries
 

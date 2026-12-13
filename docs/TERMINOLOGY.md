@@ -16,7 +16,10 @@
 - **FK / IK:** forward kinematics (joint transforms) / inverse kinematics (solve a chain for an end-effector target).
 - **Composition:** multiple asset instances, placement, poses, synchronized clips and spatial constraints.
 - **Semantic layer / sublayer:** fixed named render grouping and optional finer partition, independent of the transform hierarchy.
-- **Production profile:** projection, camera directions, sampling, scale, lighting and output conventions.
+- **Canonical orientation:** +Y up, +Z forward; humanoid anatomical left +X, right -X in rest pose.
+- **Production profile:** reusable projection, named/regular camera directions, elevation, sampling, scale, lighting reference space and output conventions.
+- **Azimuth / elevation:** camera angle about +Y from +Z toward +X / angle above horizontal; azimuth controls image rotation at exact vertical elevation.
+- **Orientation preview:** labeled canonical front/left/back/right rest-pose contact sheet for agent inspection, independent of production profile.
 - **Sprite frame / atlas:** a sampled color/coverage image and associated channels / a packed collection of frames with metadata.
 - **Depth:** linear camera-axis position relative to a shared origin, not separately normalized per image.
 - **Blockbench:** target desktop modeling, animation and rendering environment.

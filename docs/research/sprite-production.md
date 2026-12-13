@@ -30,6 +30,10 @@ Candidate shared conventions to resolve during product design:
 
 Depth-aware composition between separate interacting objects may be possible if their world-space origin offsets are transformed into the same depth reference. This is a potential extension, not a selected runtime contract.
 
+## Orientation and camera configuration rationale (2026-12-13)
+
+Independent camera selection by each agent would undermine collection consistency. The owner agreed to a canonical asset front and shared scriptable production profiles, with explicit named or evenly spaced azimuths, configurable elevation (including exact vertical), and lighting reference spaces. An oriented rig anchor can make forward direction explicit; labeled rest-pose previews help the agent inspect visual correctness without a mandatory approval gate. The mathematical camera basis and profile syntax are now specified in [production authority](../specs/sprite-production.md); anatomy conventions are in [DSL semantics](../specs/dsl-semantics.md). These are agreed design conventions, not evidence that the actual host renders them correctly.
+
 ## Limitations and alternatives
 
 A single depth value per pixel stores one visible surface within a layer. For opaque/cutout geometry that is usually sufficient if color and depth are exported consistently and layers are not pre-occluded by absent optional components. Translucent or multilayer surfaces may require separate passes or explicit ordering. Layer splitting can address selected interleaving and transparency cases but does not automatically solve arbitrary translucency. Geometry intersections, equal-depth surfaces and coverage edges must also be considered.

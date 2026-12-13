@@ -127,6 +127,7 @@ rig_contract humanoid
     bone left_hand parent left_forearm
     bone right_leg parent root
     bone left_leg parent root
+    anchor forward on root
     anchor right_grip on right_hand
     anchor left_grip on left_hand
     ik right_arm root right_upper_arm end right_hand
@@ -141,32 +142,35 @@ rig worker
     bone head
         position 0 0.5 0
     bone right_upper_arm
-        position 0.3125 0.4375 0
+        position -0.3125 0.4375 0
     bone right_forearm
         position 0 -0.375 0
     bone right_hand
         position 0 -0.375 0
     bone left_upper_arm
-        position -0.3125 0.4375 0
+        position 0.3125 0.4375 0
     bone left_forearm
         position 0 -0.375 0
     bone left_hand
         position 0 -0.375 0
     bone right_leg
-        position 0.125 0.75 0
-    bone left_leg
         position -0.125 0.75 0
+    bone left_leg
+        position 0.125 0.75 0
+    anchor forward
+        position 0 0 0
+        rotation 0 0 0
     anchor right_grip
         position 0 0 0
     anchor left_grip
         position 0 0 0
     ik right_arm
-        pole 0.8 0.8 -0.2
-    ik left_arm
         pole -0.8 0.8 -0.2
+    ik left_arm
+        pole 0.8 0.8 -0.2
 ```
 
-The arm has two 0.375-unit segments and a joint at the hand origin. The leg parts are rigid in this example; the full language is not limited to this rig.
+The character faces +Z; anatomical right is -X and left is +X. The forward anchor marks that rest orientation without overriding the asset frame. The arm has two 0.375-unit segments and a joint at the hand origin. The leg parts are rigid in this example; the full language is not limited to this rig.
 
 ## 3. Appearance and variants — worker.voxel
 
@@ -286,13 +290,13 @@ animation reach
         at 0.8 0 15 0
     target right_arm space asset
         interpolation linear
-        at 0.0 0.3125 0.4375 0
-        at 0.4 0.35 0.9 0.35
-        at 0.8 0.35 0.9 0.35
+        at 0.0 -0.3125 0.4375 0
+        at 0.4 -0.35 0.9 0.35
+        at 0.8 -0.35 0.9 0.35
     event at 0.4 contact
 ```
 
-The final hand target is about 0.46 units from the shoulder (0.3125,1.1875,0), within the 0.75-unit chain reach; actual native solver behavior and pole stability remain unverified. FK head motion and IK arm motion are combined. The same clip references a semantic contract and can be evaluated against other compatible rigs; already-rendered layers require concrete rig equality.
+The final hand target is about 0.46 units from the shoulder (-0.3125,1.1875,0), within the 0.75-unit chain reach; actual native solver behavior and pole stability remain unverified. FK head motion and IK arm motion are combined. The same clip references a semantic contract and can be evaluated against other compatible rigs; already-rendered layers require concrete rig equality.
 
 ## 5. Static prop, coordinated composition and production — scene.voxel
 
@@ -328,7 +332,7 @@ composition green_reach
         play m.reach at 0
     instance prop
         asset crate
-        position 0.1625 0.525 0.1625
+        position -0.5375 0.525 0.1625
     follow actor.right_arm to prop.handle during 0.4..0.8
 
 composition blue_reach
@@ -338,28 +342,37 @@ composition blue_reach
         play m.reach at 0
     instance prop
         asset crate
-        position 0.1625 0.525 0.1625
+        position -0.5375 0.525 0.1625
     follow actor.right_arm to prop.handle during 0.4..0.8
 
 production game
     projection orthographic
     elevation 45
-    directions 8
+    views
+        front 0
+        front_left 45
+        left 90
+        back_left 135
+        back 180
+        back_right 225
+        right 270
+        front_right 315
     pixels_per_unit 64
     fps 10
     depth_range -4 4
+    lighting_space world
     ambient 1
     channels
         color
         depth
 ```
 
-Here the prop handle is at (0.35,0.9,0.35), matching the last authored target; follow overrides the IK target during contact. A moved or animated prop could supply a moving anchor. This prop is elevated deliberately to illustrate contact rather than realistic furniture placement.
+Here the prop handle is at (-0.35,0.9,0.35), matching the last authored target; follow overrides the IK target during contact. A moved or animated prop could supply a moving anchor. This prop is elevated deliberately to illustrate contact rather than realistic furniture placement.
 
 ## 6. Expected production result
 
-Select either composition and the game profile through the future asset-operation interface. The nonloop duration 0.8 seconds yields eight timed frames at 0.0 through 0.7 seconds and a terminal hold at 0.8 seconds, eight viewing directions. Actor partitions: body, legs, shirt/torso, shirt/sleeves; prop partition: body. There are 9 x 8 x 5 = 360 logical layer-frame-direction entries per composition, with matching color/depth where nonempty. These are logical entries, not a requirement for 360 individual PNG files. Atlas packing may combine frames; offsets preserve common registration. The second composition changes only shirt appearance, allowing the other partitions to be reused in principle; deduplication/caching is not a requirement.
+Select either composition and the same game profile through the future asset-operation interface; a batch can select both using that single profile. The explicit view list is equivalent to directions 8. The profile uses flat color (ambient 1, no directional lights); a lit profile could declare light direction and intensity in the selected lighting_space. A standardized front/left/back/right preview at elevation 0 is independent of this production profile. The nonloop duration 0.8 seconds yields eight timed frames at 0.0 through 0.7 seconds and a terminal hold at 0.8 seconds, eight viewing directions. Actor partitions: body, legs, shirt/torso, shirt/sleeves; prop partition: body. There are 9 x 8 x 5 = 360 logical layer-frame-direction entries per composition, with matching color/depth where nonempty. These are logical entries, not a requirement for 360 individual PNG files. Atlas packing may combine frames; offsets preserve common registration. The second composition changes only shirt appearance, allowing the other partitions to be reused in principle; deduplication/caching is not a requirement.
 
-At direction 0, camera elevation is 45 degrees and scale 64 pixels/unit. Depth is shared within [-4,4] and encoded using the production contract; no per-layer normalization. The shirt wins exact body depth ties by priority, while actual nearer surfaces still win where limbs and props overlap. The manifest contains frame timing, layer priorities, root/anchor samples, contact event and authored footprint/bounds. No runtime voxel or rig evaluation is needed.
+At direction 0 (front), camera azimuth is 0 and elevation is 45 degrees and scale 64 pixels/unit. Depth is shared within [-4,4] and encoded using the production contract; no per-layer normalization. The shirt wins exact body depth ties by priority, while actual nearer surfaces still win where limbs and props overlap. The manifest contains frame timing, layer priorities, root/anchor samples, contact event and authored footprint/bounds. No runtime voxel or rig evaluation is needed.
 
 This is a specification walkthrough, not evidence of executable grammar or a Blockbench-rendered asset. Future milestone validation should use real assets and the actual host, not claim success based on the document alone.

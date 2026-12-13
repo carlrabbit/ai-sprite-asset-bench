@@ -10,6 +10,7 @@
 - The final target is game-ready 2D sprites, including articulated and coordinated motion. Geometry density is independent per definition; the game needs neither voxels nor skeletons nor IK.
 - Reusable rig contracts, appearances, typed geometry parameters, poses, FK/IK clips, anchors and multi-asset compositions are fundamental capabilities.
 - Produce compatible modular sprites using fixed semantic layers, optional explicit sublayers and per-pixel depth where feasible. Preserve a deterministic common projection, registration and sampling convention. Support generic spatial and animation metadata, not game mechanics.
+- Author directional assets in canonical +Z forward, +Y up orientation; humanoid anatomical left is +X and right is -X. Share reusable production profiles across asset collections, with named or evenly spaced camera views and explicitly configured lighting reference space. Production is programmatically invocable without relying on the editor viewport; provide standardized orientation previews for agent inspection.
 - Own project code is MIT-licensed. Honor third-party licenses and notices.
 
 ## Authoritative contracts
