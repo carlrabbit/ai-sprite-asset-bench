@@ -10,7 +10,9 @@ The milestone is authoritative. This is an outcome completeness inventory, not a
 | AC-01 | Strict TypeScript/Bun configuration, manifest, lockfile, build/typecheck | pending | |
 | AC-02 | Biome, native line endings, ignore rules and Git config check | pending | |
 | AC-03 | Real Blockbench integration, types, load/reload/debug route | pending | |
-| AC-04 | Reproducible focused development and actual host validation | pending | |
+| AC-04 | Reproducible development commands and permanent automated real-host suite using owner-selected route | pending | Await explicit route selection after AC-06. |
+| AC-05 | Runnable Bun unit-test foundation and failure propagation | pending | |
+| AC-06 | Execute both real-host automation candidates and preserve comparative report/code | pending | Owner/planner selects route after comparison; no unilateral choice. |
 | DOC-01 | Reconcile README and engineering authority with actual setup | pending | |
 | DOC-02 | Preserve and reconcile selective research baseline | pending | Initial notes seeded by planner; final reconciliation pending |
 
@@ -18,4 +20,4 @@ Before completion reconcile effective obligation IDs with milestone; every effec
 
 ## Resume context
 
-Planning snapshot and initial research prepared; no implementation started. Draft readiness requires confirmation of baseline executor/model and actual host/tool access or authorized provisioning.
+Planning snapshot and initial research prepared; no implementation started. Amendment: first complete independent foundation work and both candidate integration investigations, then hand off the report/ledger/branch for an explicit decision. AC-04 cannot be completed before the decision amendment. Draft readiness requires confirmation of baseline executor/model and actual host/tool access or authorized provisioning.

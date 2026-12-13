@@ -6,11 +6,11 @@
 
 ## Implementation responsibility
 
-You own delivery of this milestone as a whole. It contains the condensed results of earlier planning: product intent, project knowledge, design rationale, findings, assumptions and expected outcomes. Use that context to think independently, investigate, experiment and adapt. Planning is informed guidance, not an infallible implementation script. Choose the technical approach that best achieves the intended outcomes within actual project constraints; explain consequential choices and discoveries for review and future planning. Continue useful work through difficulties and checkpoints; seek owner clarification only when progress genuinely needs information, authorization or a product decision you cannot reasonably establish. You do not need a live planner session.
+You own delivery of this milestone as a whole. It contains the condensed results of earlier planning: product intent, project knowledge, design rationale, findings, assumptions and expected outcomes. Use that context to think independently, investigate, experiment and adapt. Planning is informed guidance, not an infallible implementation script. Choose routine technical details within actual project constraints; explain consequential discoveries for review and future planning. The permanent integration-test transport decision is explicitly reserved to the owner and planner at the comparison checkpoint below; do not make that decision independently. Continue useful work through difficulties and checkpoints; seek owner clarification only when progress genuinely needs information, authorization or a product decision you cannot reasonably establish. You do not need a live planner session.
 
 ## Goal and target capability
 
-Establish a usable TypeScript development foundation for an AI-first voxel asset bench hosted in Blockbench Desktop. A future implementer must be able to restore dependencies, build/check the project, load/reload a technical plugin fixture in the actual editor, and understand the development/debug/validation route. Preserve the existing design discussion as selective planning evidence. No product feature is to be designed or implemented here.
+Establish a usable TypeScript development foundation for an AI-first voxel asset bench hosted in Blockbench Desktop. A future implementer must be able to restore dependencies, build/check the project, load/reload a technical plugin fixture in the actual editor, run automated unit and real-host integration tests, and understand the development/debug/validation route. Preserve the existing design discussion as selective planning evidence. No product feature is to be designed or implemented here.
 
 ## Authority and boundaries
 
@@ -18,11 +18,11 @@ Read root AGENTS.md, docs/ENGINEERING.md, docs/SPECS.md, docs/TERMINOLOGY.md and
 
 Existing main contains the MIT license only. Protect it. No compatibility or migration obligations for an existing product. The required host is real Blockbench Desktop, not an external 3D renderer. Our code is MIT; do not import third-party GPL code merely to bootstrap. The platform and type definitions should be versioned/documented; establish the actual host load path before claiming success. No production architecture decisions, including source ownership, format, animation, MCP implementation or export, are delegated to this milestone.
 
-Recommended approach: a single strict TypeScript/Bun project with Biome, direct scripts and minimal host-load fixture only as needed. Use documented plugin lifecycle, not custom server or graphical harness. The fixture can be a disposable test-only plugin or empty lifecycle entrypoint and must not expose product operations. Choose technical packaging and script organization based on actual runtime requirements; do not add a generic build framework, CI, or new public API.
+Technical baseline: a single strict TypeScript/Bun project with Biome, Bun's built-in bun:test runner, direct package scripts, official Blockbench types and a minimal test-only plugin fixture. Use Playwright for both candidate integration routes described below. Keep the candidate implementations separate and disposable; do not design a general-purpose test framework. Use documented plugin lifecycle, not custom server or graphical harness. The fixture can be a disposable test-only plugin or empty lifecycle entrypoint and must not expose product operations. Choose technical packaging and script organization based on actual runtime requirements; do not add a generic build framework, CI, or new public API.
 
 ## Scope and exclusions
 
-In scope: engineering configuration and lockfile, toolchain checks, platform-native text settings, official Blockbench API/types, reproducible build and local plugin load/reload/debug path, proportionate development/integration validation, documentation and research baseline reconciliation.
+In scope: engineering configuration and lockfile, toolchain checks, platform-native text settings, official Blockbench API/types, reproducible build and local plugin load/reload/debug path, automated unit and real-host integration testing, comparative investigation of both host automation routes, documentation and research baseline reconciliation.
 
 Out of scope: designing or implementing voxel formats, geometry, rendering, animation, interaction, MCP servers/tools, product UI, export, production validation, general-purpose asset frameworks, runtime libraries, CI/CD, release packaging, or a separate proof-of-concept asset pipeline. No external renderer. Do not install persistent software or change global machine settings without authorization.
 
@@ -31,9 +31,41 @@ Out of scope: designing or implementing voxel formats, geometry, rendering, anim
 - **AC-01:** Reproducible strict TypeScript/Bun development configuration, dependency manifest and lockfile; documented versions and a successful build/typecheck. No product functionality.
 - **AC-02:** Biome formatting/linting and platform-native line-ending policy, appropriate ignore rules, and documented effective Git configuration check. Do not silently change host settings.
 - **AC-03:** Established Blockbench Desktop plugin development integration, official API/type dependencies, documented local installation/load, reload, and debugging workflow. Verify a minimal technical fixture against the actual host; no product features or third-party MCP runtime dependency.
-- **AC-04:** Focused, reproducible development/validation commands and a demonstrated real-host integration check, with isolation and cleanup. Use ordinary Bun scripts and proportionate checks; no bespoke infrastructure unless truly necessary for the agreed outcome.
+- **AC-04:** Focused, reproducible development/validation commands and automated real-host integration suite using the approach explicitly selected by the owner/planner after the comparison checkpoint. Use ordinary Bun scripts, reliable failure exit codes, isolation and cleanup; no permanent dual-backend abstraction. This outcome remains pending until selection and implementation.
+- **AC-05:** Working Bun unit-test setup, independently runnable with a meaningful test-only fixture exercising assertion success and failure propagation (no product functions or arbitrary coverage quota).
+- **AC-06:** Execute both Playwright Electron launch and Playwright CDP connection candidates against the same installed Blockbench Desktop version and compiled technical plugin fixture, retain runnable comparison code and record comparative findings in docs/research/blockbench-test-integration.md. A documented, reproducible negative result is valid comparison evidence if a route cannot function after reasonable investigation; do not silently omit either route or represent a mock as a successful host test.
 - **DOC-01:** Reconcile engineering authority and README with the delivered configuration, actual tool versions, tested platform, commands, real integration procedure, prerequisites and limitations; preserve agreed product boundaries and pinned guide.
 - **DOC-02:** Preserve and review the planner-adopted research baseline, including provenance, uncertainty and unresolved product decisions; update only material technical findings from initialization, not product design. No transcript archive or speculative requirements.
+
+## Required integration investigation and decision checkpoint
+
+### Phase A — common foundation and comparative execution
+
+Set up the repository tooling, unit runner, minimal bundled lifecycle fixture, and a shared set of observable host scenarios. The test runner is Bun; the fixture runs in actual Blockbench. Use Playwright from the test process, with two independently runnable candidate paths:
+
+- **Electron launcher:** use Playwright's experimental Electron API (`_electron.launch`) with the installed Blockbench executable and appropriate isolated launch arguments; obtain its renderer window and evaluate actual editor state.
+- **CDP:** start the installed Blockbench executable as a controlled child process with a local Chromium remote debugging endpoint, then attach via Playwright `chromium.connectOverCDP`. Discover the actual editor renderer, not merely a blank Chromium page.
+
+References: [Playwright Electron API](https://playwright.dev/docs/api/class-electron), [Playwright CDP API](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp). These are documented candidate mechanisms, not verified compatibility claims. Do not patch or rebuild Blockbench to make either candidate pass without an explicit decision.
+
+Use the same compiled test-only lifecycle plugin, same installed editor/version and equivalent assertions for both paths. Candidate runs must exercise, where feasible:
+1. Start a fresh isolated instance without modifying or terminating the user's normal Blockbench session; establish readiness and renderer access.
+2. Load the real plugin bundle through the actual editor plugin mechanism; inspect registration and observable lifecycle state directly, rather than evaluating the bundle as a substitute for loading.
+3. Exercise an actual Blockbench API operation and inspect its state (a disposable project or equivalent non-product fixture is sufficient). Unload, reload and verify lifecycle behavior and absence of duplicate registration.
+4. Demonstrate assertion failure propagation to a nonzero process exit, bounded startup/connect behavior, and cleanup of owned processes, debugging connections and temporary files/profile even when a test fails.
+5. Repeat successful candidate runs from a clean starting state to check reproducibility. Record observed startup and total elapsed times, with enough context to compare; this is not a statistical benchmark or performance target.
+
+Use one host per candidate run and fresh disposable model state per scenario as appropriate; run sequentially. Bind any debugging endpoint to loopback, use an available port, and do not expose it beyond the local machine. Use a disposable profile/temporary directory and verify isolation; if the installed app cannot provide safe isolation, stop that candidate and report the blocker rather than risk user assets/settings. Do not leave a debug-enabled process or port behind. Do not require manual menu interaction to claim automated success. UI-based manual observation can help diagnose a candidate, but cannot replace the automated checks.
+
+Report in `docs/research/blockbench-test-integration.md`: actual versions, platform, executable discovery, launch/attach/load/reload commands, tested isolation mechanism, observed results per candidate against the shared scenarios, limitations and failures, elapsed times, startup/reload reliability, diagnostics and failure cleanup, compatibility with installed distribution and Bun, maintenance/dependency cost, and implications of Electron's experimental automation and CDP's debugger exposure. Clearly separate observed facts from inferences. Include a recommendation and rationale, not a binding choice. If either route fails, record exact error, what was tried and the remaining blocker. Keep comparison scripts runnable for reviewer reproduction. No product behavior is involved.
+
+### Owner/planner checkpoint (mandatory for this decision only)
+
+After both candidates have been investigated and all independent work is complete, commit the comparison code/report and updated ledger to the milestone PR and return the findings for owner/planner review. Record AC-06 results truthfully; AC-04 remains pending. Do not declare the milestone complete, establish a default integration backend, implement a permanent adapter layer, or discard a candidate before review. Report a planned incomplete handoff awaiting decision; reserve BLOCKED for actual missing prerequisites/permissions or unresolvable failures. Do not assume a live planner session. If both routes fail, report the actual blockers and alternatives without selecting a third route.
+
+### Phase B — finalize after explicit selection
+
+Resume only after the owner/planner records the chosen integration mechanism (or authorizes a revised approach) in a milestone amendment. Consolidate the selected route into the permanent test setup, remove unneeded comparison code while preserving the report, and complete AC-04 and final documentation. Provide independent `bun run test:unit`, `bun run test:integration`, and an aggregate `bun run check` that builds/checks and runs both suites with correct exit status. Document build, watch, typecheck, format/lint and test commands, actual prerequisites, and lifecycle/debug workflow. A single supported integration path is sufficient; do not permanently maintain both unless explicitly authorized.
 
 ## Execution obligation ledger
 
@@ -43,15 +75,15 @@ Ledger: .execution/M0001-initialization.md. All material outcomes are seeded. Up
 
 - Restore from lockfile using Bun, run documented strict typecheck/build and Biome checks. Verify output can load in the chosen host environment; a successful compile alone is insufficient.
 - Confirm Git normalization policy and effective Windows working-copy behavior on representative project text; record mismatches without mutating persistent settings without authorization.
-- In the actual authorized local Blockbench Desktop, load a disposable minimal plugin fixture, verify its registration/load, unload/reload and expected lifecycle behavior using editor UI/logs or an equivalent direct observable check. Check that the fixture can be removed and leaves existing assets untouched. The test target is an actual installed editor, not mocked globals. Use a disposable project/profile or authorized temporary plugin path. Record host version, observed result and reproducible commands/procedure; do not claim a supported platform without evidence.
+- Execute Bun unit tests independently and demonstrate CLI failure propagation. Execute the Phase A comparative scenarios through both candidate routes in actual authorized local Blockbench Desktop; follow the isolation and report requirements above. After selection, run the chosen permanent integration suite and aggregate check noninteractively, including failure propagation and cleanup. Manual smoke tests or mocked globals do not satisfy these acceptance outcomes.
 - Review project docs/research against agreed scope and inspect the change set for accidentally introduced product features or infrastructure. No formal per-obligation evidence registry.
 
 **Feasibility:** Repository and license verified by planning. Intended execution locus is local Windows 11 desktop; local Codex proposed, exact baseline model and actual Bun/Blockbench versions, editor access and persistent provisioning permissions not yet confirmed. Project-local dependency restoration is acceptable within the authorized repository. Persistent installs/settings and shared infrastructure are not authorized by this draft. Before ready, confirm executor/model, actual editor and toolchain access (or an explicitly authorized provisioning route), and real host validation capability. Missing essential real-host access cannot be waived or replaced with mocks/CI. Routine availability after confirmation may be checked at session start; if absent, continue independent work and report the concrete blocked operation.
 
-**Risks:** TypeScript types can diverge from the real host; bundle loading/lifecycle may fail despite successful compilation; native line endings may be inconsistent; a technical fixture may accidentally become product architecture. The actual host smoke and scope review discriminate these failures.
+**Risks:** TypeScript types can diverge from the real host; the installed Electron executable may not support Playwright launch or may reuse an existing instance; CDP may not expose the expected renderer or may leave a debugger endpoint; plugin lifecycle may fail despite successful compilation; native line endings may be inconsistent. The common scenarios, isolation checks and comparison report establish evidence before selection.
 
 **Deferred to release:** packaging/distribution, public compatibility matrix and consumer qualification; no release or artistic validation in M0001.
 
 ## Completion note
 
-To be filled after execution: delivered technical foundation, actual versions and validation results, material technical deviations/findings, limitations, and deferred checks. Update milestone state and index consistently when appropriate. No mandatory human gate.
+To be filled after execution: delivered technical foundation, actual versions and validation results, material technical deviations/findings, limitations, and deferred checks. Update milestone state and index consistently when appropriate. The owner/planner integration-route selection is an explicit intermediate decision gate; it is not a general human approval requirement for other checks.
