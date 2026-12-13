@@ -20,4 +20,4 @@ Before completion reconcile effective obligation IDs with milestone; every effec
 
 ## Resume context
 
-Planning snapshot and initial research prepared; no implementation started. Amendment: first complete independent foundation work and both candidate integration investigations, then hand off the report/ledger/branch for an explicit decision. AC-04 cannot be completed before the decision amendment. Draft readiness requires confirmation of baseline executor/model and actual host/tool access or authorized provisioning.
+Planning snapshot and initial research prepared; no implementation started. Amendment: first complete independent foundation work and both candidate integration investigations, then hand off the report/ledger/branch for an explicit decision. AC-04 cannot be completed before the decision amendment. Baseline executor choice resolved: latest Claude Haiku or Codex Luna. Draft readiness now requires the separate host provisioning report (docs/setup/blockbench-windows.md) or equivalent actual access evidence. No workstation installation is a milestone implementation obligation.

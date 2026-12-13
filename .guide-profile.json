@@ -30,7 +30,7 @@
   "repositoryRole": "capability-provider",
   "maturityStage": "exploration",
   "executionModel": {
-    "baselineImplementationModel": "unconfirmed",
+    "baselineImplementationModel": "Latest Claude Haiku or Codex Luna (owner-selected baseline; record actual model when available)",
     "defaultImplementationMode": "ai-executed",
     "documentationSync": "separate-pass",
     "releaseReadiness": "separate-pass",
