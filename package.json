@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "bun run scripts/build.ts",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/dsl/tsconfig.json",
     "lint": "biome check .",
     "format": "biome format --write .",
     "test:unit": "bun test tests/unit",

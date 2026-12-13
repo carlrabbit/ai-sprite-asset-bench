@@ -1,6 +1,6 @@
 # DSL semantics
 
-**Status:** authoritative planning baseline, 2026-12-13. [Grammar](dsl-grammar.md) defines syntax. This defines observable behavior, not an implementation algorithm.
+**Status:** authoritative planning baseline, 2026-12-13. [Grammar](dsl-grammar.md) defines syntax. This defines observable behavior, not an implementation algorithm. Implemented by `src/dsl` (M0002); implementation clarifications are listed in the [DSL guide](../DSL.md).
 
 ## 1. Documents and resolution
 

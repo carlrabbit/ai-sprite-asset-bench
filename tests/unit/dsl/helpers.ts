@@ -68,3 +68,9 @@ export function cellKeys(model: ResolvedModel, id: string): string[] {
 export function keys(...entries: [number, number, number, string][]): string[] {
   return entries.map(([x, y, z, m]) => `${x},${y},${z}=${m}`).sort();
 }
+
+/** Replaces one occurrence of `from`; throws when absent so a stale fixture cannot pass silently. */
+export function edit(src: string, from: string, to: string): string {
+  if (!src.includes(from)) throw new Error(`fixture lacks: ${from}`);
+  return src.replace(from, to);
+}

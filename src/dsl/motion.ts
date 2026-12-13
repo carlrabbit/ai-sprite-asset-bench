@@ -242,8 +242,7 @@ export function resolveAnimation(
               { member: name, expected: `> ${prev}`, actual: String(time) },
             );
             good = false;
-          }
-          prev = Math.max(prev, time);
+          } else prev = time;
         }
         if (!good) continue;
         tracks.push({

@@ -44,6 +44,25 @@ export function resolveComposition(
       ok = false;
     };
 
+    // An instance whose own asset failed is declared but unusable: references to it are not "unknown".
+    const noInstance = (
+      name: string,
+      what: string,
+      span: Span,
+      extras: DiagnosticExtras,
+      known: Iterable<string>,
+    ): void => {
+      if (seenName.has(name)) ok = false;
+      else {
+        fail(
+          "composition.unknown-instance",
+          `${what}: unknown instance '${name}'${suggest(name, known)}`,
+          span,
+          extras,
+        );
+      }
+    };
+
     let explicit: number | null = null;
     if (node.durations.length > 1) {
       fail(
@@ -205,11 +224,12 @@ export function resolveComposition(
               },
             );
           } else if (!target) {
-            fail(
-              "composition.unknown-instance",
-              `align: unknown instance '${it.target.instance.name}'${suggest(it.target.instance.name, info.keys())}`,
+            noInstance(
+              it.target.instance.name,
+              "align",
               it.target.instance.span,
               m,
+              info.keys(),
             );
           } else if (
             !target.contract.anchors.some(
@@ -302,11 +322,12 @@ export function resolveComposition(
     for (const c of node.constraints) {
       const inst = info.get(c.chain.instance.name);
       if (!inst) {
-        fail(
-          "composition.unknown-instance",
-          `${c.kind}: unknown instance '${c.chain.instance.name}'${suggest(c.chain.instance.name, info.keys())}`,
+        noInstance(
+          c.chain.instance.name,
+          c.kind,
           c.chain.instance.span,
           decl,
+          info.keys(),
         );
         continue;
       }
@@ -347,11 +368,12 @@ export function resolveComposition(
       if (c.kind === "follow") {
         const ti = info.get(c.target.instance.name);
         if (!ti) {
-          fail(
-            "composition.unknown-instance",
-            `follow: unknown instance '${c.target.instance.name}'${suggest(c.target.instance.name, info.keys())}`,
+          noInstance(
+            c.target.instance.name,
+            "follow",
             c.target.instance.span,
             decl,
+            info.keys(),
           );
           good = false;
         } else if (

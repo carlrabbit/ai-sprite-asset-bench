@@ -765,6 +765,9 @@ export function resolveAppearance(
       };
     };
 
+    // Without a usable rig/base the layer operations would only produce cascading errors.
+    if (!ok || !rigId || !contractId) return undefined;
+
     for (const it of node.items) {
       if (it.kind === "layer") {
         const rl = resolveLayer(it.layer);
