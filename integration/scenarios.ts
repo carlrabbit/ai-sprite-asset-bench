@@ -1,22 +1,16 @@
 /**
- * Shared observable host scenarios, executed identically by both candidate routes
- * against a Playwright Page that is the real Blockbench editor renderer.
- * Disposable comparison code; no product behavior.
+ * Observable host scenarios run against a Playwright Page that is the real Blockbench
+ * editor renderer. Technical lifecycle checks only; no product behavior.
  */
 import { expect } from "bun:test";
 import type { Page } from "playwright-core";
-import { FIXTURE_BUNDLE, FIXTURE_ID, type Timings, waitFor } from "./common";
+import { FIXTURE_BUNDLE, FIXTURE_ID, waitFor } from "./host";
 
 export interface HostIdentity {
   version: string;
   isApp: boolean;
   pluginsPath: string;
   userAgent: string;
-}
-
-export interface ScenarioResult {
-  host: HostIdentity;
-  timings: Timings;
 }
 
 /** Wait until the actual editor (not a blank Chromium page) is ready; return its identity. */
@@ -70,18 +64,10 @@ const state = (page: Page) =>
  */
 export async function runScenarios(
   page: Page,
-  opts: { expectedProfile: string; injectFailure?: boolean; timings: Timings },
-): Promise<ScenarioResult> {
-  let t = performance.now();
-  const lap = (name: string) => {
-    const now = performance.now();
-    opts.timings[name] = now - t;
-    t = now;
-  };
-
+  opts: { expectedProfile: string; injectFailure?: boolean },
+): Promise<HostIdentity> {
   // 1. Editor readiness and isolation.
   const host = await awaitEditor(page, 30_000);
-  lap("editorReady");
   expect(host.isApp).toBe(true);
   expect(
     host.pluginsPath
@@ -103,7 +89,6 @@ export async function runScenarios(
     },
     10_000,
   );
-  lap("pluginLoad");
   expect(loaded).toMatchObject({
     registered: true,
     pluginCount: 1,
@@ -142,7 +127,6 @@ export async function runScenarios(
       projectCount: ModelProject.all.length,
     };
   });
-  lap("apiOperation");
   expect(api).toEqual({
     format: "free",
     cubes: 1,
@@ -164,7 +148,6 @@ export async function runScenarios(
     },
     10_000,
   );
-  lap("pluginReload");
   expect(reloaded.fixture).toMatchObject({
     loads: 2,
     unloads: 1,
@@ -186,7 +169,6 @@ export async function runScenarios(
   // 5. Unload via uninstall: registrations removed.
   await page.evaluate(() => Plugins.registered.m0001_fixture?.uninstall());
   const gone = await state(page);
-  lap("pluginUninstall");
   expect(gone).toMatchObject({
     registered: false,
     pluginCount: 0,
@@ -211,5 +193,5 @@ export async function runScenarios(
   expect(await page.evaluate(() => ModelProject.all.length)).toBe(0);
 
   if (opts.injectFailure) expect("injected failure").toBe("not reached");
-  return { host, timings: opts.timings };
+  return host;
 }

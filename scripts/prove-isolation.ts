@@ -1,60 +1,57 @@
 /**
- * Isolation proof: start a stand-in "user session" instance (its own profile), run both
- * candidate routes while it is alive, then verify the stand-in process tree is untouched
- * and its profile unchanged by the candidates. The real user profile is never touched.
+ * Isolation probe: a stand-in "user session" (separate disposable profile, no debug port) runs
+ * while the integration suite starts, drives and stops its own instance. The stand-in's process
+ * set must be identical afterwards. A real user profile is never involved.
+ * Usage: bun run prove:isolation
  */
 import { join } from "node:path";
 import {
   findBlockbenchExecutable,
-  killTree,
-  listOwnedProcesses,
-  makeTempProfile,
+  launchHost,
   ROOT,
-  removeProfile,
+  stopHost,
   waitFor,
-} from "../integration/common";
+} from "../integration/host";
+import { selectOwned, snapshotProcesses } from "../integration/process";
 
-const exe = findBlockbenchExecutable();
-const standIn = await makeTempProfile("standin");
-const child = Bun.spawn([exe, "--userData", standIn], {
-  stdout: "ignore",
-  stderr: "ignore",
-});
+const standIn = await launchHost(findBlockbenchExecutable(), "standin");
+const ownedPids = async () =>
+  selectOwned(await snapshotProcesses(), standIn.root, standIn.profile).map(
+    (p) => p.pid,
+  );
 let ok = true;
 try {
   await waitFor(
     "stand-in profile lock",
-    async () => await Bun.file(join(standIn, "lockfile")).exists(),
+    async () => await Bun.file(join(standIn.profile, "lockfile")).exists(),
     30_000,
   );
   await Bun.sleep(3000);
-  const before = (await listOwnedProcesses(standIn)).map((p) => p.pid).sort();
+  const before = await ownedPids();
   console.log(
-    `stand-in instance up: ${before.length} processes (main pid ${child.pid})`,
+    `stand-in up: ${before.length} processes (main pid ${standIn.child.pid})`,
   );
-  for (const route of ["electron", "cdp"]) {
-    const p = Bun.spawn(["bun", "test", `integration/${route}.test.ts`], {
-      cwd: ROOT,
-      stdout: "ignore",
-      stderr: "ignore",
-    });
-    const code = await p.exited;
-    console.log(`${route} candidate while stand-in running: exit=${code}`);
-    if (code !== 0) ok = false;
-  }
-  const after = (await listOwnedProcesses(standIn)).map((p) => p.pid).sort();
+  const suite = Bun.spawn(["bun", "run", "test:integration"], {
+    cwd: ROOT,
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+  const code = await suite.exited;
+  const after = await ownedPids();
   const same = JSON.stringify(before) === JSON.stringify(after);
   console.log(
-    `stand-in processes before=${before.length} after=${after.length} identical=${same}`,
+    `suite exit=${code}; stand-in processes before=${before.length} after=${after.length} identical=${same}`,
   );
-  if (!same) ok = false;
+  ok = code === 0 && same && before.length > 0;
 } finally {
-  await killTree(child.pid);
-  await Bun.sleep(500);
-  for (const p of await listOwnedProcesses(standIn)) await killTree(p.pid);
-  await removeProfile(standIn);
+  const stop = await stopHost(standIn);
+  console.log(
+    `stand-in stopped (${stop.mode}); cleanup failures: ${stop.failures.length}`,
+  );
+  for (const f of stop.failures) console.log(`  ${f}`);
+  if (stop.failures.length) ok = false;
 }
 console.log(
-  ok ? "ok: candidates did not disturb the concurrent instance" : "FAIL",
+  ok ? "ok: the suite did not disturb the concurrent instance" : "FAIL",
 );
 process.exit(ok ? 0 : 1);

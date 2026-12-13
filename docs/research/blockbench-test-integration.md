@@ -1,6 +1,8 @@
 # Blockbench real-host test integration — comparative investigation (M0001 Phase A)
 
-**Executed:** 2026-12-13. **Status:** evidence for the owner/planner decision checkpoint. This is research, not an adopted design. The permanent integration route is **not** selected here (AC-04 pending; AC-06 evidence recorded).
+**Executed:** 2026-12-13. **Status:** historical Phase A evidence. This is research, not the delivered design.
+
+> **Outcome (Phase B, 2026-12-13):** the owner reviewed this report at commit `0496937` and selected **Playwright Core CDP** as the single permanent integration route, partly because it avoids the experimental Electron launcher and its launch-failure cleanup defect (§5). The implementer's Electron recommendation below is preserved unchanged as the Phase A conclusion. The Electron candidate, the comparison runner and the other comparison-only code were then removed; the current suite, commands and findings are in [docs/ENGINEERING.md](../ENGINEERING.md). The commands in this report no longer exist on the branch head; to reproduce them, check out [`0496937`](https://github.com/carlrabbit/ai-sprite-asset-bench/tree/0496937d6194a4980babb73d38a69029b5380ce0) (`git checkout 0496937`).
 
 Observed facts and inferences are labelled. "Observed" means produced by the runnable code in this repository against the real installed editor; nothing here used a mock.
 
@@ -129,11 +131,11 @@ Both routes met every Phase A scenario, repeated reliably, isolated the profile,
 ## 8. Not tested
 
 - Driving the *Plugins → Load Plugin from File* dialog through the GUI (the equivalent API path was tested). The first-load confirmation dialog (`first = true`) is therefore not exercised.
-- Graceful editor quit through the CDP route; hung-process (non-exiting wrong executable) behaviour; behaviour with an unsaved project at quit.
+- Graceful editor quit through the CDP route (shown in Phase B: the CDP `Browser.close` command exits the editor cleanly); hung-process (non-exiting wrong executable) behaviour; behaviour with an unsaved project at quit.
 - Other Blockbench versions, ARM64, other Playwright versions, concurrent test runs (the harness is sequential by design).
 - Plugin unload via `onunload` on app shutdown.
 
-## 9. Reproduction summary
+## 9. Reproduction summary (at commit `0496937` only)
 
 ```powershell
 bun install --frozen-lockfile

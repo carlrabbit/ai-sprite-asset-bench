@@ -5,7 +5,7 @@
  */
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { findBlockbenchExecutable } from "../integration/common";
+import { findBlockbenchExecutable } from "../integration/host";
 
 const localAppData = process.env.LOCALAPPDATA;
 if (!localAppData) throw new Error("LOCALAPPDATA is not set");

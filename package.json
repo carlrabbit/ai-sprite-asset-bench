@@ -19,14 +19,13 @@
     "format": "biome format --write .",
     "test:unit": "bun test tests/unit",
     "prove:unit-failure": "bun run scripts/prove-unit-failure.ts",
-    "integration:electron": "bun test integration/electron.test.ts",
-    "integration:cdp": "bun test integration/cdp.test.ts",
-    "compare": "bun run scripts/compare.ts",
-    "prove:integration-failure": "bun run scripts/prove-failure.ts",
     "prove:isolation": "bun run scripts/prove-isolation.ts",
     "check:git-eol": "bun run scripts/check-git-eol.ts",
     "check:static": "bun run build && bun run typecheck && bun run lint && bun run test:unit",
     "watch": "bun build src/fixture/m0001_fixture.ts --outdir dist --target browser --format iife --watch",
-    "dev:launch": "bun run scripts/dev-launch.ts"
+    "dev:launch": "bun run scripts/dev-launch.ts",
+    "test:integration": "bun run build && bun test integration/blockbench.test.ts",
+    "check": "bun run check:static && bun run test:integration",
+    "prove:integration-failure": "bun run scripts/prove-integration-failure.ts"
   }
 }
