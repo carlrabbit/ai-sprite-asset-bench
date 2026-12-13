@@ -1,0 +1,32 @@
+{
+  "name": "ai-sprite-asset-bench",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "AI-first voxel asset bench hosted in Blockbench Desktop (technical foundation only).",
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/bun": "^1.4.5",
+    "blockbench-types": "^5.2.1",
+    "playwright-core": "^1.66.0",
+    "typescript": "^7.0.2"
+  },
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "test:unit": "bun test tests/unit",
+    "prove:unit-failure": "bun run scripts/prove-unit-failure.ts",
+    "integration:electron": "bun test integration/electron.test.ts",
+    "integration:cdp": "bun test integration/cdp.test.ts",
+    "compare": "bun run scripts/compare.ts",
+    "prove:integration-failure": "bun run scripts/prove-failure.ts",
+    "prove:isolation": "bun run scripts/prove-isolation.ts",
+    "check:git-eol": "bun run scripts/check-git-eol.ts",
+    "check:static": "bun run build && bun run typecheck && bun run lint && bun run test:unit",
+    "watch": "bun build src/fixture/m0001_fixture.ts --outdir dist --target browser --format iife --watch",
+    "dev:launch": "bun run scripts/dev-launch.ts"
+  }
+}

@@ -1,0 +1,2 @@
+# Git stores normalized text; working copies use native endings (Windows core.autocrlf=true).
+* text=auto
