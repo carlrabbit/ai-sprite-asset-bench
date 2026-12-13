@@ -7,20 +7,20 @@
 import { join } from "node:path";
 import {
   findBlockbenchExecutable,
+  identifyRoot,
   launchHost,
+  ownedNow,
   ROOT,
   stopHost,
   waitFor,
 } from "../integration/host";
-import { selectOwned, snapshotProcesses } from "../integration/process";
 
 const standIn = await launchHost(findBlockbenchExecutable(), "standin");
 const ownedPids = async () =>
-  selectOwned(await snapshotProcesses(), standIn.root, standIn.profile).map(
-    (p) => p.pid,
-  );
+  (await ownedNow(standIn)).map((p) => p.pid).sort();
 let ok = true;
 try {
+  await identifyRoot(standIn);
   await waitFor(
     "stand-in profile lock",
     async () => await Bun.file(join(standIn.profile, "lockfile")).exists(),

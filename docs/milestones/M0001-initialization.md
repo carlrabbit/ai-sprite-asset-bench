@@ -1,7 +1,7 @@
 # Milestone — Technical foundation and research baseline
 
 **ID:** M0001  
-**State:** implementing  
+**State:** done  
 **Type:** migration (greenfield engineering initialization)
 
 ## Implementation responsibility
@@ -151,4 +151,11 @@ Phase B implementation reported completion on 2026-12-13 (reviewed at `2c49ffe`;
 
 **Limitations and deferred checks:** Windows 11 x64 / Blockbench 5.2.4 only; sequential single-instance suite; GUI *Load Plugin from File* dialog not driven; a real editor ignoring graceful shutdown was not reproduced; `blockbench-types` has no declared license (dev-only); no CI; packaging and release qualification deferred.
 
-**C1 correction result:** Pending implementation and focused verification.
+**C1 correction result (2026-12-13):** all three findings are corrected in the existing implementation without new dependencies or abstractions.
+- *F1:* `withHost` owns the process from spawn; a failing root identity lookup, an exhausted run budget or any later exception reaches the bounded `stopHost`; the original failure is preserved with any cleanup failure; the profile is removed only after the owned tree is confirmed gone, otherwise it is retained with an explicit nonzero failure (the spawned child is then stopped through its handle). A spawn failure removes only the new empty profile.
+- *F2:* inspection and termination subprocesses have hard limits and are killed and reaped on timeout; `waitFor`, the graceful request and the whole run body are bounded by `withDeadline` with late results absorbed; the graceful request counts against its phase and cannot block the forced fallback; the test runner timeout (150 s) is derived from the budgets. Verified descendants are remembered by identity (pid plus creation time), checked again before any kill, terminated children first and included in final verification after their parent is gone; reused identities and unrelated processes are not touched.
+- *F3:* AC-05 test count reconciled (23 after Phase B, 38 after C1), engineering documentation updated to the actual lifecycle guarantees, state `done`.
+
+*C1 validation (local Windows 11 x64, Blockbench 5.2.4; no dependency inputs changed, so no fresh-clone restore):* typecheck and Biome clean; 38 unit tests pass, including injected lookup failure with confirmed cleanup, unavailable inspection with explicit failure and retained profile, a never-resolving graceful request reaching the forced fallback within budget, a late graceful rejection without unhandled rejection, a stalled inspection killed and reaped, a stalled startup predicate bounded, a retained descendant terminated while a reused identity and an unrelated process survive, and a run-budget overrun cleaned up; `bun run check` exits 0 with the real CDP suite passing (graceful shutdown, 0 cleanup failures); `prove:integration-failure` and `prove:isolation` pass; `prove:unit-failure` exits nonzero as required; no leftover profile or Blockbench process; `%APPDATA%\Blockbench` was never created.
+
+**C1 limitations:** the forced fallback was not exercised against a real editor that ignores a graceful quit, only against disposable stand-ins and the isolation stand-in; if the root identity lookup fails, descendants lacking a profile argument cannot be discovered (the profile argument still covers the editor and its Electron children); the unit suite is slower (about 50 s) because it starts real stand-in processes.

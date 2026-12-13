@@ -5,74 +5,69 @@
  * Run: bun run test:integration (builds the fixture first).
  */
 import { test } from "bun:test";
-import { type Browser, chromium, type Page } from "playwright-core";
+import { chromium, type Page } from "playwright-core";
 import {
   awaitDebugEndpoint,
-  combineFailures,
-  FORCE_TIMEOUT_MS,
   findBlockbenchExecutable,
-  GRACEFUL_TIMEOUT_MS,
-  launchHost,
   STARTUP_TIMEOUT_MS,
-  stopHost,
+  TEST_TIMEOUT_MS,
   waitFor,
+  withHost,
 } from "./host";
 import { runScenarios } from "./scenarios";
 
 test(
   "real Blockbench host: plugin lifecycle over CDP",
   async () => {
-    const host = await launchHost(findBlockbenchExecutable(), "cdp", [
-      "--remote-debugging-port=0",
-      "--remote-debugging-address=127.0.0.1",
-    ]);
-    let browser: Browser | undefined;
-    let failed = false;
-    let error: unknown;
-    try {
-      const port = await awaitDebugEndpoint(host);
-      browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, {
-        timeout: STARTUP_TIMEOUT_MS,
-      });
-      const b = browser;
-      // Discover the actual editor renderer, not merely a blank Chromium page.
-      const page: Page = await waitFor(
-        "editor renderer page",
-        async () => {
-          for (const ctx of b.contexts()) {
-            for (const p of ctx.pages()) {
-              const isEditor = await p
-                .evaluate(() => typeof Blockbench !== "undefined")
-                .catch(() => false);
-              if (isEditor) return p;
+    const { value: identity, stop } = await withHost(
+      {
+        exe: findBlockbenchExecutable(),
+        label: "cdp",
+        args: [
+          "--remote-debugging-port=0",
+          "--remote-debugging-address=127.0.0.1",
+        ],
+      },
+      async (host) => {
+        const port = await awaitDebugEndpoint(host);
+        const browser = await chromium.connectOverCDP(
+          `http://127.0.0.1:${port}`,
+          { timeout: STARTUP_TIMEOUT_MS },
+        );
+        host.release = () => browser.close();
+        host.graceful = async () => {
+          const session = await browser.newBrowserCDPSession();
+          await session.send("Browser.close");
+        };
+        // Discover the actual editor renderer, not merely a blank Chromium page.
+        const page: Page = await waitFor(
+          "editor renderer page",
+          async () => {
+            for (const ctx of browser.contexts()) {
+              for (const p of ctx.pages()) {
+                const isEditor = await p
+                  .evaluate(() => typeof Blockbench !== "undefined")
+                  .catch(() => false);
+                if (isEditor) return p;
+              }
             }
-          }
-          return undefined;
-        },
-        STARTUP_TIMEOUT_MS,
-      );
-      const identity = await runScenarios(page, {
-        expectedProfile: host.profile,
-        // Test hook for the failure-propagation probe (scripts/prove-integration-failure.ts).
-        injectFailure: process.env.M0001_INJECT_FAILURE === "1",
-      });
-      console.log(
-        `host: Blockbench ${identity.version}; userAgent ${identity.userAgent}`,
-      );
-    } catch (e) {
-      failed = true;
-      error = e;
-    }
-    const stop = await stopHost(host, async () => {
-      const session = await browser?.newBrowserCDPSession();
-      await session?.send("Browser.close");
-    });
+            return undefined;
+          },
+          STARTUP_TIMEOUT_MS,
+        );
+        return await runScenarios(page, {
+          expectedProfile: host.profile,
+          // Test hook for the failure-propagation probe (scripts/prove-integration-failure.ts).
+          injectFailure: process.env.M0001_INJECT_FAILURE === "1",
+        });
+      },
+    );
+    console.log(
+      `host: Blockbench ${identity.version}; userAgent ${identity.userAgent}`,
+    );
     console.log(
       `shutdown: ${stop.mode} in ${Math.round(stop.elapsedMs)} ms; cleanup failures: ${stop.failures.length}`,
     );
-    await Promise.race([browser?.close(), Bun.sleep(1_000)]).catch(() => {});
-    const result = combineFailures({ failed, error }, stop.failures);
-    if (result) throw result;
   },
-  STARTUP_TIMEOUT_MS * 2 + GRACEFUL_TIMEOUT_MS + FORCE_TIMEOUT_MS + 30_000,
+  TEST_TIMEOUT_MS,
 );

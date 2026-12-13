@@ -105,16 +105,22 @@ export function commandLineOwnsProfile(
   });
 }
 
-/** Pure: the processes proven to belong to one run (root identity, exact profile argument, descendants). */
+/**
+ * Pure: the processes proven to belong to one run. Seeds are the known identities (pid + creation
+ * time; the spawned root and every process verified earlier, so a descendant stays owned after its
+ * parent has gone) and any process carrying the exact profile argument; owned descendants follow.
+ */
 export function selectOwned(
   procs: ProcInfo[],
-  root: Identity | undefined,
+  known: Identity[],
   profileDir: string,
 ): ProcInfo[] {
   const owned = new Map<number, ProcInfo>();
   for (const p of procs) {
-    const isRoot = root && p.pid === root.pid && p.created === root.created;
-    if (isRoot || commandLineOwnsProfile(p.commandLine, profileDir))
+    const isKnown = known.some(
+      (k) => k.pid === p.pid && k.created === p.created,
+    );
+    if (isKnown || commandLineOwnsProfile(p.commandLine, profileDir))
       owned.set(p.pid, p);
   }
   for (let grew = true; grew; ) {
@@ -130,23 +136,94 @@ export function selectOwned(
   return [...owned.values()].sort((a, b) => a.pid - b.pid);
 }
 
-/** Run a PowerShell script; a nonzero exit is an error carrying stderr (never an empty result). */
-export async function runPowerShell(script: string): Promise<string> {
-  const ps = Bun.spawn(
+/** Finite default for one inspection or termination subprocess. */
+export const INSPECT_TIMEOUT_MS = 8_000;
+/** How long a killed, timed-out subprocess gets to be reaped before we report it unstoppable. */
+const REAP_TIMEOUT_MS = 2_000;
+
+/** Test seam: the shell used for inspection (so a missing shell can be simulated). */
+export const shell = { exe: "powershell" };
+
+/**
+ * Await `work` for at most `ms`. A late result or rejection after the deadline is absorbed, so an
+ * abandoned operation can never raise an unhandled rejection.
+ */
+export function withDeadline<T>(
+  work: () => Promise<T> | T,
+  ms: number,
+  what: string,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`timed out after ${Math.round(ms)} ms: ${what}`)),
+      Math.max(0, ms),
+    );
+    Promise.resolve()
+      .then(work)
+      .then(
+        (v) => {
+          clearTimeout(timer);
+          resolve(v);
+        },
+        (e) => {
+          clearTimeout(timer);
+          reject(e);
+        },
+      );
+  });
+}
+
+/**
+ * Run a command with a hard time limit. On timeout the subprocess itself is killed and reaped
+ * (or reported as unstoppable); it is never merely abandoned.
+ */
+export async function runBounded(
+  cmd: string[],
+  timeoutMs: number,
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  const proc = Bun.spawn(cmd, {
+    stdout: "pipe",
+    stderr: "pipe",
+    stdin: "ignore",
+  });
+  const finished = Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]).then(([stdout, stderr, code]) => ({ code, stdout, stderr }));
+  finished.catch(() => {}); // absorb a late failure after a timeout
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), timeoutMs);
+  });
+  const first = await Promise.race([finished, expired]);
+  clearTimeout(timer);
+  if (first !== "timeout") return first;
+  proc.kill();
+  const reaped = await Promise.race([
+    proc.exited.then(() => true),
+    Bun.sleep(REAP_TIMEOUT_MS).then(() => false),
+  ]);
+  throw new Error(
+    `${cmd[0]} timed out after ${timeoutMs} ms (${reaped ? "killed and reaped" : `could NOT be stopped, pid ${proc.pid}`})`,
+  );
+}
+
+/** Run a PowerShell script; a nonzero exit or a timeout is an error (never an empty result). */
+export async function runPowerShell(
+  script: string,
+  timeoutMs = INSPECT_TIMEOUT_MS,
+): Promise<string> {
+  const { code, stdout, stderr } = await runBounded(
     [
-      "powershell",
+      shell.exe,
       "-NoProfile",
       "-NonInteractive",
       "-Command",
       `$ErrorActionPreference='Stop'; ${script}`,
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    timeoutMs,
   );
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(ps.stdout).text(),
-    new Response(ps.stderr).text(),
-    ps.exited,
-  ]);
   if (code !== 0) {
     throw new Error(
       `PowerShell inspection failed (exit ${code}): ${stderr.trim().slice(0, 500) || "(no stderr)"}`,
@@ -180,9 +257,12 @@ function field<T>(row: unknown, key: string, type: "number" | "string"): T {
 }
 
 /** Snapshot of all processes. Throws if the inspection fails or returns malformed data. */
-export async function snapshotProcesses(): Promise<ProcInfo[]> {
+export async function snapshotProcesses(
+  timeoutMs = INSPECT_TIMEOUT_MS,
+): Promise<ProcInfo[]> {
   const out = await runPowerShell(
     "ConvertTo-Json -Compress -InputObject @(Get-CimInstance Win32_Process | ForEach-Object { [pscustomobject]@{ pid = [int]$_.ProcessId; parentPid = [int]$_.ParentProcessId; created = $_.CreationDate.ToUniversalTime().ToString('o'); name = [string]$_.Name; commandLine = [string]$_.CommandLine } })",
+    timeoutMs,
   );
   const rows = parseRows(out, "process snapshot");
   if (rows.length === 0) {
@@ -200,9 +280,12 @@ export async function snapshotProcesses(): Promise<ProcInfo[]> {
 }
 
 /** All TCP listeners. "No listeners at all" is a valid empty result; any other failure throws. */
-export async function snapshotListeners(): Promise<Listener[]> {
+export async function snapshotListeners(
+  timeoutMs = INSPECT_TIMEOUT_MS,
+): Promise<Listener[]> {
   const out = await runPowerShell(
     "$r = @(); try { $r = @(Get-NetTCPConnection -State Listen | ForEach-Object { [pscustomobject]@{ pid = [int]$_.OwningProcess; address = [string]$_.LocalAddress; port = [int]$_.LocalPort } }) } catch { if ($_.CategoryInfo.Category -ne 'ObjectNotFound') { throw } }; ConvertTo-Json -Compress -InputObject @($r)",
+    timeoutMs,
   );
   return parseRows(out, "listener snapshot").map((r) => ({
     pid: field<number>(r, "pid", "number"),
@@ -218,32 +301,35 @@ export async function identify(pid: number): Promise<Identity | undefined> {
 }
 
 /**
- * Force-terminate owned processes. Each target is re-verified against a fresh snapshot
- * immediately before its kill, so a reused pid or an unrelated instance is never touched.
- * Returns the pids actually signalled.
+ * Force-terminate already-verified owned processes, children before parents. One bounded
+ * PowerShell run re-checks each target's identity (pid + creation time) immediately before its
+ * own kill, so a reused pid or unrelated process is never signalled. Returns the pids killed;
+ * the caller still verifies the final state.
  */
 export async function forceTerminateOwned(
-  root: Identity | undefined,
-  profileDir: string,
+  targets: ProcInfo[],
+  timeoutMs = INSPECT_TIMEOUT_MS,
 ): Promise<number[]> {
-  const killed: number[] = [];
-  for (const target of selectOwned(
-    await snapshotProcesses(),
-    root,
-    profileDir,
-  )) {
-    const stillOwned = selectOwned(
-      await snapshotProcesses(),
-      root,
-      profileDir,
-    ).find((p) => p.pid === target.pid && p.created === target.created);
-    if (!stillOwned) continue;
-    const k = Bun.spawn(["taskkill", "/PID", String(target.pid), "/F"], {
-      stdout: "ignore",
-      stderr: "ignore",
-    });
-    await k.exited; // an already-gone process is fine; the final snapshot decides success
-    killed.push(target.pid);
+  const depth = (p: ProcInfo, seen = 0): number => {
+    const parent = targets.find(
+      (t) => t.pid === p.parentPid && t.created <= p.created,
+    );
+    return parent && seen < 64 ? 1 + depth(parent, seen + 1) : 0;
+  };
+  const ordered = [...targets].sort((a, b) => depth(b) - depth(a));
+  if (ordered.length === 0) return [];
+  for (const t of ordered) {
+    if (!Number.isInteger(t.pid) || !/^[0-9T:.\-Z]+$/.test(t.created))
+      throw new Error(
+        `refusing to signal malformed identity ${t.pid}/${t.created}`,
+      );
   }
-  return killed;
+  const list = ordered.map((t) => `@{p=${t.pid};c='${t.created}'}`).join(",");
+  const out = await runPowerShell(
+    `$killed = @(); foreach ($t in @(${list})) { try { $cur = Get-CimInstance Win32_Process -Filter "ProcessId=$($t.p)"; if ($cur -and $cur.CreationDate.ToUniversalTime().ToString('o') -eq $t.c) { Stop-Process -Id $t.p -Force; $killed += $t.p } } catch {} }; ConvertTo-Json -Compress -InputObject @($killed)`,
+    timeoutMs,
+  );
+  return parseRows(out, "termination result").filter(
+    (x): x is number => typeof x === "number",
+  );
 }
