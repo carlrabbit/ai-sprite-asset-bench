@@ -1,7 +1,7 @@
 # Milestone — Technical foundation and research baseline
 
 **ID:** M0001  
-**State:** implementing  
+**State:** complete  
 **Type:** migration (greenfield engineering initialization)
 
 ## Implementation responsibility
@@ -106,4 +106,12 @@ Ledger: .execution/M0001-initialization.md. All material outcomes are seeded. Up
 
 ## Completion note
 
-To be filled after execution: delivered technical foundation, actual versions and validation results, material technical deviations/findings, limitations, and deferred checks. Update milestone state and index consistently when appropriate. The explicit intermediate decision gate was satisfied on 2026-12-13; no further human approval gate is required for ordinary Phase B delivery.
+Completed 2026-12-13 on the provisioned local host (Windows 11 Pro 10.0.26300 x64; Blockbench 5.2.4; Bun 1.4.5; TypeScript 7.0.2; Biome 2.6.11; `playwright-core` 1.66.0; `blockbench-types` 5.2.1). The Phase A decision gate was satisfied the same day (owner selected CDP after reviewing `0496937`); no further approval gate applied to Phase B.
+
+**Delivered:** strict TypeScript/Bun project with lockfile, Biome and native line-ending policy, a test-only plugin fixture verified in the real editor, Bun unit tests, and one permanent real-host integration suite (Playwright Core CDP) behind `bun run test:integration`, with the aggregate `bun run check`. Phase B removed the Electron candidate, the comparison runner and comparison-only helpers (the historical code and report remain at `0496937`), and corrected process ownership (exact profile argument plus verified identity), checked inspection, startup supervision against early exit, bounded graceful-then-verified-forced shutdown, cleanup that fails the run, and result-record-free failure probes. Commands, procedure and limitations are in docs/ENGINEERING.md.
+
+**Validation (fresh clone of the pushed branch, locked restore):** `bun install --frozen-lockfile` (47 packages), build, typecheck and Biome clean; 23 unit tests pass; `test:integration` passes standalone (twice, graceful shutdown each time, no cleanup failures); `bun run check` exits 0; `prove:unit-failure` shows nonzero; `prove:integration-failure` shows the aggregate `check` failing on an injected assertion failure and an immediately exiting executable failing in about 2 s with a diagnostic, both leaving no new profile or Blockbench process; `prove:isolation` shows a concurrent stand-in editor unchanged; `check:git-eol` reports no mismatch. Ownership of equivalent case/slash/quoted paths, prefix-related profiles, unrelated argument text and reused pids, inspection failure vs empty result, and cleanup failures (undeletable profile, lingering listener, non-disposable path, preserved original failure) are covered by unit tests with controlled inputs. The normal profile (`%APPDATA%\Blockbench`) was never created and no Blockbench process remained.
+
+**Material findings:** Playwright's Electron launcher aborted `bun test` before cleanup on launch failure (Phase A), a factor in selecting CDP; CDP `Browser.close` quits the editor gracefully; Electron child processes carry the profile as `--user-data-dir`, the main process as `--userData`; `Get-NetTCPConnection` reports "no listeners" as an error, which inspection must tell apart from real failures; `blockbench-types` 5.2.1 lags the host 5.2.4.
+
+**Limitations and deferred checks:** Windows 11 x64 / Blockbench 5.2.4 only; sequential single-instance suite; GUI *Load Plugin from File* dialog not driven; a real editor ignoring graceful shutdown was not reproduced; `blockbench-types` has no declared license (dev-only); no CI; packaging and release qualification deferred.

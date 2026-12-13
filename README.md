@@ -8,4 +8,4 @@ The product is in exploration. M0001 establishes the technical development found
 
 ## Development (technical foundation)
 
-Windows 11 + Bun 1.4.5 + installed Blockbench Desktop 5.2.4 (see [setup](docs/setup/blockbench-windows.md)). Restore with `bun install --frozen-lockfile`; verify with `bun run check:static`. Commands, versions, the plugin load/reload/debug workflow and limitations are in [engineering](docs/ENGINEERING.md). The permanent real-host integration route awaits owner review of the [comparison report](docs/research/blockbench-test-integration.md).
+Windows 11 + Bun 1.4.5 + installed Blockbench Desktop 5.2.4 (see [setup](docs/setup/blockbench-windows.md)). Restore with `bun install --frozen-lockfile`; verify with `bun run check` (static checks, unit tests and the real-host integration suite; it opens a Blockbench window briefly) or `bun run check:static` without the host. Commands, versions, the plugin load/reload/debug workflow and limitations are in [engineering](docs/ENGINEERING.md). Real-host tests use Playwright Core over CDP, selected from the [Phase A comparison](docs/research/blockbench-test-integration.md).
