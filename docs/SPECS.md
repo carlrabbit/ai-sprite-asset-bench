@@ -1,0 +1,34 @@
+# Product specifications
+
+**Planning baseline:** 2026-12-13. Product direction agreed by the owner; detailed conventions established by delegated planning. Product implementation has not started.
+
+## Purpose and scope
+
+- AI-first authoring of voxel assets using readable, deterministic spatial text. General-purpose agents are the intended authors; dedicated commercial generators are not prerequisites.
+- Blockbench Desktop is the asset production environment. Geometry realization, animation evaluation, preview and production rendering take place inside Blockbench. No independent editor, Blender or external rendering pipeline.
+- The authoritative authoring source is the DSL, not .bbmodel. Native projects may be derived editor documents or caches; no reverse transport of manual editor edits is required.
+- The final target is game-ready 2D sprites, including articulated and coordinated motion. Geometry density is independent per definition; the game needs neither voxels nor skeletons nor IK.
+- Reusable rig contracts, appearances, typed geometry parameters, poses, FK/IK clips, anchors and multi-asset compositions are fundamental capabilities.
+- Produce compatible modular sprites using fixed semantic layers, optional explicit sublayers and per-pixel depth where feasible. Preserve a deterministic common projection, registration and sampling convention. Support generic spatial and animation metadata, not game mechanics.
+- Author directional assets in canonical +Z forward, +Y up orientation; humanoid anatomical left is +X and right is -X. Share reusable production profiles across asset collections, with named or evenly spaced camera views and explicitly configured lighting reference space. Production is programmatically invocable without relying on the editor viewport; provide standardized orientation previews for agent inspection.
+- Own project code is MIT-licensed. Honor third-party licenses and notices.
+
+## Authoritative contracts
+
+| Contract | Responsibility |
+|---|---|
+| [DSL grammar](specs/dsl-grammar.md) | Lexical and structural grammar, declarations, imports |
+| [DSL semantics](specs/dsl-semantics.md) | Resolution, units, volumes, rigs, variants, animation and compositions |
+| [Sprite production](specs/sprite-production.md) | Sampling, layer compatibility, color/depth, registration and metadata |
+| [Architecture](ARCHITECTURE.md) | Logical boundaries, Blockbench realization, diagnostics, technical uncertainties |
+| [Worked example](examples/articulated-character.md) | Non-normative coherent source bundle and expected production results |
+
+These describe the intended product, not existing implementation. The examples illustrate the contract rather than define additional rules. Technical details explicitly identified as pending verification are not claims of supported host behavior.
+
+## Boundaries and planning
+
+No general-purpose scripting, arbitrary executable JavaScript in the DSL, recursive user functions, conditional control flow, physics simulation, game-specific behavior or runtime renderer implementation. Parameters are typed declarative substitutions, not an expression language. Do not equate generic metadata with a game entity or collision simulation contract.
+
+The detailed authoring and production contracts are the planning baseline, not a released compatibility promise. Native Blockbench IK and rendering hooks, implementation mechanisms, MCP transport/SDK choice, distribution, and performance/artistic evidence remain to be established. If a concrete host limitation requires changing agreed product intent, return that trade-off to the owner rather than silently reducing the capability. Ordinary engineering details are delegated.
+
+Plan coherent capabilities according to this full vision, without a separate disposable feasibility project or an arbitrarily restricted first product slice. This document does not authorize implementation. M0001 remains technical initialization only; its existing contract and ledger are unchanged. Subsequent product work requires ready milestones.
