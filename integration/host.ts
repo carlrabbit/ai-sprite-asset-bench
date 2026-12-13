@@ -30,9 +30,10 @@ export const FIXTURE_BUNDLE = join(ROOT, "dist", `${FIXTURE_ID}.js`);
  * Finite budgets. Startup/attach waits are each bounded by STARTUP_TIMEOUT_MS and the whole
  * identity-lookup + startup + scenarios body by RUN_BUDGET_MS. Cleanup (`stopHost`) works to
  * absolute deadlines laid out from its start: initial inspection, graceful phase, forced phase,
- * then a reserve for final verification; every awaited operation gets only the time remaining to
- * its deadline. Client release (2 s) and profile removal (about 1.5 s) follow, so the worst case
- * is CLEANUP_BUDGET_MS and the test-runner timeout is derived from it.
+ * then a reserve for final verification; inspection/termination commands receive the remaining
+ * phase time. Client release (2 s) and profile-removal allowance (2 s) follow. CLEANUP_BUDGET_MS
+ * is a nominal operational budget, not a hard wall-clock bound: subprocess reaping and filesystem
+ * removal can overrun their allowances. The runner timeout includes a margin, not a guarantee.
  */
 export const STARTUP_TIMEOUT_MS = 30_000;
 export const RUN_BUDGET_MS = 90_000;
