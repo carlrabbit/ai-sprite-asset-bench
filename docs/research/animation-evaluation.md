@@ -94,3 +94,7 @@ Not verified: animated-image (GIF) client support or encoding; paid-model recogn
 ## Step 2 readiness
 
 Ready for planning review. No blockers.
+
+## Owner decision after Step 1 (2026-12-14)
+
+The investigation at `43698d03d3babfd592c017ca17ae5fa73c86037a` was accepted. The owner requested final implementation planning after the review's four recommendations: explicit authoritative DSL-time evaluator with native FK/IK; plugin-driven play/pause/seek on the evaluated native scene (no baked timeline); exact timestamp PNGs and temporal contact sheets, no GIF; plant capture at its start with other applicable nonconflicting dependencies respected before its own override. These conclusions are promoted to [M0005 A1](../milestones/M0005-animation.md), [architecture](../ARCHITECTURE.md) and [DSL semantics](../specs/dsl-semantics.md); they supersede the tentative derived-timeline proposal and open decision list above. The prototype's instance-level ordering, unconstrained plant baseline, event payload omission and timestamp/name deduplication are not accepted implementation semantics. Plugin-driven playback and interacting dependency cases still require real-host implementation evidence. No additional investigation gate.

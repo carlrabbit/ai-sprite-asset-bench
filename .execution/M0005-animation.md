@@ -1,9 +1,9 @@
 # Execution Obligation Ledger — M0005
 
-> Planner-seeded completeness inventory. The milestone is authoritative; this is not a validation matrix. Step 1 is ready. Step 2 is draft and not authorized until the explicit owner decision and ready amendment.
+> Planner-seeded completeness inventory. The milestone is authoritative; this is not a validation matrix. Step 1 accepted. Step 2 is ready and authorized by amendment A1; original IDs and meanings retained.
 
 **Milestone:** docs/milestones/M0005-animation.md
-**Updated:** 2026-12-14 (Step 1 investigation done; awaiting owner decision; Step 2 not authorized)
+**Updated:** 2026-12-14 (Step 1 accepted; A1 Step 2 ready)
 
 ## Step 1 — Investigation
 
@@ -14,18 +14,24 @@
 | INV-03 | Investigate synchronized compositions, initial alignment, dynamic follow/plant, random-access evaluation, solver dependencies and the native editor playback/visual preview/production-sampling integration boundary; provide concrete evidence for consequential choices. | done | Follow/plant/alignment/random access/events/costs/isolation measured with oracles and PNG evidence (E4–E6, E10). |
 | INV-04 | Deliver a durable investigation report, reproducible focused probe material and a recommended architecture with alternatives, limitations, open owner decisions and a proposed Step 2 implementation/validation design; stop at the owner decision checkpoint. | done | Report, probe README and recommended architecture with Step 2 design and owner decisions delivered; stopped at checkpoint. |
 
-## Step 2 — Implementation (draft; not authorized)
+## Step 2 — Implementation (ready under A1)
 
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|
-| AC-01 | Deliver deterministic continuous-time clip evaluation with compatible rigs, channel precedence, key interpolation, loop/clamp and root motion according to the existing DSL contract. | pending | Awaits ready Step 2 amendment. |
-| AC-02 | Realize actual native evaluated FK/IK for arbitrary timestamps and dependency-ordered chains with correct target spaces, pole handling and actionable unsatisfied/conflicting-constraint diagnostics. | pending | Awaits ready Step 2 amendment. |
-| AC-03 | Deliver synchronized composition motion including start offsets, time-zero full-frame alignment, dynamic follow/plant and deterministic dependency scheduling. | pending | Awaits ready Step 2 amendment. |
-| AC-04 | Expose the selected native animation inspection/playback approach and transport-independent timestamp evaluation, with actual programmatic visual animation inspection via MCP and the existing preview subsystem. | pending | Awaits ready Step 2 amendment. |
-| AC-05 | Establish the reusable deterministic evaluated-scene sampling boundary needed by subsequent sprite production, including root/anchor transforms and event timing, without implementing production export. | pending | Awaits ready Step 2 amendment. |
-| AC-06 | Verify motion semantics and real native host behavior with focused reusable fixtures, selectable integration checks and existing ownership/isolation guarantees. | pending | Awaits ready Step 2 amendment. |
-| DOC-01 | Document delivered motion workflow, APIs and limitations, reconcile project authority and execution records, and capture consequential decisions and actual evidence. | pending | Awaits ready Step 2 amendment. |
+| AC-01 | Deliver deterministic continuous-time clip evaluation with compatible rigs, channel precedence, key interpolation, loop/clamp and root motion according to the existing DSL contract. | pending | A1 authorized; pending implementation. |
+| AC-02 | Realize actual native evaluated FK/IK for arbitrary timestamps and dependency-ordered chains with correct target spaces, pole handling and actionable unsatisfied/conflicting-constraint diagnostics. | pending | A1 authorized; pending implementation. |
+| AC-03 | Deliver synchronized composition motion including start offsets, time-zero full-frame alignment, dynamic follow/plant and deterministic dependency scheduling. | pending | A1 authorized; pending implementation. |
+| AC-04 | Expose the selected native animation inspection/playback approach and transport-independent timestamp evaluation, with actual programmatic visual animation inspection via MCP and the existing preview subsystem. | pending | A1 authorized; pending implementation. |
+| AC-05 | Establish the reusable deterministic evaluated-scene sampling boundary needed by subsequent sprite production, including root/anchor transforms and event timing, without implementing production export. | pending | A1 authorized; pending implementation. |
+| AC-06 | Verify motion semantics and real native host behavior with focused reusable fixtures, selectable integration checks and existing ownership/isolation guarantees. | pending | A1 authorized; pending implementation. |
+| DOC-01 | Document delivered motion workflow, APIs and limitations, reconcile project authority and execution records, and capture consequential decisions and actual evidence. | pending | A1 authorized; pending implementation. |
+
+## Amendments
+
+| Amendment | Change |
+|---|---|
+| A1 (2026-12-14) | Accepted Step 1 at `43698d03d3babfd592c017ca17ae5fa73c86037a`; owner authorized Step 2 planning and selected explicit DSL-time authority/native FK/IK, plugin-driven playback, exact timestamp PNG previews/sheets, dependency-aware plant capture. No new IDs; seven existing pending outcomes now ready. |
 
 ## Completion accounting
 
-Keep issued IDs and their meaning; refine or supersede only by authorized planning amendment, with replacement IDs recorded. Update status as pending, in progress, done, blocked, reopened or superseded. The investigation checkpoint accounts for INV-01–04 only and is not whole-milestone COMPLETE or BLOCKED. Preserve findings and resume context for Step 2. Before whole milestone COMPLETE reconcile all effective obligations; every effective outcome must actually be done. Correctness evidence belongs in focused checks and the research/completion notes, not a proof registry.
+Keep issued IDs and their meaning; refine or supersede only by authorized planning amendment, with replacement IDs recorded. Update status as pending, in progress, done, blocked, reopened or superseded. The completed investigation checkpoint accounts for INV-01–04 only; continue the authorized Step 2 work under A1. Preserve findings and resume context for Step 2. Before whole milestone COMPLETE reconcile all effective obligations; every effective outcome must actually be done. Correctness evidence belongs in focused checks and the research/completion notes, not a proof registry.
