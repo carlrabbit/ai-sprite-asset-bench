@@ -1,6 +1,13 @@
 // Authored motion fixtures for the M0005 evaluation tests. They extend the existing M0003/M0004 seeds
 // and the worked example without changing them; nothing here is a generated native model.
 
+import {
+  eulerMatrix,
+  type Mat3,
+  mulMat,
+  type Vec3,
+} from "../../../src/dsl/math";
+import { compose, type Frame, frameOf } from "../../../src/realize/frames";
 import { exampleDocuments } from "./example";
 import { ikSeed, transformSeed } from "./seeds";
 
@@ -515,5 +522,67 @@ composition plant_static
         position 1.15 1.3 0.6
     plant actor.arm_d during 0.4..0.9
 `,
+  };
+}
+
+/** A world frame as plain JSON (translation and the three basis vectors), as the host probe reports it. */
+export interface OracleFrame {
+  t: Vec3;
+  x: Vec3;
+  y: Vec3;
+  z: Vec3;
+}
+const toJson = (f: Frame): OracleFrame => ({
+  t: f.t,
+  x: [f.r[0], f.r[3], f.r[6]],
+  y: [f.r[1], f.r[4], f.r[7]],
+  z: [f.r[2], f.r[5], f.r[8]],
+});
+
+// ---- independent closed-form (adapted from the Step 1 research probes, which remain unchanged)
+// ----  oracle for the hinge/sweep fixture --------------------------------
+// Rig (tests/fixtures/realization/seeds.ts transformSeed): root pos (1,2,3) rot (0,0,90);
+// child pos (2,1,0) rot (90,0,0); socket on child pos (1,0,2) rot (0,90,0). Instance placement is
+// supplied by the caller. Offsets: child rotate Y 170 -> -170 over [0.2, 0.8] (shortest path: the
+// angle increases through 180), child translate step, root translate linear.
+
+const rotY = (deg: number): Mat3 => eulerMatrix([0, deg, 0]);
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+export function hingeOracle(
+  tau: number,
+  placement: Frame,
+  opts: { childStep: boolean; active: boolean } = {
+    childStep: true,
+    active: true,
+  },
+): { socket: OracleFrame; child: OracleFrame; childPivot: Vec3 } {
+  if (!opts.active) tau = Number.NaN; // before clip start: rest
+  const u = Number.isNaN(tau) ? Number.NaN : clamp01((tau - 0.2) / 0.6);
+  const yAngle = Number.isNaN(u) ? 0 : 170 + 20 * u; // 170 -> 190 (== -170): the short way, through 180
+  const childT: Vec3 =
+    !opts.childStep || Number.isNaN(tau)
+      ? [0, 0, 0]
+      : tau >= 1
+        ? [1, 1, 0]
+        : tau >= 0.5
+          ? [1, 0, 0]
+          : [0, 0, 0];
+  const rootT: Vec3 = [Number.isNaN(tau) ? 0 : 2 * clamp01(tau), 0, 0];
+  const rootLocal: Frame = frameOf([1 + rootT[0], 2, 3], [0, 0, 90]);
+  const childRest = eulerMatrix([90, 0, 0]);
+  // Rrest * Roffset, translation offset in the parent's local frame added to the rest position.
+  const childLocal: Frame = {
+    r: mulMat(childRest, rotY(yAngle)),
+    t: [2 + childT[0], 1 + childT[1], 0 + childT[2]],
+  };
+  const socketLocal = frameOf([1, 0, 2], [0, 90, 0]);
+  const rootW = compose(placement, rootLocal);
+  const childW = compose(rootW, childLocal);
+  const socketW = compose(childW, socketLocal);
+  return {
+    socket: toJson(socketW),
+    child: toJson(childW),
+    childPivot: childW.t,
   };
 }

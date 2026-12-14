@@ -8,6 +8,7 @@
 // Pure math (camera basis, lattice framing, lighting convention, sheet layout) lives in
 // ../preview and is unit tested without the editor.
 
+import { rgbaBytes } from "../bridge/budget";
 import type { ResolvedProduction } from "../dsl";
 import {
   type CameraBasis,
@@ -23,7 +24,12 @@ import {
   type Rot3,
   type WorldLight,
 } from "../preview/lighting";
-import { composeSheet, type Rgba, type SheetLayout } from "../preview/sheet";
+import {
+  composeSheet,
+  layoutSheet,
+  type Rgba,
+  type SheetLayout,
+} from "../preview/sheet";
 import { layoutInstance } from "../realize/layout";
 import { hostApi } from "./native";
 import { HOST_SCALE, type InstanceNatives, type Owned } from "./realizer";
@@ -354,6 +360,7 @@ export function renderView(
   pixelsPerUnit: number,
   lighting: Lighting,
   padding: number,
+  rawBudget = Number.POSITIVE_INFINITY,
 ): ViewRender {
   const T = three();
   const origin: Vec3 = [0, 0, 0];
@@ -371,6 +378,13 @@ export function renderView(
     throw new PreviewError(
       "preview.too-large",
       `the view needs ${crop.width}x${crop.height} pixels at ${pixelsPerUnit} pixels per unit, above the renderer limit of ${limit}; use a smaller pixels_per_unit`,
+    );
+  // The raw RGBA of this view (target readback + the retained copy) must fit what is left of the
+  // raw image budget; decided from the crop dimensions, before any buffer exists.
+  if (rgbaBytes(crop.width, crop.height) > rawBudget)
+    throw new PreviewError(
+      "preview.response-too-large",
+      `the view needs ${crop.width}x${crop.height} pixels (${Math.round(rgbaBytes(crop.width, crop.height) / 1048576)} MiB raw RGBA), more than the ${Math.max(0, Math.round(rawBudget / 1048576))} MiB of raw image memory left for this request; use a smaller pixels_per_unit or request fewer views or times per call`,
     );
   const depth = depthExtent(
     corners.map(
@@ -554,7 +568,7 @@ export function encodePng(image: Rgba): string {
 }
 
 export type { SheetLayout };
-export { composeSheet };
+export { composeSheet, layoutSheet };
 
 // ---- viewport protection ------------------------------------------------------------------------------
 

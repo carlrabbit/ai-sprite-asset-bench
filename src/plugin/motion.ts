@@ -336,6 +336,7 @@ export function eventsFor(
   plan: RealizationPlan,
   from: number,
   to: number,
+  maxBytes = Number.POSITIVE_INFINITY,
 ) {
   const clips = plan.motion.clips.flatMap((c) => {
     const anim = session.model.find("animation", c.animation);
@@ -343,7 +344,7 @@ export function eventsFor(
       ? [{ instance: c.instance, animation: anim, start: c.start }]
       : [];
   });
-  return sceneEvents(clips, from, to);
+  return sceneEvents(clips, from, to, undefined, maxBytes);
 }
 
 export { activeConstraints };

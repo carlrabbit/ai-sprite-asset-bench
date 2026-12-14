@@ -1,7 +1,7 @@
 # Milestone — Animation and composition evaluation
 
 **ID:** M0005  
-**State:** implementing (Step 1 accepted; localized A3 corrections)  
+**State:** delivered (Step 1 accepted; Step 2 corrected under A2 and A3; awaiting owner review)  
 **Type:** feature, with an investigation-first checkpoint
 
 ## Implementation responsibility
@@ -319,4 +319,14 @@ Implemented 2026-12-14 on accepted baseline `d16f125`; evidence below is from th
 
 ### Amendment A3 — Completion note
 
-Pending correction and review. Prior Step 2 and A2 evidence remains historical and accepted where unaffected.
+**Outcome.** F7–F10 are resolved; the architecture, native dependency evaluation, interacting plants and interactive playback are unchanged. Step 2 and A2 notes stay as the historical record. Protocol unchanged (2).
+
+**Decisions**
+- **F7 (numerical).** No epsilon of any kind remains: the A2 operand-scaled window (which could exceed a loop period) is removed. Authored boundaries are reconstructed in scene time with one expression, `start + k·D + x`, and the requested time is compared with that representable value exactly (`ClipClock.compare`, used by step/linear key selection, the clip end, loop seams and closed event intervals; constraint intervals were already exact). Local time `t − start` / `s − k·D` is only the interpolation value and never decides a boundary. The three review counterexamples are regressions through the real sampler: 1e-9 s clip at 1e6 s (local 0, not holding), 1 s loop at 1e15 s (iteration 1e15, phase 0), event at 0.5 s vs the zero-width query one ulp below (excluded); also distinct 1e-9 s keys after a 1e6 s delay and the 0.2 + k·0.1 seams (k = 1, 2, 3, 7, 50). Unavoidable ambiguity (documented): boundaries closer than the spacing of doubles at the scene time reconstruct to the same value; loops with quotient above 2^50 stay refused (`motion.time-unresolvable`).
+- **F8 (resources).** New pure helpers in `src/bridge/budget.ts` (UTF-8 accounting, running byte budget, sheet preflight on dimensions). Response budget = frame − 1 MiB envelope allowance (127 MiB), accumulated per sample, event batch (estimated from exact UTF-8 of names/payloads before allocation, then actual), per-view image+metadata and sheet, then verified against the real serialized bytes. Raw image budget = 4 × frame (512 MiB): each view is checked from its crop size before rendering; retained raw views plus 2 × the sheet (sheet and the encoder's copy) are checked from layout dimensions before the sheet buffer exists. Refusals (`motion.response-too-large`, `preview.response-too-large`, `motion.events-too-many`) name the count that fits, restore the prior state, and a following small request works. Evaluation plans are no longer retained per sample. Basis: the 128 MiB bridge frame and the renderer's own texture limit; no semantic count caps were added.
+- **F9.** `motionInfo` returns the evaluated time only while valid (`time`), the internal `recorded` value separately (play's recovery start), and `invalid`; playback `status()` reports `valid`, `invalid`, no time while unreliable, with the invalidity as the reason; an explicit seek heals it.
+- **F10.** `hingeOracle` (closed-form, unchanged mathematics) now lives in `tests/fixtures/realization/motion.ts`; the active suites import nothing from `docs/research`, and the research probe is unmodified.
+
+**Verification.** Affected-first: unit `motion`/`budget` tests, then the motion group. Final: `bun run check:static` passed (264 unit tests); `bun run test:integration:blockbench motion preview mcp` passed in one owned launch: preview 5105 ms, mcp 17980 ms, motion 18986 ms, 5370 expects, graceful shutdown 7.0 s, cleanup failures 0, no profile left. Two earlier attempts of the same command failed only inside the harness (a 90 s run budget exceeded and PowerShell process-snapshot timeouts) while the machine was loaded by other applications (the same groups took 82 s instead of 42 s); the owned processes were confirmed gone, the two retained scratch profiles were deleted, and the passing run above is the recorded result. The accepted A2 eleven-group run (5945 expects) and 24/24 infrastructure evidence were reused for unaffected groups; the infrastructure suites were not rerun (harness and protocol unchanged). No huge image or response was created: capacity refusals use small injected budgets (`setBudgetsForTest`, test seam) or dimension arithmetic.
+
+**Limitations.** Byte accounting is conservative for events (fixed 128-byte allowance per occurrence plus exact strings) and exact for samples/images; the raw image budget assumes ≥ 4:1 compression, so an extremely incompressible but legitimate request near it could be refused sooner than the frame alone would require. Reconstructed-boundary comparison cannot separate boundaries below the double spacing at the scene time. Evaluation cost remains one `Canvas.updateAll()` per job. Persistent installation was not done.

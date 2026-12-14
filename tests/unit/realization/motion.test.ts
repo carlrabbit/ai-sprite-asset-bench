@@ -394,3 +394,111 @@ describe("per-channel precedence (track > clip base pose > instance pose > rest,
     expect(find(sampleInstance(null, null, 0) as never, "a")).toBeUndefined();
   });
 });
+
+describe("A3 F7: exact boundaries are not overridden by approximate arithmetic", () => {
+  const sampleAt = (
+    animation: unknown,
+    start: number,
+    t: number,
+    pose = pose0,
+  ) => sampleInstance(pose, { animation, basePose: null, start } as never, t);
+  const pose0 = { rotations: [], translations: [], targets: [] } as never;
+  const mover = (
+    duration: number,
+    loop: boolean,
+    keys: [number, [number, number, number]][],
+    interpolation: "linear" | "step" = "linear",
+  ) => ({
+    id: "d#a",
+    duration,
+    loop,
+    tracks: [{ ...track("translate", interpolation, keys), target: "a" }],
+    events: [],
+  });
+  const at = (s: ReturnType<typeof sampleAt>) =>
+    s.pose.translations[0]?.value[0];
+
+  test("a nonloop clip of 1e-9 s started and requested at 1e6 s is at local time zero, not holding", () => {
+    const c = { duration: 1e-9, loop: false };
+    expect(clipClock(c, 1e6, 1e6)).toMatchObject({
+      localTime: 0,
+      holding: false,
+    });
+    // the next representable scene time past the end is the terminal state
+    expect(clipClock(c, 1e6, 1e6 + 1e-9).holding).toBe(true);
+    const a = mover(1e-9, false, [
+      [0, [0, 0, 0]],
+      [1e-9, [1, 0, 0]],
+    ]);
+    expect(at(sampleAt(a, 1e6, 1e6))).toBe(0);
+  });
+
+  test("a loop at 1e15 s with a 1 s period is iteration 1e15, phase 0", () => {
+    const c = { duration: 1, loop: true };
+    expect(clipClock(c, 0, 1e15)).toMatchObject({
+      iteration: 1e15,
+      localTime: 0,
+    });
+    expect(clipClock(c, 0, 1e15 - 1)).toMatchObject({
+      iteration: 1e15 - 1,
+      localTime: 0,
+    });
+    const a = mover(1, true, [
+      [0, [10, 0, 0]],
+      [0.5, [20, 0, 0]],
+    ]);
+    expect(at(sampleAt(a, 0, 1e15))).toBe(10);
+  });
+
+  test("an event at 0.5 s is excluded from a zero-width query one ulp below it", () => {
+    const a = anim(false, [{ time: 0.5, name: "e", payload: null }]);
+    const below = 0.49999999999999994;
+    expect(eventOccurrences("i", a, 0, below, below)).toEqual([]);
+    expect(eventOccurrences("i", a, 0, 0.5, 0.5)).toHaveLength(1);
+    expect(eventOccurrences("i", a, 0, 0.5000000000000001, 1)).toEqual([]);
+  });
+
+  test("distinct small keys after a large delay stay distinct (step and linear)", () => {
+    const delay = 1e6;
+    const k1 = 1e-9;
+    const a = mover(
+      1,
+      false,
+      [
+        [0, [0, 0, 0]],
+        [k1, [1, 0, 0]],
+        [2 * k1, [2, 0, 0]],
+        [1, [3, 0, 0]],
+      ],
+      "step",
+    );
+    // reconstructed scene-time boundaries, exactly
+    const b1 = delay + k1;
+    const b2 = delay + 2 * k1;
+    expect(b1).not.toBe(delay);
+    expect(b2).not.toBe(b1);
+    expect(at(sampleAt(a, delay, delay))).toBe(0);
+    expect(at(sampleAt(a, delay, b1))).toBe(1);
+    expect(at(sampleAt(a, delay, b2))).toBe(2);
+  });
+
+  test("the sampler uses the clock: decimal seams hold through the real sampler", () => {
+    const a = mover(0.1, true, [
+      [0, [10, 0, 0]],
+      [0.05, [20, 0, 0]],
+    ]);
+    for (const k of [1, 2, 3, 7, 50])
+      expect(at(sampleAt(a, 0.2, 0.2 + k * 0.1))).toBe(10);
+    // one ulp below a seam is the end of the previous iteration, not its start
+    const below = 0.5 - 2 ** -54;
+    expect(clipClock({ duration: 0.1, loop: true }, 0.2, below).iteration).toBe(
+      2,
+    );
+  });
+
+  test("a ten-year scene time with a one-minute loop keeps the exact phase", () => {
+    const t = 3.15e8;
+    const c = clipClock({ duration: 60, loop: true }, 0, t);
+    expect(c.iteration * 60 + c.localTime).toBe(t);
+  });
+});

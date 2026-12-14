@@ -31,6 +31,7 @@ import {
   realize,
   release,
   save,
+  setBudgetsForTest,
   setPose,
   setTime,
   validate,
@@ -84,6 +85,8 @@ export interface ProductApi {
   };
   /** Whether the private preview renderer currently exists (released on unload). */
   previewRendererActive: typeof previewRendererActive;
+  /** Test seam: narrow the response/raw-image budgets (null restores them); not product behavior. */
+  setBudgetsForTest: typeof setBudgetsForTest;
   /** Form-level entry the editor dialog uses: one source text, one target. */
   realizeFromForm(form: FormInput): Promise<RealizeResult>;
   /** The dialog the editor action shows once a workspace was picked. */
@@ -222,6 +225,7 @@ const api: ProductApi = {
     testSeam: playback.testSeam,
   },
   previewRendererActive,
+  setBudgetsForTest,
   showDialog: showRealizeDialog,
   async realizeFromForm(form) {
     const r = await realize(toRequest(form));

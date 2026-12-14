@@ -3,7 +3,7 @@
 > Planner-seeded completeness inventory. The milestone is authoritative; this is not a validation matrix. Step 1 accepted. Step 2 delivered under A1; A2 corrections reviewed; localized A3 authorized. Original IDs and meanings retained.
 
 **Milestone:** docs/milestones/M0005-animation.md
-**Updated:** 2026-12-14 (A3; five outcomes accepted, six reopened)
+**Updated:** 2026-12-14 (A3 corrections delivered; all eleven obligations done)
 
 ## Step 1 — Investigation
 
@@ -18,13 +18,13 @@
 
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|
-| AC-01 | Deliver deterministic continuous-time clip evaluation with compatible rigs, channel precedence, key interpolation, loop/clamp and root motion according to the existing DSL contract. | reopened | A3 F7: correct exact and computed clock/key/event boundaries. Prior evidence: A2: exact authored-time policy with scale-aware slack for computed arithmetic (F1); safe interval-only event enumeration with capacity refusals (F2); native hinge oracle incl. step/out-of-order (F6). Host `motion` group, unit tests. |
+| AC-01 | Deliver deterministic continuous-time clip evaluation with compatible rigs, channel precedence, key interpolation, loop/clamp and root motion according to the existing DSL contract. | done | A3 F7: boundaries reconstructed in scene time and compared exactly (clock, keys, seams, events); three counterexamples as regressions; A2 evidence retained. |
 | AC-02 | Realize actual native evaluated FK/IK for arbitrary timestamps and dependency-ordered chains with correct target spaces, pole handling and actionable unsatisfied/conflicting-constraint diagnostics. | done | A2: truthful state on failed transitions with restore and unreliable marking (F4); dependent chains, target spaces, poles and independent pair verified against native frames (F6). |
-| AC-03 | Deliver synchronized composition motion including start offsets, time-zero full-frame alignment, dynamic follow/plant and deterministic dependency scheduling. | reopened | A3 F7: preserve delayed composition clock semantics. Prior evidence: A2: exact interval boundaries (F1), history-free plant metadata (F5), interacting plant capture incl. end-bone prerequisite discovery, cold/backward/repeat seeks (F6). |
-| AC-04 | Expose the selected native animation inspection/playback approach and transport-independent timestamp evaluation, with actual programmatic visual animation inspection via MCP and the existing preview subsystem. | reopened | A3 F8/F9: early response capacity and truthful playback status. Prior evidence: A2: no arbitrary count caps (F2); panel targets the selected owned project, verified through the rendered controls (F3); restoration (F4); tab switch, replacement, reload and observation lifecycle (F6). |
-| AC-05 | Establish the reusable deterministic evaluated-scene sampling boundary needed by subsequent sprite production, including root/anchor transforms and event timing, without implementing production export. | reopened | A3 F7/F8/F9: exact sample/event timing, resource bounds and valid state. Prior evidence: A2: exact-time/event/sample metadata and valid native state verified (F1/F2/F4/F5/F6). |
-| AC-06 | Verify motion semantics and real native host behavior with focused reusable fixtures, selectable integration checks and existing ownership/isolation guarantees. | reopened | A3 F7–F10: focused regression tests and research-oracle separation. Prior evidence: A2: new motion-group scenarios and unit tests for every finding; full eleven-group single-launch host run passed. |
-| DOC-01 | Document delivered motion workflow, APIs and limitations, reconcile project authority and execution records, and capture consequential decisions and actual evidence. | reopened | A3: reconcile numerical policy, technical capacity, validity reporting and completion evidence. Prior evidence: A2: MCP reference, milestone A2 note, ledger and index reconciled with delivered semantics and limits. |
+| AC-03 | Deliver synchronized composition motion including start offsets, time-zero full-frame alignment, dynamic follow/plant and deterministic dependency scheduling. | done | A3 F7: delayed composition clock semantics exact (1e6 s delay with 1e-9 s keys distinct); A2 plant/dependency evidence retained. |
+| AC-04 | Expose the selected native animation inspection/playback approach and transport-independent timestamp evaluation, with actual programmatic visual animation inspection via MCP and the existing preview subsystem. | done | A3 F8/F9: incremental UTF-8 response and raw-image budgets with restore; playback status valid/invalid/time; A2 panel and lifecycle evidence retained. |
+| AC-05 | Establish the reusable deterministic evaluated-scene sampling boundary needed by subsequent sprite production, including root/anchor transforms and event timing, without implementing production export. | done | A3 F7/F8/F9: exact sample/event timing, bounded accumulation, no stale time under unreliable state. |
+| AC-06 | Verify motion semantics and real native host behavior with focused reusable fixtures, selectable integration checks and existing ownership/isolation guarantees. | done | A3 F7-F10: focused pure and host regressions; hinge oracle moved to the shared fixture, no active test imports from research. |
+| DOC-01 | Document delivered motion workflow, APIs and limitations, reconcile project authority and execution records, and capture consequential decisions and actual evidence. | done | A3: MCP reference, milestone A3 note, ledger and index reconciled (time policy, budgets, playback validity). |
 
 ## Amendments
 

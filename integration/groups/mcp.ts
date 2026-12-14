@@ -1065,6 +1065,35 @@ export async function mcp(ctx: GroupContext): Promise<void> {
           times: Array.from({ length: 300 }, (_, i) => (i * 0.8) / 299),
         });
         expect(many.structuredContent?.samples).toHaveLength(300);
+        // a representative capacity refusal over the real transport, with a deliberately narrow
+        // budget (no huge response is ever built), then an ordinary request again
+        const t0 = (await call(conn, "evaluate", { key, times: [0.1] }))
+          .structuredContent?.motion.time;
+        await ctx.page.evaluate(() =>
+          (globalThis as any).AiSpriteAssetBench.setBudgetsForTest({
+            response: 4000,
+          }),
+        );
+        let over: Awaited<ReturnType<typeof call>>;
+        try {
+          over = await call(conn, "evaluate", {
+            key,
+            times: Array.from({ length: 300 }, (_, i) => (i * 0.8) / 299),
+          });
+        } finally {
+          await ctx.page.evaluate(() =>
+            (globalThis as any).AiSpriteAssetBench.setBudgetsForTest(null),
+          );
+        }
+        expect(over.isError).toBe(true);
+        expect(over.structuredContent?.failure.code).toBe(
+          "motion.response-too-large",
+        );
+        expect(over.structuredContent?.failure.message).toContain("split");
+        expect(
+          (await callOk(conn, "evaluate", { key, times: [0.1] }))
+            .structuredContent?.motion.time,
+        ).toBe(t0);
         const bad = await call(conn, "evaluate", { key, times: [99] });
         expect(bad.isError).toBe(true);
         expect(bad.structuredContent?.failure.code).toBe("motion.time-invalid");

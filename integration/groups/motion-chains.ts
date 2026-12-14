@@ -7,7 +7,6 @@
  */
 import { expect } from "bun:test";
 import type { Page } from "playwright-core";
-import { hingeOracle } from "../../docs/research/animation-probes/experiments";
 import { apply, frameOf } from "../../src/realize/frames";
 import { exampleDocuments } from "../../tests/fixtures/realization/example";
 import {
@@ -16,6 +15,7 @@ import {
   chainSeed,
   coordinated,
   hingeMotion,
+  hingeOracle,
 } from "../../tests/fixtures/realization/motion";
 import {
   expectNear,
@@ -302,6 +302,27 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
     },
   );
 
+  const pbStatus = () =>
+    page.evaluate(() =>
+      (globalThis as any).AiSpriteAssetBench.playback.status(),
+    ) as Promise<{
+      state: string;
+      key: string | null;
+      time: number | null;
+      valid: boolean;
+      invalid: string | null;
+      ticks: number;
+      reason: string | null;
+    }>;
+  const pb = (fn: string, ...a: unknown[]) =>
+    page.evaluate(
+      async ([f, args]) =>
+        await (globalThis as any).AiSpriteAssetBench.playback[f as string](
+          ...(args as unknown[]),
+        ),
+      [fn, a] as const,
+    );
+
   // ---- F4: truthful state across failed transitions --------------------------------------------------
   const arm = (mode: "once" | "always") =>
     page.evaluate((m) => {
@@ -395,6 +416,12 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
     "an unrecoverable failure marks the state unreliable; explicit re-evaluation recovers it",
     async () => {
       const key = await openChain();
+      // give the playback status a subject for this project (paused at a valid time)
+      await pb("play", key);
+      await pb("pause");
+      const okStatus = await pbStatus();
+      expect(okStatus).toMatchObject({ key, valid: true, invalid: null });
+      expect(okStatus.time).not.toBeNull();
       await setT(key, 0.3);
       // mutation failure followed by a failed restoration (the failure persists)
       await arm("always");
@@ -411,6 +438,13 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
       expect(d.motion.valid).toBe(false);
       expect(d.motion.time).toBeNull();
       expect(d.motion.invalid).toContain("injected host failure");
+      // public playback status agrees: no stale timestamp, the reason is the invalidity
+      const pbBad = await pbStatus();
+      expect(pbBad.valid).toBe(false);
+      expect(pbBad.time).toBeNull();
+      expect(pbBad.invalid).toContain("injected host failure");
+      expect(pbBad.reason).toContain("injected host failure");
+      expect(pbBad.state).not.toBe("playing");
       const list = (await op(page, "listProjects")) as any;
       expect(list.projects.find((p: any) => p.key === key).motion.valid).toBe(
         false,
@@ -427,6 +461,8 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
       const rec = await snap(key);
       expect(rec.motion.valid).toBe(true);
       expect(rec.motion.time).toBe(0.5);
+      const healed = await pbStatus();
+      expect(healed).toMatchObject({ valid: true, invalid: null, time: 0.5 });
       const fresh = (await op(page, "evaluate", { key, times: [0.5] })) as any;
       const tip = (n: string) =>
         fresh.samples[0].instances[0].anchors.find((a: any) => a.name === n)
@@ -503,24 +539,6 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
         ).description.summary.motion,
       key,
     )) as { time: number | null; duration: number; valid: boolean };
-  const pbStatus = () =>
-    page.evaluate(() =>
-      (globalThis as any).AiSpriteAssetBench.playback.status(),
-    ) as Promise<{
-      state: string;
-      key: string | null;
-      time: number | null;
-      ticks: number;
-      reason: string | null;
-    }>;
-  const pb = (fn: string, ...a: unknown[]) =>
-    page.evaluate(
-      async ([f, args]) =>
-        await (globalThis as any).AiSpriteAssetBench.playback[f as string](
-          ...(args as unknown[]),
-        ),
-      [fn, a] as const,
-    );
   const unrelatedTab = () =>
     page.evaluate(() => {
       (globalThis as any).newProject((globalThis as any).Formats.free);
@@ -849,6 +867,116 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
       })) as any;
       expect(pv.ok).toBe(true);
       expect(pv.preview.times).toHaveLength(70);
+    },
+  );
+
+  // ---- A3 F8: budgets enforced while accumulating, with the state restored -------------------------
+  const budgets = (limits: { response?: number; raw?: number } | null) =>
+    page.evaluate(
+      (l) => (globalThis as any).AiSpriteAssetBench.setBudgetsForTest(l),
+      limits,
+    );
+
+  await ctx.scenario(
+    "motion",
+    "a response over budget is refused during accumulation, restores the state and a small request still works",
+    async () => {
+      const r = await realizeOk(page, {
+        snapshot: exampleDocuments(),
+        entries: ["scene.voxel"],
+        target: comp("scene.voxel#green_reach"),
+      });
+      const key = r.summary.key as string;
+      await setT(key, 0.3);
+      const before = await motionOf(key);
+      const times = Array.from({ length: 40 }, (_, i) => (i * 0.8) / 39);
+      try {
+        // one sample of this scene is a few KB: a 20 KB budget passes after a handful of times
+        await budgets({ response: 20_000 });
+        const bad = (await op(page, "evaluate", { key, times })) as any;
+        expect(bad.ok).toBe(false);
+        expect(bad.failure.code).toBe("motion.response-too-large");
+        expect(bad.failure.message).toMatch(
+          /split the request into calls of about \d+/,
+        );
+        // events are accounted against the same budget
+        const ev = (await op(page, "evaluate", {
+          key,
+          times: [0],
+          events: { from: 0, to: 0.8 },
+        })) as any;
+        expect(ev.ok === true || ev.failure.code.startsWith("motion.")).toBe(
+          true,
+        );
+      } finally {
+        await budgets(null);
+      }
+      expect(await motionOf(key)).toEqual(before); // prior evaluated time restored, still valid
+      const ok = (await op(page, "evaluate", {
+        key,
+        times: times.slice(0, 5),
+      })) as any;
+      expect(ok.ok).toBe(true);
+      expect(ok.samples).toHaveLength(5);
+      // the ordinary large batch from A2 still passes with the real budget
+      const big = (await op(page, "evaluate", { key, times })) as any;
+      expect(big.ok).toBe(true);
+    },
+  );
+
+  await ctx.scenario(
+    "motion",
+    "preview accumulation and sheet allocation are bounded before the buffers exist",
+    async () => {
+      const r = await realizeOk(page, {
+        snapshot: exampleDocuments(),
+        entries: ["scene.voxel"],
+        target: comp("scene.voxel#green_reach"),
+      });
+      const key = r.summary.key as string;
+      await setT(key, 0.3);
+      const before = await motionOf(key);
+      const req = {
+        key,
+        profile: "game",
+        times: [0, 0.4, 0.8],
+      };
+      const base = (await op(page, "preview", req)) as any;
+      expect(base.failure?.message).toBeUndefined();
+      expect(base.ok).toBe(true);
+      const viewsRaw = base.preview.views.reduce(
+        (n: number, v: any) => n + v.width * v.height * 4,
+        0,
+      );
+      const sheetRaw = base.preview.sheet.width * base.preview.sheet.height * 4;
+      const refuse = async (limits: { response?: number; raw?: number }) => {
+        try {
+          await budgets(limits);
+          return (await op(page, "preview", req)) as any;
+        } finally {
+          await budgets(null);
+        }
+      };
+      // raw views alone exceed the budget: refused while rendering
+      const rawViews = await refuse({ raw: Math.floor(viewsRaw / 2) });
+      expect(rawViews.ok).toBe(false);
+      expect(rawViews.failure.code).toBe("preview.response-too-large");
+      // views fit, the sheet and its encoder copy do not: refused from the layout, before composing
+      const rawSheet = await refuse({ raw: viewsRaw + 2 * sheetRaw - 1 });
+      expect(rawSheet.ok).toBe(false);
+      expect(rawSheet.failure.code).toBe("preview.response-too-large");
+      expect(rawSheet.failure.message).toContain("contact sheet");
+      // exactly enough raw memory passes
+      const exact = await refuse({ raw: viewsRaw + 2 * sheetRaw });
+      expect(exact.ok).toBe(true);
+      // response bytes: refused while encoding views, before the sheet is encoded
+      const resp = await refuse({ response: 5_000 });
+      expect(resp.ok).toBe(false);
+      expect(resp.failure.code).toBe("preview.response-too-large");
+      expect(await motionOf(key)).toEqual(before);
+      const again = (await op(page, "preview", req)) as any;
+      expect(again.ok).toBe(true);
+      expect(again.preview.sheet.width).toBe(base.preview.sheet.width);
     },
   );
 }

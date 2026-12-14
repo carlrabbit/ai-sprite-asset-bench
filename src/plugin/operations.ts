@@ -1,6 +1,16 @@
 // Reusable realization operations. Transport independent: plain data in, plain data out, no CDP,
 // no UI, no MCP. The plugin exposes them through `AiSpriteAssetBench` and the editor action.
 
+import {
+  BudgetError,
+  ByteBudget,
+  fitCount,
+  RAW_IMAGE_BUDGET,
+  RESPONSE_BUDGET,
+  rgbaBytes,
+  sheetFits,
+  utf8Bytes,
+} from "../bridge/budget";
 import { MAX_FRAME_BYTES } from "../bridge/protocol";
 import {
   compile,
@@ -43,6 +53,7 @@ import {
   FLAT_LIGHTING,
   gatherScene,
   type Lighting,
+  layoutSheet,
   lightingOf,
   PreviewError,
   renderView,
@@ -688,7 +699,12 @@ export const runExclusive = <T>(fn: () => Promise<T> | T): Promise<T> =>
 export function motionInfo(key: string):
   | {
       readonly uuid: string;
-      readonly time: number;
+      /** The evaluated time the native model shows; null while the state is unreliable. */
+      readonly time: number | null;
+      /** The last time recorded internally: the recovery value, never an evaluated time. */
+      readonly recorded: number;
+      /** Why the native state is unreliable, or null when valid. */
+      readonly invalid: string | null;
       readonly duration: number;
       readonly loop: boolean;
     }
@@ -696,9 +712,12 @@ export function motionInfo(key: string):
   const r = record(key);
   if (!r?.session) return undefined;
   const m = r.owned.plan.motion;
+  const invalid = unreliable.get(r.owned) ?? null;
   return {
     uuid: r.owned.project.uuid,
-    time: r.session.time,
+    time: invalid === null ? r.session.time : null,
+    recorded: r.session.time,
+    invalid,
     duration: m.duration,
     loop: m.mode === "clip" ? Boolean(m.clips[0]?.loop) : false,
   };
@@ -709,23 +728,28 @@ export function motionInfo(key: string):
  * the whole response must fit the bridge frame (the same limit the transport enforces). A request
  * that would not fit is refused with the largest count that did, so the caller can split it.
  */
-const FRAME_MARGIN = 1024 * 1024;
-function tooLarge(
-  chars: number,
-  count: number,
-  what: string,
+/** Active budgets; only tests narrow them (see `setBudgetsForTest`). */
+const budgets = { response: RESPONSE_BUDGET, raw: RAW_IMAGE_BUDGET };
+export function setBudgetsForTest(
+  limits: { response?: number; raw?: number } | null,
+): void {
+  budgets.response = limits?.response ?? RESPONSE_BUDGET;
+  budgets.raw = limits?.raw ?? RAW_IMAGE_BUDGET;
+}
+
+/** The refusal for an accumulation that passed its budget; names the count that would fit. */
+function overBudget(
   code: string,
-  key: string,
-): Failure | null {
-  if (chars <= MAX_FRAME_BYTES - FRAME_MARGIN) return null;
-  const per = chars / Math.max(1, count);
-  const fits = Math.max(1, Math.floor((MAX_FRAME_BYTES - FRAME_MARGIN) / per));
-  return {
-    phase: "motion",
+  used: number,
+  done: number,
+  total: number,
+  what: string,
+): BudgetError {
+  const fits = fitCount(used, done, budgets.response);
+  return new BudgetError(
     code,
-    message: `the ${count} requested ${what} would produce about ${Math.round(chars / 1048576)} MiB, more than one bridge response can carry (${Math.round(MAX_FRAME_BYTES / 1048576)} MiB); request about ${fits} or fewer per call`,
-    key,
-  };
+    `the response for ${total} ${what} is larger than one bridge response can carry (${Math.round(budgets.response / 1048576)} MiB of UTF-8 after ${done} ${what}, about ${Math.round(used / 1048576)} MiB so far); split the request into calls of about ${fits} or fewer ${what}`,
+  );
 }
 
 export interface SampleWarnings {
@@ -742,7 +766,6 @@ function sampleWarnings(s: SceneSample): RealizeDiagnostic[] {
 type Sampling =
   | {
       readonly ok: true;
-      readonly results: readonly { time: number; ev: Evaluation }[];
       readonly scenes: SampledScene[];
     }
   | { readonly ok: false; readonly failure: Failure };
@@ -759,11 +782,11 @@ function sampleSection(
   times: readonly number[],
   restore: boolean,
   body?: (ev: Evaluation, index: number) => void,
+  budget?: ByteBudget,
 ): Sampling {
   const session = r.session as MotionSession;
   const prior = session.time;
   const restoreViewports = captureViewports();
-  const results: { time: number; ev: Evaluation }[] = [];
   const scenes: SampledScene[] = [];
   let error: unknown;
   let restoreError: unknown;
@@ -775,8 +798,17 @@ function sampleSection(
         times.forEach((t, i) => {
           const ev = evaluateAt(r.owned, session, t);
           const sample = readSample(r.owned, session, ev);
-          results.push({ time: t, ev });
-          scenes.push({ ...sample, warnings: sampleWarnings(sample) });
+          const scene = { ...sample, warnings: sampleWarnings(sample) };
+          // Account the sample's real UTF-8 size now; a refusal restores the prior state below.
+          if (budget && !budget.addJson(scene))
+            throw overBudget(
+              "motion.response-too-large",
+              budget.used,
+              i + 1,
+              times.length,
+              "times",
+            );
+          scenes.push(scene);
           body?.(ev, i);
         });
       } catch (e) {
@@ -811,7 +843,7 @@ function sampleSection(
   // The last evaluation that ran wrote a known time to the native model.
   if (wrote) unreliable.delete(r.owned);
   if (error !== undefined) {
-    if (error instanceof MotionError)
+    if (error instanceof MotionError || error instanceof BudgetError)
       return {
         ok: false,
         failure: {
@@ -833,7 +865,7 @@ function sampleSection(
       },
     };
   }
-  return { ok: true, results, scenes };
+  return { ok: true, scenes };
 }
 
 function animatedRecord(
@@ -934,18 +966,40 @@ function evaluateNow(req: EvaluateRequest): EvaluateResult {
       );
     range = { from, to };
   }
-  // Events are pure: enumerate (and validate the range) before any native state is touched.
+  // Events are pure: enumerate (and validate the range) before any native state is touched. The
+  // response budget is shared: the events take their (estimated, then actual) bytes first.
+  const budget = new ByteBudget(budgets.response);
   let events: ReturnType<typeof eventsFor> | undefined;
   if (range) {
     try {
-      events = eventsFor(r.session, r.owned.plan, range.from, range.to);
+      events = eventsFor(
+        r.session,
+        r.owned.plan,
+        range.from,
+        range.to,
+        budget.limit,
+      );
+      if (!budget.addJson(events))
+        return fail(
+          "motion",
+          "motion.events-too-many",
+          `the ${events.length} event occurrences alone serialize to more than one response can carry (${Math.round(budget.limit / 1048576)} MiB); request a narrower interval`,
+          { key: req.key },
+        );
     } catch (e) {
       if (e instanceof MotionRangeError)
         return fail("motion", e.code, e.message, { key: req.key });
       throw e;
     }
   }
-  const sampling = sampleSection(r, req.key, checked.times, true);
+  const sampling = sampleSection(
+    r,
+    req.key,
+    checked.times,
+    true,
+    undefined,
+    budget,
+  );
   if (!sampling.ok) return sampling;
   const result = {
     ok: true as const,
@@ -954,14 +1008,15 @@ function evaluateNow(req: EvaluateRequest): EvaluateResult {
     samples: sampling.scenes,
     ...(range && events ? { events: { ...range, occurrences: events } } : {}),
   };
-  const size = tooLarge(
-    JSON.stringify(result).length,
-    checked.times.length,
-    "times",
-    "motion.response-too-large",
-    req.key,
-  );
-  if (size) return { ok: false, failure: size };
+  // Final verification of the accumulated total against the real serialized bytes.
+  const total = utf8Bytes(JSON.stringify(result));
+  if (total > MAX_FRAME_BYTES)
+    return fail(
+      "motion",
+      "motion.response-too-large",
+      `the serialized response is ${Math.round(total / 1048576)} MiB, more than one bridge response (${Math.round(MAX_FRAME_BYTES / 1048576)} MiB); split the request`,
+      { key: req.key },
+    );
   return result;
 }
 
@@ -1717,6 +1772,8 @@ function previewNow(req: PreviewRequest): PreviewResult {
   }
   let rendered: Rendered[];
   const samples: (SampledScene & { timeIndex: number })[] = [];
+  const respBudget = new ByteBudget(budgets.response);
+  let rawUsed = 0;
   const priorTime = session?.time ?? null;
   const restoreViewports = captureViewports();
   try {
@@ -1733,20 +1790,25 @@ function previewNow(req: PreviewRequest): PreviewResult {
             "preview.no-geometry",
             "the realized project contains no cuboids to render",
           );
-        for (const job of selected)
-          out.push({
-            job,
-            timeIndex,
-            time,
-            view: renderView(
-              r.owned,
-              scene,
-              { azimuth: job.azimuth, elevation },
-              ppu,
-              lighting,
-              padding,
-            ),
-          });
+        for (const job of selected) {
+          const view = renderView(
+            r.owned,
+            scene,
+            { azimuth: job.azimuth, elevation },
+            ppu,
+            lighting,
+            padding,
+            budgets.raw - rawUsed,
+          );
+          // Raw buffers are retained until the sheet is composed: account them as they accumulate.
+          rawUsed += rgbaBytes(view.width, view.height);
+          out.push({ job, timeIndex, time, view });
+          if (rawUsed > budgets.raw)
+            throw new BudgetError(
+              "preview.response-too-large",
+              `the ${out.length} rendered views already hold ${Math.round(rawUsed / 1048576)} MiB of raw RGBA, more than the ${Math.round(budgets.raw / 1048576)} MiB of raw image memory one request may use; request fewer views or times per call`,
+            );
+        }
       };
       try {
         // The temporary rest/time transitions are part of the protected section: they can fail
@@ -1756,11 +1818,20 @@ function previewNow(req: PreviewRequest): PreviewResult {
           timeList.forEach((t, timeIndex) => {
             const ev = evaluateAt(r.owned, session, t);
             const sample = readSample(r.owned, session, ev);
-            samples.push({
+            const kept = {
               ...sample,
               warnings: sampleWarnings(sample),
               timeIndex,
-            });
+            };
+            if (!respBudget.addJson(kept))
+              throw overBudget(
+                "preview.response-too-large",
+                respBudget.used,
+                timeIndex + 1,
+                timeList.length,
+                "times",
+              );
+            samples.push(kept);
             renderAll(timeIndex, t);
           });
         } else {
@@ -1804,7 +1875,8 @@ function previewNow(req: PreviewRequest): PreviewResult {
     });
   } catch (e) {
     restoreViewports();
-    if (e instanceof PreviewError) return bad(e.code, e.message);
+    if (e instanceof PreviewError || e instanceof BudgetError)
+      return bad(e.code, e.message);
     if (e instanceof MotionError)
       return fail("motion", e.code, e.message, { key: req.key });
     if (e instanceof ProjectContextError)
@@ -1816,8 +1888,14 @@ function previewNow(req: PreviewRequest): PreviewResult {
   try {
     const includeViews = req.includeViews ?? true;
     const timed = session !== null && !restPlan;
-    const views: PreviewView[] = rendered.map(
-      ({ job, view, timeIndex, time }) => ({
+    const refuse = (what: string): PreviewResult =>
+      bad(
+        "preview.response-too-large",
+        `the encoded response (${what}) would be larger than one bridge response can carry (${Math.round(budgets.response / 1048576)} MiB, ${Math.round(respBudget.used / 1048576)} MiB so far); request fewer views or times per call, a smaller pixels_per_unit, or no per-view images`,
+      );
+    const views: PreviewView[] = [];
+    for (const { job, view, timeIndex, time } of rendered) {
+      const item: PreviewView = {
         timeIndex,
         time,
         index: job.index,
@@ -1838,8 +1916,11 @@ function previewNow(req: PreviewRequest): PreviewResult {
               }),
             }
           : {}),
-      }),
-    );
+      };
+      // Account the view's real bytes (image text + metadata) before encoding the next one.
+      if (!respBudget.addJson(item)) return refuse(`${views.length + 1} views`);
+      views.push(item);
+    }
     const wantSheet = req.sheet ?? rendered.length > 1;
     let sheet: PreviewData["sheet"];
     if (wantSheet) {
@@ -1854,10 +1935,16 @@ function previewNow(req: PreviewRequest): PreviewResult {
         timeList && timeList.length > 1 && selected.length > 1
           ? Math.min(selected.length, 8)
           : undefined;
-      const composed = composeSheet(sheetViews, {
-        sheetScale,
-        ...(columns ? { columns } : {}),
-      });
+      const sheetOptions = { sheetScale, ...(columns ? { columns } : {}) };
+      // Preflight from the layout alone: the raw sheet and the encoder's copy must fit before the
+      // pixel buffer is allocated (dimension arithmetic only, nothing is created).
+      const planned = layoutSheet(sheetViews, sheetOptions);
+      if (!sheetFits(rawUsed, planned.width, planned.height, budgets.raw))
+        return bad(
+          "preview.response-too-large",
+          `the contact sheet would be ${planned.width}x${planned.height} pixels (${Math.round(rgbaBytes(planned.width, planned.height) / 1048576)} MiB raw RGBA, plus ${Math.round(rawUsed / 1048576)} MiB of retained views), more than the ${Math.round(budgets.raw / 1048576)} MiB of raw image memory one request may use; request fewer views or times, a smaller sheet_scale or pixels_per_unit`,
+        );
+      const composed = composeSheet(sheetViews, sheetOptions);
       sheet = {
         png: encodePng(composed.image),
         width: composed.image.width,
@@ -1874,19 +1961,8 @@ function previewNow(req: PreviewRequest): PreviewResult {
         })),
       };
     }
-    const imageChars =
-      views.reduce((n, v) => n + (v.png?.length ?? 0), 0) +
-      (sheet?.png.length ?? 0);
-    if (timeList) {
-      const size = tooLarge(
-        imageChars,
-        timeList.length,
-        "times",
-        "preview.response-too-large",
-        req.key,
-      );
-      if (size) return bad(size.code, size.message);
-    }
+    if (sheet && !respBudget.add(sheet.png.length + 2048))
+      return refuse("the contact sheet");
     const motion = plan0.motion;
     const staticInspection = Boolean(r.options.staticInspection);
     if (
@@ -1902,7 +1978,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
       });
     warnings.push(...plan0.warnings);
     for (const s of samples) warnings.push(...s.warnings);
-    return {
+    const result: PreviewResult = {
       ok: true,
       preview: {
         key: req.key,
@@ -1941,6 +2017,14 @@ function previewNow(req: PreviewRequest): PreviewResult {
         warnings,
       },
     };
+    // Final verification of the accumulated estimate against the real serialized bytes.
+    const total = utf8Bytes(JSON.stringify(result));
+    if (total > MAX_FRAME_BYTES)
+      return bad(
+        "preview.response-too-large",
+        `the serialized response is ${Math.round(total / 1048576)} MiB, more than one bridge response (${Math.round(MAX_FRAME_BYTES / 1048576)} MiB); request fewer views or times per call`,
+      );
+    return result;
   } catch (e) {
     if (e instanceof PreviewError) return bad(e.code, e.message);
     return bad("preview.failed", `preview failed: ${errorMessage(e)}`);

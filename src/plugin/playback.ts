@@ -20,7 +20,12 @@ export interface PlaybackStatus {
   readonly key: string | null;
   /** Why the playback is not playing (pause/stop/end reason, or a failure message). */
   readonly reason: string | null;
+  /** The evaluated time; null when there is no project or its native state is unreliable. */
   readonly time: number | null;
+  /** False while the project's native state is unreliable (no time is reported then). */
+  readonly valid: boolean;
+  /** Why the state is unreliable, or null. */
+  readonly invalid: string | null;
   readonly duration: number | null;
   readonly loop: boolean | null;
   /** Ticks that evaluated a time since this playback started (observable progression). */
@@ -142,7 +147,8 @@ export async function play(
     if (!info)
       return stop(`'${key}' is not an open animated generated project`);
     end(null, "stopped", "replaced by another playback");
-    let from = options.from ?? info.time;
+    // An unreliable state is recovered by this seek; it starts from the recorded value.
+    let from = options.from ?? info.recorded;
     if (options.from === undefined && !info.loop && from >= info.duration)
       from = 0;
     try {
@@ -191,8 +197,10 @@ export function status(): PlaybackStatus {
   return {
     state: active ? "playing" : last.state,
     key,
-    reason: active ? null : last.reason,
+    reason: active ? null : (info?.invalid ?? last.reason),
     time: info?.time ?? null,
+    valid: info ? info.invalid === null : true,
+    invalid: info?.invalid ?? null,
     duration: info?.duration ?? null,
     loop: info?.loop ?? null,
     ticks: active ? active.ticks : last.ticks,
