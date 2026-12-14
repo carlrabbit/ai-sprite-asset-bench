@@ -1,7 +1,7 @@
 # Milestone — Animation and composition evaluation
 
 **ID:** M0005  
-**State:** Step 2 delivered, awaiting owner acceptance (Step 1 accepted)  
+**State:** implementing (Step 1 accepted; Step 2 A2 corrections)  
 **Type:** feature, with an investigation-first checkpoint
 
 ## Implementation responsibility
@@ -122,6 +122,69 @@ Actual Windows 11 / Blockbench Desktop 5.2.4 / Bun 1.4.5 host and existing edito
 
 Reconcile direct workflow/API schemas and status/embedded reference topics in `docs/MCP.md`, `docs/AUTHORING.md`, README/ENGINEERING and affected architecture/specs to accurately reflect delivered motion, playback, time/metadata/event semantics, diagnostics, save/restore and remaining production exclusions. Do not change grammar or invent product limits to simplify implementation. Keep the research findings and original checkpoint intact; document consequential technical decisions, verified limits and corrections to assumptions. Record all eleven effective obligations (four INV already accepted, seven pending Step 2) and the final completion note. Commit and push to PR #5 for final review; do not merge. No live planner session required.
 
+## Amendment A2 — Correct motion boundaries, state consistency and missing native evidence (2026-12-14)
+
+**Reviewed implementation:** `65d01c242bb050399f8bac8e7330789a63cbd00e` (PR #5). The owner requested this amendment after review of Step 2. Accept the architecture and substantive delivered functionality: one explicit DSL-time evaluator, shared native chain scheduler for static and animated IK, frozen initial placement, plugin-driven playback, exact timestamp PNG previews and reusable scene samples. Keep the four accepted investigation outcomes and all seven original delivery IDs. Reopen the latter only for the corrections and material verification below. This is completion of A1, not a new feature milestone or another investigation.
+
+### F1 — Continuous-time boundaries without fixed absolute snapping (AC-01, AC-03, AC-05)
+
+In `src/realize/motion.ts`, `TIME_EPSILON = 1e-9` is applied to clip start/end, loop seams, key selection, constraint intervals, event filtering and the composition time domain. This is a fixed authored-time quantization that the DSL does not specify. For example, a valid 0.0000000005-second nonloop clip sampled at t=0 can already report its terminal key; a short loop can collapse to zero at all distinct times. Two disjoint closed constraint intervals can incorrectly become simultaneously active. Ordinary decimal arithmetic also needs care (e.g. clip start 0.2 plus three periods of 0.1).
+
+Replace the global absolute snapping policy with numerically sound boundary handling. Use exact comparisons for directly specified times where possible, and scale-/representation-aware treatment of *computed* clock/seam arithmetic where necessary. Preserve distinct representable authored keys, durations, starts, and constraint boundaries rather than introducing a new minimum time resolution; no native snapping, frame quantization, arbitrary decimal rounding or equivalent fixed product epsilon. Distinguish representable near-boundary instants from arithmetic error; report unrepresentable numeric results rather than return invalid values. The exact numerical technique is delegated; explain its behavior and any unavoidable floating-point limitations. Preserve shortest-path interpolation, channel precedence, first/last holds, step semantics, delayed starts, wrapping/clamping, inclusive intervals, event pairing and exact composition end.
+
+**Focused verification:** pure tests for a sub-nanosecond positive clip duration and distinct keys/step times within the old tolerance (start/mid/end and looping), just before/at/after a delayed start and constraint boundary including narrowly separated intervals, decimal loop seams/offsets and near-seam samples that genuinely differ. Retain the existing normal-duration and event tests. Exercise time-domain validation and event interval inclusion consistently. The pure oracles should distinguish numerical representation handling from a fixed snap window. Update the documented 1e-9 policy; preserve the historical completion evidence as historical, not current behavior.
+
+### F2 — Safe event enumeration and justified request capacity (AC-01, AC-04, AC-05)
+
+`eventOccurrences` calculates absolute iteration indexes from a finite requested time divided by the duration and increments a JavaScript number in a loop. The check in `operations.ts` currently limits only the span of the interval. Even a zero-width event interval at time 1e20 for a one-second loop can produce indexes for which `k++ === k`, making the loop nonterminating; extremely short durations can also produce nonfinite quotients. The editor executes this synchronously. Clip clocks and event occurrence metadata must not contain nonfinite or falsely precise iteration values.
+
+Make event enumeration safe with respect to the representability and progress of iteration counts and the finite domain. Enumerate only relevant occurrences, including delayed starts and correct seam multiplicity; do not loop through the whole preceding animation history or huge empty intervals. Validate unsafe/unrepresentable indexes before iterating (or use another safe representation compatible with the public result). Empty-event clips must not cause pathological iteration. If the requested output cannot be represented or delivered, return an actionable structured error without hanging, partial silently truncated results or native state changes. Preserve event payloads, distinct declarations, boundary pairing and deterministic ordering.
+
+The implementation also added fixed counts of 64 preview times, 256 evaluate times and 10,000 event iterations (`operations.ts`, MCP input schemas) without an agreed product quota. Reconcile those limits with actual transport/renderer/memory and execution constraints. Remove arbitrary semantic count restrictions; reasonable technical bounds based on concrete resource/representation capability are allowed, with actionable diagnostics and a documented way to request smaller batches. Reuse existing bridge frame capacity and renderer/sheet capability checks where applicable. Do not remove actual safety bounds, introduce unbounded materialization, add paging/streaming infrastructure, or invent a general quota subsystem. A genuine product trade-off that cannot be handled by the existing batch API belongs in the report.
+
+**Focused verification:** pure tests for large finite absolute timestamps with a narrow/zero-width interval (including iteration indexes beyond safe integer, quotient overflow and a clip with no events), a normal late interval that does not enumerate preceding iterations, and loop events with equal name but different payloads/duplicate multiplicity. Confirm correct result or prompt structured numeric/capacity refusal for invalidly representable requests at the public boundary; keep a bounded regression so the old non-progressing loop cannot hang the main test runner. Verify MCP and direct operations agree about limits and normal batching; include a small cheap request just above the old arbitrary count if removing it. Do not render huge batches as a stress benchmark.
+
+### F3 — Playback controls target the selected project and reflect current state (AC-04)
+
+`src/plugin/playback-panel.ts` prioritizes the previously used playback key returned by `status()`, and otherwise falls back to the first animated project. Once A has been played/paused, selecting B and pressing Play can select A again. A newly realized animated project can also display the previous target's duration/time or no timeline at all; the panel refreshes on playback notifications, not the actual selected project's changes.
+
+Make the editor controls operate on the **currently selected owned animated project**, including immediately after realization, before first playback, and after seek, selection change, replacement, close and unload. Show its actual time, duration and playback state. On an unrelated/static tab the panel must not implicitly start another generated target or steal focus. Preserve explicit keyed programmatic playback and existing pause-on-tab-switch semantics; do not make a new global controller UI, native timeline or additional playback system. Use appropriate existing native editor event/UI facilities; remove owned subscriptions on unload. Keep the existing operation lane, monotonic clock and obsolete-tick guard. Make the actual user-facing control usable, including feedback on failed seek/play.
+
+**Focused real-host verification:** use the actual Blockbench panel and its rendered controls in the existing Playwright/CDP editor session. Realize A and B with distinguishable time axes, before first play confirm B's current time/duration, play/pause A, select B and interact with Play/seek/pause in the panel. Check native evaluated state and that A does not resume or get selected. On an unrelated tab verify disabled/no-target behavior and no focus stealing. An API-only call or observing the panel registration is not equivalent to this test. Reuse F6 lifecycle checks for replacement/unload; no separate GUI harness or OS automation.
+
+### F4 — Preserve truthful native state across failed transitions (AC-02, AC-04, AC-05)
+
+`src/plugin/operations.ts:setPose` can partially mutate an animated native model before `repose` throws. The previous session remains registered and may falsely claim its last time; the failure path does not restore the former motion. `sampleSection` and `previewNow` attempt restoration, but if restoring fails the last recorded time/session can still be presented as valid in later status/describe/current-state preview despite uncertain native geometry.
+
+Protect transitions from animated to static pose/rest and other affected evaluation/capture transitions with the existing selected-project/operation lane and narrow state restoration mechanism. Preserve the previous consistent session/target/evaluated state, selection, saved/viewport state and applicable playback behavior when restoration succeeds. Stop or coordinate playback so an invalid state is not being presented or played. On unrecoverable restoration failure, explicitly report both original and restoration error and mark the affected native state as not reliably evaluated; do not describe stale time/metadata or render current geometry as a valid evaluated sample. Allow an explicit successful reevaluation or regeneration to recover the state, and document the truthful status/behavior. Do not drop ownership, close unrelated projects, invent a generic transaction framework, or require persistent snapshots. Keep the existing static pose/rest semantics and orientation preview.
+
+**Focused real-host verification:** inject a controlled one-time failure after the native layout has changed while transitioning an animated asset to a named/static pose; verify former exact time, actual native transforms, session identity and saved/selection/viewport state restored, then repeat successfully. Extend the existing restoration failure seam to cover an initial mutation failure followed by a failed restore: status/describe/current preview must not falsely label stale geometry as a valid evaluated scene; after removing the failure, explicit seek/regeneration recovers and preview works. Reuse existing one-shot multi-time preview failure and unrelated-tab scenarios. Preserve useful original diagnostic context and clean up injected hooks.
+
+### F5 — Keep plant capture cache out of observable sample history (AC-03, AC-05)
+
+`src/plugin/motion.ts:readSample` adds `held` to a plant's metadata whenever `session.plants` has the constraint index, regardless of the requested time. A sample before the plant starts therefore differs between cold and warm caches. Geometry can be deterministic while the sample contract is not.
+
+Make the entire observable scene sample independent of prior seeks, including constraint metadata. Retain memoization for immutable source/placement context. The simple correction is to report a held target only when the plant is active; a different deterministic metadata convention is acceptable if it is explicit and does not require unnecessary evaluations. Do not expose cache population as sample state.
+
+**Focused verification:** compare complete returned sample metadata (not only transforms) at an inactive time before and after a seek inside the plant interval, after the interval, and between fresh and warm sessions. Use the existing plant fixture and the interaction case in F6. Confirm active held coordinates and actual native endpoint match the intended held target.
+
+### F6 — Complete the missing material A1 native verification (AC-01–AC-06)
+
+The Step 2 evidence establishes isolated plants, moving follows, root translation, ordinary IK, API playback progression and temporal PNGs. The final implementation's critical dependency and interactive behavior contrasts are missing; these were explicitly required in A1 because Step 1 did not establish them. Use the existing motion group and small reusable authored fixtures, adapting the research oracles rather than recreating the investigation. Correct any genuine defects these checks expose under the unchanged A1 contract.
+
+- **Dependent native chains and target spaces.** A solved upstream chain rotates a downstream chain's controller parent; both active, nonoverlapping rotation writes (e.g. chain from a proximal joint to a joint that is the parent of the distal chain). Compare actual native root/end/anchor transforms and target positions against independent geometry/frame expectations. A fixed asset/composition-space downstream target must stay fixed despite upstream movement, and a local target must follow its actual solved parent frame. Measure the final residual and pole behavior, not just `status: satisfied` or returned target-vs-end. Add a contrasting independent pair on one instance (including a harmless pivot-position read where useful); ensure no blanket same-instance cycle/conflict rejection. Cover real ambiguous writes or dependency-cycle diagnosis if not already demonstrated at runtime. Keep static solving on the common path.
+- **Interacting plant capture.** Construct the agreed A1 contrast: another active nonconflicting follow/IK solve changes an upstream transform of the planted chain at the plant start. The plant's own target is excluded for capture, but that upstream solve and any other relevant prerequisites must be honored. Demonstrate an independently calculated expected start-time endpoint different from the unconstrained baseline, then hold it as the upstream transform moves. Test a cold seek inside the interval, backward/repeated seeks, outside-window return and F5 metadata equality. For prerequisite discovery, reason from actual end-position reads (strict ancestors of the end bone), not solely the planted chain root's ancestors or whether the chain has its own baseline target: if it has no active own target, another valid job can still move its end. Check a meaningful temporal dependency/cycle where material; diagnose genuine cycles, not declaration order or unrelated jobs. Preserve initial-only alignment and actual residuals. Use one compact fixture where possible, not a comprehensive scheduler test matrix.
+- **Native rotation and channel correctness.** Adapt the Step 1 hinge oracle to the *product* evaluator using the actual native anchor frames/pivots for a nonidentity rest orientation and noncommuting offsets, Y170 to −170 midpoint through Y180. Exercise the exact step before/at/after and out-of-order time samples; compare orientations/axes, not Euler component equality. Pure fallback per-channel test (track/base/instance/rest and delayed clip) if not already covered. Keep the existing static and animated realization tests.
+- **Playback lifecycle and isolation.** In addition to actual panel F3 checks and accepted API progression/pause/end/stale-tick/release tests, exercise active playback across a user tab switch, same-key replacement and plugin unload/reload; old queued ticks must not change the replacement or unrelated project, selection must not be stolen, and timers/actions/listeners must be disposed. Exercise observation (evaluate/preview) while playing and ensure no interleaving, no backlog and correct logical state; retain existing save/restore behavior. No exact frame-rate target or brittle timer timing assumptions.
+
+Do not turn this into an exhaustive verification checklist, separate research project or new test infrastructure. A few discriminating native scenarios may cover several requirements. Existing Step 1 evidence remains valid for the investigation; the above cases establish the actual delivered implementation.
+
+### A2 completion and scope
+
+Affected-tests-first: pure motion/event/scheduling tests, the real-host `motion` group and affected `mcp`, `preview`, `pose`/lifecycle groups during correction as appropriate. At completion run `bun run check:static` and one complete Blockbench integration run (all eleven groups in one owned launch), because the common evaluator/solver, plugin lifecycle and preview state paths serve both static and animated behavior. Rerun infrastructure only if its code or relevant protocol/test category is affected; otherwise reuse the already accepted Step 2 24/24 result. Do not repeatedly rerun the full suite during development. Record actual focused evidence, counts, durations and cleanup; retain the earlier Step 2 record and correct current docs/embedded references to reflect actual numerical policy, resource limits, control targeting and invalid-state recovery. Reconcile the eleven effective obligations, complete the A2 note, commit and push to PR #5 for review. Do not merge.
+
+No new acceptance IDs, architecture change, additional product features, baked native timelines, GIF, publication/export, arbitrary compatibility qualification, performance targets or new testing infrastructure. Existing Step 1 findings, prior valid Step 2 evidence, renderer, native IK and ownership model remain accepted. Technical realization and verification equivalences remain the implementer's responsibility.
+
 ## Acceptance and material obligations
 
 ### Step 1 (done, accepted)
@@ -131,7 +194,7 @@ Reconcile direct workflow/API schemas and status/embedded reference topics in `d
 - **INV-03:** Investigate synchronized compositions, initial alignment, dynamic follow/plant, random-access evaluation, solver dependencies and the native editor playback/visual preview/production-sampling integration boundary; provide concrete evidence for consequential choices.
 - **INV-04:** Deliver a durable investigation report, reproducible focused probe material and a recommended architecture with alternatives, limitations, open owner decisions and a proposed Step 2 implementation/validation design; stop at the owner decision checkpoint.
 
-### Step 2 (ready under A1)
+### Step 2 (A1 delivery; A2 corrections)
 
 - **AC-01:** Deliver deterministic continuous-time clip evaluation with compatible rigs, channel precedence, key interpolation, loop/clamp and root motion according to the existing DSL contract.
 - **AC-02:** Realize actual native evaluated FK/IK for arbitrary timestamps and dependency-ordered chains with correct target spaces, pole handling and actionable unsatisfied/conflicting-constraint diagnostics.
@@ -141,7 +204,7 @@ Reconcile direct workflow/API schemas and status/embedded reference topics in `d
 - **AC-06:** Verify motion semantics and real native host behavior with focused reusable fixtures, selectable integration checks and existing ownership/isolation guarantees.
 - **DOC-01:** Document delivered motion workflow, APIs and limitations, reconcile project authority and execution records, and capture consequential decisions and actual evidence.
 
-**Ledger:** `.execution/M0005-animation.md`. The investigation IDs are complete and accepted; execute the seven pending Step 2 outcomes under A1. Whole milestone is not done until all eleven effective outcomes are delivered.
+**Ledger:** `.execution/M0005-animation.md`. The investigation IDs are complete and accepted; reconcile the seven Step 2 outcomes under A1 and A2. Whole milestone is not done until all eleven effective outcomes are delivered.
 
 ## Original investigation validation and feasibility (historical)
 
@@ -199,3 +262,7 @@ Implemented 2026-12-14 on accepted baseline `d16f125`; evidence below is from th
 - Performance, persistence of playback state across editor restarts, GIF encoding and production publication are out of scope. Persistent installation into the owner's normal environment is not done.
 
 **Blockers:** none. Awaiting owner acceptance of Step 2.
+
+### Amendment A2 — Completion note
+
+Pending correction and review. Preserve the previous implementation evidence above.
