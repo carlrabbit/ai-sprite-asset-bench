@@ -1,12 +1,13 @@
 # Product specifications
 
-**Planning baseline:** 2026-12-13. Product direction agreed by the owner; detailed conventions established by delegated planning. Product implementation has not started.
+**Planning baseline:** updated 2026-12-14. Product direction agreed by the owner; detailed conventions established by delegated planning. M0002 delivers the host-independent DSL; native realization and production capabilities require their respective milestones.
 
 ## Purpose and scope
 
 - AI-first authoring of voxel assets using readable, deterministic spatial text. General-purpose agents are the intended authors; dedicated commercial generators are not prerequisites.
 - Blockbench Desktop is the asset production environment. Geometry realization, animation evaluation, preview and production rendering take place inside Blockbench. No independent editor, Blender or external rendering pipeline.
-- The authoritative authoring source is the DSL, not .bbmodel. Native projects may be derived editor documents or caches; no reverse transport of manual editor edits is required.
+- The authoritative authoring source is the DSL, not .bbmodel. A game or asset collection has a shared DSL workspace with reusable libraries organized through documents/imports; do not require a fixed folder layout or new library syntax. Each selected realization target (an asset or multi-asset composition) has its own derived Generic Model project, rather than one monolithic game library or one project per source document. Generated native projects may be saved/reopened as .bbmodel through Blockbench's native codec, but are temporary, disposable artifacts even when persisted. Explicit regeneration may replace an owned generated project; no automatic synchronization, cache invalidation or reverse transport of manual editor edits. Do not modify unrelated user projects/files.
+- Realize voxel geometry using deterministic material-preserving merged cuboids within each geometry part; reuse the geometry decomposition/spatial algorithms as useful if surface meshing becomes necessary later. Surface meshes are not a current delivery requirement. Preserve independent bone attachments, part transforms and semantic layer/sublayer partitions. Organize native models by instance and bone hierarchy; keep render partition membership independent of the transform hierarchy (prefer native Collections where suitable).
 - The final target is game-ready 2D sprites, including articulated and coordinated motion. Geometry density is independent per definition; the game needs neither voxels nor skeletons nor IK.
 - Reusable rig contracts, appearances, typed geometry parameters, poses, FK/IK clips, anchors and multi-asset compositions are fundamental capabilities.
 - Produce compatible modular sprites using fixed semantic layers, optional explicit sublayers and per-pixel depth where feasible. Preserve a deterministic common projection, registration and sampling convention. Support generic spatial and animation metadata, not game mechanics.
@@ -23,7 +24,7 @@
 | [Architecture](ARCHITECTURE.md) | Logical boundaries, Blockbench realization, diagnostics, technical uncertainties |
 | [Worked example](examples/articulated-character.md) | Non-normative coherent source bundle and expected production results |
 
-These describe the intended product, not existing implementation. The examples illustrate the contract rather than define additional rules. Technical details explicitly identified as pending verification are not claims of supported host behavior.
+These describe the intended product; consult the milestone index and direct implementation documentation for delivered capabilities. The examples illustrate the contract rather than define additional rules. Technical details explicitly identified as pending verification are not claims of supported host behavior.
 
 ## Boundaries and planning
 

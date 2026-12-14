@@ -1,28 +1,38 @@
 /**
- * Permanent real-host integration suite: the installed Blockbench Desktop is started as an
- * owned child process with a loopback Chromium debugging endpoint and a fresh disposable
- * profile, and driven through Playwright Core `chromium.connectOverCDP`.
- * Run: bun run test:integration (builds the fixture first).
+ * Permanent real-host integration suite: the installed Blockbench Desktop is started once as an
+ * owned child process with a loopback Chromium debugging endpoint and a fresh disposable profile,
+ * and driven through Playwright Core `chromium.connectOverCDP`. The selected scenario groups (all
+ * by default) run against that single editor. Select groups with `bun run test:integration:blockbench
+ * <group...>` or BLOCKBENCH_GROUPS; unknown names fail before any editor is launched.
  */
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { chromium, type Page } from "playwright-core";
+import { makeContext } from "../../../integration/context";
+import { GROUPS } from "../../../integration/groups";
 import {
   awaitDebugEndpoint,
   findBlockbenchExecutable,
+  RUN_BUDGET_MS,
   STARTUP_TIMEOUT_MS,
   TEST_TIMEOUT_MS,
   waitFor,
   withHost,
 } from "../../../integration/host";
-import { runScenarios } from "../../../integration/scenarios";
+import { assertEditorIsolation } from "../../../integration/scenarios";
+import { parseSelection } from "../../../integration/selection";
+
+const selected = parseSelection([], process.env.BLOCKBENCH_GROUPS);
 
 test(
-  "real Blockbench host: plugin lifecycle over CDP",
+  `real Blockbench host: groups [${selected.join(", ")}] over CDP`,
   async () => {
-    const { value: identity, stop } = await withHost(
+    const executed: string[] = [];
+    const failures: { group: string; error: unknown }[] = [];
+    const { value, stop } = await withHost(
       {
         exe: findBlockbenchExecutable(),
         label: "cdp",
+        runBudgetMs: RUN_BUDGET_MS,
         args: [
           "--remote-debugging-port=0",
           "--remote-debugging-address=127.0.0.1",
@@ -55,19 +65,42 @@ test(
           },
           STARTUP_TIMEOUT_MS,
         );
-        return await runScenarios(page, {
+        const identity = await assertEditorIsolation(page, {
           expectedProfile: host.profile,
-          // Test hook for the failure-propagation probe (scripts/prove-integration-failure.ts).
-          injectFailure: process.env.M0001_INJECT_FAILURE === "1",
         });
+        const ctx = await makeContext(page, host.profile);
+        for (const name of selected) {
+          const t0 = performance.now();
+          try {
+            await GROUPS[name](ctx);
+            executed.push(`${name} ${Math.round(performance.now() - t0)} ms`);
+          } catch (error) {
+            failures.push({ group: name, error });
+            executed.push(`${name} FAILED`);
+          }
+        }
+        return { identity, records: ctx.records };
       },
     );
     console.log(
-      `host: Blockbench ${identity.version}; userAgent ${identity.userAgent}`,
+      `host: Blockbench ${value.identity.version}; userAgent ${value.identity.userAgent}`,
     );
+    console.log(`groups executed (one owned launch): ${executed.join("; ")}`);
+    for (const r of value.records)
+      console.log(`  ${r.group}/${r.scenario}: ${r.ms} ms`);
     console.log(
       `shutdown: ${stop.mode} in ${Math.round(stop.elapsedMs)} ms; cleanup failures: ${stop.failures.length}`,
     );
+    for (const f of failures)
+      console.error(`group ${f.group} failed:`, f.error);
+    if (failures.length > 0)
+      throw new AggregateError(
+        failures.map((f) => f.error),
+        `group(s) failed: ${failures.map((f) => f.group).join(", ")}`,
+      );
+    // Test hook for the failure-propagation probe (scripts/prove-integration-failure.ts).
+    if (process.env.M0001_INJECT_FAILURE === "1")
+      expect("injected failure").toBe("not reached");
   },
   TEST_TIMEOUT_MS,
 );

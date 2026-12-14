@@ -16,6 +16,14 @@ Baseline implementation models: latest Claude Haiku or Codex Luna, as selected b
 
 M0001 must record actual versions of Bun, TypeScript, Biome, Blockbench and type definitions, tested platform, commands and reproducible host validation route. The initial tested host is Blockbench 5.2.4; no broader compatibility range is established. The owner selected Playwright Core CDP on 2026-12-13 after reviewing the Phase A comparison. Use Bun and CDP for permanent real-host tests, one owned editor and a fresh disposable profile per run, with bounded startup, verified process ownership, loopback-only debugger and reliable cleanup/failure propagation. Do not maintain an Electron-launch alternative. The delivered commands are below. A minimal technical smoke fixture may verify the plugin lifecycle, but no asset or MCP functionality may be included.
 
+### Incremental validation and test artifacts (M0003 A1, owner-approved)
+
+Use affected-tests-first feedback. Select a relevant Bun test file or name for deterministic logic and infrastructure work; for editor behavior select the relevant named scenario group in the Blockbench command delivered by M0003. Avoid routine whole-suite/aggregate checks for each small increment, bug fix or review correction. Widen verification based on shared dependencies and changes that invalidate evidence. At milestone completion run the applicable complete categories (M0003: static check and all Blockbench groups; infrastructure when affected); aggregate commands remain available. No automated test-impact framework or permanent performance gate.
+
+Real-host scenarios must be independently runnable and establish their own disposable native project state. The selected groups, or all groups by default, share one owned editor/profile per run where practical; do not start an editor per assertion or depend on a preceding scenario. Preserve existing CDP ownership, isolation, failure propagation and bounded cleanup. M0003 supplies the minimal named group selection, including clear failure for unmatched selectors, and documents exact working commands; this does not imply the selector exists before implementation.
+
+Keep small source seeds and independent expected values in shared test fixtures, reusable across unit and integration tests. No generated native projects or large golden .bbmodel/UUID snapshots in Git. Native save/reopen tests produce their own artifacts inside the owned ignored .tmp run directory and dispose them with existing cleanup; no normal user profile or model data. Keep test categories separated and use in-memory fixtures for pure tests. Observe actual runtime costs at completion without imposing new arbitrary budgets.
+
 ## Research and review
 
 Research under docs/research is non-authoritative. Promote resolved operative conclusions into specifications or engineering policy before implementation relies on them. Ordinary PR review suffices; no mandatory human review registry, formal visual approval system, or validation receipts. No planning extensions are selected.
@@ -32,13 +40,13 @@ Research under docs/research is non-authoritative. Promote resolved operative co
 | Command | Purpose |
 |---|---|
 | `bun install --frozen-lockfile` | Restore from `bun.lock` |
-| `bun run build` | Bundle the test-only fixture to `dist/m0001_fixture.js` |
-| `bun run watch` | Rebuild the fixture on change |
-| `bun run typecheck` | Strict `tsc` over `src`, `tests`, `integration`, `scripts` |
+| `bun run build` | Bundle the test-only fixture (`dist/m0001_fixture.js`) and the product plugin (`dist/ai_sprite_asset_bench.js`) |
+| `bun run watch` | Rebuild both bundles on change |
+| `bun run typecheck` | Strict `tsc` over `src`, `tests`, `integration`, `scripts`, plus the host-free project `src/realize/tsconfig.json` (no host types may leak into the pure layer) |
 | `bun run lint` / `bun run format` | Biome check / write formatting |
-| `bun run test:unit` | **Unit** (`tests/unit`, 145 tests including the DSL suite in `tests/unit/dsl`, about 1.5 s): pure deterministic logic only; no subprocess, PowerShell, filesystem fixture or editor. The fast feedback path |
+| `bun run test:unit` | **Unit** (`tests/unit`, 173 tests including the DSL suite in `tests/unit/dsl`, about 1.5 s): pure deterministic logic only; no subprocess, PowerShell, filesystem fixture or editor. The fast feedback path |
 | `bun run test:integration:infrastructure` | **Infrastructure integration** (`tests/integration/infrastructure`, 19 tests, about 70 s): real Windows process, inspection, listener, termination, timeout and profile-cleanup operations against disposable stand-ins; needs Windows PowerShell but no Blockbench |
-| `bun run test:integration:blockbench` | **Blockbench integration** (`tests/integration/blockbench`, 1 test, about 9 s): rebuilds the fixture, then drives the installed editor over CDP |
+| `bun run test:integration:blockbench [group...]` | **Blockbench integration** (`tests/integration/blockbench`, one test running the selected scenario groups, about 22 s for all eight): rebuilds both bundles, launches one owned editor, runs the groups, shuts down. See *Product plugin and selective host tests* |
 | `bun run test:integration` | Both integration suites, sequentially |
 | `bun run check` | `check:static` then `test:integration` (all three categories, about 80 s in total); any failure exits nonzero |
 | `bun run check:static` | build + typecheck + lint + unit tests only (no host, no OS integration) |
@@ -72,3 +80,19 @@ Research under docs/research is non-authoritative. Promote resolved operative co
 Debug endpoints exist only on loopback and only while an owned test process runs; no persistent debug-enabled editor or listener is required.
 
 **Known limitations:** Windows 11 x64 and Blockbench 5.2.4 only; the plugin fixture is test-only; no CI; `blockbench-types` lags the host and declares no license (dev-only dependency); the GUI plugin-load dialog is not driven; the suite is sequential and single-instance; a hung (non-exiting) editor was not reproduced: stalled graceful requests, stalled inspection and the forced fallback were exercised with disposable stand-in processes and short budgets, and the forced fallback against a real editor instance only in the `prove:isolation` stand-in, never against a real editor that ignores a graceful request; ARM64 and other platforms are untested.
+
+## Product plugin and selective host tests
+
+**Product plugin (M0003).** `src/plugin/ai_sprite_asset_bench.ts` bundles to `dist/ai_sprite_asset_bench.js`; `src/realize` is the host-independent layer (cuboid decomposition, frames, realization plan, native layout, names) and is unit tested without an editor; `src/plugin/realizer.ts` and `operations.ts` are the only code touching Blockbench. Reload after a rebuild with the plugin's own reload (Plugins panel) in the dev profile; the integration tests load it fresh through `Plugin#loadFromFile` into a disposable profile.
+
+**Selective execution (A1).** The host scenarios are eight named groups: `geometry rig pose appearance composition persistence lifecycle example` (`integration/groups/`, helpers in `integration/context.ts`). Every run launches exactly one owned editor and runs only the selected groups (all if none): `bun run test:integration:blockbench pose`, `... rig pose`, or `BLOCKBENCH_GROUPS=pose,composition bun run test:integration:blockbench`. Unknown names exit 2 before any build or launch. Each scenario starts and ends with no owned projects; groups are order independent. Expect the host's fixed startup+shutdown cost (about 4 s of graceful shutdown) plus scenario time. Affected-tests-first guide: pure planning/geometry → `bun test tests/unit/realization`; native mapping change → the matching group(s), e.g. `pose`; before finishing run `check:static` once and the whole host suite once. Per-group and per-scenario timings are logged by every run.
+
+**Artifacts.** Persistence scenarios write `.bbmodel` files to `<profile>/m0003-artifacts` inside the run's ignored `.tmp/cdp-*` profile; they are removed with the profile (nothing committed, nothing outside `.tmp`).
+
+**Measured costs (2026-12-14, Windows 11, Blockbench 5.2.4; after A2):** all eight groups: 1 launch, 596 expectations, group times geometry 1.0, rig 0.4, pose 1.3, appearance 0.2, composition 1.5, persistence 1.8, lifecycle 3.7, example 1.1 s; whole command about 20.5 s (graceful shutdown about 4 s). `check:static` unit tests 169 in about 1.5 s. `prove:integration-failure` (about 98 s, M0003 baseline measurement) was not repeated for A2: the harness behavior it proves did not change. Focused iteration used `composition`, `persistence` and `lifecycle` individually (each about 10-13 s including the editor start).
+
+**Verification boundary: the editor action.** *Realize voxel DSL target...* uses the standard `Blockbench.import` picker and a dialog. The lifecycle test verifies that the action is registered and invokes the form-level operation (`realizeFromForm`) the dialog uses; the OS file picker and the dialog click path are not driven (no OS-level automation was added). This is a verification boundary, not a known product limitation.
+
+**Seams used by the A2 host tests** (all restored in `finally`): prototype/instance patching of `ModelProject#close`, `Texture#add` and the global `newProject`, `Project.locked`, and the global `embed_textures` setting, always inside the disposable profile.
+
+**A3 measurements (2026-12-14):** all eight groups after F5-F7: 1 launch, 618 expectations, group times geometry 0.7, rig 0.3, pose 1.3, appearance 0.2, composition 1.5, persistence 1.9, lifecycle 5.0, example 1.1 s; command about 22 s; `check:static` 173 unit tests. Infrastructure tests and `prove:integration-failure` were not repeated (unchanged behavior).

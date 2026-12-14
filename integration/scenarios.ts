@@ -58,15 +58,11 @@ const state = (page: Page) =>
     };
   });
 
-/**
- * Scenario run. `injectFailure` appends a deliberately false assertion so the
- * failure-propagation / cleanup path can be exercised.
- */
-export async function runScenarios(
+/** Editor readiness and profile isolation: checked once per run, before any group. */
+export async function assertEditorIsolation(
   page: Page,
-  opts: { expectedProfile: string; injectFailure?: boolean },
+  opts: { expectedProfile: string },
 ): Promise<HostIdentity> {
-  // 1. Editor readiness and isolation.
   const host = await awaitEditor(page, 30_000);
   expect(host.isApp).toBe(true);
   expect(
@@ -75,7 +71,15 @@ export async function runScenarios(
       .startsWith(opts.expectedProfile.toLowerCase()),
   ).toBe(true);
   expect(await state(page)).toMatchObject({ registered: false, fixture: null });
+  return host;
+}
 
+/**
+ * The M0001 technical lifecycle fixture: load through the native plugin mechanism, real project and
+ * cube operation, reload without duplicate registrations, uninstall, project disposal.
+ * Establishes and removes its own registration, so it never depends on another group.
+ */
+export async function fixtureLifecycle(page: Page): Promise<void> {
   // 2. Load the real bundle through the actual editor plugin mechanism (Plugin#loadFromFile).
   await page.evaluate(async (path) => {
     const plugin = new BBPlugin();
@@ -191,7 +195,4 @@ export async function runScenarios(
     }
   });
   expect(await page.evaluate(() => ModelProject.all.length)).toBe(0);
-
-  if (opts.injectFailure) expect("injected failure").toBe("not reached");
-  return host;
 }
