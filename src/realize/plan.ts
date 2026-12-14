@@ -456,7 +456,12 @@ export function planRealization(
       mode = "clip";
       hasMotion = true;
       duration = anim.duration;
-      domain = { kind: "asset", duration: anim.duration, bounded: false };
+      domain = {
+        kind: "asset",
+        duration: anim.duration,
+        bounded: false,
+        loops: anim.loop ? [{ duration: anim.duration, start: 0 }] : [],
+      };
       clipAnimations.set(asset.name, anim);
     }
     const appearance = model.find("appearance", asset.appearance);
@@ -494,7 +499,19 @@ export function planRealization(
     ) {
       mode = "composition";
       hasMotion = true;
-      domain = { kind: "composition", duration: comp.duration, bounded: true };
+      domain = {
+        kind: "composition",
+        duration: comp.duration,
+        bounded: true,
+        loops: comp.instances.flatMap((i) => {
+          const anim = i.clip
+            ? model.find("animation", i.clip.animation)
+            : undefined;
+          return i.clip && anim?.loop
+            ? [{ duration: anim.duration, start: i.clip.start }]
+            : [];
+        }),
+      };
     }
     for (const i of comp.instances) {
       const asset = model.find("asset", i.asset) as ResolvedAsset;

@@ -20,12 +20,37 @@ import type {
 import { matrixToEuler } from "./frames";
 
 /**
- * Times closer than this (seconds) to a mathematically intended boundary (a key, a clip start or
- * end, a loop seam) are treated as exactly on it, so decimal arithmetic such as `0.1 + 0.2` cannot
- * change which side of a boundary a requested time falls on. It is many orders of magnitude below
- * any authored time resolution; there is no frame or timeline quantization.
+ * Numerical policy. Authored times (keys, starts, durations, constraint and request times) are
+ * compared exactly: there is no absolute snap window, frame grid or minimum time resolution, so
+ * distinct representable times always stay distinct, at any scale.
+ *
+ * Only *computed* quantities carry arithmetic error: a clip-local time `t - start`, a loop phase
+ * `s - k*D`, an occurrence time `start + k*D + e`. For these the comparison slack is the rounding
+ * error of the operation itself, `ROUNDING * EPSILON * (magnitude of the operands)`, which scales
+ * with the numbers involved (about 1e-16 s near 0.5 s, 1e-11 s near 1e5 s) and vanishes as the
+ * operands shrink. A computed value within that slack of an intended boundary is the boundary
+ * (so `0.5 - 0.2` is the key authored at 0.3 and three periods of 0.1 after a 0.2 s start are a
+ * seam); a value farther away is a genuinely different instant.
+ *
+ * Unavoidable limit: when a loop's period is not resolvable at the magnitude of the time (the
+ * quotient exceeds 2^50, i.e. the time's own spacing approaches the period) the iteration index and
+ * phase would be falsely precise. Such requests are refused by `timeProblem` and the pure
+ * functions throw `MotionRangeError`; they never return an invalid or non-finite value.
  */
-export const TIME_EPSILON = 1e-9;
+const ROUNDING = 8;
+/** Largest representable loop quotient (iteration count) treated as exact. */
+export const MAX_ITERATIONS = 2 ** 50;
+const slackOf = (...magnitudes: number[]): number =>
+  ROUNDING * Number.EPSILON * Math.max(...magnitudes.map(Math.abs));
+
+export class MotionRangeError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 
 // ---- quaternions (x, y, z, w) -------------------------------------------------------------------
 
@@ -90,65 +115,106 @@ export interface ClipClock {
   readonly iteration: number;
   /** A non-looping clip has reached its last instant and holds the terminal pose. */
   readonly holding: boolean;
+  /** Rounding slack of the computed local time (see the numerical policy); 0 for exact values. */
+  readonly slack: number;
+}
+
+/** Why a looping clip cannot be evaluated at `t` (unresolvable iteration), or null. */
+export function loopProblem(
+  clip: { readonly duration: number; readonly loop: boolean },
+  start: number,
+  t: number,
+): string | null {
+  if (!clip.loop || t < start) return null;
+  const q = (t - start) / clip.duration;
+  if (!Number.isFinite(q) || q > MAX_ITERATIONS)
+    return `time ${t} is ${Number.isFinite(q) ? "more than 2^50" : "an unrepresentable number of"} loop periods (period ${clip.duration} s) after the clip start ${start}: the loop phase cannot be resolved at this magnitude`;
+  return null;
 }
 
 /**
  * Clip-local time for a composition time. A looping clip wraps to [0, D), a non-looping clip
  * clamps to [0, D] with an exact terminal endpoint; before the start only the instance pose
- * applies. Near-integer loop counts snap to the seam (see TIME_EPSILON).
+ * applies. `t < start` is an exact comparison; the loop seam and the clip end are recognised
+ * within the rounding slack of the computed difference only (see the numerical policy).
  */
 export function clipClock(
   clip: { readonly duration: number; readonly loop: boolean },
   start: number,
   t: number,
 ): ClipClock {
-  let s = t - start;
-  if (Math.abs(s) <= TIME_EPSILON) s = 0;
-  if (s < 0)
-    return { phase: "before", localTime: 0, iteration: 0, holding: false };
+  if (t < start)
+    return {
+      phase: "before",
+      localTime: 0,
+      iteration: 0,
+      holding: false,
+      slack: 0,
+    };
   const D = clip.duration;
+  const s = t - start;
+  const slack = slackOf(t, start);
   if (clip.loop) {
-    const q = s / D;
-    const nearest = Math.round(q);
-    const k =
-      Math.abs(q - nearest) * D <= TIME_EPSILON ? nearest : Math.floor(q);
-    const local = Math.abs(q - nearest) * D <= TIME_EPSILON ? 0 : s - D * k;
+    const problem = loopProblem(clip, start, t);
+    if (problem)
+      throw new MotionRangeError("motion.time-unresolvable", problem);
+    let k = Math.floor(s / D);
+    let local = s - k * D;
+    const seam = slackOf(s, k * D);
+    if (local < 0) {
+      k -= 1;
+      local += D;
+    }
+    if (local >= D - seam) {
+      k += 1;
+      local = 0;
+    } else if (local <= seam) local = 0;
     return {
       phase: "active",
       localTime: Math.max(local, 0),
       iteration: k,
       holding: false,
+      slack: Math.max(slack, seam),
     };
   }
-  const local = s >= D - TIME_EPSILON ? D : s;
+  const end = s >= D - slack;
   return {
     phase: "active",
-    localTime: local,
+    localTime: end ? D : s,
     iteration: 0,
-    holding: local >= D,
+    holding: end,
+    slack,
   };
 }
 
 // ---- track sampling -----------------------------------------------------------------------------
 
-/** Key value of a track at clip-local time: first/last hold, step exact at the key time. */
-export function sampleTrack(track: ResolvedTrack, tau: number): Vec3 {
+/**
+ * Key value of a track at clip-local time `tau`: first/last hold, step exact at the key time.
+ * `slack` is the rounding slack of a *computed* `tau` (from the clock); authored times compared
+ * with an exact `tau` use 0.
+ */
+export function sampleTrack(
+  track: ResolvedTrack,
+  tau: number,
+  slack = 0,
+): Vec3 {
   const keys = track.keys as readonly ResolvedKey[];
   const first = keys[0] as ResolvedKey;
   const last = keys[keys.length - 1] as ResolvedKey;
-  if (tau <= first.time + TIME_EPSILON) return first.value;
-  if (tau >= last.time - TIME_EPSILON) return last.value;
+  if (tau <= first.time + slack) return first.value;
+  if (tau >= last.time - slack) return last.value;
   let a = first;
   let b = last;
   for (let i = 0; i < keys.length - 1; i++) {
     const ka = keys[i] as ResolvedKey;
     const kb = keys[i + 1] as ResolvedKey;
-    if (tau < kb.time - TIME_EPSILON) {
+    if (tau < kb.time - slack) {
       a = ka;
       b = kb;
       break;
     }
-    if (tau < kb.time + TIME_EPSILON) return kb.value; // exactly on a key
+    if (tau <= kb.time + slack) return kb.value; // on a key (step is exact here)
   }
   if (track.interpolation === "step") return a.value;
   const u = (tau - a.time) / (b.time - a.time);
@@ -225,7 +291,7 @@ export function sampleInstance(
     return { pose: toPoseData(rotations, translations, targets), clock };
   lay(clip.basePose, "base");
   for (const tr of clip.animation.tracks) {
-    const v = sampleTrack(tr, clock.localTime);
+    const v = sampleTrack(tr, clock.localTime, clock.slack);
     if (tr.property === "rotate") rotations.set(tr.target, v);
     else if (tr.property === "translate") translations.set(tr.target, v);
     else
@@ -264,7 +330,7 @@ export function activeConstraints(
 ): number[] {
   const out: number[] = [];
   constraints.forEach((c, i) => {
-    if (c.start - TIME_EPSILON <= t && t <= c.end + TIME_EPSILON) out.push(i);
+    if (c.start <= t && t <= c.end) out.push(i);
   });
   return out;
 }
@@ -277,15 +343,28 @@ export interface TimeDomain {
   readonly duration: number;
   /** Composition times are limited to [0, duration]; a standalone clip accepts any finite time >= 0. */
   readonly bounded: boolean;
+  /** Looping clips whose phase must stay resolvable at the requested time. */
+  readonly loops?: readonly {
+    readonly duration: number;
+    readonly start: number;
+  }[];
 }
 
-/** `null` when the time is valid, otherwise why not. */
+/** `null` when the time is valid, otherwise why not. The end of a composition is valid exactly. */
 export function timeProblem(domain: TimeDomain, t: unknown): string | null {
   if (typeof t !== "number" || !Number.isFinite(t))
     return `time must be a finite number of seconds (got ${String(t)})`;
   if (t < 0) return `time must not be negative (got ${t})`;
-  if (domain.bounded && t > domain.duration + TIME_EPSILON)
+  if (domain.bounded && t > domain.duration)
     return `time ${t} is beyond the composition duration ${domain.duration} (valid: 0..${domain.duration})`;
+  for (const l of domain.loops ?? []) {
+    const problem = loopProblem(
+      { duration: l.duration, loop: true },
+      l.start,
+      t,
+    );
+    if (problem) return problem;
+  }
   return null;
 }
 
@@ -305,8 +384,20 @@ export interface EventOccurrence {
 }
 
 /**
+ * Largest number of occurrences one request may return: every occurrence is bounded by 1 KiB of
+ * the bridge's 128 MiB frame budget (name, payload, instance and animation ids included for any
+ * realistic authored text). A larger interval is refused with a request to narrow it; nothing is
+ * truncated.
+ */
+export const MAX_EVENT_OCCURRENCES = 128 * 1024;
+
+/**
  * Occurrences of one clip's events inside the closed composition interval [from, to] (an
  * occurrence exactly at an endpoint is included). Pure and independent of seek history.
+ *
+ * The iteration range is computed arithmetically from the interval, never by walking the history,
+ * and is validated before anything is enumerated: an unresolvable range or one with more than
+ * `capacity` occurrences throws `MotionRangeError` (a clip without events never iterates).
  *
  * Ordering within a clip: time, then loop iteration, then declaration order, so distinct
  * declarations at one instant keep their authored order. For a looping clip an event at
@@ -321,9 +412,11 @@ export function eventOccurrences(
   start: number,
   from: number,
   to: number,
+  capacity = MAX_EVENT_OCCURRENCES,
 ): EventOccurrence[] {
   const D = animation.duration;
   const list = animation.events;
+  if (list.length === 0 || to < from) return [];
   const dropped = new Set<number>();
   if (animation.loop) {
     const zeros = list.map((e, i) => ({ e, i })).filter((x) => x.e.time === 0);
@@ -340,16 +433,34 @@ export function eventOccurrences(
       }
     });
   }
+  let first = 0;
+  let last = 0;
+  if (animation.loop) {
+    // k such that start + k*D + e in [from, to] for some e in [0, D].
+    const lo = (from - start) / D - 1;
+    const hi = (to - start) / D;
+    if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi > MAX_ITERATIONS)
+      throw new MotionRangeError(
+        "motion.events-unresolvable",
+        `the event interval [${from}, ${to}] is more than 2^50 loop periods (${D} s) after the clip start ${start}: occurrence times cannot be resolved at this magnitude; request an interval nearer the start`,
+      );
+    first = Math.max(0, Math.floor(lo) - 1);
+    last = Math.floor(hi) + 1;
+  }
+  const perIteration = list.length - dropped.size;
+  const count = (last - first + 1) * perIteration;
+  if (count > capacity)
+    throw new MotionRangeError(
+      "motion.events-too-many",
+      `the event interval [${from}, ${to}] of '${animation.id}' can hold up to ${count} occurrences, more than the ${capacity} one response can carry; request a narrower interval`,
+    );
   const out: EventOccurrence[] = [];
-  const first = animation.loop
-    ? Math.max(0, Math.floor((from - start) / D) - 1)
-    : 0;
-  const last = animation.loop ? Math.ceil((to - start) / D) + 1 : 0;
   for (let k = first; k <= last; k++) {
     list.forEach((e, i) => {
       if (dropped.has(i)) return;
       const time = start + k * D + e.time;
-      if (time < from - TIME_EPSILON || time > to + TIME_EPSILON) return;
+      const slack = slackOf(time, start, k * D);
+      if (time < from - slack || time > to + slack) return;
       out.push({
         time,
         instance,
@@ -382,17 +493,27 @@ export function sceneEvents(
   }[],
   from: number,
   to: number,
+  capacity = MAX_EVENT_OCCURRENCES,
 ): EventOccurrence[] {
   const rank = new Map(clips.map((c, i) => [c.instance, i]));
-  return clips
-    .flatMap((c) =>
-      eventOccurrences(c.instance, c.animation, c.start, from, to),
-    )
-    .sort(
-      (a, b) =>
-        a.time - b.time ||
-        (rank.get(a.instance) as number) - (rank.get(b.instance) as number) ||
-        a.iteration - b.iteration ||
-        a.declaration - b.declaration,
+  const all: EventOccurrence[] = [];
+  for (const c of clips) {
+    all.push(
+      ...eventOccurrences(
+        c.instance,
+        c.animation,
+        c.start,
+        from,
+        to,
+        capacity - all.length,
+      ),
     );
+  }
+  return all.sort(
+    (a, b) =>
+      a.time - b.time ||
+      (rank.get(a.instance) as number) - (rank.get(b.instance) as number) ||
+      a.iteration - b.iteration ||
+      a.declaration - b.declaration,
+  );
 }

@@ -188,9 +188,15 @@ export function prerequisiteJobs(
   instance: string,
   chain: string,
 ): Set<string> {
-  const inst = plan.instances.find((i) => i.name === instance);
+  const inst = plan.instances.find((i) => i.name === instance) as PlanInstance;
   const need = new Set<string>();
-  const wanted = new Set<string>(chainBaseReads(inst as PlanInstance, chain));
+  // The chain end's position is read: every rotation of the end bone's strict ancestors matters,
+  // whoever writes it (the chain's own bones included, since another job, or none, may drive them).
+  const c = inst.chains.find((x) => x.name === chain);
+  const end = c?.bones[c.bones.length - 1];
+  const wanted = new Set<string>(
+    end ? strictAncestors(inst, end).map((b) => boneKey(inst.name, b)) : [],
+  );
   const own = jobs.find((j) => j.instance === instance && j.chain === chain);
   const queue: string[] = [...wanted];
   if (own) {

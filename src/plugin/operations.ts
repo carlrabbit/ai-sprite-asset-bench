@@ -1,6 +1,7 @@
 // Reusable realization operations. Transport independent: plain data in, plain data out, no CDP,
 // no UI, no MCP. The plugin exposes them through `AiSpriteAssetBench` and the editor action.
 
+import { MAX_FRAME_BYTES } from "../bridge/protocol";
 import {
   compile,
   type Diagnostic,
@@ -14,7 +15,7 @@ import {
   type ViewSpec,
 } from "../preview/camera";
 import type { SheetView } from "../preview/sheet";
-import { timeProblem } from "../realize/motion";
+import { MotionRangeError, timeProblem } from "../realize/motion";
 import {
   type EvaluatedAnchors,
   type MotionRequest,
@@ -103,6 +104,10 @@ export interface RealizeRequest {
 export interface MotionState {
   /** false: rest, a named static pose or static inspection (no time axis). */
   readonly evaluated: boolean;
+  /** false: a failed transition could not be undone; the native model is not a reliable sample. */
+  readonly valid: boolean;
+  /** Why the state is unreliable (both the original and the restoration error), or null. */
+  readonly invalid: string | null;
   readonly mode: "static" | "clip" | "composition";
   readonly animation: string | null;
   /** The time the editor model currently represents (the playhead). */
@@ -186,7 +191,55 @@ let tail: Promise<unknown> = Promise.resolve();
 function exclusive<T>(fn: () => Promise<T> | T): Promise<T> {
   const run = tail.then(fn, fn);
   tail = run.catch(() => {});
+  // Whatever an operation did (or failed to do), observers of the current state refresh.
+  void run.then(emitChange, emitChange);
   return run;
+}
+
+const changeListeners = new Set<() => void>();
+function emitChange(): void {
+  for (const l of [...changeListeners]) {
+    try {
+      l();
+    } catch {}
+  }
+}
+/** Observe operation outcomes (the editor panel). Returns the unsubscribe function. */
+export function onOperationsChange(fn: () => void): () => void {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
+}
+
+export interface SelectedMotion {
+  readonly key: string;
+  readonly time: number | null;
+  readonly duration: number;
+  readonly loop: boolean;
+  readonly valid: boolean;
+  readonly invalid: string | null;
+}
+
+/**
+ * The generated animated project that is currently selected in the editor, or null (an unrelated
+ * tab, a static generated project, nothing open). Reads only; never selects anything.
+ */
+export function selectedMotion(): SelectedMotion | null {
+  const uuid = hostApi().getProject()?.uuid;
+  if (!uuid) return null;
+  for (const [key, r] of registry) {
+    if (!r.session || r.owned.project.uuid !== uuid || !isOpen(r.owned.project))
+      continue;
+    const m = motionState(r.owned, r.session);
+    return {
+      key,
+      time: m.time,
+      duration: r.owned.plan.motion.duration as number,
+      loop: m.loop === true,
+      valid: m.valid,
+      invalid: m.invalid,
+    };
+  }
+  return null;
 }
 
 const contextFailure = (
@@ -212,13 +265,34 @@ function record(key: string): Record_ | undefined {
   return r;
 }
 
+/**
+ * Projects whose native geometry is not known to represent their recorded state: a transition
+ * or evaluation failed and its restoration failed too. Cleared by the next successful evaluation
+ * or pose of the project (which rewrites the native state), never by time passing.
+ */
+const unreliable = new WeakMap<Owned, string>();
+
+class RestoreFailure extends Error {
+  constructor(
+    readonly original: unknown,
+    readonly restore: unknown,
+  ) {
+    super(
+      `${errorMessage(original)}; and putting the previous state back failed: ${errorMessage(restore)}`,
+    );
+  }
+}
+
 function motionState(owned: Owned, session: MotionSession | null): MotionState {
   const m = owned.plan.motion;
+  const invalid = unreliable.get(owned) ?? null;
   return {
     evaluated: m.evaluated,
+    valid: invalid === null,
+    invalid,
     mode: m.mode,
     animation: owned.plan.target.animation,
-    time: session ? session.time : null,
+    time: session && invalid === null ? session.time : null,
     duration: m.evaluated ? m.duration : null,
     loop:
       m.mode === "clip"
@@ -410,6 +484,7 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
     return lost("before the previous project was replaced", false);
   }
   if (previous) {
+    playbackHooks.stop(key, "the project is being replaced");
     const problem = await closeProject(previous.owned.project);
     if (problem) {
       // The previous project is still open and stays owned; dispose only the abandoned candidate.
@@ -545,11 +620,24 @@ export function setPose(
         { key, diagnostics: planned.diagnostics },
       );
     }
+    const prior = { plan: r.owned.plan, time: r.session?.time ?? null };
     try {
       playbackHooks.stop(key, "a static pose was set");
-      const ik = inProject(r.owned.project, `posing '${key}'`, () =>
-        repose(r.owned, planned.plan),
-      );
+      const ik = inProject(r.owned.project, `posing '${key}'`, () => {
+        try {
+          return repose(r.owned, planned.plan);
+        } catch (e) {
+          // The layout may be half-written: put the previous state back before reporting.
+          try {
+            if (r.session) evaluateAt(r.owned, r.session, prior.time as number);
+            else repose(r.owned, prior.plan);
+          } catch (re) {
+            throw new RestoreFailure(e, re);
+          }
+          throw e;
+        }
+      });
+      unreliable.delete(r.owned);
       r.target = next;
       r.session = null;
       const warnings: RealizeDiagnostic[] = [...planned.plan.warnings];
@@ -562,9 +650,30 @@ export function setPose(
         summary: summarize(r.owned, r.session),
       };
     } catch (e) {
+      if (e instanceof RestoreFailure) {
+        unreliable.set(r.owned, e.message);
+        return fail(
+          "motion",
+          "motion.restore-failed",
+          `setting the pose failed and the previous state could not be restored; '${key}' is marked unreliable until it is evaluated or posed again: ${e.message}`,
+          { key },
+        );
+      }
       if (e instanceof MotionError)
-        return fail("motion", e.code, e.message, { key });
-      return contextFailure(e, "host.pose-failed", "host", key);
+        return fail(
+          "motion",
+          e.code,
+          `${e.message} (the previous state was restored)`,
+          { key },
+        );
+      if (e instanceof ProjectContextError)
+        return contextFailure(e, "host.pose-failed", "host", key);
+      return fail(
+        "host",
+        "host.pose-failed",
+        `${errorMessage(e)} (the previous state was restored)`,
+        { key },
+      );
     }
   });
 }
@@ -595,8 +704,29 @@ export function motionInfo(key: string):
   };
 }
 
-const MAX_TIMES = 256;
-const MAX_EVENT_ITERATIONS = 10_000;
+/**
+ * There is no product limit on how many times one request may name. The only bound is physical:
+ * the whole response must fit the bridge frame (the same limit the transport enforces). A request
+ * that would not fit is refused with the largest count that did, so the caller can split it.
+ */
+const FRAME_MARGIN = 1024 * 1024;
+function tooLarge(
+  chars: number,
+  count: number,
+  what: string,
+  code: string,
+  key: string,
+): Failure | null {
+  if (chars <= MAX_FRAME_BYTES - FRAME_MARGIN) return null;
+  const per = chars / Math.max(1, count);
+  const fits = Math.max(1, Math.floor((MAX_FRAME_BYTES - FRAME_MARGIN) / per));
+  return {
+    phase: "motion",
+    code,
+    message: `the ${count} requested ${what} would produce about ${Math.round(chars / 1048576)} MiB, more than one bridge response can carry (${Math.round(MAX_FRAME_BYTES / 1048576)} MiB); request about ${fits} or fewer per call`,
+    key,
+  };
+}
 
 export interface SampleWarnings {
   readonly warnings: readonly RealizeDiagnostic[];
@@ -637,8 +767,10 @@ function sampleSection(
   const scenes: SampledScene[] = [];
   let error: unknown;
   let restoreError: unknown;
+  let wrote = false;
   try {
     inProject(r.owned.project, `evaluating '${key}'`, () => {
+      wrote = true;
       try {
         times.forEach((t, i) => {
           const ev = evaluateAt(r.owned, session, t);
@@ -662,16 +794,22 @@ function sampleSection(
     error ??= e;
   }
   restoreViewports();
-  if (restoreError !== undefined)
+  if (restoreError !== undefined) {
+    playbackHooks.stop(key, "the native state is unreliable");
+    const why = `the previous time ${prior} of '${key}' could not be put back: ${errorMessage(restoreError)}${error === undefined ? "" : ` (the evaluation had failed first: ${errorMessage(error)})`}`;
+    unreliable.set(r.owned, why);
     return {
       ok: false,
       failure: {
         phase: "motion",
         code: "motion.restore-failed",
-        message: `the previous time ${prior} of '${key}' could not be put back: ${errorMessage(restoreError)}${error === undefined ? "" : ` (the evaluation had failed first: ${errorMessage(error)})`}; the editor model may not represent time ${prior}`,
+        message: `${why}; the editor model does not reliably represent any time until it is evaluated again (set_time or evaluate)`,
         key,
       },
     };
+  }
+  // The last evaluation that ran wrote a known time to the native model.
+  if (wrote) unreliable.delete(r.owned);
   if (error !== undefined) {
     if (error instanceof MotionError)
       return {
@@ -734,13 +872,6 @@ function checkTimes(
       "times must be a non-empty list of seconds",
       { key },
     );
-  if (times.length > MAX_TIMES)
-    return fail(
-      "motion",
-      "motion.bad-request",
-      `at most ${MAX_TIMES} times per request (got ${times.length})`,
-      { key },
-    );
   for (const t of times) {
     const problem = domain ? timeProblem(domain, t) : "no time axis";
     if (problem) return fail("motion", "motion.time-invalid", problem, { key });
@@ -801,39 +932,37 @@ function evaluateNow(req: EvaluateRequest): EvaluateResult {
         `events interval is reversed (from ${from} > to ${to})`,
         { key: req.key },
       );
-    const loops = r.owned.plan.motion.clips.filter(
-      (c) => c.loop && (to - from) / c.duration > MAX_EVENT_ITERATIONS,
-    );
-    if (loops.length > 0)
-      return fail(
-        "motion",
-        "motion.events-too-many",
-        `the events interval spans more than ${MAX_EVENT_ITERATIONS} loops of '${loops[0]?.animation}'`,
-        { key: req.key },
-      );
     range = { from, to };
+  }
+  // Events are pure: enumerate (and validate the range) before any native state is touched.
+  let events: ReturnType<typeof eventsFor> | undefined;
+  if (range) {
+    try {
+      events = eventsFor(r.session, r.owned.plan, range.from, range.to);
+    } catch (e) {
+      if (e instanceof MotionRangeError)
+        return fail("motion", e.code, e.message, { key: req.key });
+      throw e;
+    }
   }
   const sampling = sampleSection(r, req.key, checked.times, true);
   if (!sampling.ok) return sampling;
-  return {
-    ok: true,
+  const result = {
+    ok: true as const,
     key: req.key,
     motion: motionState(r.owned, r.session),
     samples: sampling.scenes,
-    ...(range
-      ? {
-          events: {
-            ...range,
-            occurrences: eventsFor(
-              r.session,
-              r.owned.plan,
-              range.from,
-              range.to,
-            ),
-          },
-        }
-      : {}),
+    ...(range && events ? { events: { ...range, occurrences: events } } : {}),
   };
+  const size = tooLarge(
+    JSON.stringify(result).length,
+    checked.times.length,
+    "times",
+    "motion.response-too-large",
+    req.key,
+  );
+  if (size) return { ok: false, failure: size };
+  return result;
 }
 
 export interface SetTimeRequest {
@@ -1394,8 +1523,6 @@ export function preview(req: PreviewRequest): Promise<PreviewResult> {
   return exclusive(() => previewNow(req));
 }
 
-const MAX_PREVIEW_TIMES = 64;
-
 function previewNow(req: PreviewRequest): PreviewResult {
   const r = record(req.key);
   if (!r)
@@ -1514,6 +1641,16 @@ function previewNow(req: PreviewRequest): PreviewResult {
     );
 
   const session = r.session;
+  const reason = unreliable.get(r.owned);
+  if (
+    reason &&
+    !(session && req.times !== undefined) &&
+    !(session && req.time !== undefined)
+  )
+    return bad(
+      "preview.state-unreliable",
+      `the native model of '${req.key}' is not a reliable evaluated state (${reason}); evaluate or set a time (or pose) first, or request explicit time/times`,
+    );
   const timeList: readonly number[] | undefined =
     req.times ?? (req.time !== undefined ? [req.time] : undefined);
   if (req.times !== undefined && req.time !== undefined)
@@ -1529,11 +1666,8 @@ function previewNow(req: PreviewRequest): PreviewResult {
         "preview.bad-request",
         "the standard orientation preview is the canonical rest pose of a standalone asset and takes no time; use a profile preview with time/times",
       );
-    if (timeList.length === 0 || timeList.length > MAX_PREVIEW_TIMES)
-      return bad(
-        "preview.bad-request",
-        `times must list 1..${MAX_PREVIEW_TIMES} times (got ${timeList.length})`,
-      );
+    if (timeList.length === 0)
+      return bad("preview.bad-request", "times must list at least one time");
     const domain = r.owned.plan.motion.domain;
     for (const t of timeList) {
       const problem = domain ? timeProblem(domain, t) : "no time axis";
@@ -1649,6 +1783,11 @@ function previewNow(req: PreviewRequest): PreviewResult {
           if (session) evaluateAt(r.owned, session, priorTime as number);
           else repose(r.owned, plan0);
         } catch (e) {
+          playbackHooks.stop(req.key, "the native state is unreliable");
+          unreliable.set(
+            r.owned,
+            `a preview could not put the previous state back: ${errorMessage(e)}`,
+          );
           throw new PreviewError(
             "preview.restore-failed",
             `the previous state of '${req.key}' could not be put back: ${errorMessage(e)}${
@@ -1659,6 +1798,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
           );
         }
       }
+      if (restPlan || timeList) unreliable.delete(r.owned);
       if (renderError !== undefined) throw renderError;
       return out;
     });
@@ -1733,6 +1873,19 @@ function previewNow(req: PreviewRequest): PreviewResult {
           origin: c.origin,
         })),
       };
+    }
+    const imageChars =
+      views.reduce((n, v) => n + (v.png?.length ?? 0), 0) +
+      (sheet?.png.length ?? 0);
+    if (timeList) {
+      const size = tooLarge(
+        imageChars,
+        timeList.length,
+        "times",
+        "preview.response-too-large",
+        req.key,
+      );
+      if (size) return bad(size.code, size.message);
     }
     const motion = plan0.motion;
     const staticInspection = Boolean(r.options.staticInspection);

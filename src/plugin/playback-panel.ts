@@ -1,37 +1,84 @@
 // The editor face of interactive playback: a small panel (play/pause, seek, time and status) and
 // menu actions. All behavior lives in ./playback and ./operations; this only presents it.
+//
+// The controls always act on the generated animated project that is *currently selected* in the
+// editor. They never start another project implicitly: on an unrelated or static tab they are
+// disabled. The displayed state is re-read from the editor on every relevant change (selection,
+// operation outcome, playback tick), and the subscriptions are removed on unload.
 
-import { motionInfo, ownedKeys, setTime } from "./operations";
 import {
-  onPlaybackChange,
-  type PlaybackStatus,
-  pause,
-  play,
-  status,
-} from "./playback";
+  onOperationsChange,
+  type SelectedMotion,
+  selectedMotion,
+  setTime,
+} from "./operations";
+import { onPlaybackChange, pause, play, status } from "./playback";
 
 export const PANEL_ID = "ai_sprite_asset_bench_playback";
 export const PLAY_ACTION_ID = "ai_sprite_asset_bench_play";
 export const PAUSE_ACTION_ID = "ai_sprite_asset_bench_pause";
 
-/** The animated generated project to act on: the playing one, else the selected, else the only one. */
-export function targetKey(): string | null {
+/** The selected generated animated project's key, or null. Never falls back to another project. */
+export const targetKey = (): string | null => selectedMotion()?.key ?? null;
+
+/** Play (or, when it is already playing, pause) the selected project; reports why it could not. */
+export async function toggleSelected(): Promise<string | null> {
+  const sel = selectedMotion();
+  if (!sel) return "No animated generated project is selected.";
   const s = status();
-  if (s.key && motionInfo(s.key)) return s.key;
-  const selected = Project?.uuid;
-  const animated = ownedKeys().filter((k) => motionInfo(k) !== undefined);
-  const match = animated.find((k) => motionInfo(k)?.uuid === selected);
-  return match ?? animated[0] ?? null;
+  if (s.state === "playing" && s.key === sel.key) {
+    pause(sel.key);
+    return null;
+  }
+  const after = await play(sel.key);
+  return after.state === "playing" ? null : (after.reason ?? "Could not play.");
 }
 
 export function playSelected(): void {
-  const key = targetKey();
-  if (key) void play(key);
-  else
-    Blockbench.showQuickMessage(
-      "No animated generated project is open (realize an asset with an animation, or a composition).",
-      3000,
-    );
+  void toggleSelected().then((problem) => {
+    if (problem) Blockbench.showQuickMessage(problem, 3000);
+  });
+}
+
+export interface PanelView {
+  hasTarget: boolean;
+  key: string;
+  playing: boolean;
+  time: number;
+  duration: number;
+  valid: boolean;
+  label: string;
+  message: string;
+}
+
+/** Pure projection of editor state onto what the panel shows. */
+export function viewOf(
+  sel: SelectedMotion | null,
+  playingKey: string | null,
+  reason: string | null,
+): PanelView {
+  if (!sel)
+    return {
+      hasTarget: false,
+      key: "",
+      playing: false,
+      time: 0,
+      duration: 0,
+      valid: true,
+      label: "no animated generated project selected",
+      message: "",
+    };
+  const playing = playingKey === sel.key;
+  return {
+    hasTarget: true,
+    key: sel.key,
+    playing,
+    time: sel.time ?? 0,
+    duration: sel.duration,
+    valid: sel.valid,
+    label: playing ? "playing" : sel.valid ? "stopped" : "state unreliable",
+    message: !sel.valid ? (sel.invalid ?? "") : playing ? "" : (reason ?? ""),
+  };
 }
 
 interface Created {
@@ -39,9 +86,31 @@ interface Created {
   dispose(): void;
 }
 
-/** Create the panel; `dispose` removes it and its subscription. */
+type Listenable = {
+  on(event: string, cb: () => void): void;
+  removeListener?(event: string, cb: () => void): void;
+  off?(event: string, cb: () => void): void;
+};
+const SELECTION_EVENTS = [
+  "select_project",
+  "unselect_project",
+  "close_project",
+  "new_project",
+];
+
+/** Create the panel; `dispose` removes it and every subscription it made. */
 export function createPlaybackPanel(): Created {
-  const view = { status: status() as PlaybackStatus, time: 0 };
+  const view: { v: PanelView } = { v: viewOf(null, null, null) };
+  let feedback = "";
+  const refresh = (): void => {
+    const s = status();
+    view.v = viewOf(
+      selectedMotion(),
+      s.state === "playing" ? s.key : null,
+      s.reason,
+    );
+    if (feedback) view.v.message = feedback;
+  };
   const panel = new Panel(PANEL_ID, {
     id: PANEL_ID,
     name: "Sprite bench playback",
@@ -50,45 +119,49 @@ export function createPlaybackPanel(): Created {
     default_side: "right",
     component: {
       name: PANEL_ID,
-      data: () => ({ view }),
+      data: () => view,
       methods: {
-        toggle() {
-          const s = status();
-          if (s.state === "playing") pause();
-          else playSelected();
+        async toggle() {
+          feedback = (await toggleSelected()) ?? "";
+          refresh();
         },
         async seek(event: Event) {
           const key = targetKey();
           if (!key) return;
-          const t = Number((event.target as HTMLInputElement).value);
-          await setTime({ key, time: t });
-          notifyChange();
+          const r = await setTime({
+            key,
+            time: Number((event.target as HTMLInputElement).value),
+          });
+          feedback = r.ok ? "" : `${r.failure.code}: ${r.failure.message}`;
+          refresh();
         },
       },
       template: `
-        <div style="padding:8px">
+        <div class="sprite-bench-playback" style="padding:8px">
           <div>
-            <button @click="toggle()">{{ view.status.state === 'playing' ? 'Pause' : 'Play' }}</button>
-            <span> {{ view.status.key || 'no animated project' }}</span>
+            <button class="sb-toggle" :disabled="!v.hasTarget" @click="toggle()">{{ v.playing ? 'Pause' : 'Play' }}</button>
+            <span class="sb-key"> {{ v.hasTarget ? v.key : 'none' }}</span>
           </div>
-          <input type="range" min="0" :max="view.status.duration || 1" step="0.001"
-                 :value="view.time" @input="seek($event)" style="width:100%">
-          <div>time {{ view.time.toFixed(3) }} / {{ view.status.duration === null ? '-' : view.status.duration }} s
-            · {{ view.status.state }}{{ view.status.reason ? ' (' + view.status.reason + ')' : '' }}</div>
+          <input class="sb-seek" type="range" min="0" :max="v.duration || 1" step="0.001"
+                 :disabled="!v.hasTarget" :value="v.time" @input="seek($event)" style="width:100%">
+          <div class="sb-time">time {{ v.time.toFixed(3) }} / {{ v.hasTarget ? v.duration : '-' }} s</div>
+          <div class="sb-state">{{ v.label }}</div>
+          <div class="sb-message">{{ v.message }}</div>
         </div>`,
     },
   } as never);
-  const refresh = (): void => {
-    view.status = status();
-    view.time = view.status.time ?? 0;
-  };
-  const off = onPlaybackChange(refresh);
-  const notifyChange = refresh;
+  const offPlayback = onPlaybackChange(refresh);
+  const offOps = onOperationsChange(refresh);
+  const host = Blockbench as unknown as Listenable;
+  for (const e of SELECTION_EVENTS) host.on(e, refresh);
   refresh();
   return {
     panel,
     dispose() {
-      off();
+      offPlayback();
+      offOps();
+      for (const e of SELECTION_EVENTS)
+        (host.removeListener ?? host.off)?.call(host, e, refresh);
       panel.delete();
     },
   };

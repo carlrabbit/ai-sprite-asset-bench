@@ -157,3 +157,240 @@ describe("chain scheduling", () => {
     ).toHaveLength(1);
   });
 });
+
+// ---- A2 F1/F2: numerical policy (no absolute snap window) -----------------------------------------
+
+import {
+  activeConstraints,
+  MotionRangeError,
+  sampleInstance,
+  sceneEvents,
+} from "../../../src/realize/motion";
+
+describe("F1 boundaries without an absolute snap", () => {
+  test("a sub-nanosecond clip is a real clip: start, middle and end differ", () => {
+    const c = { duration: 5e-10, loop: false };
+    expect(clipClock(c, 0, 0)).toMatchObject({ localTime: 0, holding: false });
+    const mid = clipClock(c, 0, 2.5e-10);
+    expect(mid.localTime).toBe(2.5e-10);
+    expect(mid.holding).toBe(false);
+    expect(clipClock(c, 0, 5e-10)).toMatchObject({
+      localTime: 5e-10,
+      holding: true,
+    });
+  });
+  test("keys and step times closer than 1e-9 stay distinct", () => {
+    const t = track("translate", "step", [
+      [0, [0, 0, 0]],
+      [3e-10, [1, 0, 0]],
+      [6e-10, [2, 0, 0]],
+    ]);
+    expect(sampleTrack(t, 2.9e-10)).toEqual([0, 0, 0]);
+    expect(sampleTrack(t, 3e-10)).toEqual([1, 0, 0]);
+    expect(sampleTrack(t, 5.9e-10)).toEqual([1, 0, 0]);
+    expect(sampleTrack(t, 6e-10)).toEqual([2, 0, 0]);
+    const lin = track("translate", "linear", [
+      [0, [0, 0, 0]],
+      [1e-9, [10, 0, 0]],
+    ]);
+    expect(sampleTrack(lin, 5e-10)[0]).toBeCloseTo(5, 9);
+  });
+  test("a short loop keeps distinct phases", () => {
+    const c = { duration: 4e-10, loop: true };
+    const a = clipClock(c, 0, 1e-10);
+    const b = clipClock(c, 0, 3e-10);
+    expect(a.localTime).toBeCloseTo(1e-10, 20);
+    expect(b.localTime).toBeCloseTo(3e-10, 20);
+    expect(clipClock(c, 0, 4e-10)).toMatchObject({
+      iteration: 1,
+      localTime: 0,
+    });
+  });
+  test("exact before/at/after a delayed start", () => {
+    const c = { duration: 1, loop: false };
+    const s = 0.3;
+    expect(clipClock(c, s, 0.29999999999999993).phase).toBe("before"); // one ulp below
+    expect(clipClock(c, s, 0.3).phase).toBe("active");
+    expect(clipClock(c, s, 0.30000000000000004).localTime).toBeGreaterThan(0);
+  });
+  test("decimal seams: 0.2 start plus periods of 0.1", () => {
+    const c = { duration: 0.1, loop: true };
+    for (const k of [1, 2, 3, 7, 50]) {
+      const t = 0.2 + 0.1 * k; // computed with rounding error
+      const clock = clipClock(c, 0.2, t);
+      expect(clock.localTime).toBe(0);
+      expect(clock.iteration).toBe(k);
+    }
+    // genuinely different instants just before a seam are not collapsed onto it
+    const before = clipClock(c, 0.2, 0.2 + 0.3 - 1e-9);
+    expect(before.iteration).toBe(2);
+    expect(before.localTime).toBeCloseTo(0.1 - 1e-9, 12);
+  });
+  test("disjoint narrowly separated constraint intervals are never simultaneously active", () => {
+    const cons = [
+      { start: 0.1, end: 0.5 },
+      { start: 0.5 + 1e-12, end: 0.9 },
+    ] as never;
+    expect(activeConstraints(cons, 0.5)).toEqual([0]);
+    expect(activeConstraints(cons, 0.5 + 1e-12)).toEqual([1]);
+    expect(activeConstraints(cons, 0.1 - 1e-12)).toEqual([]);
+  });
+  test("composition end is exact; just past it is refused", () => {
+    const d = { kind: "composition", duration: 0.7, bounded: true } as const;
+    expect(timeProblem(d, 0.7)).toBeNull();
+    expect(timeProblem(d, 0.7 + 1e-12)).toContain("beyond");
+  });
+  test("an unresolvable loop phase is refused, not returned", () => {
+    const d = {
+      kind: "asset",
+      duration: 1,
+      bounded: false,
+      loops: [{ duration: 1e-3, start: 0 }],
+    } as const;
+    expect(timeProblem(d, 1e13)).toContain("cannot be resolved");
+    expect(() => clipClock({ duration: 1e-3, loop: true }, 0, 1e13)).toThrow(
+      MotionRangeError,
+    );
+  });
+});
+
+describe("F2 safe event enumeration", () => {
+  const ev = (time: number, name: string, payload: string | null = null) => ({
+    time,
+    name,
+    payload,
+  });
+  test("huge absolute times terminate with a structured refusal", () => {
+    const a = anim(true, [ev(0.5, "x")]);
+    for (const t of [1e20, 1e300, Number.MAX_VALUE]) {
+      expect(() => eventOccurrences("i", a, 0, t, t)).toThrow(MotionRangeError);
+    }
+    const tiny = { ...anim(true, [ev(0, "x")]), duration: 1e-300 };
+    expect(() => eventOccurrences("i", tiny as never, 0, 1, 1)).toThrow(
+      MotionRangeError,
+    );
+  });
+  test("a clip without events never iterates", () => {
+    expect(eventOccurrences("i", anim(true, []), 0, 0, 1e300)).toEqual([]);
+  });
+  test("a late normal interval does not enumerate earlier iterations", () => {
+    const a = anim(true, [ev(0.25, "x")]);
+    const o = eventOccurrences("i", a, 0, 1_000_000, 1_000_002, 10);
+    expect(o.map((e) => e.iteration)).toEqual([1_000_000, 1_000_001]);
+  });
+  test("delayed start and zero-width interval", () => {
+    const a = anim(true, [ev(0.25, "x")]);
+    const o = eventOccurrences("i", a, 0.1, 2.35, 2.35);
+    expect(o).toHaveLength(1);
+    expect(o[0]?.iteration).toBe(2);
+    expect(eventOccurrences("i", a, 0.1, 0, 0.3)).toEqual([]);
+  });
+  test("capacity refusal names a narrower interval and never truncates", () => {
+    const a = anim(true, [ev(0.1, "x"), ev(0.2, "y")]);
+    expect(() => eventOccurrences("i", a, 0, 0, 1e6, 1000)).toThrow(
+      /narrower interval/,
+    );
+    expect(eventOccurrences("i", a, 0, 0, 10, 1000).length).toBe(20 + 0);
+  });
+  test("equal names with different payloads and duplicate multiplicity are preserved", () => {
+    const a = anim(true, [
+      ev(0, "step", "L"),
+      ev(0, "step", "L"),
+      ev(1, "step", "L"),
+      ev(1, "step", "R"),
+    ]);
+    // D events pair one-to-one with 0 events: one L at 1 pairs with one L at 0; R stays.
+    const o = eventOccurrences("i", a, 0, 1, 1);
+    expect(o.map((e) => [e.iteration, e.payload])).toEqual([
+      [0, "R"],
+      [1, "L"],
+      [1, "L"],
+    ]);
+  });
+  test("scene events combine clips in deterministic order within capacity", () => {
+    const a = anim(false, [ev(0.5, "a")]);
+    const o = sceneEvents(
+      [
+        { instance: "p", animation: a, start: 0 },
+        { instance: "q", animation: a, start: 0 },
+      ],
+      0,
+      1,
+    );
+    expect(o.map((e) => e.instance)).toEqual(["p", "q"]);
+    expect(() =>
+      sceneEvents(
+        [
+          { instance: "p", animation: a, start: 0 },
+          { instance: "q", animation: a, start: 0 },
+        ],
+        0,
+        1,
+        1,
+      ),
+    ).toThrow(MotionRangeError);
+  });
+});
+
+describe("per-channel precedence (track > clip base pose > instance pose > rest, delayed clip)", () => {
+  const pose = (
+    rot: [string, [number, number, number]][],
+    tr: [string, [number, number, number]][] = [],
+  ) =>
+    ({
+      rotations: rot.map(([bone, value]) => ({ bone, value })),
+      translations: tr.map(([bone, value]) => ({ bone, value })),
+      targets: [],
+    }) as never;
+  const animation = {
+    id: "d#a",
+    duration: 1,
+    loop: false,
+    tracks: [
+      track("rotate", "linear", [
+        [0, [0, 0, 0]],
+        [1, [0, 90, 0]],
+      ]),
+    ],
+    events: [],
+  } as never;
+  (animation as { tracks: { target: string; property: string }[] }).tracks[0] =
+    {
+      ...(animation as { tracks: object[] }).tracks[0],
+      target: "a",
+      property: "rotate",
+    } as never;
+  const find = (
+    s: { pose: { rotations: { bone: string; value: readonly number[] }[] } },
+    b: string,
+  ) => s.pose.rotations.find((r) => r.bone === b)?.value;
+  test("each channel resolves independently", () => {
+    const inst = pose([
+      ["a", [1, 0, 0]],
+      ["b", [2, 0, 0]],
+      ["c", [3, 0, 0]],
+    ]);
+    const base = pose([
+      ["b", [20, 0, 0]],
+      ["c", [30, 0, 0]],
+    ]);
+    const s = sampleInstance(
+      inst,
+      { animation, basePose: base, start: 0.5 },
+      1.0,
+    );
+    expect(find(s as never, "a")?.[1]).toBeCloseTo(45, 6); // track wins over instance pose
+    expect(find(s as never, "b")).toEqual([20, 0, 0]); // base pose wins over instance pose
+    expect(find(s as never, "c")).toEqual([30, 0, 0]);
+    // before the delayed start only the instance pose applies (no base pose, no track)
+    const early = sampleInstance(
+      inst,
+      { animation, basePose: base, start: 0.5 },
+      0.25,
+    );
+    expect(find(early as never, "a")).toEqual([1, 0, 0]);
+    expect(find(early as never, "b")).toEqual([2, 0, 0]);
+    // no channel at all: rest (absent)
+    expect(find(sampleInstance(null, null, 0) as never, "a")).toBeUndefined();
+  });
+});

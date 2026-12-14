@@ -23,6 +23,7 @@ import { decodePng, fromBase64 } from "../../tests/support/png";
 import { type GroupContext, op, realize, realizeOk } from "../context";
 import { ROOT } from "../host";
 import { bb } from "../probe";
+import { motionChains } from "./motion-chains";
 
 const IK_EPS = 2e-3;
 type Vec = readonly number[];
@@ -565,4 +566,5 @@ export async function motion(ctx: GroupContext): Promise<void> {
       expect(d.description.summary.motion.time).toBe(0.7);
     },
   );
+  await motionChains(ctx);
 }

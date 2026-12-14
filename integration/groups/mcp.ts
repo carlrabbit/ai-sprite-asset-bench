@@ -1059,6 +1059,12 @@ export async function mcp(ctx: GroupContext): Promise<void> {
         expect(Array.isArray(e.structuredContent?.events.occurrences)).toBe(
           true,
         );
+        // no arbitrary batch limit: more than the old 256 times is an ordinary request
+        const many = await callOk(conn, "evaluate", {
+          key,
+          times: Array.from({ length: 300 }, (_, i) => (i * 0.8) / 299),
+        });
+        expect(many.structuredContent?.samples).toHaveLength(300);
         const bad = await call(conn, "evaluate", { key, times: [99] });
         expect(bad.isError).toBe(true);
         expect(bad.structuredContent?.failure.code).toBe("motion.time-invalid");

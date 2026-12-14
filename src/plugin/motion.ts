@@ -314,7 +314,9 @@ export function readSample(
       ...(c.kind === "follow"
         ? { targetInstance: c.targetInstance, targetAnchor: c.targetAnchor }
         : {}),
-      ...(c.kind === "plant" && session.plants.has(index)
+      // The held target is part of the sample only while the plant is active at this time; whether
+      // the capture cache happens to be warm is never observable.
+      ...(c.kind === "plant" && active.has(index) && session.plants.has(index)
         ? { held: session.plants.get(index) as Vec3 }
         : {}),
     }),

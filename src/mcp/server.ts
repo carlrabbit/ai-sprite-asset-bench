@@ -686,7 +686,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         "Nonmutating exact-time evaluation of a generated animated project (an asset realized with animation, or a composition with clips/constraints). Always evaluated from the definitions, so times may be given in any order and need no prior playback. Returns one scene sample per time: instance placement, root bone and anchor world positions with unit quaternions (x,y,z,w; composition space for compositions), clip clocks (phase, local time, iteration, holding), IK outcomes and constraint states. Optional events {from,to}: event occurrences in the closed interval in time/iteration/declaration order (metadata only; never executed). The editor's current time and selection are left unchanged.",
       inputSchema: z.object({
         key: z.string(),
-        times: z.array(z.number().min(0)).min(1).max(256),
+        times: z.array(z.number().min(0)).min(1),
         events: z
           .object({ from: z.number().min(0), to: z.number().min(0) })
           .optional(),
@@ -850,7 +850,6 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         times: z
           .array(z.number().min(0))
           .min(1)
-          .max(64)
           .optional()
           .describe(
             "Animated projects: render these exact distinct times; the sheet has one row per time and one column per view",

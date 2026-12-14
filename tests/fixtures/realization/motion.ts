@@ -283,3 +283,237 @@ import "motion.voxel" as m
       "composition cyclic\n    duration 1\n    instance a\n        asset w.green_worker\n        play m.reach at 0\n    instance b\n        asset w.blue_worker\n        position 1 0 0\n        play m.reach at 0\n    follow a.right_arm to b.right_grip during 0.2..0.6\n    follow b.right_arm to a.right_grip during 0.3..0.5\n\n",
   };
 }
+
+// ---- A2 F6: dependent native chains and interacting plants ----------------------------------------
+// One compact rig: U (b1..b3) upstream of D (b3..b5): D's root b3 is U's end, so U's solve rotates
+// D's controller parent. E (c1..c3) is an independent chain on the same instance; F (b2..b4)
+// overlaps both U and D (ambiguous writes). D is rest-bent so a held end has slack for small
+// upstream motion. Coordinates are asset space unless stated.
+
+/** Instance placement used by the placed scenes. */
+export const CHAIN_PLACE = {
+  position: [4, 0, 3],
+  rotation: [0, 90, 0],
+} as const;
+/** Asset-space targets: U moves between UA0 and UA1, D holds DA, E holds EA, D local target DL. */
+export const CHAIN_POINTS = {
+  UA0: [1.5, 1.2, 0.5],
+  UA1: [1.2, 1.8, 0.3],
+  DA: [2.7, 1.6, 0.8],
+  EA: [1.0, 0.5, 1.8],
+  DL: [1.0, 0.8, 0.2],
+  FA: [1.0, 2.0, 0.5],
+} as const;
+
+export function chainSeed(comp: {
+  U0: readonly number[];
+  U1: readonly number[];
+}): Record<string, string> {
+  const v = (p: readonly number[]) => p.join(" ");
+  return {
+    "chains.voxel": `material gray
+    color #777777
+geometry joint
+    size 1 1 1
+    density 4
+    fill gray all
+rig_contract chain
+    bone root parent none
+    bone b1 parent root
+    bone b2 parent b1
+    bone b3 parent b2
+    bone b4 parent b3
+    bone b5 parent b4
+    bone c1 parent root
+    bone c2 parent c1
+    bone c3 parent c2
+    anchor tip on b5
+    anchor knee on b3
+    ik arm_u root b1 end b3
+    ik arm_d root b3 end b5
+    ik arm_e root c1 end c3
+    ik arm_f root b2 end b4
+rig chain_rig
+    contract chain
+    bone root
+        position 0 0 0
+    bone b1
+        position 0 1 0
+    bone b2
+        position 1 0 0
+    bone b3
+        position 1 0 0
+    bone b4
+        position 1 0 0
+    bone b5
+        position 0.5 0.5 0
+    bone c1
+        position 0 0 1
+    bone c2
+        position 1 0 0
+    bone c3
+        position 1 0 0
+    anchor tip
+        position 0 0 0
+    anchor knee
+        position 0 0 0
+    ik arm_u
+        pole 1 1 3
+    ik arm_d
+        pole 3 1 3
+    ik arm_e
+        pole 1 3 1
+    ik arm_f
+        pole 2 3 0
+appearance chain_appearance
+    rig chain_rig
+    layer body
+        priority 0
+        part p_b1
+            geometry joint
+            attach b1
+        part p_b2
+            geometry joint
+            attach b2
+        part p_b3
+            geometry joint
+            attach b3
+        part p_b4
+            geometry joint
+            attach b4
+        part p_b5
+            geometry joint
+            attach b5
+        part p_c1
+            geometry joint
+            attach c1
+        part p_c2
+            geometry joint
+            attach c2
+        part p_c3
+            geometry joint
+            attach c3
+asset chain_asset
+    appearance chain_appearance
+rig_contract prop_contract
+    bone root parent none
+    anchor handle on root
+rig prop_rig
+    contract prop_contract
+    bone root
+        position 0 0 0
+    anchor handle
+        position 0.25 0 0
+appearance prop_appearance
+    rig prop_rig
+    layer body
+        priority 0
+        part p_root
+            geometry joint
+            attach root
+asset prop_asset
+    appearance prop_appearance
+animation dep_asset
+    contract chain
+    duration 1
+    loop false
+    target arm_u space composition
+        at 0 ${v(comp.U0)}
+        at 1 ${v(comp.U1)}
+    target arm_d space asset
+        at 0 ${v(CHAIN_POINTS.DA)}
+        at 1 ${v(CHAIN_POINTS.DA)}
+    target arm_e space asset
+        at 0 ${v(CHAIN_POINTS.EA)}
+        at 1 ${v(CHAIN_POINTS.EA)}
+animation dep_local
+    contract chain
+    duration 2
+    loop false
+    target arm_u space composition
+        at 0 ${v(comp.U0)}
+        at 1 ${v(comp.U1)}
+    target arm_d space local
+        at 0 ${v(CHAIN_POINTS.DL)}
+        at 1 ${v(CHAIN_POINTS.DL)}
+pose e_pose
+    contract chain
+    target arm_e space asset position ${v(CHAIN_POINTS.EA)}
+animation u_asset
+    contract chain
+    duration 1
+    loop false
+    target arm_u space asset
+        at 0 ${v(CHAIN_POINTS.UA0)}
+        at 1 ${v(CHAIN_POINTS.UA1)}
+animation overlap
+    contract chain
+    duration 1
+    loop false
+    target arm_u space asset
+        at 0 ${v(CHAIN_POINTS.UA0)}
+        at 1 ${v(CHAIN_POINTS.UA0)}
+    target arm_f space asset
+        at 0 ${v(CHAIN_POINTS.FA)}
+        at 1 ${v(CHAIN_POINTS.FA)}
+animation slide
+    contract prop_contract
+    duration 1
+    loop false
+    translate root
+        at 0 0 0 0
+        at 1 0 0.1 0.05
+composition dep_scene
+    duration 1
+    instance actor
+        asset chain_asset
+        position ${v(CHAIN_PLACE.position)}
+        rotation ${v(CHAIN_PLACE.rotation)}
+        play dep_asset at 0
+composition dep_local_scene
+    duration 1
+    instance actor
+        asset chain_asset
+        position ${v(CHAIN_PLACE.position)}
+        rotation ${v(CHAIN_PLACE.rotation)}
+        play dep_local at 0
+composition plant_free
+    duration 1
+    instance actor
+        asset chain_asset
+    instance prop
+        asset prop_asset
+        position 1.15 1.3 0.6
+        play slide at 0
+    follow actor.arm_u to prop.handle during 0.2..0.9
+composition plant_scene
+    duration 1
+    instance actor
+        asset chain_asset
+    instance prop
+        asset prop_asset
+        position 1.15 1.3 0.6
+        play slide at 0
+    follow actor.arm_u to prop.handle during 0.2..0.9
+    plant actor.arm_d during 0.4..0.9
+composition plant_scene_reversed
+    duration 1
+    instance actor
+        asset chain_asset
+    instance prop
+        asset prop_asset
+        position 1.15 1.3 0.6
+        play slide at 0
+    plant actor.arm_d during 0.4..0.9
+    follow actor.arm_u to prop.handle during 0.2..0.9
+composition plant_static
+    duration 1
+    instance actor
+        asset chain_asset
+    instance prop
+        asset prop_asset
+        position 1.15 1.3 0.6
+    plant actor.arm_d during 0.4..0.9
+`,
+  };
+}
