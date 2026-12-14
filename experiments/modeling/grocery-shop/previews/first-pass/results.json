@@ -1,0 +1,2968 @@
+{
+  "experiment": "ChatGPT MOSS Market first pass",
+  "command": "bun run experiments/modeling/grocery-shop/run.ts",
+  "compiler": {
+    "ok": true,
+    "entries": [
+      "scene.voxel"
+    ],
+    "sourceFiles": [
+      "architecture.voxel",
+      "furnishings.voxel",
+      "materials.voxel",
+      "rig.voxel",
+      "scene.voxel"
+    ],
+    "sourceSha256": {
+      "architecture.voxel": "5418ee705a316ebfff0c83f442e74e33fe5ed861cd958a0ce13c896c48c13bec",
+      "furnishings.voxel": "846b8891583b4b7fcbf72fd2b4c270d042bd3edcdc4c95b84355009a7d1f3c95",
+      "materials.voxel": "22b7a28b0efe39b4172f95dbc98daedcb560b5f511fbffdcff5618bf774e74f3",
+      "rig.voxel": "f4e24ad86c34cd4ad06fd29d279d7d4f33973d4eb957e6d3841cdf0f44f088a5",
+      "scene.voxel": "777dd4bfc0cbb40fbb2b6feff9ff33057e13e8ac14b86054964db9e89d01ad59"
+    },
+    "diagnostics": [],
+    "declarations": [
+      {
+        "id": "scene.voxel#shop_closed",
+        "kind": "composition",
+        "name": "shop_closed"
+      },
+      {
+        "id": "scene.voxel#shop_cutaway",
+        "kind": "composition",
+        "name": "shop_cutaway"
+      },
+      {
+        "id": "scene.voxel#shop_with_person",
+        "kind": "composition",
+        "name": "shop_with_person"
+      },
+      {
+        "id": "scene.voxel#shop_cutaway_with_person",
+        "kind": "composition",
+        "name": "shop_cutaway_with_person"
+      },
+      {
+        "id": "scene.voxel#oblique_8",
+        "kind": "production",
+        "name": "oblique_8",
+        "elevation": 45,
+        "pixelsPerUnit": 8,
+        "views": [
+          {
+            "index": 0,
+            "name": "front_left",
+            "azimuth": 45,
+            "canonical": true
+          }
+        ]
+      },
+      {
+        "id": "scene.voxel#oblique_16",
+        "kind": "production",
+        "name": "oblique_16",
+        "elevation": 45,
+        "pixelsPerUnit": 16,
+        "views": [
+          {
+            "index": 0,
+            "name": "front_left",
+            "azimuth": 45,
+            "canonical": true
+          },
+          {
+            "index": 1,
+            "name": "back_right",
+            "azimuth": 225,
+            "canonical": true
+          }
+        ]
+      },
+      {
+        "id": "scene.voxel#oblique_32",
+        "kind": "production",
+        "name": "oblique_32",
+        "elevation": 45,
+        "pixelsPerUnit": 32,
+        "views": [
+          {
+            "index": 0,
+            "name": "front_left",
+            "azimuth": 45,
+            "canonical": true
+          }
+        ]
+      },
+      {
+        "id": "scene.voxel#low_16",
+        "kind": "production",
+        "name": "low_16",
+        "elevation": 30,
+        "pixelsPerUnit": 16,
+        "views": [
+          {
+            "index": 0,
+            "name": "front_left",
+            "azimuth": 45,
+            "canonical": true
+          }
+        ]
+      },
+      {
+        "id": "scene.voxel#steep_16",
+        "kind": "production",
+        "name": "steep_16",
+        "elevation": 60,
+        "pixelsPerUnit": 16,
+        "views": [
+          {
+            "index": 0,
+            "name": "front_left",
+            "azimuth": 45,
+            "canonical": true
+          }
+        ]
+      },
+      {
+        "id": "scene.voxel#top_16",
+        "kind": "production",
+        "name": "top_16",
+        "elevation": 90,
+        "pixelsPerUnit": 16,
+        "views": [
+          {
+            "index": 0,
+            "name": "front",
+            "azimuth": 0,
+            "canonical": true
+          }
+        ]
+      },
+      {
+        "id": "scene.voxel#inspection_48",
+        "kind": "production",
+        "name": "inspection_48",
+        "elevation": 45,
+        "pixelsPerUnit": 48,
+        "views": [
+          {
+            "index": 0,
+            "name": "front_left",
+            "azimuth": 45,
+            "canonical": true
+          },
+          {
+            "index": 1,
+            "name": "back_right",
+            "azimuth": 225,
+            "canonical": true
+          }
+        ]
+      },
+      {
+        "id": "architecture.voxel#slab_and_floor",
+        "kind": "geometry",
+        "name": "slab_and_floor"
+      },
+      {
+        "id": "architecture.voxel#masonry_shell",
+        "kind": "geometry",
+        "name": "masonry_shell"
+      },
+      {
+        "id": "architecture.voxel#stockroom_partition",
+        "kind": "geometry",
+        "name": "stockroom_partition"
+      },
+      {
+        "id": "architecture.voxel#display_left",
+        "kind": "geometry",
+        "name": "display_left"
+      },
+      {
+        "id": "architecture.voxel#display_right",
+        "kind": "geometry",
+        "name": "display_right"
+      },
+      {
+        "id": "architecture.voxel#rear_window",
+        "kind": "geometry",
+        "name": "rear_window"
+      },
+      {
+        "id": "architecture.voxel#west_window",
+        "kind": "geometry",
+        "name": "west_window"
+      },
+      {
+        "id": "architecture.voxel#door_frames",
+        "kind": "geometry",
+        "name": "door_frames"
+      },
+      {
+        "id": "architecture.voxel#customer_door_leaves",
+        "kind": "geometry",
+        "name": "customer_door_leaves"
+      },
+      {
+        "id": "architecture.voxel#service_door_leaf",
+        "kind": "geometry",
+        "name": "service_door_leaf"
+      },
+      {
+        "id": "architecture.voxel#facade_and_canopy",
+        "kind": "geometry",
+        "name": "facade_and_canopy"
+      },
+      {
+        "id": "architecture.voxel#moss_sign",
+        "kind": "geometry",
+        "name": "moss_sign"
+      },
+      {
+        "id": "architecture.voxel#facade_trim",
+        "kind": "geometry",
+        "name": "facade_trim"
+      },
+      {
+        "id": "architecture.voxel#roof_slab_and_parapet",
+        "kind": "geometry",
+        "name": "roof_slab_and_parapet"
+      },
+      {
+        "id": "architecture.voxel#roof_hvac",
+        "kind": "geometry",
+        "name": "roof_hvac"
+      },
+      {
+        "id": "architecture.voxel#roof_vents",
+        "kind": "geometry",
+        "name": "roof_vents"
+      },
+      {
+        "id": "architecture.voxel#moss_market_appearance",
+        "kind": "appearance",
+        "name": "moss_market_appearance"
+      },
+      {
+        "id": "architecture.voxel#moss_market",
+        "kind": "asset",
+        "name": "moss_market"
+      },
+      {
+        "id": "architecture.voxel#moss_market_open_appearance",
+        "kind": "appearance",
+        "name": "moss_market_open_appearance"
+      },
+      {
+        "id": "architecture.voxel#moss_market_open",
+        "kind": "asset",
+        "name": "moss_market_open"
+      },
+      {
+        "id": "furnishings.voxel#pavement_geometry",
+        "kind": "geometry",
+        "name": "pavement_geometry"
+      },
+      {
+        "id": "furnishings.voxel#pavement_appearance",
+        "kind": "appearance",
+        "name": "pavement_appearance"
+      },
+      {
+        "id": "furnishings.voxel#pavement",
+        "kind": "asset",
+        "name": "pavement"
+      },
+      {
+        "id": "furnishings.voxel#stocked_shelf_geometry",
+        "kind": "geometry",
+        "name": "stocked_shelf_geometry"
+      },
+      {
+        "id": "furnishings.voxel#stocked_shelf_appearance",
+        "kind": "appearance",
+        "name": "stocked_shelf_appearance"
+      },
+      {
+        "id": "furnishings.voxel#stocked_shelf",
+        "kind": "asset",
+        "name": "stocked_shelf"
+      },
+      {
+        "id": "furnishings.voxel#checkout_geometry",
+        "kind": "geometry",
+        "name": "checkout_geometry"
+      },
+      {
+        "id": "furnishings.voxel#checkout_appearance",
+        "kind": "appearance",
+        "name": "checkout_appearance"
+      },
+      {
+        "id": "furnishings.voxel#checkout",
+        "kind": "asset",
+        "name": "checkout"
+      },
+      {
+        "id": "furnishings.voxel#cooler_geometry",
+        "kind": "geometry",
+        "name": "cooler_geometry"
+      },
+      {
+        "id": "furnishings.voxel#cooler_appearance",
+        "kind": "appearance",
+        "name": "cooler_appearance"
+      },
+      {
+        "id": "furnishings.voxel#cooler",
+        "kind": "asset",
+        "name": "cooler"
+      },
+      {
+        "id": "furnishings.voxel#crate_geometry",
+        "kind": "geometry",
+        "name": "crate_geometry"
+      },
+      {
+        "id": "furnishings.voxel#crate_appearance",
+        "kind": "appearance",
+        "name": "crate_appearance"
+      },
+      {
+        "id": "furnishings.voxel#crate",
+        "kind": "asset",
+        "name": "crate"
+      },
+      {
+        "id": "furnishings.voxel#bin_geometry",
+        "kind": "geometry",
+        "name": "bin_geometry"
+      },
+      {
+        "id": "furnishings.voxel#bin_appearance",
+        "kind": "appearance",
+        "name": "bin_appearance"
+      },
+      {
+        "id": "furnishings.voxel#bin",
+        "kind": "asset",
+        "name": "bin"
+      },
+      {
+        "id": "furnishings.voxel#scale_person_geometry",
+        "kind": "geometry",
+        "name": "scale_person_geometry"
+      },
+      {
+        "id": "furnishings.voxel#scale_person_appearance",
+        "kind": "appearance",
+        "name": "scale_person_appearance"
+      },
+      {
+        "id": "furnishings.voxel#scale_person",
+        "kind": "asset",
+        "name": "scale_person"
+      },
+      {
+        "id": "materials.voxel#concrete",
+        "kind": "material",
+        "name": "concrete"
+      },
+      {
+        "id": "materials.voxel#floor",
+        "kind": "material",
+        "name": "floor"
+      },
+      {
+        "id": "materials.voxel#floor_alt",
+        "kind": "material",
+        "name": "floor_alt"
+      },
+      {
+        "id": "materials.voxel#asphalt",
+        "kind": "material",
+        "name": "asphalt"
+      },
+      {
+        "id": "materials.voxel#curb",
+        "kind": "material",
+        "name": "curb"
+      },
+      {
+        "id": "materials.voxel#plaster",
+        "kind": "material",
+        "name": "plaster"
+      },
+      {
+        "id": "materials.voxel#plaster_wear",
+        "kind": "material",
+        "name": "plaster_wear"
+      },
+      {
+        "id": "materials.voxel#brick",
+        "kind": "material",
+        "name": "brick"
+      },
+      {
+        "id": "materials.voxel#brick_dark",
+        "kind": "material",
+        "name": "brick_dark"
+      },
+      {
+        "id": "materials.voxel#green",
+        "kind": "material",
+        "name": "green"
+      },
+      {
+        "id": "materials.voxel#green_light",
+        "kind": "material",
+        "name": "green_light"
+      },
+      {
+        "id": "materials.voxel#green_dark",
+        "kind": "material",
+        "name": "green_dark"
+      },
+      {
+        "id": "materials.voxel#frame",
+        "kind": "material",
+        "name": "frame"
+      },
+      {
+        "id": "materials.voxel#glass",
+        "kind": "material",
+        "name": "glass"
+      },
+      {
+        "id": "materials.voxel#glass_light",
+        "kind": "material",
+        "name": "glass_light"
+      },
+      {
+        "id": "materials.voxel#glass_dark",
+        "kind": "material",
+        "name": "glass_dark"
+      },
+      {
+        "id": "materials.voxel#cream",
+        "kind": "material",
+        "name": "cream"
+      },
+      {
+        "id": "materials.voxel#roof",
+        "kind": "material",
+        "name": "roof"
+      },
+      {
+        "id": "materials.voxel#roof_patch",
+        "kind": "material",
+        "name": "roof_patch"
+      },
+      {
+        "id": "materials.voxel#metal",
+        "kind": "material",
+        "name": "metal"
+      },
+      {
+        "id": "materials.voxel#metal_dark",
+        "kind": "material",
+        "name": "metal_dark"
+      },
+      {
+        "id": "materials.voxel#rust",
+        "kind": "material",
+        "name": "rust"
+      },
+      {
+        "id": "materials.voxel#wood",
+        "kind": "material",
+        "name": "wood"
+      },
+      {
+        "id": "materials.voxel#wood_dark",
+        "kind": "material",
+        "name": "wood_dark"
+      },
+      {
+        "id": "materials.voxel#shelf",
+        "kind": "material",
+        "name": "shelf"
+      },
+      {
+        "id": "materials.voxel#shelf_dark",
+        "kind": "material",
+        "name": "shelf_dark"
+      },
+      {
+        "id": "materials.voxel#red",
+        "kind": "material",
+        "name": "red"
+      },
+      {
+        "id": "materials.voxel#ochre",
+        "kind": "material",
+        "name": "ochre"
+      },
+      {
+        "id": "materials.voxel#blue",
+        "kind": "material",
+        "name": "blue"
+      },
+      {
+        "id": "materials.voxel#paper",
+        "kind": "material",
+        "name": "paper"
+      },
+      {
+        "id": "materials.voxel#produce",
+        "kind": "material",
+        "name": "produce"
+      },
+      {
+        "id": "materials.voxel#skin",
+        "kind": "material",
+        "name": "skin"
+      },
+      {
+        "id": "materials.voxel#hair",
+        "kind": "material",
+        "name": "hair"
+      },
+      {
+        "id": "materials.voxel#pants",
+        "kind": "material",
+        "name": "pants"
+      },
+      {
+        "id": "materials.voxel#shirt",
+        "kind": "material",
+        "name": "shirt"
+      },
+      {
+        "id": "materials.voxel#shoe",
+        "kind": "material",
+        "name": "shoe"
+      },
+      {
+        "id": "rig.voxel#static_object",
+        "kind": "rig_contract",
+        "name": "static_object"
+      },
+      {
+        "id": "rig.voxel#static_root",
+        "kind": "rig",
+        "name": "static_root"
+      }
+    ]
+  },
+  "host": {
+    "blockbenchVersion": "5.2.4",
+    "isApp": true,
+    "profileClass": "owned disposable profile",
+    "debugAddress": "127.0.0.1",
+    "stop": {
+      "mode": "graceful",
+      "elapsedMs": 3672,
+      "failures": []
+    }
+  },
+  "realizations": [
+    {
+      "target": {
+        "kind": "asset",
+        "id": "architecture.voxel#moss_market"
+      },
+      "key": "grocery-shop:first-pass:moss-market",
+      "result": {
+        "ok": true,
+        "summary": {
+          "key": "grocery-shop:first-pass:moss-market",
+          "projectUuid": "173c5216-d889-081c-3221-4980e7eb801c",
+          "target": {
+            "kind": "asset",
+            "id": "architecture.voxel#moss_market",
+            "pose": null,
+            "animation": null
+          },
+          "motion": {
+            "evaluated": false,
+            "valid": true,
+            "invalid": null,
+            "mode": "static",
+            "animation": null,
+            "time": null,
+            "duration": null,
+            "loop": null,
+            "timeDomain": null,
+            "clips": [],
+            "playing": false
+          },
+          "instances": [
+            "moss_market"
+          ],
+          "counts": {
+            "groups": 2,
+            "cubes": 257,
+            "locators": 0,
+            "nullObjects": 0,
+            "textures": 22,
+            "collections": 7
+          },
+          "hostScale": 16,
+          "ikTolerance": 0.001
+        },
+        "warnings": [],
+        "ik": [],
+        "motion": {
+          "evaluated": false,
+          "mode": "static",
+          "time": null,
+          "duration": 0,
+          "domain": null,
+          "clips": [],
+          "constraints": [],
+          "active": []
+        }
+      },
+      "description": {
+        "ok": true,
+        "summary": {
+          "key": "grocery-shop:first-pass:moss-market",
+          "projectUuid": "173c5216-d889-081c-3221-4980e7eb801c",
+          "target": {
+            "kind": "asset",
+            "id": "architecture.voxel#moss_market",
+            "pose": null,
+            "animation": null
+          },
+          "motion": {
+            "evaluated": false,
+            "valid": true,
+            "invalid": null,
+            "mode": "static",
+            "animation": null,
+            "time": null,
+            "duration": null,
+            "loop": null,
+            "timeDomain": null,
+            "clips": [],
+            "playing": false
+          },
+          "instances": [
+            "moss_market"
+          ],
+          "counts": {
+            "groups": 2,
+            "cubes": 257,
+            "locators": 0,
+            "nullObjects": 0,
+            "textures": 22,
+            "collections": 7
+          },
+          "hostScale": 16,
+          "ikTolerance": 0.001
+        },
+        "identitiesByKind": {
+          "frame": 1,
+          "bone": 1,
+          "cube": 257
+        },
+        "collections": [
+          {
+            "name": "moss_market:structure@0",
+            "children": 60
+          },
+          {
+            "name": "moss_market:openings@10",
+            "children": 77
+          },
+          {
+            "name": "moss_market:facade@20",
+            "children": 48
+          },
+          {
+            "name": "moss_market:customer_doors@30",
+            "children": 14
+          },
+          {
+            "name": "moss_market:service_door@30",
+            "children": 4
+          },
+          {
+            "name": "moss_market:roof@40",
+            "children": 17
+          },
+          {
+            "name": "moss_market:roof_equipment@50",
+            "children": 37
+          }
+        ]
+      }
+    },
+    {
+      "target": {
+        "kind": "composition",
+        "id": "scene.voxel#shop_closed"
+      },
+      "key": "grocery-shop:first-pass:shop-closed",
+      "result": {
+        "ok": true,
+        "summary": {
+          "key": "grocery-shop:first-pass:shop-closed",
+          "projectUuid": "8b918423-10e6-e568-1bb3-bfa30ba8986e",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_closed",
+            "pose": null,
+            "animation": null
+          },
+          "motion": {
+            "evaluated": false,
+            "valid": true,
+            "invalid": null,
+            "mode": "static",
+            "animation": null,
+            "time": null,
+            "duration": null,
+            "loop": null,
+            "timeDomain": null,
+            "clips": [],
+            "playing": false
+          },
+          "instances": [
+            "shop",
+            "pavement",
+            "shelf_west",
+            "shelf_east",
+            "checkout",
+            "cooler",
+            "stock_crate_1",
+            "stock_crate_2",
+            "stock_crate_3",
+            "outside_crate",
+            "outside_bin"
+          ],
+          "counts": {
+            "groups": 22,
+            "cubes": 536,
+            "locators": 0,
+            "nullObjects": 0,
+            "textures": 31,
+            "collections": 17
+          },
+          "hostScale": 16,
+          "ikTolerance": 0.001
+        },
+        "warnings": [],
+        "ik": [],
+        "motion": {
+          "evaluated": false,
+          "mode": "static",
+          "time": null,
+          "duration": 0,
+          "domain": null,
+          "clips": [],
+          "constraints": [],
+          "active": []
+        }
+      },
+      "description": {
+        "ok": true,
+        "summary": {
+          "key": "grocery-shop:first-pass:shop-closed",
+          "projectUuid": "8b918423-10e6-e568-1bb3-bfa30ba8986e",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_closed",
+            "pose": null,
+            "animation": null
+          },
+          "motion": {
+            "evaluated": false,
+            "valid": true,
+            "invalid": null,
+            "mode": "static",
+            "animation": null,
+            "time": null,
+            "duration": null,
+            "loop": null,
+            "timeDomain": null,
+            "clips": [],
+            "playing": false
+          },
+          "instances": [
+            "shop",
+            "pavement",
+            "shelf_west",
+            "shelf_east",
+            "checkout",
+            "cooler",
+            "stock_crate_1",
+            "stock_crate_2",
+            "stock_crate_3",
+            "outside_crate",
+            "outside_bin"
+          ],
+          "counts": {
+            "groups": 22,
+            "cubes": 536,
+            "locators": 0,
+            "nullObjects": 0,
+            "textures": 31,
+            "collections": 17
+          },
+          "hostScale": 16,
+          "ikTolerance": 0.001
+        },
+        "identitiesByKind": {
+          "frame": 11,
+          "bone": 11,
+          "cube": 536
+        },
+        "collections": [
+          {
+            "name": "shop:structure@0",
+            "children": 60
+          },
+          {
+            "name": "shop:openings@10",
+            "children": 77
+          },
+          {
+            "name": "shop:facade@20",
+            "children": 48
+          },
+          {
+            "name": "shop:customer_doors@30",
+            "children": 14
+          },
+          {
+            "name": "shop:service_door@30",
+            "children": 4
+          },
+          {
+            "name": "shop:roof@40",
+            "children": 17
+          },
+          {
+            "name": "shop:roof_equipment@50",
+            "children": 37
+          },
+          {
+            "name": "pavement:body@0",
+            "children": 24
+          },
+          {
+            "name": "shelf_west:body@0",
+            "children": 64
+          },
+          {
+            "name": "shelf_east:body@0",
+            "children": 64
+          },
+          {
+            "name": "checkout:body@0",
+            "children": 9
+          },
+          {
+            "name": "cooler:body@0",
+            "children": 48
+          },
+          {
+            "name": "stock_crate_1:body@0",
+            "children": 16
+          },
+          {
+            "name": "stock_crate_2:body@0",
+            "children": 16
+          },
+          {
+            "name": "stock_crate_3:body@0",
+            "children": 16
+          },
+          {
+            "name": "outside_crate:body@0",
+            "children": 16
+          },
+          {
+            "name": "outside_bin:body@0",
+            "children": 6
+          }
+        ]
+      }
+    },
+    {
+      "target": {
+        "kind": "composition",
+        "id": "scene.voxel#shop_cutaway"
+      },
+      "key": "grocery-shop:first-pass:shop-cutaway",
+      "result": {
+        "ok": true,
+        "summary": {
+          "key": "grocery-shop:first-pass:shop-cutaway",
+          "projectUuid": "e8222a62-8a9b-68f3-bc89-cc652898aeaf",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_cutaway",
+            "pose": null,
+            "animation": null
+          },
+          "motion": {
+            "evaluated": false,
+            "valid": true,
+            "invalid": null,
+            "mode": "static",
+            "animation": null,
+            "time": null,
+            "duration": null,
+            "loop": null,
+            "timeDomain": null,
+            "clips": [],
+            "playing": false
+          },
+          "instances": [
+            "shop",
+            "pavement",
+            "shelf_west",
+            "shelf_east",
+            "checkout",
+            "cooler",
+            "stock_crate_1",
+            "stock_crate_2",
+            "stock_crate_3",
+            "outside_crate",
+            "outside_bin"
+          ],
+          "counts": {
+            "groups": 22,
+            "cubes": 482,
+            "locators": 0,
+            "nullObjects": 0,
+            "textures": 29,
+            "collections": 15
+          },
+          "hostScale": 16,
+          "ikTolerance": 0.001
+        },
+        "warnings": [],
+        "ik": [],
+        "motion": {
+          "evaluated": false,
+          "mode": "static",
+          "time": null,
+          "duration": 0,
+          "domain": null,
+          "clips": [],
+          "constraints": [],
+          "active": []
+        }
+      },
+      "description": {
+        "ok": true,
+        "summary": {
+          "key": "grocery-shop:first-pass:shop-cutaway",
+          "projectUuid": "e8222a62-8a9b-68f3-bc89-cc652898aeaf",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_cutaway",
+            "pose": null,
+            "animation": null
+          },
+          "motion": {
+            "evaluated": false,
+            "valid": true,
+            "invalid": null,
+            "mode": "static",
+            "animation": null,
+            "time": null,
+            "duration": null,
+            "loop": null,
+            "timeDomain": null,
+            "clips": [],
+            "playing": false
+          },
+          "instances": [
+            "shop",
+            "pavement",
+            "shelf_west",
+            "shelf_east",
+            "checkout",
+            "cooler",
+            "stock_crate_1",
+            "stock_crate_2",
+            "stock_crate_3",
+            "outside_crate",
+            "outside_bin"
+          ],
+          "counts": {
+            "groups": 22,
+            "cubes": 482,
+            "locators": 0,
+            "nullObjects": 0,
+            "textures": 29,
+            "collections": 15
+          },
+          "hostScale": 16,
+          "ikTolerance": 0.001
+        },
+        "identitiesByKind": {
+          "frame": 11,
+          "bone": 11,
+          "cube": 482
+        },
+        "collections": [
+          {
+            "name": "shop:structure@0",
+            "children": 60
+          },
+          {
+            "name": "shop:openings@10",
+            "children": 77
+          },
+          {
+            "name": "shop:facade@20",
+            "children": 48
+          },
+          {
+            "name": "shop:customer_doors@30",
+            "children": 14
+          },
+          {
+            "name": "shop:service_door@30",
+            "children": 4
+          },
+          {
+            "name": "pavement:body@0",
+            "children": 24
+          },
+          {
+            "name": "shelf_west:body@0",
+            "children": 64
+          },
+          {
+            "name": "shelf_east:body@0",
+            "children": 64
+          },
+          {
+            "name": "checkout:body@0",
+            "children": 9
+          },
+          {
+            "name": "cooler:body@0",
+            "children": 48
+          },
+          {
+            "name": "stock_crate_1:body@0",
+            "children": 16
+          },
+          {
+            "name": "stock_crate_2:body@0",
+            "children": 16
+          },
+          {
+            "name": "stock_crate_3:body@0",
+            "children": 16
+          },
+          {
+            "name": "outside_crate:body@0",
+            "children": 16
+          },
+          {
+            "name": "outside_bin:body@0",
+            "children": 6
+          }
+        ]
+      }
+    },
+    {
+      "target": {
+        "kind": "composition",
+        "id": "scene.voxel#shop_with_person"
+      },
+      "key": "grocery-shop:first-pass:shop-with-person",
+      "result": {
+        "ok": true,
+        "summary": {
+          "key": "grocery-shop:first-pass:shop-with-person",
+          "projectUuid": "168e9e86-876f-7b9f-7502-467bcada5746",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_with_person",
+            "pose": null,
+            "animation": null
+          },
+          "motion": {
+            "evaluated": false,
+            "valid": true,
+            "invalid": null,
+            "mode": "static",
+            "animation": null,
+            "time": null,
+            "duration": null,
+            "loop": null,
+            "timeDomain": null,
+            "clips": [],
+            "playing": false
+          },
+          "instances": [
+            "shop",
+            "pavement",
+            "shelf_west",
+            "shelf_east",
+            "checkout",
+            "cooler",
+            "stock_crate_1",
+            "stock_crate_2",
+            "stock_crate_3",
+            "outside_crate",
+            "outside_bin",
+            "person"
+          ],
+          "counts": {
+            "groups": 24,
+            "cubes": 553,
+            "locators": 0,
+            "nullObjects": 0,
+            "textures": 36,
+            "collections": 18
+          },
+          "hostScale": 16,
+          "ikTolerance": 0.001
+        },
+        "warnings": [],
+        "ik": [],
+        "motion": {
+          "evaluated": false,
+          "mode": "static",
+          "time": null,
+          "duration": 0,
+          "domain": null,
+          "clips": [],
+          "constraints": [],
+          "active": []
+        }
+      },
+      "description": {
+        "ok": true,
+        "summary": {
+          "key": "grocery-shop:first-pass:shop-with-person",
+          "projectUuid": "168e9e86-876f-7b9f-7502-467bcada5746",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_with_person",
+            "pose": null,
+            "animation": null
+          },
+          "motion": {
+            "evaluated": false,
+            "valid": true,
+            "invalid": null,
+            "mode": "static",
+            "animation": null,
+            "time": null,
+            "duration": null,
+            "loop": null,
+            "timeDomain": null,
+            "clips": [],
+            "playing": false
+          },
+          "instances": [
+            "shop",
+            "pavement",
+            "shelf_west",
+            "shelf_east",
+            "checkout",
+            "cooler",
+            "stock_crate_1",
+            "stock_crate_2",
+            "stock_crate_3",
+            "outside_crate",
+            "outside_bin",
+            "person"
+          ],
+          "counts": {
+            "groups": 24,
+            "cubes": 553,
+            "locators": 0,
+            "nullObjects": 0,
+            "textures": 36,
+            "collections": 18
+          },
+          "hostScale": 16,
+          "ikTolerance": 0.001
+        },
+        "identitiesByKind": {
+          "frame": 12,
+          "bone": 12,
+          "cube": 553
+        },
+        "collections": [
+          {
+            "name": "shop:structure@0",
+            "children": 60
+          },
+          {
+            "name": "shop:openings@10",
+            "children": 77
+          },
+          {
+            "name": "shop:facade@20",
+            "children": 48
+          },
+          {
+            "name": "shop:customer_doors@30",
+            "children": 14
+          },
+          {
+            "name": "shop:service_door@30",
+            "children": 4
+          },
+          {
+            "name": "shop:roof@40",
+            "children": 17
+          },
+          {
+            "name": "shop:roof_equipment@50",
+            "children": 37
+          },
+          {
+            "name": "pavement:body@0",
+            "children": 24
+          },
+          {
+            "name": "shelf_west:body@0",
+            "children": 64
+          },
+          {
+            "name": "shelf_east:body@0",
+            "children": 64
+          },
+          {
+            "name": "checkout:body@0",
+            "children": 9
+          },
+          {
+            "name": "cooler:body@0",
+            "children": 48
+          },
+          {
+            "name": "stock_crate_1:body@0",
+            "children": 16
+          },
+          {
+            "name": "stock_crate_2:body@0",
+            "children": 16
+          },
+          {
+            "name": "stock_crate_3:body@0",
+            "children": 16
+          },
+          {
+            "name": "outside_crate:body@0",
+            "children": 16
+          },
+          {
+            "name": "outside_bin:body@0",
+            "children": 6
+          },
+          {
+            "name": "person:body@0",
+            "children": 17
+          }
+        ]
+      }
+    },
+    {
+      "target": {
+        "kind": "composition",
+        "id": "scene.voxel#shop_cutaway_with_person"
+      },
+      "key": "grocery-shop:first-pass:shop-cutaway-with-person",
+      "result": {
+        "ok": true,
+        "summary": {
+          "key": "grocery-shop:first-pass:shop-cutaway-with-person",
+          "projectUuid": "a4a2de3f-3e85-6833-87d7-2d70bb7b7c53",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_cutaway_with_person",
+            "pose": null,
+            "animation": null
+          },
+          "motion": {
+            "evaluated": false,
+            "valid": true,
+            "invalid": null,
+            "mode": "static",
+            "animation": null,
+            "time": null,
+            "duration": null,
+            "loop": null,
+            "timeDomain": null,
+            "clips": [],
+            "playing": false
+          },
+          "instances": [
+            "shop",
+            "pavement",
+            "shelf_west",
+            "shelf_east",
+            "checkout",
+            "cooler",
+            "stock_crate_1",
+            "stock_crate_2",
+            "stock_crate_3",
+            "outside_crate",
+            "outside_bin",
+            "person"
+          ],
+          "counts": {
+            "groups": 24,
+            "cubes": 499,
+            "locators": 0,
+            "nullObjects": 0,
+            "textures": 34,
+            "collections": 16
+          },
+          "hostScale": 16,
+          "ikTolerance": 0.001
+        },
+        "warnings": [],
+        "ik": [],
+        "motion": {
+          "evaluated": false,
+          "mode": "static",
+          "time": null,
+          "duration": 0,
+          "domain": null,
+          "clips": [],
+          "constraints": [],
+          "active": []
+        }
+      },
+      "description": {
+        "ok": true,
+        "summary": {
+          "key": "grocery-shop:first-pass:shop-cutaway-with-person",
+          "projectUuid": "a4a2de3f-3e85-6833-87d7-2d70bb7b7c53",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_cutaway_with_person",
+            "pose": null,
+            "animation": null
+          },
+          "motion": {
+            "evaluated": false,
+            "valid": true,
+            "invalid": null,
+            "mode": "static",
+            "animation": null,
+            "time": null,
+            "duration": null,
+            "loop": null,
+            "timeDomain": null,
+            "clips": [],
+            "playing": false
+          },
+          "instances": [
+            "shop",
+            "pavement",
+            "shelf_west",
+            "shelf_east",
+            "checkout",
+            "cooler",
+            "stock_crate_1",
+            "stock_crate_2",
+            "stock_crate_3",
+            "outside_crate",
+            "outside_bin",
+            "person"
+          ],
+          "counts": {
+            "groups": 24,
+            "cubes": 499,
+            "locators": 0,
+            "nullObjects": 0,
+            "textures": 34,
+            "collections": 16
+          },
+          "hostScale": 16,
+          "ikTolerance": 0.001
+        },
+        "identitiesByKind": {
+          "frame": 12,
+          "bone": 12,
+          "cube": 499
+        },
+        "collections": [
+          {
+            "name": "shop:structure@0",
+            "children": 60
+          },
+          {
+            "name": "shop:openings@10",
+            "children": 77
+          },
+          {
+            "name": "shop:facade@20",
+            "children": 48
+          },
+          {
+            "name": "shop:customer_doors@30",
+            "children": 14
+          },
+          {
+            "name": "shop:service_door@30",
+            "children": 4
+          },
+          {
+            "name": "pavement:body@0",
+            "children": 24
+          },
+          {
+            "name": "shelf_west:body@0",
+            "children": 64
+          },
+          {
+            "name": "shelf_east:body@0",
+            "children": 64
+          },
+          {
+            "name": "checkout:body@0",
+            "children": 9
+          },
+          {
+            "name": "cooler:body@0",
+            "children": 48
+          },
+          {
+            "name": "stock_crate_1:body@0",
+            "children": 16
+          },
+          {
+            "name": "stock_crate_2:body@0",
+            "children": 16
+          },
+          {
+            "name": "stock_crate_3:body@0",
+            "children": 16
+          },
+          {
+            "name": "outside_crate:body@0",
+            "children": 16
+          },
+          {
+            "name": "outside_bin:body@0",
+            "children": 6
+          },
+          {
+            "name": "person:body@0",
+            "children": 17
+          }
+        ]
+      }
+    }
+  ],
+  "previews": [
+    {
+      "target": "architecture.voxel#moss_market",
+      "key": "grocery-shop:first-pass:moss-market",
+      "mode": "orientation",
+      "label": "orientation",
+      "request": {
+        "sheet": true,
+        "sheetScale": 1,
+        "includeViews": true
+      },
+      "files": [
+        "moss-market--orientation--sheet.png",
+        "moss-market--orientation--front.png",
+        "moss-market--orientation--left.png",
+        "moss-market--orientation--back.png",
+        "moss-market--orientation--right.png"
+      ],
+      "result": {
+        "ok": true,
+        "preview": {
+          "key": "grocery-shop:first-pass:moss-market",
+          "target": {
+            "kind": "asset",
+            "id": "architecture.voxel#moss_market"
+          },
+          "mode": "orientation",
+          "pose": null,
+          "rest": true,
+          "staticInspection": false,
+          "motion": {
+            "evaluated": false,
+            "clips": 0,
+            "constraints": 0
+          },
+          "colorOnly": true,
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "hostScale": 16,
+          "warnings": [],
+          "sheet": {
+            "width": 2708,
+            "height": 324,
+            "sheetScale": 1,
+            "columns": 4,
+            "cells": [
+              {
+                "timeIndex": 0,
+                "view": 0,
+                "label": "FRONT 0",
+                "cell": {
+                  "x": 4,
+                  "y": 4,
+                  "width": 672,
+                  "height": 316
+                },
+                "image": {
+                  "x": 12,
+                  "y": 24,
+                  "width": 664,
+                  "height": 296
+                },
+                "origin": [
+                  340,
+                  320
+                ]
+              },
+              {
+                "timeIndex": 0,
+                "view": 1,
+                "label": "LEFT 90",
+                "cell": {
+                  "x": 680,
+                  "y": 4,
+                  "width": 672,
+                  "height": 316
+                },
+                "image": {
+                  "x": 696,
+                  "y": 24,
+                  "width": 584,
+                  "height": 296
+                },
+                "origin": [
+                  1016,
+                  320
+                ]
+              },
+              {
+                "timeIndex": 0,
+                "view": 2,
+                "label": "BACK 180",
+                "cell": {
+                  "x": 1356,
+                  "y": 4,
+                  "width": 672,
+                  "height": 316
+                },
+                "image": {
+                  "x": 1356,
+                  "y": 24,
+                  "width": 664,
+                  "height": 296
+                },
+                "origin": [
+                  1692,
+                  320
+                ]
+              },
+              {
+                "timeIndex": 0,
+                "view": 3,
+                "label": "RIGHT 270",
+                "cell": {
+                  "x": 2032,
+                  "y": 4,
+                  "width": 672,
+                  "height": 316
+                },
+                "image": {
+                  "x": 2104,
+                  "y": 24,
+                  "width": 584,
+                  "height": 296
+                },
+                "origin": [
+                  2368,
+                  320
+                ]
+              }
+            ]
+          },
+          "views": [
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 0,
+              "name": "front",
+              "azimuth": 0,
+              "elevation": 0,
+              "pixelsPerUnit": 64,
+              "width": 664,
+              "height": 296,
+              "offset": [
+                -328,
+                -296
+              ],
+              "coveredPixels": 172944
+            },
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 1,
+              "name": "left",
+              "azimuth": 90,
+              "elevation": 0,
+              "pixelsPerUnit": 64,
+              "width": 584,
+              "height": 296,
+              "offset": [
+                -320,
+                -296
+              ],
+              "coveredPixels": 137952
+            },
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 2,
+              "name": "back",
+              "azimuth": 180,
+              "elevation": 0,
+              "pixelsPerUnit": 64,
+              "width": 664,
+              "height": 296,
+              "offset": [
+                -336,
+                -296
+              ],
+              "coveredPixels": 172944
+            },
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 3,
+              "name": "right",
+              "azimuth": 270,
+              "elevation": 0,
+              "pixelsPerUnit": 64,
+              "width": 584,
+              "height": 296,
+              "offset": [
+                -264,
+                -296
+              ],
+              "coveredPixels": 137952
+            }
+          ]
+        }
+      }
+    },
+    {
+      "target": "scene.voxel#shop_closed",
+      "key": "grocery-shop:first-pass:shop-closed",
+      "mode": "profile",
+      "label": "oblique_8",
+      "request": {
+        "profile": "scene.voxel#oblique_8",
+        "sheet": true,
+        "sheetScale": 1,
+        "includeViews": true
+      },
+      "files": [
+        "shop-closed--oblique_8--sheet.png",
+        "shop-closed--oblique_8--front_left.png"
+      ],
+      "result": {
+        "ok": true,
+        "preview": {
+          "key": "grocery-shop:first-pass:shop-closed",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_closed"
+          },
+          "mode": "profile",
+          "pose": null,
+          "rest": false,
+          "staticInspection": false,
+          "motion": {
+            "evaluated": false,
+            "clips": 0,
+            "constraints": 0
+          },
+          "colorOnly": true,
+          "profile": {
+            "id": "scene.voxel#oblique_8",
+            "elevation": 45,
+            "pixelsPerUnit": 8,
+            "ambient": 0.58,
+            "lightingSpace": "world",
+            "lights": [
+              {
+                "direction": [
+                  -0.4082482904638631,
+                  0.8164965809277261,
+                  0.4082482904638631
+                ],
+                "intensity": 0.65
+              }
+            ],
+            "channels": [
+              "color"
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "hostScale": 16,
+          "warnings": [],
+          "sheet": {
+            "width": 168,
+            "height": 134,
+            "sheetScale": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "timeIndex": 0,
+                "view": 0,
+                "label": "FRONT_LEFT 45",
+                "cell": {
+                  "x": 4,
+                  "y": 4,
+                  "width": 160,
+                  "height": 126
+                },
+                "image": {
+                  "x": 24,
+                  "y": 24,
+                  "width": 119,
+                  "height": 106
+                },
+                "origin": [
+                  90,
+                  84
+                ]
+              }
+            ]
+          },
+          "views": [
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 0,
+              "name": "front_left",
+              "azimuth": 45,
+              "elevation": 45,
+              "pixelsPerUnit": 8,
+              "width": 119,
+              "height": 106,
+              "offset": [
+                -66,
+                -60
+              ],
+              "coveredPixels": 7054
+            }
+          ]
+        }
+      }
+    },
+    {
+      "target": "scene.voxel#shop_closed",
+      "key": "grocery-shop:first-pass:shop-closed",
+      "mode": "profile",
+      "label": "oblique_16",
+      "request": {
+        "profile": "scene.voxel#oblique_16",
+        "sheet": true,
+        "sheetScale": 1,
+        "includeViews": true
+      },
+      "files": [
+        "shop-closed--oblique_16--sheet.png",
+        "shop-closed--oblique_16--front_left.png",
+        "shop-closed--oblique_16--back_right.png"
+      ],
+      "result": {
+        "ok": true,
+        "preview": {
+          "key": "grocery-shop:first-pass:shop-closed",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_closed"
+          },
+          "mode": "profile",
+          "pose": null,
+          "rest": false,
+          "staticInspection": false,
+          "motion": {
+            "evaluated": false,
+            "clips": 0,
+            "constraints": 0
+          },
+          "colorOnly": true,
+          "profile": {
+            "id": "scene.voxel#oblique_16",
+            "elevation": 45,
+            "pixelsPerUnit": 16,
+            "ambient": 0.58,
+            "lightingSpace": "world",
+            "lights": [
+              {
+                "direction": [
+                  -0.4082482904638631,
+                  0.8164965809277261,
+                  0.4082482904638631
+                ],
+                "intensity": 0.65
+              }
+            ],
+            "channels": [
+              "color"
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "hostScale": 16,
+          "warnings": [],
+          "sheet": {
+            "width": 536,
+            "height": 240,
+            "sheetScale": 1,
+            "columns": 2,
+            "cells": [
+              {
+                "timeIndex": 0,
+                "view": 0,
+                "label": "FRONT_LEFT 45",
+                "cell": {
+                  "x": 4,
+                  "y": 4,
+                  "width": 262,
+                  "height": 232
+                },
+                "image": {
+                  "x": 4,
+                  "y": 24,
+                  "width": 236,
+                  "height": 212
+                },
+                "origin": [
+                  135,
+                  144
+                ]
+              },
+              {
+                "timeIndex": 0,
+                "view": 1,
+                "label": "BACK_RIGHT 225",
+                "cell": {
+                  "x": 270,
+                  "y": 4,
+                  "width": 262,
+                  "height": 232
+                },
+                "image": {
+                  "x": 296,
+                  "y": 24,
+                  "width": 236,
+                  "height": 192
+                },
+                "origin": [
+                  401,
+                  144
+                ]
+              }
+            ]
+          },
+          "views": [
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 0,
+              "name": "front_left",
+              "azimuth": 45,
+              "elevation": 45,
+              "pixelsPerUnit": 16,
+              "width": 236,
+              "height": 212,
+              "offset": [
+                -131,
+                -120
+              ],
+              "coveredPixels": 28213
+            },
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 1,
+              "name": "back_right",
+              "azimuth": 225,
+              "elevation": 45,
+              "pixelsPerUnit": 16,
+              "width": 236,
+              "height": 192,
+              "offset": [
+                -105,
+                -120
+              ],
+              "coveredPixels": 24847
+            }
+          ]
+        }
+      }
+    },
+    {
+      "target": "scene.voxel#shop_closed",
+      "key": "grocery-shop:first-pass:shop-closed",
+      "mode": "profile",
+      "label": "oblique_32",
+      "request": {
+        "profile": "scene.voxel#oblique_32",
+        "sheet": true,
+        "sheetScale": 1,
+        "includeViews": true
+      },
+      "files": [
+        "shop-closed--oblique_32--sheet.png",
+        "shop-closed--oblique_32--front_left.png"
+      ],
+      "result": {
+        "ok": true,
+        "preview": {
+          "key": "grocery-shop:first-pass:shop-closed",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_closed"
+          },
+          "mode": "profile",
+          "pose": null,
+          "rest": false,
+          "staticInspection": false,
+          "motion": {
+            "evaluated": false,
+            "clips": 0,
+            "constraints": 0
+          },
+          "colorOnly": true,
+          "profile": {
+            "id": "scene.voxel#oblique_32",
+            "elevation": 45,
+            "pixelsPerUnit": 32,
+            "ambient": 0.58,
+            "lightingSpace": "world",
+            "lights": [
+              {
+                "direction": [
+                  -0.4082482904638631,
+                  0.8164965809277261,
+                  0.4082482904638631
+                ],
+                "intensity": 0.65
+              }
+            ],
+            "channels": [
+              "color"
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "hostScale": 16,
+          "warnings": [],
+          "sheet": {
+            "width": 479,
+            "height": 451,
+            "sheetScale": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "timeIndex": 0,
+                "view": 0,
+                "label": "FRONT_LEFT 45",
+                "cell": {
+                  "x": 4,
+                  "y": 4,
+                  "width": 471,
+                  "height": 443
+                },
+                "image": {
+                  "x": 4,
+                  "y": 24,
+                  "width": 471,
+                  "height": 423
+                },
+                "origin": [
+                  265,
+                  263
+                ]
+              }
+            ]
+          },
+          "views": [
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 0,
+              "name": "front_left",
+              "azimuth": 45,
+              "elevation": 45,
+              "pixelsPerUnit": 32,
+              "width": 471,
+              "height": 423,
+              "offset": [
+                -261,
+                -239
+              ],
+              "coveredPixels": 112836
+            }
+          ]
+        }
+      }
+    },
+    {
+      "target": "scene.voxel#shop_closed",
+      "key": "grocery-shop:first-pass:shop-closed",
+      "mode": "profile",
+      "label": "low_16",
+      "request": {
+        "profile": "scene.voxel#low_16",
+        "sheet": true,
+        "sheetScale": 1,
+        "includeViews": true
+      },
+      "files": [
+        "shop-closed--low_16--sheet.png",
+        "shop-closed--low_16--front_left.png"
+      ],
+      "result": {
+        "ok": true,
+        "preview": {
+          "key": "grocery-shop:first-pass:shop-closed",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_closed"
+          },
+          "mode": "profile",
+          "pose": null,
+          "rest": false,
+          "staticInspection": false,
+          "motion": {
+            "evaluated": false,
+            "clips": 0,
+            "constraints": 0
+          },
+          "colorOnly": true,
+          "profile": {
+            "id": "scene.voxel#low_16",
+            "elevation": 30,
+            "pixelsPerUnit": 16,
+            "ambient": 0.58,
+            "lightingSpace": "world",
+            "lights": [
+              {
+                "direction": [
+                  -0.4082482904638631,
+                  0.8164965809277261,
+                  0.4082482904638631
+                ],
+                "intensity": 0.65
+              }
+            ],
+            "channels": [
+              "color"
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "hostScale": 16,
+          "warnings": [],
+          "sheet": {
+            "width": 244,
+            "height": 202,
+            "sheetScale": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "timeIndex": 0,
+                "view": 0,
+                "label": "FRONT_LEFT 45",
+                "cell": {
+                  "x": 4,
+                  "y": 4,
+                  "width": 236,
+                  "height": 194
+                },
+                "image": {
+                  "x": 4,
+                  "y": 24,
+                  "width": 236,
+                  "height": 174
+                },
+                "origin": [
+                  135,
+                  132
+                ]
+              }
+            ]
+          },
+          "views": [
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 0,
+              "name": "front_left",
+              "azimuth": 45,
+              "elevation": 30,
+              "pixelsPerUnit": 16,
+              "width": 236,
+              "height": 174,
+              "offset": [
+                -131,
+                -108
+              ],
+              "coveredPixels": 24836
+            }
+          ]
+        }
+      }
+    },
+    {
+      "target": "scene.voxel#shop_closed",
+      "key": "grocery-shop:first-pass:shop-closed",
+      "mode": "profile",
+      "label": "steep_16",
+      "request": {
+        "profile": "scene.voxel#steep_16",
+        "sheet": true,
+        "sheetScale": 1,
+        "includeViews": true
+      },
+      "files": [
+        "shop-closed--steep_16--sheet.png",
+        "shop-closed--steep_16--front_left.png"
+      ],
+      "result": {
+        "ok": true,
+        "preview": {
+          "key": "grocery-shop:first-pass:shop-closed",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_closed"
+          },
+          "mode": "profile",
+          "pose": null,
+          "rest": false,
+          "staticInspection": false,
+          "motion": {
+            "evaluated": false,
+            "clips": 0,
+            "constraints": 0
+          },
+          "colorOnly": true,
+          "profile": {
+            "id": "scene.voxel#steep_16",
+            "elevation": 60,
+            "pixelsPerUnit": 16,
+            "ambient": 0.58,
+            "lightingSpace": "world",
+            "lights": [
+              {
+                "direction": [
+                  -0.4082482904638631,
+                  0.8164965809277261,
+                  0.4082482904638631
+                ],
+                "intensity": 0.65
+              }
+            ],
+            "channels": [
+              "color"
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "hostScale": 16,
+          "warnings": [],
+          "sheet": {
+            "width": 244,
+            "height": 264,
+            "sheetScale": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "timeIndex": 0,
+                "view": 0,
+                "label": "FRONT_LEFT 45",
+                "cell": {
+                  "x": 4,
+                  "y": 4,
+                  "width": 236,
+                  "height": 256
+                },
+                "image": {
+                  "x": 4,
+                  "y": 24,
+                  "width": 236,
+                  "height": 236
+                },
+                "origin": [
+                  135,
+                  147
+                ]
+              }
+            ]
+          },
+          "views": [
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 0,
+              "name": "front_left",
+              "azimuth": 45,
+              "elevation": 60,
+              "pixelsPerUnit": 16,
+              "width": 236,
+              "height": 236,
+              "offset": [
+                -131,
+                -123
+              ],
+              "coveredPixels": 29720
+            }
+          ]
+        }
+      }
+    },
+    {
+      "target": "scene.voxel#shop_closed",
+      "key": "grocery-shop:first-pass:shop-closed",
+      "mode": "profile",
+      "label": "top_16",
+      "request": {
+        "profile": "scene.voxel#top_16",
+        "sheet": true,
+        "sheetScale": 1,
+        "includeViews": true
+      },
+      "files": [
+        "shop-closed--top_16--sheet.png",
+        "shop-closed--top_16--front.png"
+      ],
+      "result": {
+        "ok": true,
+        "preview": {
+          "key": "grocery-shop:first-pass:shop-closed",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_closed"
+          },
+          "mode": "profile",
+          "pose": null,
+          "rest": false,
+          "staticInspection": false,
+          "motion": {
+            "evaluated": false,
+            "clips": 0,
+            "constraints": 0
+          },
+          "colorOnly": true,
+          "profile": {
+            "id": "scene.voxel#top_16",
+            "elevation": 90,
+            "pixelsPerUnit": 16,
+            "ambient": 0.58,
+            "lightingSpace": "world",
+            "lights": [
+              {
+                "direction": [
+                  -0.4082482904638631,
+                  0.8164965809277261,
+                  0.4082482904638631
+                ],
+                "intensity": 0.65
+              }
+            ],
+            "channels": [
+              "color"
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "hostScale": 16,
+          "warnings": [],
+          "sheet": {
+            "width": 184,
+            "height": 190,
+            "sheetScale": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "timeIndex": 0,
+                "view": 0,
+                "label": "FRONT 0",
+                "cell": {
+                  "x": 4,
+                  "y": 4,
+                  "width": 176,
+                  "height": 182
+                },
+                "image": {
+                  "x": 4,
+                  "y": 24,
+                  "width": 176,
+                  "height": 162
+                },
+                "origin": [
+                  92,
+                  90
+                ]
+              }
+            ]
+          },
+          "views": [
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 0,
+              "name": "front",
+              "azimuth": 0,
+              "elevation": 90,
+              "pixelsPerUnit": 16,
+              "width": 176,
+              "height": 162,
+              "offset": [
+                -88,
+                -66
+              ],
+              "coveredPixels": 26962
+            }
+          ]
+        }
+      }
+    },
+    {
+      "target": "scene.voxel#shop_closed",
+      "key": "grocery-shop:first-pass:shop-closed",
+      "mode": "profile",
+      "label": "inspection_48",
+      "request": {
+        "profile": "scene.voxel#inspection_48",
+        "sheet": true,
+        "sheetScale": 1,
+        "includeViews": true
+      },
+      "files": [
+        "shop-closed--inspection_48--sheet.png",
+        "shop-closed--inspection_48--front_left.png",
+        "shop-closed--inspection_48--back_right.png"
+      ],
+      "result": {
+        "ok": true,
+        "preview": {
+          "key": "grocery-shop:first-pass:shop-closed",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_closed"
+          },
+          "mode": "profile",
+          "pose": null,
+          "rest": false,
+          "staticInspection": false,
+          "motion": {
+            "evaluated": false,
+            "clips": 0,
+            "constraints": 0
+          },
+          "colorOnly": true,
+          "profile": {
+            "id": "scene.voxel#inspection_48",
+            "elevation": 45,
+            "pixelsPerUnit": 48,
+            "ambient": 0.58,
+            "lightingSpace": "world",
+            "lights": [
+              {
+                "direction": [
+                  -0.4082482904638631,
+                  0.8164965809277261,
+                  0.4082482904638631
+                ],
+                "intensity": 0.65
+              }
+            ],
+            "channels": [
+              "color"
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "hostScale": 16,
+          "warnings": [],
+          "sheet": {
+            "width": 1576,
+            "height": 662,
+            "sheetScale": 1,
+            "columns": 2,
+            "cells": [
+              {
+                "timeIndex": 0,
+                "view": 0,
+                "label": "FRONT_LEFT 45",
+                "cell": {
+                  "x": 4,
+                  "y": 4,
+                  "width": 782,
+                  "height": 654
+                },
+                "image": {
+                  "x": 4,
+                  "y": 24,
+                  "width": 705,
+                  "height": 634
+                },
+                "origin": [
+                  395,
+                  382
+                ]
+              },
+              {
+                "timeIndex": 0,
+                "view": 1,
+                "label": "BACK_RIGHT 225",
+                "cell": {
+                  "x": 790,
+                  "y": 4,
+                  "width": 782,
+                  "height": 654
+                },
+                "image": {
+                  "x": 867,
+                  "y": 24,
+                  "width": 705,
+                  "height": 574
+                },
+                "origin": [
+                  1181,
+                  382
+                ]
+              }
+            ]
+          },
+          "views": [
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 0,
+              "name": "front_left",
+              "azimuth": 45,
+              "elevation": 45,
+              "pixelsPerUnit": 48,
+              "width": 705,
+              "height": 634,
+              "offset": [
+                -391,
+                -358
+              ],
+              "coveredPixels": 253759
+            },
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 1,
+              "name": "back_right",
+              "azimuth": 225,
+              "elevation": 45,
+              "pixelsPerUnit": 48,
+              "width": 705,
+              "height": 574,
+              "offset": [
+                -314,
+                -358
+              ],
+              "coveredPixels": 223539
+            }
+          ]
+        }
+      }
+    },
+    {
+      "target": "scene.voxel#shop_cutaway",
+      "key": "grocery-shop:first-pass:shop-cutaway",
+      "mode": "profile",
+      "label": "oblique_16",
+      "request": {
+        "profile": "scene.voxel#oblique_16",
+        "sheet": true,
+        "sheetScale": 1,
+        "includeViews": true
+      },
+      "files": [
+        "shop-cutaway--oblique_16--sheet.png",
+        "shop-cutaway--oblique_16--front_left.png",
+        "shop-cutaway--oblique_16--back_right.png"
+      ],
+      "result": {
+        "ok": true,
+        "preview": {
+          "key": "grocery-shop:first-pass:shop-cutaway",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_cutaway"
+          },
+          "mode": "profile",
+          "pose": null,
+          "rest": false,
+          "staticInspection": false,
+          "motion": {
+            "evaluated": false,
+            "clips": 0,
+            "constraints": 0
+          },
+          "colorOnly": true,
+          "profile": {
+            "id": "scene.voxel#oblique_16",
+            "elevation": 45,
+            "pixelsPerUnit": 16,
+            "ambient": 0.58,
+            "lightingSpace": "world",
+            "lights": [
+              {
+                "direction": [
+                  -0.4082482904638631,
+                  0.8164965809277261,
+                  0.4082482904638631
+                ],
+                "intensity": 0.65
+              }
+            ],
+            "channels": [
+              "color"
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "hostScale": 16,
+          "warnings": [],
+          "sheet": {
+            "width": 536,
+            "height": 233,
+            "sheetScale": 1,
+            "columns": 2,
+            "cells": [
+              {
+                "timeIndex": 0,
+                "view": 0,
+                "label": "FRONT_LEFT 45",
+                "cell": {
+                  "x": 4,
+                  "y": 4,
+                  "width": 262,
+                  "height": 225
+                },
+                "image": {
+                  "x": 4,
+                  "y": 24,
+                  "width": 235,
+                  "height": 205
+                },
+                "origin": [
+                  135,
+                  137
+                ]
+              },
+              {
+                "timeIndex": 0,
+                "view": 1,
+                "label": "BACK_RIGHT 225",
+                "cell": {
+                  "x": 270,
+                  "y": 4,
+                  "width": 262,
+                  "height": 225
+                },
+                "image": {
+                  "x": 297,
+                  "y": 24,
+                  "width": 235,
+                  "height": 185
+                },
+                "origin": [
+                  401,
+                  137
+                ]
+              }
+            ]
+          },
+          "views": [
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 0,
+              "name": "front_left",
+              "azimuth": 45,
+              "elevation": 45,
+              "pixelsPerUnit": 16,
+              "width": 235,
+              "height": 205,
+              "offset": [
+                -131,
+                -113
+              ],
+              "coveredPixels": 26618
+            },
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 1,
+              "name": "back_right",
+              "azimuth": 225,
+              "elevation": 45,
+              "pixelsPerUnit": 16,
+              "width": 235,
+              "height": 185,
+              "offset": [
+                -104,
+                -113
+              ],
+              "coveredPixels": 23861
+            }
+          ]
+        }
+      }
+    },
+    {
+      "target": "scene.voxel#shop_with_person",
+      "key": "grocery-shop:first-pass:shop-with-person",
+      "mode": "profile",
+      "label": "oblique_16",
+      "request": {
+        "profile": "scene.voxel#oblique_16",
+        "sheet": true,
+        "sheetScale": 1,
+        "includeViews": true
+      },
+      "files": [
+        "shop-with-person--oblique_16--sheet.png",
+        "shop-with-person--oblique_16--front_left.png",
+        "shop-with-person--oblique_16--back_right.png"
+      ],
+      "result": {
+        "ok": true,
+        "preview": {
+          "key": "grocery-shop:first-pass:shop-with-person",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_with_person"
+          },
+          "mode": "profile",
+          "pose": null,
+          "rest": false,
+          "staticInspection": false,
+          "motion": {
+            "evaluated": false,
+            "clips": 0,
+            "constraints": 0
+          },
+          "colorOnly": true,
+          "profile": {
+            "id": "scene.voxel#oblique_16",
+            "elevation": 45,
+            "pixelsPerUnit": 16,
+            "ambient": 0.58,
+            "lightingSpace": "world",
+            "lights": [
+              {
+                "direction": [
+                  -0.4082482904638631,
+                  0.8164965809277261,
+                  0.4082482904638631
+                ],
+                "intensity": 0.65
+              }
+            ],
+            "channels": [
+              "color"
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "hostScale": 16,
+          "warnings": [],
+          "sheet": {
+            "width": 536,
+            "height": 240,
+            "sheetScale": 1,
+            "columns": 2,
+            "cells": [
+              {
+                "timeIndex": 0,
+                "view": 0,
+                "label": "FRONT_LEFT 45",
+                "cell": {
+                  "x": 4,
+                  "y": 4,
+                  "width": 262,
+                  "height": 232
+                },
+                "image": {
+                  "x": 4,
+                  "y": 24,
+                  "width": 236,
+                  "height": 212
+                },
+                "origin": [
+                  135,
+                  144
+                ]
+              },
+              {
+                "timeIndex": 0,
+                "view": 1,
+                "label": "BACK_RIGHT 225",
+                "cell": {
+                  "x": 270,
+                  "y": 4,
+                  "width": 262,
+                  "height": 232
+                },
+                "image": {
+                  "x": 296,
+                  "y": 24,
+                  "width": 236,
+                  "height": 192
+                },
+                "origin": [
+                  401,
+                  144
+                ]
+              }
+            ]
+          },
+          "views": [
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 0,
+              "name": "front_left",
+              "azimuth": 45,
+              "elevation": 45,
+              "pixelsPerUnit": 16,
+              "width": 236,
+              "height": 212,
+              "offset": [
+                -131,
+                -120
+              ],
+              "coveredPixels": 28213
+            },
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 1,
+              "name": "back_right",
+              "azimuth": 225,
+              "elevation": 45,
+              "pixelsPerUnit": 16,
+              "width": 236,
+              "height": 192,
+              "offset": [
+                -105,
+                -120
+              ],
+              "coveredPixels": 24847
+            }
+          ]
+        }
+      }
+    },
+    {
+      "target": "scene.voxel#shop_cutaway_with_person",
+      "key": "grocery-shop:first-pass:shop-cutaway-with-person",
+      "mode": "profile",
+      "label": "oblique_16",
+      "request": {
+        "profile": "scene.voxel#oblique_16",
+        "sheet": true,
+        "sheetScale": 1,
+        "includeViews": true
+      },
+      "files": [
+        "shop-cutaway-with-person--oblique_16--sheet.png",
+        "shop-cutaway-with-person--oblique_16--front_left.png",
+        "shop-cutaway-with-person--oblique_16--back_right.png"
+      ],
+      "result": {
+        "ok": true,
+        "preview": {
+          "key": "grocery-shop:first-pass:shop-cutaway-with-person",
+          "target": {
+            "kind": "composition",
+            "id": "scene.voxel#shop_cutaway_with_person"
+          },
+          "mode": "profile",
+          "pose": null,
+          "rest": false,
+          "staticInspection": false,
+          "motion": {
+            "evaluated": false,
+            "clips": 0,
+            "constraints": 0
+          },
+          "colorOnly": true,
+          "profile": {
+            "id": "scene.voxel#oblique_16",
+            "elevation": 45,
+            "pixelsPerUnit": 16,
+            "ambient": 0.58,
+            "lightingSpace": "world",
+            "lights": [
+              {
+                "direction": [
+                  -0.4082482904638631,
+                  0.8164965809277261,
+                  0.4082482904638631
+                ],
+                "intensity": 0.65
+              }
+            ],
+            "channels": [
+              "color"
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "hostScale": 16,
+          "warnings": [],
+          "sheet": {
+            "width": 536,
+            "height": 233,
+            "sheetScale": 1,
+            "columns": 2,
+            "cells": [
+              {
+                "timeIndex": 0,
+                "view": 0,
+                "label": "FRONT_LEFT 45",
+                "cell": {
+                  "x": 4,
+                  "y": 4,
+                  "width": 262,
+                  "height": 225
+                },
+                "image": {
+                  "x": 4,
+                  "y": 24,
+                  "width": 235,
+                  "height": 205
+                },
+                "origin": [
+                  135,
+                  137
+                ]
+              },
+              {
+                "timeIndex": 0,
+                "view": 1,
+                "label": "BACK_RIGHT 225",
+                "cell": {
+                  "x": 270,
+                  "y": 4,
+                  "width": 262,
+                  "height": 225
+                },
+                "image": {
+                  "x": 297,
+                  "y": 24,
+                  "width": 235,
+                  "height": 185
+                },
+                "origin": [
+                  401,
+                  137
+                ]
+              }
+            ]
+          },
+          "views": [
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 0,
+              "name": "front_left",
+              "azimuth": 45,
+              "elevation": 45,
+              "pixelsPerUnit": 16,
+              "width": 235,
+              "height": 205,
+              "offset": [
+                -131,
+                -113
+              ],
+              "coveredPixels": 26618
+            },
+            {
+              "timeIndex": 0,
+              "time": null,
+              "index": 1,
+              "name": "back_right",
+              "azimuth": 225,
+              "elevation": 45,
+              "pixelsPerUnit": 16,
+              "width": 235,
+              "height": 185,
+              "offset": [
+                -104,
+                -113
+              ],
+              "coveredPixels": 23861
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "run": {
+    "realizations": 5,
+    "previewCalls": 11,
+    "pngFiles": 30
+  }
+}

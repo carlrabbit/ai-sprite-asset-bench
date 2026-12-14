@@ -1,0 +1,107 @@
+material concrete
+    color #B5AEA0
+
+material floor
+    color #B9B5A2
+
+material floor_alt
+    color #ABA996
+
+material asphalt
+    color #777C79
+
+material curb
+    color #B9B9AD
+
+material plaster
+    color #D0C6AD
+
+material plaster_wear
+    color #B9AE95
+
+material brick
+    color #9B7866
+
+material brick_dark
+    color #795E52
+
+material green
+    color #416A54
+
+material green_light
+    color #63866B
+
+material green_dark
+    color #2C493E
+
+material frame
+    color #3F5050
+
+material glass
+    color #607E82
+
+material glass_light
+    color #83A0A0
+
+material glass_dark
+    color #48676F
+
+material cream
+    color #E4D9BD
+
+material roof
+    color #777D79
+
+material roof_patch
+    color #696F6C
+
+material metal
+    color #A3ADA8
+
+material metal_dark
+    color #505D5D
+
+material rust
+    color #A16F51
+
+material wood
+    color #A08058
+
+material wood_dark
+    color #715D45
+
+material shelf
+    color #C5BCAA
+
+material shelf_dark
+    color #7B8175
+
+material red
+    color #AC5C4F
+
+material ochre
+    color #D2AC62
+
+material blue
+    color #5A788B
+
+material paper
+    color #DDD5BC
+
+material produce
+    color #78905B
+
+material skin
+    color #C49A78
+
+material hair
+    color #5E4E40
+
+material pants
+    color #454E55
+
+material shirt
+    color #A16E51
+
+material shoe
+    color #343C3D

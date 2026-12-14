@@ -1,0 +1,269 @@
+import "materials.voxel" as m
+import "rig.voxel" as r
+
+geometry pavement_geometry
+    size 88 2 16
+    density 8
+    fill m.concrete from 0 0 0 to 87 0 15
+    fill m.curb from 0 0 15 to 87 1 15
+    fill m.asphalt from 4 0 14 to 4 0 14
+    fill m.asphalt from 12 0 14 to 12 0 14
+    fill m.asphalt from 20 0 14 to 20 0 14
+    fill m.asphalt from 28 0 14 to 28 0 14
+    fill m.asphalt from 36 0 14 to 36 0 14
+    fill m.asphalt from 44 0 14 to 44 0 14
+    fill m.asphalt from 52 0 14 to 52 0 14
+    fill m.asphalt from 60 0 14 to 60 0 14
+    fill m.asphalt from 68 0 14 to 68 0 14
+    fill m.asphalt from 76 0 14 to 76 0 14
+    fill m.concrete from 36 1 0 to 51 1 3
+
+appearance pavement_appearance
+    rig r.static_root
+    layer body
+        priority 0
+        part pavement_geometry
+            geometry pavement_geometry
+            attach root
+            position -5.5 0 0
+
+asset pavement
+    appearance pavement_appearance
+    footprint from -5.5 0 0 to 5.5 0 2
+
+geometry stocked_shelf_geometry
+    size 16 24 40
+    density 16
+    fill m.shelf_dark from 0 0 0 to 15 1 39
+    fill m.shelf_dark from 7 2 0 to 8 23 39
+    fill m.shelf_dark from 0 2 0 to 15 23 1
+    fill m.shelf_dark from 0 2 38 to 15 23 39
+    fill m.shelf from 0 6 2 to 15 6 37
+    fill m.shelf from 0 12 2 to 15 12 37
+    fill m.shelf from 0 18 2 to 15 18 37
+    fill m.shelf from 0 23 2 to 15 23 37
+    fill m.ochre from 1 7 4 to 5 9 6
+    fill m.paper from 10 7 4 to 14 9 6
+    fill m.red from 1 7 8 to 5 9 10
+    fill m.produce from 10 7 8 to 14 9 10
+    fill m.paper from 1 7 12 to 5 9 14
+    fill m.ochre from 10 7 12 to 14 9 14
+    fill m.blue from 1 7 16 to 5 9 18
+    fill m.blue from 10 7 16 to 14 9 18
+    fill m.produce from 1 7 20 to 5 9 22
+    fill m.paper from 10 7 20 to 14 9 22
+    fill m.ochre from 1 7 24 to 5 9 26
+    fill m.produce from 10 7 24 to 14 9 26
+    fill m.red from 1 7 28 to 5 9 30
+    fill m.ochre from 10 7 28 to 14 9 30
+    fill m.paper from 1 7 32 to 5 9 34
+    fill m.blue from 10 7 32 to 14 9 34
+    fill m.paper from 1 13 4 to 5 15 6
+    fill m.produce from 10 13 4 to 14 15 6
+    fill m.blue from 1 13 8 to 5 15 10
+    fill m.ochre from 10 13 8 to 14 15 10
+    fill m.produce from 1 13 12 to 5 15 14
+    fill m.blue from 10 13 12 to 14 15 14
+    fill m.ochre from 1 13 16 to 5 15 18
+    fill m.paper from 10 13 16 to 14 15 18
+    fill m.red from 1 13 20 to 5 15 22
+    fill m.produce from 10 13 20 to 14 15 22
+    fill m.paper from 1 13 24 to 5 15 26
+    fill m.ochre from 10 13 24 to 14 15 26
+    fill m.blue from 1 13 28 to 5 15 30
+    fill m.blue from 10 13 28 to 14 15 30
+    fill m.produce from 1 13 32 to 5 15 34
+    fill m.paper from 10 13 32 to 14 15 34
+    fill m.produce from 1 19 4 to 5 21 6
+    fill m.ochre from 10 19 4 to 14 21 6
+    fill m.ochre from 1 19 8 to 5 21 10
+    fill m.blue from 10 19 8 to 14 21 10
+    fill m.red from 1 19 12 to 5 21 14
+    fill m.paper from 10 19 12 to 14 21 14
+    fill m.paper from 1 19 16 to 5 21 18
+    fill m.produce from 10 19 16 to 14 21 18
+    fill m.blue from 1 19 20 to 5 21 22
+    fill m.ochre from 10 19 20 to 14 21 22
+    fill m.produce from 1 19 24 to 5 21 26
+    fill m.blue from 10 19 24 to 14 21 26
+    fill m.ochre from 1 19 28 to 5 21 30
+    fill m.paper from 10 19 28 to 14 21 30
+    fill m.red from 1 19 32 to 5 21 34
+    fill m.produce from 10 19 32 to 14 21 34
+
+appearance stocked_shelf_appearance
+    rig r.static_root
+    layer body
+        priority 0
+        part stocked_shelf_geometry
+            geometry stocked_shelf_geometry
+            attach root
+            position -0.5 0 -1.25
+
+asset stocked_shelf
+    appearance stocked_shelf_appearance
+    footprint from -0.5 0 -1.25 to 0.5 0 1.25
+
+geometry checkout_geometry
+    size 32 23 14
+    density 16
+    fill m.wood_dark from 1 0 1 to 30 1 12
+    fill m.green from 1 2 1 to 30 13 12
+    fill m.cream from 0 14 0 to 31 15 13
+    fill m.metal_dark from 3 16 2 to 20 16 11
+    fill m.frame from 24 16 4 to 28 18 9
+    fill m.frame from 25 19 5 to 28 22 8
+    fill m.glass from 25 20 9 to 28 22 9
+    fill m.paper from 12 17 8 to 17 17 10
+    fill m.ochre from 5 17 4 to 9 18 7
+
+appearance checkout_appearance
+    rig r.static_root
+    layer body
+        priority 0
+        part checkout_geometry
+            geometry checkout_geometry
+            attach root
+            position -1 0 -0.4375
+
+asset checkout
+    appearance checkout_appearance
+    footprint from -1 0 -0.4375 to 1 0 0.4375
+
+geometry cooler_geometry
+    size 52 34 16
+    density 16
+    fill m.metal_dark from 0 0 0 to 51 1 13
+    fill m.cream from 0 2 0 to 51 31 13
+    fill m.metal from 0 30 0 to 51 33 13
+    fill m.glass_dark from 2 6 13 to 49 28 14
+    fill m.frame from 2 6 15 to 2 28 15
+    fill m.frame from 18 6 15 to 18 28 15
+    fill m.frame from 34 6 15 to 34 28 15
+    fill m.frame from 49 6 15 to 49 28 15
+    fill m.frame from 2 6 15 to 49 6 15
+    fill m.frame from 2 13 15 to 49 13 15
+    fill m.frame from 2 20 15 to 49 20 15
+    fill m.frame from 2 28 15 to 49 28 15
+    fill m.cream from 4 8 15 to 5 11 15
+    fill m.ochre from 4 15 15 to 5 18 15
+    fill m.blue from 8 8 15 to 9 11 15
+    fill m.glass_light from 8 15 15 to 9 18 15
+    fill m.cream from 12 8 15 to 13 11 15
+    fill m.glass_light from 12 15 15 to 13 18 15
+    fill m.blue from 16 8 15 to 17 11 15
+    fill m.ochre from 16 15 15 to 17 18 15
+    fill m.cream from 20 8 15 to 21 11 15
+    fill m.glass_light from 20 15 15 to 21 18 15
+    fill m.blue from 24 8 15 to 25 11 15
+    fill m.glass_light from 24 15 15 to 25 18 15
+    fill m.cream from 28 8 15 to 29 11 15
+    fill m.ochre from 28 15 15 to 29 18 15
+    fill m.blue from 32 8 15 to 33 11 15
+    fill m.glass_light from 32 15 15 to 33 18 15
+    fill m.cream from 36 8 15 to 37 11 15
+    fill m.glass_light from 36 15 15 to 37 18 15
+    fill m.blue from 40 8 15 to 41 11 15
+    fill m.ochre from 40 15 15 to 41 18 15
+    fill m.cream from 44 8 15 to 45 11 15
+    fill m.glass_light from 44 15 15 to 45 18 15
+    fill m.blue from 48 8 15 to 49 11 15
+    fill m.glass_light from 48 15 15 to 49 18 15
+
+appearance cooler_appearance
+    rig r.static_root
+    layer body
+        priority 0
+        part cooler_geometry
+            geometry cooler_geometry
+            attach root
+            position -1.625 0 -0.4375
+
+asset cooler
+    appearance cooler_appearance
+    footprint from -1.625 0 -0.4375 to 1.625 0 0.5625
+
+geometry crate_geometry
+    size 12 8 12
+    density 16
+    fill m.wood_dark from 0 0 1 to 11 1 10
+    fill m.wood from 0 2 1 to 11 6 10
+    remove from 1 3 2 to 10 6 9
+    fill m.wood_dark from 0 3 11 to 11 3 11
+    fill m.wood_dark from 0 3 0 to 11 3 0
+    fill m.wood_dark from 0 5 11 to 11 5 11
+    fill m.wood_dark from 0 5 0 to 11 5 0
+    fill m.wood_dark from 0 0 1 to 1 7 2
+    fill m.wood_dark from 0 0 9 to 1 7 10
+    fill m.wood_dark from 10 0 1 to 11 7 2
+    fill m.wood_dark from 10 0 9 to 11 7 10
+
+appearance crate_appearance
+    rig r.static_root
+    layer body
+        priority 0
+        part crate_geometry
+            geometry crate_geometry
+            attach root
+            position -0.375 0 -0.375
+
+asset crate
+    appearance crate_appearance
+    footprint from -0.375 0 -0.375 to 0.375 0 0.375
+
+geometry bin_geometry
+    size 12 15 10
+    density 16
+    fill m.green_dark from 1 0 1 to 10 11 8
+    fill m.green from 0 12 0 to 11 13 9
+    fill m.metal_dark from 2 0 0 to 3 2 0
+    fill m.metal_dark from 8 0 0 to 9 2 0
+    fill m.metal from 4 14 3 to 7 14 5
+    fill m.cream from 3 6 9 to 8 7 9
+
+appearance bin_appearance
+    rig r.static_root
+    layer body
+        priority 0
+        part bin_geometry
+            geometry bin_geometry
+            attach root
+            position -0.375 0 -0.3125
+
+asset bin
+    appearance bin_appearance
+    footprint from -0.375 0 -0.3125 to 0.375 0 0.3125
+
+geometry scale_person_geometry
+    size 12 28 7
+    density 16
+    fill m.shoe from 3 0 1 to 4 1 5
+    fill m.shoe from 7 0 1 to 8 1 5
+    fill m.pants from 3 2 1 to 4 12 4
+    fill m.pants from 7 2 1 to 8 12 4
+    fill m.pants from 3 11 1 to 8 13 4
+    fill m.shirt from 2 13 0 to 9 21 5
+    fill m.shirt from 0 15 1 to 1 20 4
+    fill m.shirt from 10 15 1 to 11 20 4
+    fill m.skin from 0 12 1 to 1 14 4
+    fill m.skin from 10 12 1 to 11 14 4
+    fill m.skin from 4 22 1 to 7 22 4
+    fill m.skin from 3 23 0 to 8 26 5
+    fill m.hair from 3 27 0 to 8 27 5
+    fill m.hair from 3 24 0 to 8 26 0
+    fill m.hair from 3 25 6 to 3 25 6
+    fill m.hair from 8 25 6 to 8 25 6
+
+appearance scale_person_appearance
+    rig r.static_root
+    layer body
+        priority 0
+        part scale_person_geometry
+            geometry scale_person_geometry
+            attach root
+            position -0.375 0 -0.1875
+
+asset scale_person
+    appearance scale_person_appearance
+    bounds from -0.375 0 -0.1875 to 0.375 1.75 0.25
+    footprint from -0.1875 0 -0.125 to 0.1875 0 0.1875
