@@ -176,6 +176,40 @@ Use existing `mcp` and `preview` scenario groups, reusable seeds and narrowly ta
 
 Accepted boundaries remain unchanged: Windows 11 / Blockbench 5.2.4 qualification, no required minimized/headless execution, no native permission-dialog automation, no mandatory actual Codex trusted-project registration test or persistent install in the owner's normal environment. Existing representative PNGs may remain as documentation artifacts, not golden snapshots. Do not introduce MCP architecture changes, new product limits, dynamic motion, layer/depth output, atlas/manifest, public distribution or additional release qualification.
 
+## Amendment A2 — Final distribution path, test category and build identity corrections (2026-12-14)
+
+**Reviewed implementation:** `9a1472b63147d814746177d703a6c8f381debba9` (PR #4). Owner requested this amendment after review of A1. The substantive MCP and rendering implementation and A1 corrections are accepted except for the three localized findings below. Retain the original twelve effective obligations and previous evidence. No product scope expansion or additional release qualification is authorized.
+
+### F7 — Cover destination ancestors and obsolete manifest paths (AC-10)
+
+The staged, manifest-owned distribution update approach in `scripts/build-dist.ts` is accepted. Its path checks are incomplete: `inspectDestination` checks the destination itself but not its ancestors; `checkParents` only covers new output paths, not all previous manifest-owned paths that may later be unlinked. In particular, an obsolete file whose parent has been replaced with a directory junction can be read/hash-checked and then deleted through that redirected parent even when its bytes match the prior manifest.
+
+Extend the existing path checks proportionately. Verify every existing ancestor of the destination (including a nonexistent destination below a redirected ancestor), and each existing parent of every previous manifest-owned path, before reading/hash-checking or modifying files through those paths. Reject symbolic links/junctions and non-directory parents where a directory is required. Validate all relevant paths before any destination write or deletion; preserve the A1 safe refusal, staging, hash protection, unrelated-content preservation, normal fresh builds and recognized-layout update behavior. A missing ordinary directory is not itself a link. Use ordinary platform-aware path handling; do not introduce filesystem traversal infrastructure, a new installation system, or a generalized adversarial filesystem race/transaction solution.
+
+**Focused verification:** extend the existing distribution safety scenario with disposable directory junctions (or equivalent real platform links): a destination below a redirected ancestor, and a previous manifest-owned obsolete file beneath a redirected parent absent from the new output paths. For the latter, make the redirected file's contents/hash agree with the prior manifest so hash mismatch cannot accidentally conceal the defect. Assert refusal with actionable context before destination changes, and unchanged sentinel bytes in the redirected locations. Exercise the normal fresh/rebuild path in the existing scenario. Use only owned temporary test directories and clean up the link itself safely, not its target. Do not modify real shared installation paths or OS security settings.
+
+### F8 — Preserve the established pure-unit versus infrastructure separation (AC-11, DOC-01)
+
+The useful new tests `tests/unit/mcp-client.test.ts` and `tests/unit/mcp-output.test.ts` create real TCP listeners and real filesystem fixtures respectively. These belong in the existing `tests/integration/infrastructure/` category under the owner-approved convention in `docs/ENGINEERING.md`, not the fast pure-unit path.
+
+Relocate these two test files, adjust imports and any command references, preserve their existing substantive coverage (stale socket/connection recovery, exclusive output creation and failure behavior). Keep the pure `bridge-version` tests in the unit category. Reuse existing Bun commands, disposable fixtures and cleanup; do not introduce a mock transport, a separate test runner, new infrastructure, or a general test reorganization. Ensure the canonical unit command excludes the relocated tests and the infrastructure command includes them. Document current category membership and actual counts without rewriting historical A1 measurements.
+
+**Focused verification:** run the relocated tests directly during correction, then use the existing infrastructure category command once at completion (the category membership has changed). Keep the previously accepted host MCP tests; no duplicate host scenarios or repeated infrastructure runs for each change.
+
+### F9 — Do not claim identical dirty or unknown builds (AC-05, AC-10, DOC-01)
+
+`src/bridge/version.ts:44–54` treats equal build commit strings as matched, including identical `commit+dirty` strings from different uncommitted source states and equal unknown build identities. This overstates the provenance of the server/plugin and bundled authoring knowledge.
+
+Preserve the accepted shared package/build identity and separate protocol compatibility number. A definite version mismatch remains a mismatch; a known differing clean commit is a mismatch. When identity cannot establish equivalence because either build is dirty, development, or unknown/missing, report `unverified` with useful context, rather than `matched`. Equal known clean commit and version can report `matched`. Retain protocol mismatch refusal and the accepted diagnostic-only build compatibility status (no new mandatory rejection for unverified builds). No content fingerprinting, release tagging, or new versioning system.
+
+**Focused verification:** extend the pure compatibility unit tests to contrast equal clean builds, different clean builds, equal dirty builds, dirty versus clean, development/unknown or missing identity, and version mismatch as appropriate. Reconcile the existing copied-distribution host scenario with the actual reported provenance: a clean matched pair should be matched, a dirty pair should be unverified even if both artifacts came from the same build command; the loaded plugin and server must still report the same actual version/build strings when built together. Do not require a separate clean checkout or commit solely for testing. Retain the real protocol mismatch and version mismatch diagnostics. Update `docs/MCP.md` and relevant direct usage/provenance notes to distinguish clean matching from unverified builds.
+
+### A2 completion
+
+Use affected-tests-first verification: the focused infrastructure files, pure compatibility tests and the existing `mcp` group (including the distribution and identity scenarios). At completion run `bun run check:static`, `bun run test:integration:infrastructure` once because its membership changed, and the affected `bun run test:integration:blockbench mcp` group once after corrections. The A1 complete ten-group result (5501 expectations, zero cleanup failures) remains valid evidence for unaffected native realization/rendering scenarios; do not repeat all ten groups or unrelated probes unless correction changes their behavior. Record actual verification and cleanup, preserve earlier evidence, reconcile the twelve effective obligations and update the A2 completion note and affected docs. Remove the stale standalone "Pending correction and review." placeholder from the already completed A1 note without changing its historical results. Push to PR #4 for review; do not merge.
+
+No new acceptance IDs, rendering changes, general installer, additional test infrastructure, dynamic motion, production export, public registry, minimized-window requirements or persistent installation into the owner's normal environment. Accepted A1 limitations remain unchanged.
+
 ## Completion note (filled after implementation)
 
 Completed 2026-12-14 on branch `planning/M0004-mcp-preview` (PR 4, not merged). Host: Blockbench Desktop 5.2.4 (Electron 43.4, Chromium 150, THREE r129), Windows 11, Bun 1.4.5. Usage, setup and schemas: [MCP and preview](../MCP.md).
@@ -214,5 +248,6 @@ Completed 2026-12-14 on branch `planning/M0004-mcp-preview` (PR 4, not merged), 
 
 **Remaining limitations.** Unchanged from the original note, plus: a recognized layout is only updated when every file the previous manifest lists is unmodified; light counts are bounded by the graphics driver's uniform capacity; `status` reports a version mismatch but does not block tool calls; Codex project configuration remains unexercised; persistent installation into the owner's normal environment was not performed (needs separate authorization).
 
+## A2 completion note (filled after correction)
 
 Pending correction and review.
