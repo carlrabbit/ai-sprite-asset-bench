@@ -16,14 +16,20 @@ const root = resolve(import.meta.dir, "..");
 const out = resolve(process.argv[2] ?? join(root, "dist", "asset-bench"));
 
 const git = async (...args: string[]): Promise<string> => {
-  const p = Bun.spawn(["git", ...args], { cwd: root, stdout: "pipe", stderr: "ignore" });
+  const p = Bun.spawn(["git", ...args], {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "ignore",
+  });
   const text = await new Response(p.stdout).text();
   await p.exited;
   return text.trim();
 };
 const commit = (await git("rev-parse", "--short=12", "HEAD")) || "unknown";
 const dirty = (await git("status", "--porcelain")).length > 0;
-const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8")) as { version: string };
+const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8")) as {
+  version: string;
+};
 
 await rm(out, { recursive: true, force: true });
 await mkdir(join(out, "plugin"), { recursive: true });
@@ -43,7 +49,11 @@ const server = await Bun.build({
   target: "bun",
   format: "esm",
   naming: "server.js",
-  define: { __BUILD_INFO__: JSON.stringify({ commit: dirty ? `${commit}+dirty` : commit }) },
+  define: {
+    __BUILD_INFO__: JSON.stringify({
+      commit: dirty ? `${commit}+dirty` : commit,
+    }),
+  },
 });
 for (const r of [plugin, server])
   if (!r.success) {
@@ -57,9 +67,13 @@ const docs: [string, string][] = [
   ["docs/specs/dsl-grammar.md", "dsl-grammar.md"],
   ["docs/specs/dsl-semantics.md", "dsl-semantics.md"],
   ["docs/specs/sprite-production.md", "sprite-production.md"],
-  ["docs/examples/articulated-character.md", "articulated-character-example.md"],
+  [
+    "docs/examples/articulated-character.md",
+    "articulated-character-example.md",
+  ],
 ];
-for (const [src, dst] of docs) await cp(join(root, src), join(out, "reference", dst));
+for (const [src, dst] of docs)
+  await cp(join(root, src), join(out, "reference", dst));
 
 await writeFile(
   join(out, "INSTALL.md"),
@@ -78,9 +92,15 @@ const walk = async (dir: string, prefix = ""): Promise<void> => {
   for (const e of new Bun.Glob("*").scanSync({ cwd: dir, onlyFiles: false })) {
     const p = join(dir, e);
     const rel = prefix ? `${prefix}/${e}` : e;
-    if ((await Bun.file(p).exists()) && !(await Bun.file(p).stat()).isDirectory()) {
+    if (
+      (await Bun.file(p).exists()) &&
+      !(await Bun.file(p).stat()).isDirectory()
+    ) {
       const buf = new Uint8Array(await Bun.file(p).arrayBuffer());
-      files[rel] = { bytes: buf.length, sha256: new Bun.CryptoHasher("sha256").update(buf).digest("hex") };
+      files[rel] = {
+        bytes: buf.length,
+        sha256: new Bun.CryptoHasher("sha256").update(buf).digest("hex"),
+      };
     } else await walk(p, rel);
   }
 };
@@ -90,4 +110,6 @@ await writeFile(
   join(out, "manifest.json"),
   `${JSON.stringify({ name: "ai-sprite-asset-bench", version: pkg.version, commit, dirty, bridgeProtocol: 1, files }, null, 2)}\n`,
 );
-console.log(`built distribution ${out} (${Object.keys(files).length} files, ${pkg.version} ${commit}${dirty ? "+dirty" : ""})`);
+console.log(
+  `built distribution ${out} (${Object.keys(files).length} files, ${pkg.version} ${commit}${dirty ? "+dirty" : ""})`,
+);

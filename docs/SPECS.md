@@ -1,6 +1,6 @@
 # Product specifications
 
-**Planning baseline:** updated 2026-12-14. Product direction agreed by the owner; detailed conventions established by delegated planning. M0002 delivered the host-independent DSL and M0003 delivered native static realization; M0004 plans MCP integration and deterministic color preview. Full motion and sprite production require their respective later milestones.
+**Planning baseline:** updated 2026-12-14. Product direction agreed by the owner; detailed conventions established by delegated planning. M0002 delivered the host-independent DSL and M0003 delivered native static realization; M0004 delivered MCP integration and deterministic color preview ([MCP](MCP.md)). Full motion and sprite production require their respective later milestones.
 
 ## Purpose and scope
 

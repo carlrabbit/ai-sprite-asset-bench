@@ -1,0 +1,9 @@
+# Repository-local Codex configuration (loaded for trusted projects). It starts the development
+# server straight from this checkout; the bridge token is forwarded from your shell environment and
+# is never written here. For a copied installation replace args with ["<install dir>/mcp/server.js"].
+[mcp_servers.ai-sprite-asset-bench]
+command = "bun"
+args = ["run", "src/mcp/main.ts"]
+env_vars = ["AI_SPRITE_BRIDGE_TOKEN", "AI_SPRITE_BRIDGE_PORT"]
+startup_timeout_sec = 20
+tool_timeout_sec = 180

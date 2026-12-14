@@ -18,6 +18,7 @@ import {
   PREVIEW_ENTRIES,
   previewSeed,
 } from "../../tests/fixtures/preview/seed";
+import { exampleDocuments } from "../../tests/fixtures/realization/example";
 import {
   type Decoded,
   decodePng,
@@ -785,6 +786,75 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
       });
       expect(again.views).toHaveLength(1);
       expect(await op<boolean>(page, "previewRendererActive")).toBe(true);
+    },
+  );
+
+  await ctx.scenario(
+    "preview",
+    "worked example: orientation sheet of the articulated worker and the eight-view game profile of a static composition",
+    async () => {
+      const docs = exampleDocuments();
+      const entries = ["worker.voxel", "scene.voxel"];
+      const artifacts = join(ROOT, ".tmp", "m0004-artifacts");
+      await mkdir(artifacts, { recursive: true });
+      const worker = await realizeOk(ctx.page, {
+        snapshot: docs,
+        entries,
+        target: { kind: "asset", id: "green_worker" },
+      } as never);
+      const o = await previewOk(ctx, {
+        key: worker.summary.key,
+        mode: "orientation",
+        sheet: true,
+        sheetScale: 2,
+      });
+      expect(o.views.map((v) => v.name)).toEqual([
+        "front",
+        "left",
+        "back",
+        "right",
+      ]);
+      expect(o.sheet?.png).toBeTruthy();
+      await writeFile(
+        join(artifacts, "example-worker-orientation-sheet.png"),
+        Buffer.from(o.sheet?.png as string, "base64"),
+      );
+      // Opposite views are mirror images in extent (same width/height, common registration).
+      expect(o.views[0]?.height).toBe(o.views[2]?.height);
+
+      const reach = await realizeOk(ctx.page, {
+        snapshot: docs,
+        entries,
+        target: { kind: "composition", id: "green_reach" },
+        options: { staticInspection: true },
+      } as never);
+      const p = await previewOk(ctx, {
+        key: reach.summary.key,
+        profile: "game",
+        sheet: true,
+      });
+      expect(p.views).toHaveLength(8);
+      expect(p.views.map((v) => v.name)).toEqual([
+        "front",
+        "front_left",
+        "left",
+        "back_left",
+        "back",
+        "back_right",
+        "right",
+        "front_right",
+      ]);
+      const codes = (p.warnings ?? []).map((w) => w.code);
+      expect(codes).toContain("preview.motion-unevaluated");
+      expect(codes).toContain("preview.color-only");
+      for (const v of p.views) {
+        expect(v.elevation).toBe(45);
+        expect(v.pixelsPerUnit).toBe(64);
+      }
+      await writeFile(
+        join(artifacts, "example-green-reach-game-sheet.png"),
+        Buffer.from(p.sheet?.png as string, "base64"),
+      );
     },
   );
 }
