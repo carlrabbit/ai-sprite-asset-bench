@@ -1,6 +1,6 @@
 # Product specifications
 
-**Planning baseline:** updated 2026-12-14. Product direction agreed by the owner; detailed conventions established by delegated planning. M0002 delivers the host-independent DSL; native realization and production capabilities require their respective milestones.
+**Planning baseline:** updated 2026-12-14. Product direction agreed by the owner; detailed conventions established by delegated planning. M0002 delivered the host-independent DSL and M0003 delivered native static realization; M0004 plans MCP integration and deterministic color preview. Full motion and sprite production require their respective later milestones.
 
 ## Purpose and scope
 
@@ -12,6 +12,7 @@
 - Reusable rig contracts, appearances, typed geometry parameters, poses, FK/IK clips, anchors and multi-asset compositions are fundamental capabilities.
 - Produce compatible modular sprites using fixed semantic layers, optional explicit sublayers and per-pixel depth where feasible. Preserve a deterministic common projection, registration and sampling convention. Support generic spatial and animation metadata, not game mechanics.
 - Author directional assets in canonical +Z forward, +Y up orientation; humanoid anatomical left is +X and right is -X. Share reusable production profiles across asset collections, with named or evenly spaced camera views and explicitly configured lighting reference space. Production is programmatically invocable without relying on the editor viewport; provide standardized orientation previews for agent inspection.
+- Agent integration uses a local external Bun stdio MCP server and a thin Blockbench plugin bridge, with version-matched DSL reference knowledge, normal agent filesystem authoring, reusable per-user installation and per-consuming-repository configuration. Preview is offscreen inside Blockbench, returns actual images and optional artifacts, and does not require the application to be minimized or hidden. Full sprite production is separate from preview.
 - Own project code is MIT-licensed. Honor third-party licenses and notices.
 
 ## Authoritative contracts
@@ -30,6 +31,6 @@ These describe the intended product; consult the milestone index and direct impl
 
 No general-purpose scripting, arbitrary executable JavaScript in the DSL, recursive user functions, conditional control flow, physics simulation, game-specific behavior or runtime renderer implementation. Parameters are typed declarative substitutions, not an expression language. Do not equate generic metadata with a game entity or collision simulation contract.
 
-The detailed authoring and production contracts are the planning baseline, not a released compatibility promise. Native Blockbench IK and rendering hooks, implementation mechanisms, MCP transport/SDK choice, distribution, and performance/artistic evidence remain to be established. If a concrete host limitation requires changing agreed product intent, return that trade-off to the owner rather than silently reducing the capability. Ordinary engineering details are delegated.
+The detailed authoring and production contracts are the planning baseline, not a released compatibility promise. Native static IK and realization are established by M0003 on the tested host; M0004 establishes the selected MCP/preview route and reusable installation. Rendering hooks, exact bridge/SDK details and actual performance/artistic evidence remain to be established. If a concrete host limitation requires changing agreed product intent, return that trade-off to the owner rather than silently reducing the capability. Ordinary engineering details are delegated.
 
 Plan coherent capabilities according to this full vision, without a separate disposable feasibility project or an arbitrarily restricted first product slice. This document does not authorize implementation. M0001 remains technical initialization only; its existing contract and ledger are unchanged. Subsequent product work requires ready milestones.
