@@ -1,0 +1,26 @@
+# Execution Obligation Ledger — M0003
+
+> Planner-seeded operational completeness inventory. The ready milestone is authoritative; this is not a validation matrix.
+
+**Milestone:** docs/milestones/M0003-blockbench-realization.md
+**Updated:** 2026-12-14 (planning)
+
+## Planned obligations
+
+| ID | Material outcome | Status | Brief result / blocker |
+|---|---|---|---|
+| AC-01 | Deliver a loadable product plugin that compiles a caller-supplied DSL workspace in the editor and realizes selected asset/composition declarations through transport-independent operations with structured diagnostics, plus a minimal documented editor-side invocation; no MCP. | pending | |
+| AC-02 | Implement deterministic host-independent greedy merged cuboid decomposition of concrete voxel volumes, preserving exact occupied-cell/material identity and independent geometry boundaries. | pending | |
+| AC-03 | Realize the merged cuboids as actual native Generic Model elements with correct common physical scale, geometry origin, part transforms, opaque sRGB material appearance and usable native textures/UVs. | pending | |
+| AC-04 | Realize instance frames, rig hierarchy, pivots, bone/part rest transforms, canonical orientation, oriented anchors and stable source-to-native identity mappings; support multiple instances of one rig without shared mutable native objects. | pending | |
+| AC-05 | Realize native IK chain/controller setup with corresponding source, end target and pole, correct space conversion and rest/inactive behavior; establish native functionality in the actual host, not just stored UUIDs. | pending | |
+| AC-06 | Realize selected appearances and variants, retaining layer/sublayer identity, priority and exact native geometry membership independently of bone hierarchy; evaluate native Collections and use them when they preserve these outcomes. | pending | |
+| AC-07 | Realize standalone named static poses and static composition instance poses according to the agreed FK and IK semantics, preserving rest baseline and diagnosing incompatible, unsatisfied or unsupported host behavior; no clip sampling/playback. | pending | |
+| AC-08 | Realize a static multi-asset composition in one project with instance-local identities, authored placements and static initial anchor alignment; allow explicit rest/pose-only structural inspection of animated compositions without claiming evaluated motion. | pending | |
+| AC-09 | Provide an explicit generated-project lifecycle: separate Generic Model project per realization target, safe source-driven regeneration/replacement, and native .bbmodel save/reopen with usable textures and native hierarchy/rig/partition organization; preserve unrelated projects/files. | pending | |
+| AC-10 | Verify the actual loaded product plugin against installed Blockbench via the established CDP route, including the complete worked-example assets and composition, contrasting nontrivial transformations/materials/pose/IK and persistence, and cleanup/lifecycle without new host-test infrastructure. | pending | |
+| DOC-01 | Document the actual editor invocation, realization mapping, project ownership/save/reopen/regeneration behavior, limitations and real-host findings; reconcile build/dev/validation instructions and affected authority without claiming deferred motion or rendering functionality. | pending | |
+
+## Completion accounting
+
+Keep every issued ID and its meaning. Update status as pending, in progress, done, blocked, reopened or superseded; only an authorized planning amendment may supersede or refine requirements (record replacement IDs and amendment label). Record progress/resume context when useful. Before COMPLETE reconcile effective IDs against the current milestone; every effective outcome must actually be done. Continue independent work when an obligation is blocked. Keep this tracked ledger accessible across implementation and review; correctness evidence belongs in focused checks and the milestone completion note, not a proof registry.
