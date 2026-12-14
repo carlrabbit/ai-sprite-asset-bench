@@ -12,28 +12,28 @@ These small source snapshots are authored planning fixtures for unit and real-ho
 
 Right-handed physical coordinates and fixed-axis Euler convention as in DSL semantics. Compare actual native points/frames converted back to physical units, not stored editor fields or adapter-computed expected values. In these fixtures all rotations are exact quarter-turns, so allow only ordinary host floating point error. Selected independent expectations:
 
-| Observation | Expected physical value |
-|---|---|
-| block local lo, hi (two opposite labeled corners) | (-0.25,-0.5,-0.75), (0.75,0,-0.25) |
-| standalone root pivot | (1,2,3) |
-| standalone child pivot | (0,4,3) |
-| standalone plate origin | (2,4,4) |
-| standalone plate transformed lo corner | (2.25,3.25,3.5) |
-| standalone plate transformed hi corner | (1.25,3.75,4) |
-| standalone socket position | (2,5,3) |
-| standalone socket basis X,Y,Z | (-1,0,0), (0,0,1), (0,1,0) |
-| pair.a root pivot | (13,2,-3) |
-| pair.a child pivot | (13,4,-2) |
-| pair.a plate lo corner | (13.5,3.25,-4.25) |
-| pair.a socket position | (13,5,-4) |
-| pair.a socket basis X,Y,Z | (0,0,1), (1,0,0), (0,1,0) |
-| pair.b child pivot | (-3,5,5) |
-| pair.b socket position | (-1,6,5) |
-| aligned.marker instance origin | (14,5,-4) |
-| aligned.marker plug frame | same position and all basis axes as aligned.a.socket |
-| posed.a child pivot | (13,5,-2) |
-| posed.a socket position | (14,5,-4) |
-| posed.b socket position | (-1,6,5), unchanged |
+| Observation                                       | Expected physical value                              |
+| ------------------------------------------------- | ---------------------------------------------------- |
+| block local lo, hi (two opposite labeled corners) | (-0.25,-0.5,-0.75), (0.75,0,-0.25)                   |
+| standalone root pivot                             | (1,2,3)                                              |
+| standalone child pivot                            | (0,4,3)                                              |
+| standalone plate origin                           | (2,4,4)                                              |
+| standalone plate transformed lo corner            | (2.25,3.25,3.5)                                      |
+| standalone plate transformed hi corner            | (1.25,3.75,4)                                        |
+| standalone socket position                        | (2,5,3)                                              |
+| standalone socket basis X,Y,Z                     | (-1,0,0), (0,0,1), (0,1,0)                           |
+| pair.a root pivot                                 | (13,2,-3)                                            |
+| pair.a child pivot                                | (13,4,-2)                                            |
+| pair.a plate lo corner                            | (13.5,3.25,-4.25)                                    |
+| pair.a socket position                            | (13,5,-4)                                            |
+| pair.a socket basis X,Y,Z                         | (0,0,1), (1,0,0), (0,1,0)                            |
+| pair.b child pivot                                | (-3,5,5)                                             |
+| pair.b socket position                            | (-1,6,5)                                             |
+| aligned.marker instance origin                    | (14,5,-4)                                            |
+| aligned.marker plug frame                         | same position and all basis axes as aligned.a.socket |
+| posed.a child pivot                               | (13,5,-2)                                            |
+| posed.a socket position                           | (14,5,-4)                                            |
+| posed.b socket position                           | (-1,6,5), unchanged                                  |
 
 Derivation: root Rz90 maps (x,y,z) to (-y,x,z); child world rotation Rz90*Rx90 maps to (z,x,y); plate/socket world rotation Rz90*Rx90*Ry90 maps to (-x,z,y). Instance a maps (x,y,z) to (z+10,y,-x-2). Pose adds (1,0,0) in the root frame and postmultiplies child's rest rotation by Rz90. Alignment multiplies the target frame by inverse own plug frame; marker placement basis X,Y,Z is (-1,0,0),(0,0,1),(0,1,0), hence marker origin is target position plus (1,0,0). Compare the actual frame basis vectors or equivalent quaternions up to sign, not Euler component equality.
 
@@ -43,15 +43,15 @@ Partition IDs shell, trim, trim/default contain plate, base_pin, child_pin respe
 
 Chain shoulder -> elbow -> hand has physical segment lengths 1 and 0.75. Rest shoulder, elbow, hand in asset space: (1,1,2), (1,1,1), (1,1,0.25). Root rotation Ry90 and position (1,0,2) give nonidentity target-local space. Instance rotation Rz90 and position (4,0,3) give a separate nonidentity composition space.
 
-| Observation | Expected physical value |
-|---|---|
-| rest_scene shoulder | (3,1,5) |
-| rest_scene elbow | (3,1,4) |
-| rest_scene hand/grip | (3,1,3.25) |
-| sibling, all scenes | (4,2,5) |
-| pole, composition space | (3,3,5) |
-| local_scene / asset_scene / target_scene hand/grip target | (2,1,4) |
-| unreachable target in composition space | (3,1,-5) |
+| Observation                                               | Expected physical value |
+| --------------------------------------------------------- | ----------------------- |
+| rest_scene shoulder                                       | (3,1,5)                 |
+| rest_scene elbow                                          | (3,1,4)                 |
+| rest_scene hand/grip                                      | (3,1,3.25)              |
+| sibling, all scenes                                       | (4,2,5)                 |
+| pole, composition space                                   | (3,3,5)                 |
+| local_scene / asset_scene / target_scene hand/grip target | (2,1,4)                 |
+| unreachable target in composition space                   | (3,1,-5)                |
 
 The reachable target is sqrt(2) from the shoulder, strictly within the 1.75 maximum reach, and the pole is not collinear. All three target declarations describe the same physical point; compare endpoint and pole-side consistency, actual segment lengths, unchanged sibling and restoration to rest. A correct bend is toward the pole's positive composition Y direction (elbow Y > 1 in the ideal pole plane, subject to measured native tolerance). Do not require an exact quaternion or joint location from a particular solver implementation. Unreachable target lies 10 units from the shoulder, exceeding total reach; require a meaningful unsatisfied diagnostic, not exact contact.
 

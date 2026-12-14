@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "bun run scripts/build.ts",
-    "typecheck": "tsc -p tsconfig.json && tsc -p src/dsl/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/dsl/tsconfig.json && tsc -p src/realize/tsconfig.json",
     "lint": "biome check .",
     "format": "biome format --write .",
     "test:unit": "bun test tests/unit",
@@ -22,12 +22,12 @@
     "prove:isolation": "bun run scripts/prove-isolation.ts",
     "check:git-eol": "bun run scripts/check-git-eol.ts",
     "check:static": "bun run build && bun run typecheck && bun run lint && bun run test:unit",
-    "watch": "bun build src/fixture/m0001_fixture.ts --outdir dist --target browser --format iife --watch",
+    "watch": "bun build src/fixture/m0001_fixture.ts src/plugin/ai_sprite_asset_bench.ts --outdir dist --entry-naming [name].[ext] --target browser --format iife --watch",
     "dev:launch": "bun run scripts/dev-launch.ts",
     "test:integration": "bun run test:integration:infrastructure && bun run test:integration:blockbench",
     "check": "bun run check:static && bun run test:integration",
     "prove:integration-failure": "bun run scripts/prove-integration-failure.ts",
     "test:integration:infrastructure": "bun test tests/integration/infrastructure",
-    "test:integration:blockbench": "bun run build && bun test tests/integration/blockbench"
+    "test:integration:blockbench": "bun run scripts/test-blockbench.ts"
   }
 }
