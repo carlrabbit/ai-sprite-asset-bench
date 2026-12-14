@@ -1,7 +1,7 @@
 # Milestone — MCP integration and deterministic visual preview
 
 **ID:** M0004  
-**State:** implementing  
+**State:** done  
 **Type:** feature
 
 ## Implementation responsibility
@@ -260,3 +260,11 @@ Completed 2026-12-14 on `planning/M0004-mcp-preview` (PR 4, not merged), from am
 **Verification.** Focused: `bridge-version` unit contrasts (equal/different clean, equal dirty, dirty vs clean, development, unknown, missing, version mismatch); relocated infrastructure files (5 tests); `mcp` group with the extended distribution scenario (junction destination ancestor; obsolete owned file beneath a junction whose bytes match the manifest, refused with the link named, sentinel and manifest bytes unchanged, links removed without touching targets, then the normal rebuild and a nested fresh destination succeed). A mutation removing the new owned-path parent check fails that scenario. The installation scenario expects `unverified` for a dirty tree (this run) and `matched` for a clean one, and still asserts identical server/plugin version and commit strings. Completion runs: `bun run check:static` pass (lint 0 warnings, 226 unit tests, 1352 expectations, 1.7 s); `bun run test:integration:infrastructure` 24 pass (108 expectations, 74 s, no leftovers); `bun run test:integration:blockbench mcp` 1 pass (151 expectations; distribution scenario about 6.7 s, group about 14 s, graceful shutdown 3.8 s, cleanup failures 0). The complete A1 ten-group Blockbench result (5501 expectations, cleanup failures 0) is reused for unaffected groups.
 
 **Limitations.** Unchanged from A1. The path checks are ordinary preflight checks, not a defence against concurrent adversarial filesystem changes; Windows junctions were exercised, symbolic links of other platforms were not.
+
+## Final acceptance (2026-12-14)
+
+Accepted by the planner after review of implementation head `38024957c58b91caa2b26b39b0f201bf7ed06484` (PR #4), including A1 and A2; owner authorized closeout and merge. All twelve effective obligations are complete, with F1–F9 resolved. Source changes, regression tests and reported execution records were reviewed; the planner did not independently execute the Windows host tests.
+
+Final A2 verification: 226 pure unit tests, 24 infrastructure integration tests, 151 expectations in the real-host MCP group, zero lint warnings and zero reported cleanup failures. The accepted A1 full ten-group Blockbench run (5501 expectations, 35.4 seconds) remains evidence for unaffected host behavior. No additional product changes or redundant host runs are needed for documentation closeout.
+
+Accepted boundaries: color-only static native previews and local MCP integration on the tested Windows 11 / Blockbench 5.2.4 / Bun 1.4.5 host; actual hidden/minimized operation and broader platform qualification remain unverified. Native permission-dialog automation and trusted Codex project registration were not exercised. Build compatibility is diagnostic-only except protocol mismatch refusal; dirty/unknown builds are unverified. Distribution path checks are ordinary preflight checks, not protection against adversarial concurrent filesystem changes. Persistent installation into the owner's normal environment has not been performed. Animation sampling, independent partition/depth output, atlas/production manifest generation and complete sprite production remain deferred.
