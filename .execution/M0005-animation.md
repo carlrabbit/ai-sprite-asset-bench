@@ -1,9 +1,9 @@
 # Execution Obligation Ledger — M0005
 
-> Planner-seeded completeness inventory. The milestone is authoritative; this is not a validation matrix. Step 1 accepted. Step 2 delivered under A1; A2 corrections reviewed; localized A3 authorized. Original IDs and meanings retained.
+> Planner-seeded completeness inventory. The milestone is authoritative; this is not a validation matrix. Step 1 accepted. Step 2 delivered under A1; A2 and A3 corrections accepted, including F11/F12. Original IDs and meanings retained.
 
 **Milestone:** docs/milestones/M0005-animation.md
-**Updated:** 2026-12-14 (A3 corrections delivered; all eleven obligations done)
+**Updated:** 2026-12-14 (final acceptance; all eleven obligations done)
 
 ## Step 1 — Investigation
 
@@ -23,7 +23,7 @@
 | AC-03 | Deliver synchronized composition motion including start offsets, time-zero full-frame alignment, dynamic follow/plant and deterministic dependency scheduling. | done | A3 F7: delayed composition clock semantics exact (1e6 s delay with 1e-9 s keys distinct); A2 plant/dependency evidence retained. |
 | AC-04 | Expose the selected native animation inspection/playback approach and transport-independent timestamp evaluation, with actual programmatic visual animation inspection via MCP and the existing preview subsystem. | done | A3 F8/F9/F12: incremental UTF-8 response and raw-image budgets (two-buffer preflight, JSON-escaped event estimate) with restore; playback status valid/invalid/time; A2 panel and lifecycle evidence retained. |
 | AC-05 | Establish the reusable deterministic evaluated-scene sampling boundary needed by subsequent sprite production, including root/anchor transforms and event timing, without implementing production export. | done | A3 F7/F8/F9: exact sample/event timing, bounded accumulation, no stale time under unreliable state. |
-| AC-06 | Verify motion semantics and real native host behavior with focused reusable fixtures, selectable integration checks and existing ownership/isolation guarantees. | done | A3 F7-F10: focused pure and host regressions; hinge oracle moved to the shared fixture, no active test imports from research. |
+| AC-06 | Verify motion semantics and real native host behavior with focused reusable fixtures, selectable integration checks and existing ownership/isolation guarantees. | done | A3 F7–F12: focused pure and host regressions; hinge oracle moved to the shared fixture, no active test imports from research; final 270 unit tests and affected preview group passed. |
 | DOC-01 | Document delivered motion workflow, APIs and limitations, reconcile project authority and execution records, and capture consequential decisions and actual evidence. | done | A3: MCP reference, milestone A3 note, ledger and index reconciled (time policy, budgets, playback validity). |
 
 ## Amendments
@@ -36,4 +36,4 @@
 
 ## Completion accounting
 
-Keep issued IDs and their meaning; refine or supersede only by authorized planning amendment, with replacement IDs recorded. Update status as pending, in progress, done, blocked, reopened or superseded. The completed investigation checkpoint accounts for INV-01–04 only; continue the authorized Step 2 work under A1. Preserve findings and resume context for Step 2. Before whole milestone COMPLETE reconcile all effective obligations; every effective outcome must actually be done. Correctness evidence belongs in focused checks and the research/completion notes, not a proof registry.
+Keep issued IDs and their meaning; refine or supersede only by authorized planning amendment, with replacement IDs recorded. Update status as pending, in progress, done, blocked, reopened or superseded. The investigation checkpoint accounts for INV-01–04; Step 2 under A1–A3 accounts for AC-01–06 and DOC-01. Final acceptance reconciled all eleven effective IDs as done at reviewed head `0ffde4a17a10fc1e4655a8ec987e3b268b93af11` on 2026-12-14. No outstanding obligations. Correctness evidence belongs in focused checks and the research/completion notes, not a proof registry.

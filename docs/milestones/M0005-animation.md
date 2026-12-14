@@ -1,7 +1,7 @@
 # Milestone — Animation and composition evaluation
 
 **ID:** M0005  
-**State:** delivered (Step 1 accepted; Step 2 corrected under A2 and A3; awaiting owner review)  
+**State:** done  
 **Type:** feature, with an investigation-first checkpoint
 
 ## Implementation responsibility
@@ -336,3 +336,11 @@ Implemented 2026-12-14 on accepted baseline `d16f125`; evidence below is from th
 **Verification.** Affected-first: unit `motion`/`budget` tests, then the motion group. Final: `bun run check:static` passed (264 unit tests); `bun run test:integration:blockbench motion preview mcp` passed in one owned launch: preview 5105 ms, mcp 17980 ms, motion 18986 ms, 5370 expects, graceful shutdown 7.0 s, cleanup failures 0, no profile left. Two earlier attempts of the same command failed only inside the harness (a 90 s run budget exceeded and PowerShell process-snapshot timeouts) while the machine was loaded by other applications (the same groups took 82 s instead of 42 s); the owned processes were confirmed gone, the two retained scratch profiles were deleted, and the passing run above is the recorded result. The accepted A2 eleven-group run (5945 expects) and 24/24 infrastructure evidence were reused for unaffected groups; the infrastructure suites were not rerun (harness and protocol unchanged). No huge image or response was created: capacity refusals use small injected budgets (`setBudgetsForTest`, test seam) or dimension arithmetic.
 
 **Limitations.** Byte accounting is conservative for events (fixed 128-byte allowance per occurrence plus exact strings) and exact for samples/images; the raw image budget assumes ≥ 4:1 compression, so an extremely incompressible but legitimate request near it could be refused sooner than the frame alone would require. Reconstructed-boundary comparison cannot separate boundaries below the double spacing at the scene time. Evaluation cost remains one `Canvas.updateAll()` per job. Persistent installation was not done.
+
+## Final acceptance (2026-12-14)
+
+Accepted by the planner after review of implementation head `0ffde4a17a10fc1e4655a8ec987e3b268b93af11` (PR #5), including A1–A3 and the final F11/F12 corrections. The owner authorized closeout and merge. All eleven effective obligations are complete; F1–F12 are resolved for the accepted scope. The planner reviewed source, regression tests and reported execution records, and independently checked reconstructed loop-interval arithmetic at 12,474 representative boundary samples without violations; the Windows integration tests were not independently executed by the planner.
+
+Final correction verification: `bun run check:static` passed (270 pure unit tests); `bun run test:integration:blockbench preview` passed (4751 assertions, group 4.723 s, graceful shutdown 3.6 s, zero cleanup failures). Accepted A3 motion/preview/MCP evidence (5370 assertions), A2 full eleven-group host evidence (5945 assertions) and prior infrastructure evidence (24/24) remain applicable to unaffected paths. No redundant test execution or product changes are necessary for this documentation-only closeout.
+
+Accepted boundaries: native evaluation and inspection on the tested Windows 11 / Blockbench Desktop 5.2.4 / Bun 1.4.5 environment; floating-point representability and the documented technical event/response/raw-image capacity limits; evaluation cost remains one Canvas.updateAll() per job. Persistent installation in the owner's normal environment has not been performed. GIF encoding, baked native animation timelines and full production export/publication (independent partition/depth output, atlas/manifest) remain outside this milestone. No known outstanding blockers.
