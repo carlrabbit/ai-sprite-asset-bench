@@ -103,10 +103,11 @@ export async function makeContext(
 }
 
 export async function resetProjects(page: Page): Promise<void> {
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     for (const p of [...ModelProject.all]) {
+      p.locked = false;
       p.saved = true;
-      p.close(true);
+      await p.close(true);
     }
   });
   expect(await page.evaluate(() => ModelProject.all.length)).toBe(0);

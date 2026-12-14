@@ -8,21 +8,27 @@ import {
   type ResolvedModel,
 } from "../dsl";
 import {
+  type EvaluatedAnchors,
   planRealization,
   type RealizationPlan,
   type RealizeDiagnostic,
   type RealizeOptions,
   type RealizeTarget,
 } from "../realize/plan";
-import { hostApi, type NativeProject } from "./native";
+import { hostApi } from "./native";
 import {
+  activate,
   buildProject,
-  discard,
+  closeProject,
   HOST_SCALE,
   IK_TOLERANCE,
   type IkOutcome,
+  inProject,
+  isOpen,
   type Owned,
+  ProjectContextError,
   repose,
+  restoreSelection,
 } from "./realizer";
 
 export type FailurePhase =
@@ -35,6 +41,8 @@ export interface Failure {
   /** Ownership key of the target the failure belongs to, when known. */
   readonly key?: string;
   readonly diagnostics?: readonly (Diagnostic | RealizeDiagnostic)[];
+  /** Native projects this operation could not dispose of and that are still open (uuids). */
+  readonly leftoverProjects?: readonly string[];
 }
 
 export type Outcome<T> =
@@ -96,9 +104,30 @@ const fail = (
   failure: { phase, code, message, ...extra },
 });
 
-function isOpen(project: NativeProject): boolean {
-  return hostApi().ModelProject.all.some((p) => p.uuid === project.uuid);
+/**
+ * Native operations on the editor's selected-project globals must not interleave: product
+ * operations run one after another (a later call waits for the earlier one).
+ */
+let tail: Promise<unknown> = Promise.resolve();
+function exclusive<T>(fn: () => Promise<T> | T): Promise<T> {
+  const run = tail.then(fn, fn);
+  tail = run.catch(() => {});
+  return run;
 }
+
+const contextFailure = (
+  e: unknown,
+  code: string,
+  fallbackPhase: FailurePhase,
+  key?: string,
+) => {
+  if (e instanceof ProjectContextError)
+    return fail("lifecycle", "lifecycle.project-context", e.message, {
+      ...(key ? { key } : {}),
+      ...(e.leftover.length ? { leftoverProjects: e.leftover } : {}),
+    });
+  return fail(fallbackPhase, code, errorMessage(e), key ? { key } : {});
+};
 
 function record(key: string): Record_ | undefined {
   const r = registry.get(key);
@@ -149,7 +178,11 @@ const errorMessage = (e: unknown): string =>
  * the previous owned project is closed only after the candidate succeeded; on any failure the
  * previous project is left as it was and an incomplete candidate is discarded.
  */
-export async function realize(req: RealizeRequest): Promise<RealizeResult> {
+export function realize(req: RealizeRequest): Promise<RealizeResult> {
+  return exclusive(() => realizeNow(req));
+}
+
+async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
   let compiled: ReturnType<typeof compile>;
   try {
     compiled = compile(req.snapshot, { entries: req.entries });
@@ -195,14 +228,23 @@ export async function realize(req: RealizeRequest): Promise<RealizeResult> {
   }
   const H = hostApi();
   const selectedBefore = H.getProject();
+  const replan = (evaluated: EvaluatedAnchors): RealizationPlan | null => {
+    const again = planRealization(
+      compiled.model,
+      req.target,
+      options,
+      evaluated,
+    );
+    return again.ok ? again.plan : null;
+  };
   let built: Awaited<ReturnType<typeof buildProject>>;
   try {
-    built = await buildProject(key, plan, key);
+    built = await buildProject(key, plan, key, replan);
   } catch (e) {
-    // The candidate was discarded by the builder; put the user's selection back.
-    try {
-      if (selectedBefore && isOpen(selectedBefore)) selectedBefore.select();
-    } catch {}
+    // The builder disposed of the candidate (or reported what it could not); put the selection back.
+    restoreSelection(selectedBefore);
+    if (e instanceof ProjectContextError)
+      return contextFailure(e, "host.build-failed", "host", key);
     return fail(
       "host",
       "host.build-failed",
@@ -211,9 +253,22 @@ export async function realize(req: RealizeRequest): Promise<RealizeResult> {
     );
   }
   if (previous) {
-    discard(previous.owned);
+    const problem = await closeProject(previous.owned.project);
+    if (problem) {
+      // The previous project is still open and stays owned; dispose only the abandoned candidate.
+      const cleanup = await closeProject(built.owned.project);
+      restoreSelection(selectedBefore);
+      return fail(
+        "lifecycle",
+        "lifecycle.close-failed",
+        `could not replace '${key}': ${problem}; the previous generated project stays open and owned${cleanup ? `; additionally the new candidate could not be closed: ${cleanup}` : ""}`,
+        {
+          key,
+          ...(cleanup ? { leftoverProjects: [built.owned.project.uuid] } : {}),
+        },
+      );
+    }
     registry.delete(key);
-    built.owned.project.select();
   }
   registry.set(key, {
     owned: built.owned,
@@ -221,7 +276,11 @@ export async function realize(req: RealizeRequest): Promise<RealizeResult> {
     target: req.target,
     options,
   });
-  const warnings: RealizeDiagnostic[] = [...plan.warnings];
+  // The new generated project is the selected one (closing the old one restores the selection it had).
+  try {
+    activate(built.owned.project, "showing the realized project");
+  } catch {}
+  const warnings: RealizeDiagnostic[] = [...plan.warnings, ...built.warnings];
   for (const o of built.ik)
     if (o.status === "unsatisfied") warnings.push(ikWarning(o));
   return {
@@ -229,7 +288,7 @@ export async function realize(req: RealizeRequest): Promise<RealizeResult> {
     summary: summarize(built.owned),
     warnings,
     ik: built.ik,
-    motion: plan.motion,
+    motion: built.owned.plan.motion,
   };
 }
 
@@ -246,63 +305,85 @@ function ikWarning(o: IkOutcome): RealizeDiagnostic {
 export function setPose(
   key: string,
   pose: string | null,
-): Outcome<{
-  readonly ik: readonly IkOutcome[];
-  readonly warnings: readonly RealizeDiagnostic[];
-  readonly summary: Summary;
-}> {
-  const r = record(key);
-  if (!r)
-    return fail(
-      "lifecycle",
-      "lifecycle.unknown-key",
-      `no open generated project for '${key}'`,
-      { key },
-    );
-  if (r.target.kind !== "asset")
-    return fail(
-      "realize",
-      "realize.pose-not-allowed",
-      "named poses apply to asset targets; compositions take instance poses from their source",
-      { key },
-    );
-  const next: RealizeTarget =
-    pose === null
-      ? { kind: "asset", id: r.target.id }
-      : { kind: "asset", id: r.target.id, pose };
-  const planned = planRealization(r.model, next, r.options);
-  if (!planned.ok) {
-    const first = planned.diagnostics[0];
-    return fail(
-      first?.code === "realize.unknown-target" ? "target" : "realize",
-      first?.code ?? "realize.failed",
-      planned.diagnostics.map((d) => d.message).join("; "),
-      { key, diagnostics: planned.diagnostics },
-    );
-  }
-  try {
-    const ik = repose(r.owned, planned.plan);
-    const warnings: RealizeDiagnostic[] = [...planned.plan.warnings];
-    for (const o of ik)
-      if (o.status === "unsatisfied") warnings.push(ikWarning(o));
-    return { ok: true, ik, warnings, summary: summarize(r.owned) };
-  } catch (e) {
-    return fail(
-      "host",
-      "host.pose-failed",
-      `static pose failed for '${key}': ${errorMessage(e)}`,
-      { key },
-    );
-  }
+): Promise<
+  Outcome<{
+    readonly ik: readonly IkOutcome[];
+    readonly warnings: readonly RealizeDiagnostic[];
+    readonly summary: Summary;
+  }>
+> {
+  return exclusive(() => {
+    const r = record(key);
+    if (!r)
+      return fail(
+        "lifecycle",
+        "lifecycle.unknown-key",
+        `no open generated project for '${key}'`,
+        { key },
+      );
+    if (r.target.kind !== "asset")
+      return fail(
+        "realize",
+        "realize.pose-not-allowed",
+        "named poses apply to asset targets; compositions take instance poses from their source",
+        { key },
+      );
+    const next: RealizeTarget =
+      pose === null
+        ? { kind: "asset", id: r.target.id }
+        : { kind: "asset", id: r.target.id, pose };
+    const planned = planRealization(r.model, next, r.options);
+    if (!planned.ok) {
+      const first = planned.diagnostics[0];
+      return fail(
+        first?.code === "realize.unknown-target" ? "target" : "realize",
+        first?.code ?? "realize.failed",
+        planned.diagnostics.map((d) => d.message).join("; "),
+        { key, diagnostics: planned.diagnostics },
+      );
+    }
+    try {
+      const ik = inProject(r.owned.project, `posing '${key}'`, () =>
+        repose(r.owned, planned.plan),
+      );
+      const warnings: RealizeDiagnostic[] = [...planned.plan.warnings];
+      for (const o of ik)
+        if (o.status === "unsatisfied") warnings.push(ikWarning(o));
+      return { ok: true as const, ik, warnings, summary: summarize(r.owned) };
+    } catch (e) {
+      return contextFailure(e, "host.pose-failed", "host", key);
+    }
+  });
 }
 
-const fileExists = (path: string): boolean => {
+/**
+ * Whether a destination exists. `Blockbench.read` only calls back on success and logs the failure,
+ * so a missing callback alone cannot tell "absent" from "unreadable". The logged error code is
+ * captured for the duration of the call: ENOENT is absence, anything else is reported.
+ */
+function destinationState(path: string): "exists" | "absent" | string {
   let found = false;
-  hostApi().Blockbench.read([path], { errorbox: false }, () => {
-    found = true;
-  });
-  return found;
-};
+  let code: string | undefined;
+  let detail = "";
+  const original = console.error;
+  console.error = (...args: unknown[]) => {
+    const err = args[0] as { code?: string; message?: string } | undefined;
+    if (err && typeof err === "object" && err.code) {
+      code = err.code;
+      detail = err.message ?? "";
+    }
+  };
+  try {
+    hostApi().Blockbench.read([path], { errorbox: false }, () => {
+      found = true;
+    });
+  } finally {
+    console.error = original;
+  }
+  if (found) return "exists";
+  if (code === "ENOENT") return "absent";
+  return `cannot establish whether '${path}' exists (${code ?? "no error information"}${detail ? `: ${detail}` : ""})`;
+}
 
 export interface SaveRequest {
   readonly key: string;
@@ -312,100 +393,167 @@ export interface SaveRequest {
   readonly overwrite?: boolean;
 }
 
-/** Save an owned project with Blockbench's native project codec; textures are embedded. */
+/**
+ * Save an owned project with Blockbench's native project codec. Texture bitmaps are embedded
+ * explicitly (not left to the global embed-textures setting). Success is reported only after the
+ * write completed.
+ */
 export function save(
   req: SaveRequest,
-): Outcome<{ readonly path: string; readonly bytes: number }> {
-  const r = record(req.key);
-  if (!r)
-    return fail(
-      "lifecycle",
-      "lifecycle.unknown-key",
-      `no open generated project for '${req.key}'`,
-      { key: req.key },
-    );
-  if (!/\.bbmodel$/i.test(req.path))
-    return fail(
-      "persistence",
-      "persistence.extension",
-      `native project files use the .bbmodel extension: '${req.path}'`,
-      { key: req.key },
-    );
-  try {
-    if (fileExists(req.path) && !req.overwrite)
+): Promise<Outcome<{ readonly path: string; readonly bytes: number }>> {
+  return exclusive(() => {
+    const r = record(req.key);
+    if (!r)
+      return fail(
+        "lifecycle",
+        "lifecycle.unknown-key",
+        `no open generated project for '${req.key}'`,
+        { key: req.key },
+      );
+    if (!/\.bbmodel$/i.test(req.path))
+      return fail(
+        "persistence",
+        "persistence.extension",
+        `native project files use the .bbmodel extension: '${req.path}'`,
+        { key: req.key },
+      );
+    const state = destinationState(req.path);
+    if (state === "exists" && !req.overwrite)
       return fail(
         "persistence",
         "persistence.exists",
         `'${req.path}' exists; pass overwrite to replace it`,
         { key: req.key },
       );
-    const H = hostApi();
-    const before = H.getProject();
-    const project = r.owned.project;
-    project.select();
+    if (state !== "exists" && state !== "absent")
+      return fail("persistence", "persistence.destination-unknown", state, {
+        key: req.key,
+      });
     try {
-      const content = H.Codecs.project.compile();
-      H.Blockbench.writeFile(req.path, { content });
-      project.save_path = req.path;
-      project.saved = true;
-      return { ok: true, path: req.path, bytes: content.length };
-    } finally {
-      if (before && before.uuid !== project.uuid && isOpen(before))
-        before.select();
+      return inProject(r.owned.project, `saving '${req.key}'`, () => {
+        const H = hostApi();
+        const content = H.Codecs.project.compile({ bitmaps: true });
+        let written = false;
+        H.Blockbench.writeFile(req.path, { content }, () => {
+          written = true;
+        });
+        if (!written)
+          return fail(
+            "persistence",
+            "persistence.write-failed",
+            `Blockbench did not confirm writing '${req.path}'`,
+            { key: req.key },
+          );
+        r.owned.project.save_path = req.path;
+        r.owned.project.saved = true;
+        return { ok: true as const, path: req.path, bytes: content.length };
+      });
+    } catch (e) {
+      return contextFailure(
+        e,
+        "persistence.write-failed",
+        "persistence",
+        req.key,
+      );
     }
-  } catch (e) {
-    return fail(
-      "persistence",
-      "persistence.write-failed",
-      `could not save '${req.path}': ${errorMessage(e)}`,
-      { key: req.key },
-    );
-  }
+  });
 }
 
-/** Open a native .bbmodel for inspection. The result is an ordinary open project, not an owned target. */
-export function open(
-  path: string,
-): Outcome<{ readonly projectUuid: string; readonly name: string }> {
-  const H = hostApi();
-  try {
-    let loaded = false;
+const samePath = (a: string, b: string): boolean =>
+  a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
+
+/**
+ * Open a native .bbmodel for inspection. The result is an ordinary open project, not an owned
+ * target. Success means the selected project is the one this file produced (or the already open
+ * project that was loaded from it); unusable content is reported and leaves no stray project.
+ */
+export function open(path: string): Promise<
+  Outcome<{
+    readonly projectUuid: string;
+    readonly name: string;
+    readonly alreadyOpen: boolean;
+  }>
+> {
+  return exclusive(async () => {
+    const H = hostApi();
+    const failure = (message: string, extra: Partial<Failure> = {}) =>
+      fail("persistence", "persistence.open-failed", message, extra);
+    const prior = H.getProject();
+    const known = new Set(H.ModelProject.all.map((p) => p.uuid));
+    const state = destinationState(path);
+    if (state === "absent") return failure(`'${path}' does not exist`);
+    if (state !== "exists") return failure(state);
+    let file: { name: string; path: string; content: string } | undefined;
     H.Blockbench.read([path], { errorbox: false }, (files) => {
-      const file = files[0];
-      if (!file) return;
-      H.loadModelFile(file);
-      loaded = true;
+      file = files[0];
     });
+    if (!file) return failure(`could not read '${path}'`);
+    // The editor would raise a dialog (and may leave a half-built project) for content that is not
+    // a native project, so require the minimum structure first.
+    let parsed: { meta?: { model_format?: unknown } } | undefined;
+    try {
+      parsed = JSON.parse(String(file.content));
+    } catch {}
+    if (!parsed || typeof parsed !== "object" || !parsed.meta)
+      return failure(`'${path}' is not a valid Blockbench project (.bbmodel)`);
+    const cleanup = async (): Promise<string[]> => {
+      const left: string[] = [];
+      for (const p of H.ModelProject.all.filter((x) => !known.has(x.uuid)))
+        if (await closeProject(p)) left.push(p.uuid);
+      restoreSelection(prior);
+      return left;
+    };
+    try {
+      H.loadModelFile(file);
+    } catch (e) {
+      const left = await cleanup();
+      return failure(`could not open '${path}': ${errorMessage(e)}`, {
+        ...(left.length ? { leftoverProjects: left } : {}),
+      });
+    }
     const project = H.getProject();
-    if (!loaded || !project)
-      return fail(
-        "persistence",
-        "persistence.open-failed",
-        `could not open '${path}'`,
+    const matches =
+      project !== null &&
+      samePath(project.save_path ?? "", path) &&
+      isOpen(project);
+    if (!project || !matches) {
+      const left = await cleanup();
+      return failure(
+        `Blockbench did not open '${path}' as a project (the content was rejected)`,
+        left.length ? { leftoverProjects: left } : {},
       );
-    return { ok: true, projectUuid: project.uuid, name: project.name };
-  } catch (e) {
-    return fail(
-      "persistence",
-      "persistence.open-failed",
-      `could not open '${path}': ${errorMessage(e)}`,
-    );
-  }
+    }
+    return {
+      ok: true as const,
+      projectUuid: project.uuid,
+      name: project.name,
+      alreadyOpen: known.has(project.uuid),
+    };
+  });
 }
 
 /** Close an owned generated project (explicit; the plugin never closes projects on its own). */
-export function release(key: string): Outcome<object> {
-  const r = record(key);
-  if (!r)
-    return fail(
-      "lifecycle",
-      "lifecycle.unknown-key",
-      `no open generated project for '${key}'`,
-      { key },
-    );
-  discard(r.owned);
-  registry.delete(key);
-  return { ok: true };
+export function release(key: string): Promise<Outcome<object>> {
+  return exclusive(async () => {
+    const r = record(key);
+    if (!r)
+      return fail(
+        "lifecycle",
+        "lifecycle.unknown-key",
+        `no open generated project for '${key}'`,
+        { key },
+      );
+    const problem = await closeProject(r.owned.project);
+    if (problem)
+      return fail(
+        "lifecycle",
+        "lifecycle.close-failed",
+        `could not release '${key}': ${problem}; it stays open and owned`,
+        { key },
+      );
+    registry.delete(key);
+    return { ok: true as const };
+  });
 }
 
 export interface Description {

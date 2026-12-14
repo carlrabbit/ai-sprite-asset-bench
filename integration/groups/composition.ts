@@ -4,7 +4,10 @@
  */
 import { expect } from "bun:test";
 import { exampleDocuments } from "../../tests/fixtures/realization/example";
-import { transformSeed } from "../../tests/fixtures/realization/seeds";
+import {
+  alignSeed,
+  transformSeed,
+} from "../../tests/fixtures/realization/seeds";
 import {
   expectNear,
   type Failure,
@@ -15,6 +18,35 @@ import {
 import { bb, type FrameJson } from "../probe";
 
 const T = "transform.voxel";
+const A = "align.voxel";
+/** Native IK tolerance measured on the host (about 6e-5 physical units); frames are rigid. */
+const IK_EPS = 1e-3;
+
+/** Point given in a frame's own axes, as a world position. */
+function inFrame(f: FrameJson, p: [number, number, number]): number[] {
+  return [0, 1, 2].map(
+    (k) =>
+      (f.t[k] as number) +
+      (f.x[k] as number) * p[0] +
+      (f.y[k] as number) * p[1] +
+      (f.z[k] as number) * p[2],
+  );
+}
+
+async function frameOf(page: GroupContext["page"], name: string) {
+  return await bb<FrameJson>(page, "frame", name);
+}
+function expectSameFrame(
+  a: FrameJson,
+  b: FrameJson,
+  eps: number,
+  label: string,
+) {
+  expectNear(a.t, b.t, eps, `${label} position`);
+  expectNear(a.x, b.x, eps, `${label} X`);
+  expectNear(a.y, b.y, eps, `${label} Y`);
+  expectNear(a.z, b.z, eps, `${label} Z`);
+}
 
 const MOTION = `
 animation swing
@@ -179,6 +211,116 @@ export async function composition(ctx: GroupContext): Promise<void> {
         [14, 5, -4],
         1e-6,
         "marker origin from rest",
+      );
+    },
+  );
+
+  await ctx.scenario(
+    "composition",
+    "alignment follows the evaluated IK anchor: tool at a posed hand, all three axes",
+    async () => {
+      // Rest baseline: where the grip is without any IK pose.
+      await realizeOk(page, {
+        snapshot: alignSeed(),
+        entries: [A],
+        target: { kind: "composition", id: "grip_rest" },
+      });
+      const restGrip = await frameOf(page, "actor/@grip");
+      await ctx.resetProjects();
+
+      const r = await realizeOk(page, {
+        snapshot: alignSeed(),
+        entries: [A],
+        target: { kind: "composition", id: "grip_follow" },
+      });
+      expect(r.warnings.map((w) => w.code)).not.toContain(
+        "realize.alignment-unconverged",
+      );
+      const grip = await frameOf(page, "actor/@grip");
+      // The IK pose moved the anchor away from its FK/rest location.
+      const moved = Math.hypot(
+        grip.t[0] - restGrip.t[0],
+        grip.t[1] - restGrip.t[1],
+        grip.t[2] - restGrip.t[2],
+      );
+      expect(moved).toBeGreaterThan(0.5);
+      // Endpoint still satisfies the asset-space target (1,2,1) in the actor's frame.
+      const actor = await frameOf(page, "actor");
+      const end = await frameOf(page, "actor/hand");
+      const want = inFrame(actor, [1, 2, 1]);
+      expectNear(end.t, want, IK_EPS, "hand at asset target");
+      // The tool's plug frame equals the solved grip in position and all three basis axes.
+      const plug = await frameOf(page, "tool/@plug");
+      expectSameFrame(plug, grip, 1e-4, "plug vs evaluated grip");
+      // Unrelated explicit instance unchanged.
+      expectNear(
+        await bb(page, "pos", "bystander"),
+        [9, 9, 9],
+        1e-6,
+        "bystander",
+      );
+    },
+  );
+
+  await ctx.scenario(
+    "composition",
+    "converse: the aligning instance's own anchor is moved by a named IK pose",
+    async () => {
+      const r = await realizeOk(page, {
+        snapshot: alignSeed(),
+        entries: [A],
+        target: { kind: "composition", id: "arm_follows_post" },
+      });
+      expect(r.warnings.map((w) => w.code)).not.toContain(
+        "realize.alignment-unconverged",
+      );
+      const post = await frameOf(page, "post/@plug");
+      const grip = await frameOf(page, "actor/@grip");
+      expectSameFrame(grip, post, 1e-4, "grip vs post plug");
+      expectNear(
+        await bb(page, "pos", "post"),
+        [6, 0, 1],
+        1e-6,
+        "post unmoved",
+      );
+      // The arm still reaches its asset-space target from the aligned placement.
+      const actor = await frameOf(page, "actor");
+      const end = await frameOf(page, "actor/hand");
+      const want = inFrame(actor, [1, 2, 1]);
+      expectNear(end.t, want, IK_EPS, "hand at asset target");
+    },
+  );
+
+  await ctx.scenario(
+    "composition",
+    "composition-space IK target on the target instance; coupled placement is diagnosed",
+    async () => {
+      const r = await realizeOk(page, {
+        snapshot: alignSeed(),
+        entries: [A],
+        target: { kind: "composition", id: "scene_follow" },
+      });
+      expect(r.ik.map((o) => o.status)).toEqual(["satisfied"]);
+      const grip = await frameOf(page, "actor/@grip");
+      // Composition point (2,1,4) is where the grip lands (README oracle).
+      expectNear(grip.t, [2, 1, 4], IK_EPS, "grip at composition target");
+      expectSameFrame(
+        await frameOf(page, "tool/@plug"),
+        grip,
+        1e-4,
+        "plug vs grip",
+      );
+      await ctx.resetProjects();
+
+      // The aligned arm's own composition-space target and its placement depend on each other:
+      // the post is not at the target, so no placement satisfies both. Say so, do not claim it.
+      const c = await realizeOk(page, {
+        snapshot: alignSeed(),
+        entries: [A],
+        target: { kind: "composition", id: "coupled" },
+      });
+      expect(c.warnings.map((w) => w.code)).toContain(
+        "realize.alignment-unconverged",
       );
     },
   );

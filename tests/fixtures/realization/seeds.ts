@@ -253,3 +253,82 @@ composition unreachable_scene
 `,
   };
 }
+
+/**
+ * IK arm plus an oriented marker (plug anchor at local (1,0,0), rotated 90 about Z), composed so
+ * that an anchor moved by a named IK pose takes part in alignment (A2 evaluated-anchor cases).
+ * Reuses the IK seed's arm declarations unchanged.
+ */
+export function alignSeed(): Record<string, string> {
+  const arm = (ikSeed()["ik.voxel"] as string).split("\ncomposition ")[0];
+  return {
+    "align.voxel": `${arm}
+rig_contract marker
+    bone root parent none
+    anchor plug on root
+rig marker_rig
+    contract marker
+    bone root
+        position 0 0 0
+    anchor plug
+        position 1 0 0
+        rotation 0 0 90
+appearance marker_appearance
+    rig marker_rig
+    layer body
+        priority 0
+        part pin
+            geometry tip
+            attach root
+asset marker_asset
+    appearance marker_appearance
+composition grip_follow
+    instance actor
+        asset arm_asset
+        position 4 0 3
+        rotation 0 0 90
+        pose asset_target
+    instance tool
+        asset marker_asset
+        align plug to actor.grip
+    instance bystander
+        asset marker_asset
+        position 9 9 9
+composition grip_rest
+    instance actor
+        asset arm_asset
+        position 4 0 3
+        rotation 0 0 90
+    instance tool
+        asset marker_asset
+        align plug to actor.grip
+composition arm_follows_post
+    instance post
+        asset marker_asset
+        position 6 0 1
+        rotation 0 90 0
+    instance actor
+        asset arm_asset
+        pose asset_target
+        align grip to post.plug
+composition scene_follow
+    instance actor
+        asset arm_asset
+        position 4 0 3
+        rotation 0 0 90
+        pose scene_target
+    instance tool
+        asset marker_asset
+        align plug to actor.grip
+composition coupled
+    instance post
+        asset marker_asset
+        position 6 0 1
+        rotation 0 90 0
+    instance actor
+        asset arm_asset
+        pose scene_target
+        align grip to post.plug
+`,
+  };
+}

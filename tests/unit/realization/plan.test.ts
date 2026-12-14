@@ -188,3 +188,45 @@ describe("IK seed", () => {
     near(c?.pole ?? [], [3, 1, 2]);
   });
 });
+
+describe("evaluated anchor frames (static alignment after IK)", () => {
+  test("placement uses the supplied evaluated anchor frames instead of FK-only ones", async () => {
+    const { compile } = await import("../../../src/dsl");
+    const { evaluatedAnchorKey, planRealization } = await import(
+      "../../../src/realize/plan"
+    );
+    const c = compile(transformSeed(), { entries: [T] });
+    if (!c.ok) throw new Error("seed must compile");
+    const target = { kind: "composition", id: "aligned" } as const;
+    const fk = planRealization(c.model, target);
+    if (!fk.ok) throw new Error("plan");
+    // Asset-space (instance-local) FK frame of the anchor.
+    const socket = (
+      instance(fk.plan, "a").anchors.find((x) => x.name === "socket") as {
+        frame: import("../../../src/realize/frames").Frame;
+      }
+    ).frame;
+    // Same frame supplied: identical placement. Shifted by (0,2,0): the marker moves by exactly that.
+    const same = planRealization(
+      c.model,
+      target,
+      {},
+      new Map([[evaluatedAnchorKey("a", "socket"), socket]]),
+    );
+    if (!same.ok) throw new Error("plan");
+    near(instance(same.plan, "marker").placement.position, [14, 5, -4]);
+    const moved = planRealization(
+      c.model,
+      target,
+      {},
+      new Map([
+        [
+          evaluatedAnchorKey("a", "socket"),
+          { r: socket.r, t: [socket.t[0], socket.t[1] + 2, socket.t[2]] },
+        ],
+      ]),
+    );
+    if (!moved.ok) throw new Error("plan");
+    near(instance(moved.plan, "marker").placement.position, [14, 7, -4]);
+  });
+});

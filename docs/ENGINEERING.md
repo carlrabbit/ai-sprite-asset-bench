@@ -44,9 +44,9 @@ Research under docs/research is non-authoritative. Promote resolved operative co
 | `bun run watch` | Rebuild both bundles on change |
 | `bun run typecheck` | Strict `tsc` over `src`, `tests`, `integration`, `scripts`, plus the host-free project `src/realize/tsconfig.json` (no host types may leak into the pure layer) |
 | `bun run lint` / `bun run format` | Biome check / write formatting |
-| `bun run test:unit` | **Unit** (`tests/unit`, 168 tests including the DSL suite in `tests/unit/dsl`, about 1.5 s): pure deterministic logic only; no subprocess, PowerShell, filesystem fixture or editor. The fast feedback path |
+| `bun run test:unit` | **Unit** (`tests/unit`, 169 tests including the DSL suite in `tests/unit/dsl`, about 1.5 s): pure deterministic logic only; no subprocess, PowerShell, filesystem fixture or editor. The fast feedback path |
 | `bun run test:integration:infrastructure` | **Infrastructure integration** (`tests/integration/infrastructure`, 19 tests, about 70 s): real Windows process, inspection, listener, termination, timeout and profile-cleanup operations against disposable stand-ins; needs Windows PowerShell but no Blockbench |
-| `bun run test:integration:blockbench [group...]` | **Blockbench integration** (`tests/integration/blockbench`, one test running the selected scenario groups, about 16 s for all eight): rebuilds both bundles, launches one owned editor, runs the groups, shuts down. See *Product plugin and selective host tests* |
+| `bun run test:integration:blockbench [group...]` | **Blockbench integration** (`tests/integration/blockbench`, one test running the selected scenario groups, about 20 s for all eight): rebuilds both bundles, launches one owned editor, runs the groups, shuts down. See *Product plugin and selective host tests* |
 | `bun run test:integration` | Both integration suites, sequentially |
 | `bun run check` | `check:static` then `test:integration` (all three categories, about 80 s in total); any failure exits nonzero |
 | `bun run check:static` | build + typecheck + lint + unit tests only (no host, no OS integration) |
@@ -89,4 +89,8 @@ Debug endpoints exist only on loopback and only while an owned test process runs
 
 **Artifacts.** Persistence scenarios write `.bbmodel` files to `<profile>/m0003-artifacts` inside the run's ignored `.tmp/cdp-*` profile; they are removed with the profile (nothing committed, nothing outside `.tmp`).
 
-**Measured costs (2026-12-14, Windows 11, Blockbench 5.2.4):** all eight groups: 1 launch, 472 expectations, scenarios about 6.5 s (geometry 0.7, rig 0.3, pose 1.3, appearance 0.2, composition 0.7, persistence 0.7, lifecycle 1.6, example 1.1 s), whole command about 16 s. `check:static` unit tests 168 in about 1.5 s. `prove:integration-failure` about 98 s (it runs the full aggregate once with an injected failure).
+**Measured costs (2026-12-14, Windows 11, Blockbench 5.2.4; after A2):** all eight groups: 1 launch, 596 expectations, group times geometry 1.0, rig 0.4, pose 1.3, appearance 0.2, composition 1.5, persistence 1.8, lifecycle 3.7, example 1.1 s; whole command about 20.5 s (graceful shutdown about 4 s). `check:static` unit tests 169 in about 1.5 s. `prove:integration-failure` (about 98 s, M0003 baseline measurement) was not repeated for A2: the harness behavior it proves did not change. Focused iteration used `composition`, `persistence` and `lifecycle` individually (each about 10-13 s including the editor start).
+
+**Verification boundary: the editor action.** *Realize voxel DSL target...* uses the standard `Blockbench.import` picker and a dialog. The lifecycle test verifies that the action is registered and invokes the form-level operation (`realizeFromForm`) the dialog uses; the OS file picker and the dialog click path are not driven (no OS-level automation was added). This is a verification boundary, not a known product limitation.
+
+**Seams used by the A2 host tests** (all restored in `finally`): prototype/instance patching of `ModelProject#close`, `Texture#add` and the global `newProject`, `Project.locked`, and the global `embed_textures` setting, always inside the disposable profile.

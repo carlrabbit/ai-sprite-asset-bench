@@ -21,7 +21,7 @@ const I = "ik.voxel";
 type Saved =
   { ok: true; path: string; bytes: number } | { ok: false; failure: Failure };
 type Opened =
-  | { ok: true; projectUuid: string; name: string }
+  | { ok: true; projectUuid: string; name: string; alreadyOpen: boolean }
   | { ok: false; failure: Failure };
 
 export async function persistence(ctx: GroupContext): Promise<void> {
@@ -232,6 +232,159 @@ export async function persistence(ctx: GroupContext): Promise<void> {
       expect((missing as { failure: Failure }).failure.code).toBe(
         "persistence.open-failed",
       );
+    },
+  );
+
+  await ctx.scenario(
+    "persistence",
+    "texture bitmaps are embedded even with the global embed setting disabled",
+    async () => {
+      const r = await realizeOk(page, {
+        snapshot: transformSeed(),
+        entries: [T],
+        target: { kind: "asset", id: "hinge_asset" },
+      });
+      const path = join(ctx.artifactDir, "embed-off.bbmodel");
+      const embed = (value: boolean | null) =>
+        page.evaluate((v) => {
+          const s = (settings as unknown as Record<string, { value: boolean }>)
+            .embed_textures as { value: boolean };
+          const was = s.value;
+          if (v !== null) s.value = v;
+          return was;
+        }, value);
+      const original = await embed(false);
+      let saved: Saved;
+      try {
+        saved = await op<Saved>(page, "save", { key: r.summary.key, path });
+      } finally {
+        await embed(original);
+      }
+      expect(saved.ok).toBe(true);
+      expect(await embed(null)).toBe(original); // restored
+      const json = (await Bun.file(path).json()) as {
+        textures: { source: string }[];
+      };
+      expect(json.textures.length).toBeGreaterThan(0);
+      for (const t of json.textures)
+        expect(t.source.startsWith("data:image/png;base64,")).toBe(true);
+      await op(page, "release", r.summary.key);
+      expect((await op<Opened>(page, "open", path)).ok).toBe(true);
+      const faces = await bb<Record<string, { rgb: string }>>(
+        page,
+        "faces",
+        "hinge_asset/shell:plate#0",
+      );
+      expect(Object.values(faces).every((f) => f.rgb === "#B87333")).toBe(true);
+    },
+  );
+
+  await ctx.scenario(
+    "persistence",
+    "opening is truthful: invalid content fails, an already open file is reselected",
+    async () => {
+      const r = await realizeOk(page, {
+        snapshot: transformSeed(),
+        entries: [T],
+        target: { kind: "asset", id: "hinge_asset" },
+      });
+      const good = join(ctx.artifactDir, "reopen.bbmodel");
+      expect(
+        (await op<Saved>(page, "save", { key: r.summary.key, path: good })).ok,
+      ).toBe(true);
+      // An unrelated, selected, unsaved user project.
+      const unrelated = await page.evaluate(() => {
+        newProject(Formats.free as ModelFormat);
+        Project.name = "unrelated_user_model";
+        new Cube({ name: "u", from: [0, 0, 0], to: [1, 1, 1] }).init();
+        return Project.uuid;
+      });
+      const snapshot = () =>
+        page.evaluate(
+          (u) => ({
+            open: ModelProject.all.length,
+            selected: Project.uuid === u,
+            saved: Project.saved,
+            cubes: Project.elements.length,
+            name: Project.name,
+          }),
+          unrelated,
+        );
+      const before = await snapshot();
+      expect(before.selected).toBe(true);
+
+      for (const [name, content] of [
+        ["garbage.bbmodel", "this is not json"],
+        ["nometa.bbmodel", "{}"],
+        [
+          "broken.bbmodel",
+          JSON.stringify({
+            meta: { format_version: "4.10", model_format: "free" },
+            textures: [null],
+            elements: [{ type: "cube", uuid: 5, from: "x" }],
+          }),
+        ],
+      ] as const) {
+        const bad = join(ctx.artifactDir, name);
+        await Bun.write(bad, content);
+        const res = await op<Opened>(page, "open", bad);
+        expect(res.ok, name).toBe(false);
+        expect((res as { failure: Failure }).failure.code).toBe(
+          "persistence.open-failed",
+        );
+        expect(await snapshot(), name).toEqual(before);
+      }
+
+      // The generated project was saved to this file, so it is the matching open tab: reselected.
+      const same = await op<Opened>(page, "open", good);
+      expect(same.ok).toBe(true);
+      expect((same as { projectUuid: string }).projectUuid).toBe(
+        r.summary.projectUuid,
+      );
+      expect((same as { alreadyOpen: boolean }).alreadyOpen).toBe(true);
+      // After release the file opens as a new project, and opening again reselects that one.
+      expect(
+        (await op<{ ok: boolean }>(page, "release", r.summary.key)).ok,
+      ).toBe(true);
+      const first = await op<Opened>(page, "open", good);
+      expect(first.ok).toBe(true);
+      const firstUuid = (first as { projectUuid: string }).projectUuid;
+      expect((first as { alreadyOpen: boolean }).alreadyOpen).toBe(false);
+      const count = await page.evaluate(() => ModelProject.all.length);
+      await page.evaluate(
+        (u) => ModelProject.all.find((p) => p.uuid === u)?.select(),
+        unrelated,
+      );
+      const second = await op<Opened>(page, "open", good);
+      expect(second.ok).toBe(true);
+      expect((second as { projectUuid: string }).projectUuid).toBe(firstUuid);
+      expect((second as { alreadyOpen: boolean }).alreadyOpen).toBe(true);
+      expect(await page.evaluate(() => ModelProject.all.length)).toBe(count);
+    },
+  );
+
+  await ctx.scenario(
+    "persistence",
+    "a failed write is reported and leaves the project unsaved",
+    async () => {
+      const r = await realizeOk(page, {
+        snapshot: transformSeed(),
+        entries: [T],
+        target: { kind: "asset", id: "hinge_asset" },
+      });
+      const savedBefore = await page.evaluate(() => Project.saved);
+      const path = join(ctx.artifactDir, "no-such-dir", "x.bbmodel");
+      const res = await op<Saved>(page, "save", { key: r.summary.key, path });
+      expect(res.ok).toBe(false);
+      expect((res as { failure: Failure }).failure.code).toBe(
+        "persistence.write-failed",
+      );
+      const p = await page.evaluate(() => ({
+        saved: Project.saved,
+        path: Project.save_path,
+      }));
+      expect(p.path).toBe("");
+      expect(p.saved).toBe(savedBefore); // a failed write never marks the project saved
     },
   );
 }

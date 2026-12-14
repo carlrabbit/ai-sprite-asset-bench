@@ -46,6 +46,14 @@ export interface RealizeOptions {
   readonly staticInspection?: boolean;
 }
 
+/**
+ * Anchor frames evaluated after the static pose (native IK included), in asset space, keyed by
+ * `evaluatedAnchorKey`. Placement by alignment uses these instead of the FK-only frames.
+ */
+export type EvaluatedAnchors = ReadonlyMap<string, Frame>;
+export const evaluatedAnchorKey = (instance: string, anchor: string): string =>
+  `${instance}\u0000${anchor}`;
+
 export interface RealizeDiagnostic {
   readonly severity: "error" | "warning";
   /** Stable dotted code, `realize.*` family. */
@@ -281,6 +289,7 @@ export function planRealization(
   model: ResolvedModel,
   target: RealizeTarget,
   options: RealizeOptions = {},
+  evaluated?: EvaluatedAnchors,
 ): PlanResult {
   const fail = (
     code: string,
@@ -401,8 +410,15 @@ export function planRealization(
         resolving.delete(name);
         return undefined;
       }
-      // P = target anchor frame (composition) * inverse(own anchor frame in asset space)
-      frame = compose(compose(tgt, tAnchor.frame), invert(own.frame));
+      // P = target anchor frame (composition) * inverse(own anchor frame in asset space), using
+      // the evaluated (post-IK) anchor frames when the caller supplies them.
+      const tFrame =
+        evaluated?.get(
+          evaluatedAnchorKey(inp.aligned.targetInstance, tAnchor.name),
+        ) ?? tAnchor.frame;
+      const oFrame =
+        evaluated?.get(evaluatedAnchorKey(name, own.name)) ?? own.frame;
+      frame = compose(compose(tgt, tFrame), invert(oFrame));
       for (const n of [name, inp.aligned.targetInstance]) {
         if (inputs.find((i) => i.name === n)?.clip) {
           warnings.push({

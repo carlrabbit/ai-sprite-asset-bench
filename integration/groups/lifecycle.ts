@@ -3,7 +3,7 @@
  * replacement of an owned generated project, failure isolation and unrelated-project safety.
  */
 import { expect } from "bun:test";
-import { transformSeed } from "../../tests/fixtures/realization/seeds";
+import { ikSeed, transformSeed } from "../../tests/fixtures/realization/seeds";
 import {
   expectNear,
   type Failure,
@@ -18,6 +18,27 @@ import { bb } from "../probe";
 import { fixtureLifecycle } from "../scenarios";
 
 const T = "transform.voxel";
+const I = "ik.voxel";
+
+/** Everything native about one project, read without selecting anything (state only). */
+const nativeState = (page: GroupContext["page"], uuid: string) =>
+  page.evaluate((u) => {
+    const p = ModelProject.all.find((x) => x.uuid === u);
+    if (!p) return "missing";
+    return JSON.stringify({
+      name: p.name,
+      saved: p.saved,
+      locked: p.locked,
+      animations: p.animations?.length ?? 0,
+      textures: p.textures.length,
+      collections: p.collections.length,
+      groups: p.groups.map((g) => [g.name, g.origin, g.rotation]),
+      elements: p.elements.map((e) => [e.name, e.uuid]),
+    });
+  }, uuid);
+
+const selectedUuid = (page: GroupContext["page"]) =>
+  page.evaluate(() => Project.uuid);
 const ACTION = "ai_sprite_asset_bench_realize";
 
 const productState = (page: GroupContext["page"]) =>
@@ -372,6 +393,335 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
           })
         ).ok,
       ).toBe(true);
+    },
+  );
+
+  await ctx.scenario(
+    "lifecycle",
+    "a named pose on a nonselected owned project changes only that project",
+    async () => {
+      const a = await realizeOk(page, {
+        snapshot: ikSeed(),
+        entries: [I],
+        target: { kind: "asset", id: "arm_asset" },
+      });
+      const aUuid = a.summary.projectUuid;
+      const restHand = await bb<number[]>(page, "pos", "arm_asset/hand");
+      const unrelated = await createUnrelated(page);
+      const bBefore = await nativeState(page, unrelated.uuid);
+      expect(await selectedUuid(page)).toBe(unrelated.uuid);
+
+      const posed = await op<{ ok: boolean; ik: { status: string }[] }>(
+        page,
+        "setPose",
+        a.summary.key,
+        "asset_target",
+      );
+      expect(posed.ok).toBe(true);
+      expect(posed.ik.map((o) => o.status)).toEqual(["satisfied"]);
+      // The unrelated project is untouched and is the selected one again.
+      expect(await nativeState(page, unrelated.uuid)).toBe(bBefore);
+      expect(await selectedUuid(page)).toBe(unrelated.uuid);
+      // The owned project's own native state moved: inspect it by selecting it.
+      await page.evaluate(
+        (u) => ModelProject.all.find((p) => p.uuid === u)?.select(),
+        aUuid,
+      );
+      const posedHand = await bb<number[]>(page, "pos", "arm_asset/hand");
+      expect(
+        Math.hypot(...posedHand.map((v, k) => v - (restHand[k] as number))),
+      ).toBeGreaterThan(0.1);
+      await page.evaluate(
+        (u) => ModelProject.all.find((p) => p.uuid === u)?.select(),
+        unrelated.uuid,
+      );
+
+      // Back to rest from the other tab: pivots return exactly, B still untouched.
+      expect(
+        (await op<{ ok: boolean }>(page, "setPose", a.summary.key, null)).ok,
+      ).toBe(true);
+      expect(await nativeState(page, unrelated.uuid)).toBe(bBefore);
+      await page.evaluate(
+        (u) => ModelProject.all.find((p) => p.uuid === u)?.select(),
+        aUuid,
+      );
+      expectNear(
+        await bb(page, "pos", "arm_asset/hand"),
+        restHand,
+        1e-6,
+        "rest hand",
+      );
+    },
+  );
+
+  await ctx.scenario(
+    "lifecycle",
+    "a pose that cannot select its project fails without touching either project",
+    async () => {
+      const a = await realizeOk(page, {
+        snapshot: ikSeed(),
+        entries: [I],
+        target: { kind: "asset", id: "arm_asset" },
+      });
+      const unrelated = await createUnrelated(page);
+      const aBefore = await nativeState(page, a.summary.projectUuid);
+      const bBefore = await nativeState(page, unrelated.uuid);
+      // A locked current project refuses to give up the selection.
+      await page.evaluate(() => {
+        Project.locked = true;
+      });
+      const refused = await op<{ ok: boolean; failure?: Failure }>(
+        page,
+        "setPose",
+        a.summary.key,
+        "asset_target",
+      );
+      await page.evaluate((u) => {
+        const b = ModelProject.all.find((p) => p.uuid === u);
+        if (b) b.locked = false;
+      }, unrelated.uuid);
+      expect(refused.ok).toBe(false);
+      expect(refused.failure?.code).toBe("lifecycle.project-context");
+      expect(await nativeState(page, a.summary.projectUuid)).toBe(aBefore);
+      expect(await nativeState(page, unrelated.uuid)).toBe(bBefore);
+      expect(await selectedUuid(page)).toBe(unrelated.uuid);
+      // Recovery: the ordinary operation works once the selection is possible again.
+      expect(
+        (
+          await op<{ ok: boolean }>(
+            page,
+            "setPose",
+            a.summary.key,
+            "asset_target",
+          )
+        ).ok,
+      ).toBe(true);
+    },
+  );
+
+  await ctx.scenario(
+    "lifecycle",
+    "switching tabs while textures load: only the candidate is built, the other project is untouched",
+    async () => {
+      const unrelated = await createUnrelated(page);
+      const before = await nativeState(page, unrelated.uuid);
+      await page.evaluate((u) => {
+        const original = Texture.prototype.add;
+        let switched = false;
+        (
+          globalThis as unknown as { __restoreTexture: () => void }
+        ).__restoreTexture = () => {
+          Texture.prototype.add = original;
+        };
+        Texture.prototype.add = function (this: Texture, ...args: unknown[]) {
+          const t = (original as (...a: unknown[]) => Texture).apply(
+            this,
+            args,
+          );
+          if (!switched) {
+            switched = true;
+            // The user changes tab right after the first texture was added, while it is still loading.
+            ModelProject.all.find((p) => p.uuid === u)?.select();
+          }
+          return t;
+        } as typeof original;
+      }, unrelated.uuid);
+      let r: {
+        ok: boolean;
+        summary?: { projectUuid: string; counts: Record<string, number> };
+      };
+      try {
+        r = (await realize(page, {
+          snapshot: transformSeed(),
+          entries: [T],
+          target: { kind: "composition", id: "aligned" },
+        })) as typeof r;
+      } finally {
+        await page.evaluate(() =>
+          (
+            globalThis as unknown as { __restoreTexture: () => void }
+          ).__restoreTexture(),
+        );
+      }
+      expect(r.ok).toBe(true);
+      expect(await nativeState(page, unrelated.uuid)).toBe(before);
+      const candidate = await page.evaluate(
+        (u) => {
+          const p = ModelProject.all.find((x) => x.uuid === u);
+          return (
+            p && {
+              textures: p.textures.length,
+              collections: p.collections.length,
+              cubes: p.elements.filter((e) => e.type === "cube").length,
+            }
+          );
+        },
+        (r.summary as { projectUuid: string }).projectUuid,
+      );
+      expect(candidate?.textures).toBeGreaterThan(0);
+      expect(candidate?.collections).toBeGreaterThan(0);
+      expect(candidate?.cubes).toBeGreaterThan(0);
+      expect(await selectedUuid(page)).toBe(
+        (r.summary as { projectUuid: string }).projectUuid,
+      );
+    },
+  );
+
+  await ctx.scenario(
+    "lifecycle",
+    "a candidate that Blockbench did not create is a structured failure; nothing is renamed",
+    async () => {
+      const unrelated = await createUnrelated(page);
+      const before = await nativeState(page, unrelated.uuid);
+      await page.evaluate(() => {
+        const g = globalThis as unknown as {
+          newProject: unknown;
+          __np: unknown;
+        };
+        g.__np = g.newProject;
+        g.newProject = () => undefined;
+      });
+      let r: { ok: boolean; failure?: Failure };
+      try {
+        r = (await realize(page, {
+          snapshot: transformSeed(),
+          entries: [T],
+          target: { kind: "asset", id: "hinge_asset" },
+        })) as typeof r;
+      } finally {
+        await page.evaluate(() => {
+          const g = globalThis as unknown as {
+            newProject: unknown;
+            __np: unknown;
+          };
+          g.newProject = g.__np;
+        });
+      }
+      expect(r.ok).toBe(false);
+      expect(r.failure?.code).toBe("lifecycle.project-context");
+      expect(await nativeState(page, unrelated.uuid)).toBe(before);
+      expect(await selectedUuid(page)).toBe(unrelated.uuid);
+    },
+  );
+
+  await ctx.scenario(
+    "lifecycle",
+    "release and replacement await real closure and report a refused close",
+    async () => {
+      const a = await realizeOk(page, {
+        snapshot: ikSeed(),
+        entries: [I],
+        target: { kind: "asset", id: "arm_asset" },
+      });
+      const b = await realizeOk(page, {
+        snapshot: transformSeed(),
+        entries: [T],
+        target: { kind: "asset", id: "hinge_asset" },
+      });
+      const unrelated = await createUnrelated(page);
+      const bState = await nativeState(page, b.summary.projectUuid);
+      const uState = await nativeState(page, unrelated.uuid);
+      const seam = (uuid: string, mode: "refuse" | "reject") =>
+        page.evaluate(
+          ([u, m]) => {
+            const p = ModelProject.all.find((x) => x.uuid === u) as unknown as {
+              close: unknown;
+            };
+            p.close = async () => {
+              if (m === "reject") throw new Error("injected close rejection");
+              return false;
+            };
+          },
+          [uuid, mode] as const,
+        );
+      const unseam = (uuid: string) =>
+        page.evaluate((u) => {
+          delete (
+            ModelProject.all.find((x) => x.uuid === u) as unknown as {
+              close?: unknown;
+            }
+          ).close;
+        }, uuid);
+      const open = () => page.evaluate(() => ModelProject.all.length);
+      const count = await open();
+
+      // Release: refused close is a failure and ownership is retained.
+      await seam(a.summary.projectUuid, "refuse");
+      const refused = await op<{ ok: boolean; failure?: Failure }>(
+        page,
+        "release",
+        a.summary.key,
+      );
+      expect(refused.ok).toBe(false);
+      expect(refused.failure?.code).toBe("lifecycle.close-failed");
+      expect(await open()).toBe(count);
+      expect(await op<string[]>(page, "ownedKeys")).toContain(a.summary.key);
+      await unseam(a.summary.projectUuid);
+      await seam(a.summary.projectUuid, "reject");
+      const rejected = await op<{ ok: boolean; failure?: Failure }>(
+        page,
+        "release",
+        a.summary.key,
+      );
+      expect(rejected.ok).toBe(false);
+      expect(rejected.failure?.message).toContain("injected close rejection");
+
+      // Replacement: the previous project stays open and owned, the candidate is disposed.
+      const replaced = await op<{ ok: boolean; failure?: Failure }>(
+        page,
+        "realize",
+        {
+          snapshot: ikSeed(),
+          entries: [I],
+          target: { kind: "asset", id: "arm_asset" },
+          replace: true,
+        },
+      );
+      expect(replaced.ok).toBe(false);
+      expect(replaced.failure?.code).toBe("lifecycle.close-failed");
+      expect(replaced.failure?.leftoverProjects).toBeUndefined();
+      expect(await open()).toBe(count);
+      expect(
+        await page.evaluate(
+          (u) => ModelProject.all.some((p) => p.uuid === u),
+          a.summary.projectUuid,
+        ),
+      ).toBe(true);
+      expect(await selectedUuid(page)).toBe(unrelated.uuid);
+      expect(await nativeState(page, b.summary.projectUuid)).toBe(bState);
+      expect(await nativeState(page, unrelated.uuid)).toBe(uState);
+
+      // Restore the seam: the ordinary operations recover.
+      await unseam(a.summary.projectUuid);
+      const ok = await op<{ ok: boolean; summary?: { projectUuid: string } }>(
+        page,
+        "realize",
+        {
+          snapshot: ikSeed(),
+          entries: [I],
+          target: { kind: "asset", id: "arm_asset" },
+          replace: true,
+        },
+      );
+      expect(ok.ok).toBe(true);
+      expect(
+        await page.evaluate(
+          (u) => ModelProject.all.some((p) => p.uuid === u),
+          a.summary.projectUuid,
+        ),
+      ).toBe(false);
+      expect(await selectedUuid(page)).toBe(
+        (ok.summary as { projectUuid: string }).projectUuid,
+      );
+      expect(await open()).toBe(count);
+      const released = await op<{ ok: boolean }>(
+        page,
+        "release",
+        a.summary.key,
+      );
+      expect(released.ok).toBe(true);
+      expect(await open()).toBe(count - 1);
+      expect(await nativeState(page, unrelated.uuid)).toBe(uState);
     },
   );
 }

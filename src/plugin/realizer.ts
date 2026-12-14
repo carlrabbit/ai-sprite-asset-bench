@@ -3,10 +3,22 @@
 // decisions come from the pure plan/layout; this file only talks to the host.
 
 import type { Vec3 } from "../dsl/math";
-import { apply, distance } from "../realize/frames";
+import {
+  apply,
+  compose,
+  distance,
+  type Frame,
+  invert,
+} from "../realize/frames";
 import { layoutInstance, type NativeInstanceLayout } from "../realize/layout";
 import { names } from "../realize/names";
-import type { PlanInstance, RealizationPlan } from "../realize/plan";
+import {
+  type EvaluatedAnchors,
+  evaluatedAnchorKey,
+  type PlanInstance,
+  type RealizationPlan,
+  type RealizeDiagnostic,
+} from "../realize/plan";
 import {
   type HostApi,
   hostApi,
@@ -86,22 +98,130 @@ async function textureLoaded(tex: NativeTexture, label: string): Promise<void> {
   }
 }
 
+/** The intended native project is not (or no longer) open, or cannot become the selected one. */
+export class ProjectContextError extends Error {
+  constructor(
+    message: string,
+    readonly leftover: readonly string[] = [],
+  ) {
+    super(message);
+    this.name = "ProjectContextError";
+  }
+}
+
+export const isOpen = (project: { uuid: string }): boolean =>
+  hostApi().ModelProject.all.some((p) => p.uuid === project.uuid);
+
+/**
+ * Make `project` the selected native project and verify it. Blockbench's globals (Project, Texture.all,
+ * Group.all, Outliner, Canvas) always refer to the selected project, so every native mutation is
+ * preceded by this check.
+ */
+export function activate(project: NativeProject, what: string): void {
+  if (!isOpen(project))
+    throw new ProjectContextError(
+      `${what}: the project '${project.name}' is no longer open`,
+    );
+  const selected = (): boolean => hostApi().getProject()?.uuid === project.uuid;
+  if (!selected()) {
+    let ok = false;
+    try {
+      ok = project.select() !== false;
+    } catch (e) {
+      throw new ProjectContextError(
+        `${what}: selecting '${project.name}' failed: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+    if (!ok || !selected())
+      throw new ProjectContextError(
+        `${what}: project '${project.name}' could not be selected (is the current or the intended project locked?)`,
+      );
+  }
+}
+
+/** Restore a previously selected, unrelated project if it is still open. Best effort, never throws. */
+export function restoreSelection(prior: NativeProject | null): void {
+  try {
+    if (prior && isOpen(prior) && hostApi().getProject()?.uuid !== prior.uuid)
+      prior.select();
+  } catch {}
+}
+
+/** Run a native operation against `project`, then give the prior selection back. */
+export function inProject<T>(
+  project: NativeProject,
+  what: string,
+  fn: () => T,
+): T {
+  const prior = hostApi().getProject();
+  activate(project, what);
+  try {
+    return fn();
+  } finally {
+    if (prior && prior.uuid !== project.uuid) restoreSelection(prior);
+  }
+}
+
+/**
+ * Close a project without a save prompt and verify it is gone. Returns null on success, otherwise
+ * the reason. Never throws.
+ */
+export async function closeProject(
+  project: NativeProject,
+): Promise<string | null> {
+  if (!isOpen(project)) return null;
+  try {
+    project.saved = true;
+    const result = await project.close(true);
+    if (result === false)
+      return `Blockbench refused to close '${project.name}' (locked project?)`;
+  } catch (e) {
+    return `closing '${project.name}' failed: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  return isOpen(project) ? `'${project.name}' is still open after close` : null;
+}
+
 export interface BuildHooks {
   /** Test seam: called after each construction stage so a host failure can be injected. */
   readonly stage?: (name: string) => void;
 }
+
+export interface Settled {
+  readonly owned: Owned;
+  readonly ik: IkOutcome[];
+  readonly warnings: RealizeDiagnostic[];
+}
+
+/** Replan after anchors were evaluated; the callback is the caller's pure planner. */
+export type Replan = (evaluated: EvaluatedAnchors) => RealizationPlan | null;
 
 /** Create the native project, objects, materials and collections; lay out; solve static IK. */
 export async function buildProject(
   key: string,
   plan: RealizationPlan,
   projectName: string,
+  replan: Replan,
   hooks: BuildHooks = {},
-): Promise<{ owned: Owned; ik: IkOutcome[] }> {
+): Promise<Settled> {
   const H = hostApi();
   const stage = hooks.stage ?? (() => {});
+  const before = new Set(H.ModelProject.all.map((p) => p.uuid));
+  const prior = H.getProject();
   H.newProject(H.Formats.free);
-  const project = H.getProject() as NativeProject;
+  const project = H.getProject();
+  // Never infer ownership from whatever happens to be selected: it must be a project that did not
+  // exist before and that is the selected one.
+  if (!project || before.has(project.uuid) || !isOpen(project)) {
+    // A failed creation might still have opened something; only projects new since the call count.
+    const stray = H.ModelProject.all.filter((p) => !before.has(p.uuid));
+    const left: string[] = [];
+    for (const p of stray) if (await closeProject(p)) left.push(p.uuid);
+    restoreSelection(prior);
+    throw new ProjectContextError(
+      "Blockbench did not create a new project for the realization",
+      left,
+    );
+  }
   project.name = projectName;
   const owned: Owned = {
     key,
@@ -113,12 +233,16 @@ export async function buildProject(
   };
   try {
     for (const m of plan.materials) {
+      // Textures are added to the selected project, and loading yields to the editor: verify the
+      // candidate is the selected project before each native mutation.
+      activate(project, "adding materials");
       const tex = new H.Texture({ name: names.material(m.id) })
         .fromDataURL(solidTexture(m.color))
         .add(false);
       await textureLoaded(tex, m.id);
       owned.textures.set(m.id, tex);
     }
+    activate(project, "building the model");
     stage("textures");
 
     for (const inst of plan.instances) {
@@ -127,13 +251,19 @@ export async function buildProject(
     }
     createCollections(H, owned);
     stage("collections");
-    applyLayout(H, owned);
+    const settled = settleStatic(H, owned, replan);
     stage("layout");
-    const ik = solveStaticIk(H, owned);
     stage("ik");
-    return { owned, ik };
+    return { owned, ik: settled.ik, warnings: settled.warnings };
   } catch (e) {
-    discard(owned);
+    const leftover = await closeProject(project);
+    if (leftover) {
+      throw new ProjectContextError(
+        `${e instanceof Error ? e.message : String(e)}; candidate cleanup failed: ${leftover}`,
+        [project.uuid],
+      );
+    }
+    restoreSelection(prior);
     throw e;
   }
 }
@@ -363,9 +493,12 @@ export function solveStaticIk(H: HostApi, owned: Owned): IkOutcome[] {
   return outcomes;
 }
 
-/** Re-lay out a realized project for another plan of the same structure (a static pose or rest). */
-export function repose(owned: Owned, plan: RealizationPlan): IkOutcome[] {
-  const H = hostApi();
+/** Lay out a plan (rest or static pose) and run the native IK solves for it. */
+function applyPlan(
+  H: HostApi,
+  owned: Owned,
+  plan: RealizationPlan,
+): IkOutcome[] {
   for (const inst of plan.instances) {
     const have = owned.instances.get(inst.name);
     if (!have)
@@ -377,12 +510,119 @@ export function repose(owned: Owned, plan: RealizationPlan): IkOutcome[] {
   return solveStaticIk(H, owned);
 }
 
-/** Close a candidate or owned project without any save prompt. Never throws. */
-export function discard(owned: { project: NativeProject }): void {
-  try {
-    owned.project.saved = true;
-    owned.project.close(true);
-  } catch {
-    // best effort: a failed discard must not mask the original failure
+const MAX_ALIGNMENT_PASSES = 4;
+const FRAME_EPS = 1e-5;
+
+/** Anchor frame in asset space as it actually is in the editor (after FK and any native IK). */
+function evaluatedAnchor(
+  H: HostApi,
+  owned: Owned,
+  instance: string,
+  anchor: string,
+): Frame {
+  const nat = owned.instances.get(instance) as InstanceNatives;
+  const w = (m: { matrixWorld: { elements: number[] } }): Frame => {
+    const e = m.matrixWorld.elements as number[];
+    const at = (i: number): number => e[i] as number;
+    return {
+      r: [at(0), at(4), at(8), at(1), at(5), at(9), at(2), at(6), at(10)],
+      t: [at(12), at(13), at(14)],
+    };
+  };
+  const f = compose(
+    invert(w(nat.frame.mesh)),
+    w((nat.anchors.get(anchor) as NativeLocator).mesh),
+  );
+  void H;
+  return {
+    r: f.r,
+    t: [f.t[0] / HOST_SCALE, f.t[1] / HOST_SCALE, f.t[2] / HOST_SCALE],
+  };
+}
+
+const frameDelta = (a: Frame, b: Frame): number => {
+  let d = 0;
+  for (let i = 0; i < 9; i++)
+    d = Math.max(d, Math.abs((a.r[i] as number) - (b.r[i] as number)));
+  for (let i = 0; i < 3; i++)
+    d = Math.max(d, Math.abs((a.t[i] as number) - (b.t[i] as number)));
+  return d;
+};
+
+/**
+ * Lay out the plan, solve static IK and, where an instance is placed by alignment, re-place it
+ * from the anchor frames the editor actually evaluated (FK plus native IK of both participants).
+ * Placement can feed back into composition-space IK targets, so the pass repeats until the used
+ * and evaluated anchor frames agree; if they do not, say so instead of claiming alignment.
+ */
+function settleStatic(
+  H: HostApi,
+  owned: Owned,
+  replan: Replan,
+): { ik: IkOutcome[]; warnings: RealizeDiagnostic[] } {
+  let plan = owned.plan;
+  let ik = applyPlan(H, owned, plan);
+  const pairs = new Map<string, [string, string]>();
+  for (const i of plan.instances)
+    if (i.aligned) {
+      pairs.set(evaluatedAnchorKey(i.name, i.aligned.anchor), [
+        i.name,
+        i.aligned.anchor,
+      ]);
+      pairs.set(
+        evaluatedAnchorKey(i.aligned.targetInstance, i.aligned.targetAnchor),
+        [i.aligned.targetInstance, i.aligned.targetAnchor],
+      );
+    }
+  if (pairs.size === 0) return { ik, warnings: [] };
+  let used: Map<string, Frame> | null = null; // null: the plan used FK-only anchor frames
+  let worst = 0;
+  for (let pass = 0; pass < MAX_ALIGNMENT_PASSES; pass++) {
+    const evaluated = new Map<string, Frame>();
+    worst = 0;
+    for (const [k, [inst, anchor]] of pairs) {
+      const e = evaluatedAnchor(H, owned, inst, anchor);
+      evaluated.set(k, e);
+      const fk = plan.instances
+        .find((i) => i.name === inst)
+        ?.anchors.find((x) => x.name === anchor);
+      const was = used?.get(k) ?? (fk as { frame: Frame }).frame;
+      worst = Math.max(worst, frameDelta(e, was));
+    }
+    if (worst <= FRAME_EPS) return { ik, warnings: [] };
+    const next = replan(evaluated);
+    if (!next)
+      return {
+        ik,
+        warnings: [
+          {
+            severity: "warning",
+            code: "realize.alignment-unevaluated",
+            message:
+              "alignment could not be re-planned from the evaluated anchor frames",
+          },
+        ],
+      };
+    used = evaluated;
+    plan = next;
+    ik = applyPlan(H, owned, plan);
   }
+  return {
+    ik,
+    warnings: [
+      {
+        severity: "warning",
+        code: "realize.alignment-unconverged",
+        message: `static alignment did not settle after ${MAX_ALIGNMENT_PASSES} passes (anchor frames still differ by ${worst.toExponential(2)}): the placement and an IK target in composition space depend on each other. Alignment is not claimed; use an asset- or local-space target for the aligned instance's own IK`,
+      },
+    ],
+  };
+}
+
+/**
+ * Re-lay out a realized project for another plan of the same structure (a static pose or rest).
+ * The caller selects the owned project first (see `inProject`).
+ */
+export function repose(owned: Owned, plan: RealizationPlan): IkOutcome[] {
+  return applyPlan(hostApi(), owned, plan);
 }

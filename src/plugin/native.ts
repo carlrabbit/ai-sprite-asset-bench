@@ -101,7 +101,8 @@ export interface NativeProject {
   elements: NativeNode[];
   textures: NativeTexture[];
   collections: NativeCollection[];
-  select(): void;
+  /** Returns false when the project cannot become the selected one (locked, closed). */
+  select(): boolean;
   close(force?: boolean): Promise<boolean> | boolean | undefined;
 }
 
@@ -129,7 +130,11 @@ export interface HostApi {
     updateAllBones(): void;
     updateAll(): void;
   };
-  Codecs: { project: { compile(): string } };
+  Codecs: {
+    project: {
+      compile(options?: { bitmaps?: boolean; backup?: boolean }): string;
+    };
+  };
   Blockbench: {
     version: string;
     writeFile(
