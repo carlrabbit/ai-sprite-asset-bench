@@ -249,7 +249,7 @@ export function buildTopics(docs: Documents): Topic[] {
     const parts = [
       `# ${(TOPIC_SUMMARIES[name] as { title: string }).title}`,
       "## Grammar (EBNF; shared helper rules at the end of this topic)",
-      "```ebnf\n" + ebnf + "\n```",
+      `\`\`\`ebnf\n${ebnf}\n\`\`\``,
     ];
     if (card) parts.push("## Cardinality and defaults", card);
     if (semText) parts.push("## Semantics", semText);

@@ -6,6 +6,7 @@ import {
   type Rgba,
   SHEET,
 } from "../../../src/preview/sheet";
+import { must } from "../../support/png";
 
 function solid(w: number, h: number, rgb: [number, number, number]): Rgba {
   const data = new Uint8ClampedArray(w * h * 4);
@@ -33,10 +34,14 @@ describe("contact sheet", () => {
     expect(l.union).toEqual({ x: -4, y: -8, width: 12, height: 8 });
     const [c0, c1] = l.cells;
     // Same world origin in the same place of each cell.
-    expect(c0!.origin[0] - c0!.cell.x).toBe(c1!.origin[0] - c1!.cell.x);
-    expect(c0!.origin[1] - c0!.cell.y).toBe(c1!.origin[1] - c1!.cell.y);
-    expect(c0!.image.x - c0!.origin[0]).toBe(0);
-    expect(c1!.image.x - c1!.origin[0]).toBe(-4);
+    expect(must(c0).origin[0] - must(c0).cell.x).toBe(
+      must(c1).origin[0] - must(c1).cell.x,
+    );
+    expect(must(c0).origin[1] - must(c0).cell.y).toBe(
+      must(c1).origin[1] - must(c1).cell.y,
+    );
+    expect(must(c0).image.x - must(c0).origin[0]).toBe(0);
+    expect(must(c1).image.x - must(c1).origin[0]).toBe(-4);
   });
 
   test("raw pixels are copied exactly; transparent view pixels show the cell background", () => {
@@ -49,7 +54,7 @@ describe("contact sheet", () => {
       [{ label: "A", image: hole, offset: [0, 0] }],
       { sheetScale: 1 },
     );
-    const c = layout.cells[0]!;
+    const c = must(layout.cells[0]);
     expect(px(image, c.image.x, c.image.y)).toEqual([9, 8, 7, 255]);
     expect(px(image, c.image.x + 1, c.image.y)).toEqual([
       ...SHEET.cellBackground,
@@ -68,7 +73,7 @@ describe("contact sheet", () => {
       { sheetScale: 3 },
     );
     expect(layout.sheetScale).toBe(3);
-    const c = layout.cells[0]!;
+    const c = must(layout.cells[0]);
     for (let dx = 0; dx < 3; dx++) {
       expect(px(image, c.image.x + dx, c.image.y + 2)).toEqual([9, 8, 7, 255]);
       expect(px(image, c.image.x + 3 + dx, c.image.y)).toEqual([1, 2, 3, 255]);
@@ -79,7 +84,7 @@ describe("contact sheet", () => {
 
   test("labels are drawn with the built-in font (lit pixels exist, text fits the cell)", () => {
     const { image, layout } = composeSheet(views, { sheetScale: 1 });
-    const c = layout.cells[0]!;
+    const c = must(layout.cells[0]);
     let lit = 0;
     for (let y = c.cell.y; y < c.area.y; y++)
       for (let x = c.cell.x; x < c.cell.x + c.cell.width; x++)
@@ -98,7 +103,7 @@ describe("contact sheet", () => {
     }));
     const l = layoutSheet(six, { sheetScale: 1, columns: 4 });
     expect(l.columns).toBe(4);
-    expect(l.cells[4]!.cell.y).toBeGreaterThan(l.cells[0]!.cell.y);
-    expect(l.cells[4]!.cell.x).toBe(l.cells[0]!.cell.x);
+    expect(must(l.cells[4]).cell.y).toBeGreaterThan(must(l.cells[0]).cell.y);
+    expect(must(l.cells[4]).cell.x).toBe(must(l.cells[0]).cell.x);
   });
 });

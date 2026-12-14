@@ -155,3 +155,10 @@ export const hexRgb = (hex: string): [number, number, number] => [
   Number.parseInt(hex.slice(3, 5), 16),
   Number.parseInt(hex.slice(5, 7), 16),
 ];
+
+/** Value that must be present (test-side replacement for non-null assertions). */
+export function must<T>(value: T | undefined | null, what = "value"): T {
+  if (value === undefined || value === null)
+    throw new Error(`expected ${what} to be present`);
+  return value;
+}

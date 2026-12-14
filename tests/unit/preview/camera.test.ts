@@ -7,6 +7,7 @@ import {
   project,
 } from "../../../src/preview/camera";
 import { cellCorners, FLAT_MAPS } from "../../fixtures/preview/seed";
+import { must } from "../../support/png";
 
 describe("camera basis", () => {
   test("canonical azimuths at elevation 0 are exact", () => {
@@ -41,7 +42,9 @@ describe("camera basis", () => {
     ] as const) {
       const { C, R, U } = cameraBasis(a, e);
       const d = (p: readonly number[], q: readonly number[]) =>
-        p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
+        must(p[0]) * must(q[0]) +
+        must(p[1]) * must(q[1]) +
+        must(p[2]) * must(q[2]);
       expect(d(C, R)).toBeCloseTo(0, 12);
       expect(d(C, U)).toBeCloseTo(0, 12);
       expect(d(R, U)).toBeCloseTo(0, 12);
@@ -106,8 +109,8 @@ describe("projection and crop lattice", () => {
       const crop = cropBounds(cellCorners(), origin, cameraBasis(az, el), 4);
       const want = FLAT_MAPS[key];
       expect(crop).toEqual({
-        x: want!.offset[0],
-        y: want!.offset[1],
+        x: must(want).offset[0],
+        y: must(want).offset[1],
         width: 8,
         height: 8,
       });

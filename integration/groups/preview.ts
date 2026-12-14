@@ -24,6 +24,7 @@ import {
   decodePng,
   fromBase64,
   hexRgb,
+  must,
   pixelAt,
 } from "../../tests/support/png";
 import { type GroupContext, op, realizeOk } from "../context";
@@ -238,7 +239,7 @@ export async function previewLighting(ctx: GroupContext): Promise<void> {
       const world = await view("world_lit");
       expectBlockMap(
         world.get("front") as Decoded,
-        { ...SHAPE_MASK.front!, rows: SHAPE_MASK.front!.rows },
+        { ...must(SHAPE_MASK.front), rows: must(SHAPE_MASK.front).rows },
         4,
         1,
         "world front",
@@ -246,7 +247,10 @@ export async function previewLighting(ctx: GroupContext): Promise<void> {
       for (const n of ["left", "back", "right"])
         expectBlockMap(
           world.get(n) as Decoded,
-          { rows: toBlack(SHAPE_MASK[n]!.rows), offset: SHAPE_MASK[n]!.offset },
+          {
+            rows: toBlack(must(SHAPE_MASK[n]).rows),
+            offset: must(SHAPE_MASK[n]).offset,
+          },
           4,
           0,
           `world ${n} (unlit faces, alpha stays 255)`,
@@ -273,8 +277,8 @@ export async function previewLighting(ctx: GroupContext): Promise<void> {
       expectBlockMap(
         asset.get("back") as Decoded,
         {
-          rows: toBlack(SHAPE_MASK.back!.rows),
-          offset: SHAPE_MASK.back!.offset,
+          rows: toBlack(must(SHAPE_MASK.back).rows),
+          offset: must(SHAPE_MASK.back).offset,
         },
         4,
         0,
@@ -374,6 +378,40 @@ export async function previewLighting(ctx: GroupContext): Promise<void> {
     },
   );
 
+  await ctx.scenario(
+    "preview",
+    "a profile with more than eight lights uses every light (no fixed quota)",
+    async () => {
+      const { shade } = await import("../../src/preview/lighting");
+      const key = await realizeSeed(ctx);
+      const many = new Map(
+        (
+          await previewOk(ctx, { key, profile: "many", sheet: false })
+        ).views.map((v) => [v.name, decodeView(v)] as const),
+      );
+      // Ten lights: eight of 0.05 toward +Z, a ninth of 0.03 (beyond a quota of eight), and one from
+      // behind that cannot light the front faces. Front factor 0.1 + 0.4 + 0.03 = 0.53 (0.50 if
+      // only the first eight counted); back faces see only the 0.2 light: 0.1 + 0.2 = 0.30.
+      const front = pixelAt(many.get("front") as Decoded, 2, 6);
+      const want = shade(hexRgb("#C04020"), 0.53);
+      const eight = shade(hexRgb("#C04020"), 0.5);
+      expect((want[0] as number) - (eight[0] as number)).toBeGreaterThanOrEqual(
+        2,
+      );
+      for (let c = 0; c < 3; c++)
+        expect(
+          Math.abs((front[c] as number) - (want[c] as number)),
+        ).toBeLessThanOrEqual(1);
+      const back = pixelAt(many.get("back") as Decoded, 6, 6);
+      const wantBack = shade(hexRgb("#C04020"), 0.3);
+      for (let c = 0; c < 3; c++)
+        expect(
+          Math.abs((back[c] as number) - (wantBack[c] as number)),
+        ).toBeLessThanOrEqual(1);
+      expect(front[3]).toBe(255);
+    },
+  );
+
   void page;
 }
 
@@ -388,14 +426,17 @@ interface NativeState {
   cubePositions: Record<string, number[]>;
 }
 
+// biome-ignore lint/suspicious/noExplicitAny: Blockbench host globals are navigated loosely
+type HostAny = any;
+
 async function nativeState(
   ctx: GroupContext,
   cubePrefix = "",
 ): Promise<NativeState> {
   return await ctx.page.evaluate((prefix) => {
-    const g = globalThis as unknown as Record<string, any>; // biome-ignore lint/suspicious/noExplicitAny: host globals
+    const g = globalThis as unknown as Record<string, HostAny>;
     const cubePositions: Record<string, number[]> = {};
-    for (const c of g.Cube.all as any[]) {
+    for (const c of g.Cube.all as HostAny[]) {
       if (!c.name.startsWith(prefix)) continue;
       g.Canvas.scene.updateMatrixWorld(true);
       const m = c.mesh.matrixWorld.elements as number[];
@@ -410,13 +451,13 @@ async function nativeState(
     }
     return {
       selected: g.Project?.uuid ?? "",
-      projects: g.ModelProject.all.map((p: any) => [
+      projects: g.ModelProject.all.map((p: HostAny) => [
         p.uuid,
         p.saved,
         p.name,
         p.save_path,
       ]),
-      selection: g.Outliner.selected.map((n: any) => n.uuid),
+      selection: g.Outliner.selected.map((n: HostAny) => n.uuid),
       camera: g.Preview.selected.camera.position.toArray(),
       sceneChildren: g.Canvas.scene.children.length,
       cubePositions,
@@ -646,7 +687,7 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
         id: "asset_scene",
       });
       if (!planned.ok) throw new Error("seed does not plan");
-      const inst = planned.plan.instances[0]!;
+      const inst = must(planned.plan.instances[0]);
       const target = apply(inst.placementFrame, [1, 2, 1]);
       expect(target.map((c) => Math.round(c * 1e6) / 1e6)).toEqual([2, 1, 4]);
       const basis = cameraBasis(0, 0);
@@ -661,7 +702,7 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
       // The FK (pre-IK) hand position is far from it and carries no gold.
       const fkHand = apply(
         inst.placementFrame,
-        inst.bones.find((b) => b.name === "hand")!.frame.t,
+        must(inst.bones.find((b) => b.name === "hand")).frame.t,
       );
       const f = project(fkHand, [0, 0, 0], basis, 32);
       const fx = Math.round((f.x - view.offset[0]) as number);
@@ -688,7 +729,7 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
       // An unrelated, selected project with a cube; the owned project is NOT the selected one.
       await page.evaluate(() => {
         newProject(Formats.free as ModelFormat);
-        Project!.name = "unrelated";
+        if (Project) Project.name = "unrelated";
         const c = new Cube({
           name: "unrelated_cube",
           from: [0, 0, 0],
@@ -741,6 +782,40 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
       });
       expect(failed.ok).toBe(false);
       if (!failed.ok) expect(failed.failure.code).toBe("preview.too-large");
+      sameState(before, await nativeState(ctx, "shape/"));
+      // A failure inside the temporary rest transition itself, after the native layout was already
+      // rewritten: Canvas.updateAll runs once for real and then fails (restored in finally).
+      await page.evaluate(() => {
+        const g = globalThis as unknown as Record<string, HostAny>;
+        const original = g.Canvas.updateAll;
+        (globalThis as Record<string, unknown>).__restoreUpdateAll = () => {
+          g.Canvas.updateAll = original;
+        };
+        g.Canvas.updateAll = function (this: unknown, ...args: unknown[]) {
+          g.Canvas.updateAll = original;
+          original.apply(this, args);
+          throw new Error("injected failure after the rest layout was applied");
+        };
+      });
+      let partial: PreviewResult;
+      try {
+        partial = await op<PreviewResult>(page, "preview", {
+          key,
+          mode: "orientation",
+          pixelsPerUnit: 4,
+        });
+      } finally {
+        await page.evaluate(() =>
+          (
+            globalThis as unknown as { __restoreUpdateAll?: () => void }
+          ).__restoreUpdateAll?.(),
+        );
+      }
+      expect(partial.ok).toBe(false);
+      if (!partial.ok) {
+        expect(partial.failure.code).toBe("preview.failed");
+        expect(partial.failure.message).toContain("injected failure");
+      }
       sameState(before, await nativeState(ctx, "shape/"));
       const bad = await op<PreviewResult>(page, "preview", {
         key: "asset:nope",

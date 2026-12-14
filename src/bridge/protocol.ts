@@ -49,7 +49,11 @@ export interface HelloArgs {
 }
 export interface HelloResult {
   readonly protocol: number;
-  readonly plugin: { readonly id: string; readonly version: string };
+  readonly plugin: {
+    readonly id: string;
+    readonly version: string;
+    readonly commit: string;
+  };
   readonly host: { readonly name: string; readonly version: string };
   readonly operations: readonly string[];
 }

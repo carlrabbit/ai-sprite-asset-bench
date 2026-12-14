@@ -85,6 +85,7 @@ export type Handlers = Readonly<Record<Exclude<Operation, "hello">, Handler>>;
 export interface BridgeIdentity {
   readonly pluginId: string;
   readonly pluginVersion: string;
+  readonly pluginCommit: string;
   readonly hostName: string;
   readonly hostVersion: () => string;
 }
@@ -125,6 +126,8 @@ export class Bridge {
   private authenticated = 0;
   private served = 0;
   private token = "";
+  /** A listener that was created but is not yet publishable (listen pending). */
+  private starting: { server: NetServer; abort: () => void } | null = null;
 
   constructor(
     private readonly identity: BridgeIdentity,
@@ -142,10 +145,12 @@ export class Bridge {
   }
 
   async start(options: BridgeOptions): Promise<{ port: number }> {
-    if (this.server)
+    if (this.server || this.starting)
       throw new BridgeStartError(
         "bridge.already-started",
-        `the bridge already listens on 127.0.0.1:${this.port}; stop it first`,
+        this.server
+          ? `the bridge already listens on 127.0.0.1:${this.port}; stop it first`
+          : "the bridge is already starting; wait for it or stop it first",
       );
     if (!options.token || options.token.length < 8)
       throw new BridgeStartError(
@@ -162,9 +167,20 @@ export class Bridge {
         `invalid port ${options.port}`,
       );
     const net = acquireNet(options.interactive ?? false);
-    this.token = options.token;
-    const server = net.createServer((socket) => this.accept(socket));
-    await new Promise<void>((resolve, reject) => {
+    // The token is captured per listener: only this listener's identity is ever served by it.
+    const token = options.token;
+    const server = net.createServer((socket) => this.accept(socket, token));
+    // Reserve and track the listener before awaiting readiness, so overlapping starts are refused
+    // and stop()/unload during the pending listen can dispose it.
+    let abort = (): void => {};
+    const ready = new Promise<void>((resolve, reject) => {
+      abort = () =>
+        reject(
+          new BridgeStartError(
+            "bridge.stopped-while-starting",
+            "the bridge was stopped while it was starting",
+          ),
+        );
       const onError = (e: Error & { code?: string }) => {
         reject(
           new BridgeStartError(
@@ -184,18 +200,49 @@ export class Bridge {
         resolve();
       });
     });
+    const pending = { server, abort };
+    this.starting = pending;
+    try {
+      await ready;
+    } catch (e) {
+      if (this.starting === pending) this.starting = null;
+      try {
+        server.close();
+      } catch {}
+      throw e;
+    }
+    if (this.starting !== pending) {
+      // Stopped while the listen callback was already on its way: never publish a stopped instance.
+      try {
+        server.close();
+      } catch {}
+      throw new BridgeStartError(
+        "bridge.stopped-while-starting",
+        "the bridge was stopped while it was starting",
+      );
+    }
+    this.starting = null;
     server.on(
       "error",
       () => {}, // a runtime listener error must not become an unhandled exception in the editor
     );
     const addr = server.address();
     this.port = typeof addr === "object" && addr ? addr.port : options.port;
+    this.token = token;
     this.server = server;
     return { port: this.port };
   }
 
   /** Stop listening and drop every connection. Idempotent; never touches projects. */
   async stop(): Promise<void> {
+    const pending = this.starting;
+    this.starting = null;
+    if (pending) {
+      pending.abort();
+      try {
+        pending.server.close();
+      } catch {}
+    }
     const server = this.server;
     this.server = null;
     this.port = null;
@@ -216,7 +263,7 @@ export class Bridge {
       });
   }
 
-  private accept(socket: NetSocket): void {
+  private accept(socket: NetSocket, token: string): void {
     this.sockets.add(socket);
     const decoder = new FrameDecoder();
     let authed = false;
@@ -286,7 +333,7 @@ export class Bridge {
             token?: unknown;
             protocol?: unknown;
           };
-          if (!tokenMatches(this.token, args.token)) {
+          if (!tokenMatches(token, args.token)) {
             reject(req.id, {
               code: "bridge.unauthorized",
               message: "the bridge token does not match this editor instance",
@@ -309,6 +356,7 @@ export class Bridge {
             plugin: {
               id: this.identity.pluginId,
               version: this.identity.pluginVersion,
+              commit: this.identity.pluginCommit,
             },
             host: {
               name: this.identity.hostName,

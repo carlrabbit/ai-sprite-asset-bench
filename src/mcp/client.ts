@@ -146,7 +146,7 @@ export class BridgeClient {
                 : `could not connect to ${host}:${port}: ${e.message}`,
             ),
           );
-        else this.teardown(`connection error: ${e.message}`);
+        else this.teardownIf(socket, `connection error: ${e.message}`);
       });
       socket.on("close", () => {
         if (!settled)
@@ -156,16 +156,22 @@ export class BridgeClient {
               `the editor bridge at ${host}:${port} closed the connection during the handshake (wrong token or protocol?)`,
             ),
           );
-        this.teardown("the editor bridge connection closed");
+        this.teardownIf(socket, "the editor bridge connection closed");
       });
       socket.on("data", (chunk: Uint8Array) => {
+        // Late data from an obsolete connection must not touch the current one.
+        if (settled && this.socket !== socket) return;
         let messages: unknown[];
         try {
           messages = decoder.push(chunk);
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
           if (!settled) fail(new BridgeUnavailable("bridge.bad-frame", msg));
-          else this.teardown(`invalid data from the editor bridge: ${msg}`);
+          else
+            this.teardownIf(
+              socket,
+              `invalid data from the editor bridge: ${msg}`,
+            );
           return;
         }
         for (const raw of messages) {
@@ -186,6 +192,9 @@ export class BridgeClient {
         }
       });
       socket.on("connect", () => {
+        // Settle whatever the previous connection still owed before this one becomes current.
+        if (this.socket && this.socket !== socket)
+          this.teardown("the previous editor bridge connection was replaced");
         this.socket = socket;
         const id = this.allocate();
         this.pending.set(id, {
@@ -230,6 +239,11 @@ export class BridgeClient {
 
   private allocate(): number {
     return this.nextId++;
+  }
+
+  /** Tear down only when `socket` is still the current connection (callbacks of obsolete sockets are ignored). */
+  private teardownIf(socket: Socket, reason: string): void {
+    if (this.socket === socket) this.teardown(reason);
   }
 
   private teardown(reason: string): void {

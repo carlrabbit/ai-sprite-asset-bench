@@ -1012,6 +1012,15 @@ function previewNow(req: PreviewRequest): PreviewResult {
     selected = all.filter((v) => req.views?.includes(v.name));
   }
 
+  if (
+    (req.includeViews ?? true) === false &&
+    !(req.sheet ?? selected.length > 1)
+  )
+    return bad(
+      "preview.no-output",
+      "this request would return no image: includeViews is false and no contact sheet is produced (a single view has no sheet unless sheet is true). Enable includeViews or request a sheet",
+    );
+
   const plan0 = r.owned.plan;
   const needRest = mode === "orientation" && plan0.target.pose !== null;
   const kind = plan0.target.kind;
@@ -1046,7 +1055,6 @@ function previewNow(req: PreviewRequest): PreviewResult {
     // the duration of this synchronous section and the previous selection is given back afterwards
     // (the same context rule every other native operation follows).
     rendered = inProject(r.owned.project, `rendering '${req.key}'`, () => {
-      if (restPlan) repose(r.owned, restPlan);
       let rendered:
         | {
             job: (typeof selected)[number];
@@ -1055,6 +1063,9 @@ function previewNow(req: PreviewRequest): PreviewResult {
         | undefined;
       let renderError: unknown;
       try {
+        // The temporary rest transition is part of the protected section: it can fail after
+        // mutating native state, and the restoration below must then still run.
+        if (restPlan) repose(r.owned, restPlan);
         const scene = gatherScene(r.owned);
         if (scene.length === 0)
           throw new PreviewError(
@@ -1082,7 +1093,11 @@ function previewNow(req: PreviewRequest): PreviewResult {
         } catch (e) {
           throw new PreviewError(
             "preview.restore-failed",
-            `the previous pose of '${req.key}' could not be put back: ${errorMessage(e)}`,
+            `the previous pose of '${req.key}' could not be put back: ${errorMessage(e)}${
+              renderError === undefined
+                ? ""
+                : ` (the preview itself had failed first: ${errorMessage(renderError)})`
+            }`,
           );
         }
       }

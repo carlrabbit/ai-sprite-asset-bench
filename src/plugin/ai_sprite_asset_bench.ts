@@ -9,6 +9,7 @@
  */
 
 import { DEFAULT_PORT } from "../bridge/protocol";
+import { PRODUCT_COMMIT, PRODUCT_VERSION } from "../bridge/version";
 import { type PickedFile, snapshotFromFiles } from "../realize/files";
 import {
   Bridge,
@@ -35,7 +36,7 @@ import {
 import { disposePreviewRenderer, previewRendererActive } from "./preview";
 
 export const PLUGIN_ID = "ai_sprite_asset_bench";
-export const PLUGIN_VERSION = "0.1.0";
+export const PLUGIN_VERSION = PRODUCT_VERSION;
 export const ACTION_ID = "ai_sprite_asset_bench_realize";
 export const BRIDGE_START_ACTION_ID = "ai_sprite_asset_bench_bridge_start";
 export const BRIDGE_STOP_ACTION_ID = "ai_sprite_asset_bench_bridge_stop";
@@ -49,6 +50,7 @@ export interface BridgeConfig {
 
 export interface ProductApi {
   readonly version: string;
+  readonly commit: string;
   realize: typeof realize;
   setPose: typeof setPose;
   save: typeof save;
@@ -154,11 +156,12 @@ const bridge = new Bridge(
   {
     pluginId: PLUGIN_ID,
     pluginVersion: PLUGIN_VERSION,
+    pluginCommit: PRODUCT_COMMIT,
     hostName: "Blockbench",
     hostVersion: () => Blockbench.version,
   },
   makeHandlers(() => ({
-    plugin: { id: PLUGIN_ID, version: PLUGIN_VERSION },
+    plugin: { id: PLUGIN_ID, version: PLUGIN_VERSION, commit: PRODUCT_COMMIT },
     host: { name: "Blockbench", version: Blockbench.version },
     bridge: bridge.status(),
     projects: { open: ModelProject.all.length, owned: currentOwnedKeys() },
@@ -167,6 +170,7 @@ const bridge = new Bridge(
 
 const api: ProductApi = {
   version: PLUGIN_VERSION,
+  commit: PRODUCT_COMMIT,
   bridge: {
     start: (options) => bridge.start(options),
     stop: () => bridge.stop(),

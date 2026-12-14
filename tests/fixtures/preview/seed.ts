@@ -134,6 +134,27 @@ production dim
     light direction 0 0 1 intensity 0.5
     channels
         color
+production many
+    projection orthographic
+    elevation 0
+    directions 4
+    pixels_per_unit 4
+    fps 10
+    depth_range -4 4
+    lighting_space world
+    ambient 0.1
+    light direction 0 0 1 intensity 0.05
+    light direction 0 0 1 intensity 0.05
+    light direction 0 0 1 intensity 0.05
+    light direction 0 0 1 intensity 0.05
+    light direction 0 0 1 intensity 0.05
+    light direction 0 0 1 intensity 0.05
+    light direction 0 0 1 intensity 0.05
+    light direction 0 0 1 intensity 0.05
+    light direction 0 0 1 intensity 0.03
+    light direction 0 0 -1 intensity 0.2
+    channels
+        color
 production oblique
     projection orthographic
     elevation 30

@@ -102,6 +102,7 @@ interface RenderTarget {
 }
 interface Renderer {
   capabilities: { maxTextureSize: number };
+  getContext(): WebGLRenderingContext;
   setPixelRatio(r: number): void;
   setSize(w: number, h: number, updateStyle?: boolean): void;
   setClearColor(c: number, a: number): void;
@@ -162,7 +163,6 @@ export const previewRendererActive = (): boolean => shared !== null;
 
 // ---- shader implementing ../preview/lighting.ts ---------------------------------------------------
 
-const MAX_LIGHTS = 8;
 const VERTEX = `
 varying vec3 vWorld;
 void main() {
@@ -170,14 +170,14 @@ void main() {
   vWorld = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
-const FRAGMENT = `
+/** Fragment shader specialized to the profile's light count (no fixed semantic maximum). */
+const fragmentShader = (lightCount: number): string => `
 precision highp float;
 varying vec3 vWorld;
 uniform vec3 baseSrgb;
 uniform float flatColor;
 uniform float ambient;
-uniform vec4 lights[${MAX_LIGHTS}];
-uniform int lightCount;
+${lightCount > 0 ? `uniform vec4 lights[${lightCount}];` : ""}
 uniform vec3 toCamera;
 vec3 toLinear(vec3 c) {
   return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
@@ -191,10 +191,7 @@ void main() {
     vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
     if (dot(n, toCamera) < 0.0) n = -n;
     float f = ambient;
-    for (int i = 0; i < ${MAX_LIGHTS}; i++) {
-      if (i >= lightCount) break;
-      f += lights[i].w * max(0.0, dot(n, lights[i].xyz));
-    }
+${lightCount > 0 ? `    for (int i = 0; i < ${lightCount}; i++) f += lights[i].w * max(0.0, dot(n, lights[i].xyz));` : ""}
     col = toSrgb(clamp(toLinear(baseSrgb) * f, 0.0, 1.0));
   }
   gl_FragColor = vec4(col, 1.0);
@@ -395,26 +392,25 @@ export function renderView(
     color: readonly [number, number, number],
     world: readonly WorldLight[],
   ) => {
-    const lightArray = Array.from({ length: MAX_LIGHTS }, (_, i) => {
-      const l = world[i];
-      return new T.Vector4(
-        l?.direction[0] ?? 0,
-        l?.direction[1] ?? 0,
-        l?.direction[2] ?? 0,
-        l?.intensity ?? 0,
-      );
-    });
+    const lightArray = world.map(
+      (l) =>
+        new T.Vector4(
+          l.direction[0],
+          l.direction[1],
+          l.direction[2],
+          l.intensity,
+        ),
+    );
     return new T.ShaderMaterial({
       vertexShader: VERTEX,
-      fragmentShader: FRAGMENT,
+      fragmentShader: fragmentShader(world.length),
       uniforms: {
         baseSrgb: {
           value: new T.Vector3(color[0] / 255, color[1] / 255, color[2] / 255),
         },
         flatColor: { value: lighting.unlit ? 1 : 0 },
         ambient: { value: lighting.ambient },
-        lights: { value: lightArray },
-        lightCount: { value: Math.min(world.length, MAX_LIGHTS) },
+        ...(world.length > 0 ? { lights: { value: lightArray } } : {}),
         toCamera: { value: toCamera },
       },
       blending: T.NoBlending,
@@ -424,10 +420,16 @@ export function renderView(
       transparent: false,
     });
   };
-  if (lighting.lights.length > MAX_LIGHTS)
+  // The only limit is the real one: fragment uniform vectors of this GPU/driver (a few are
+  // needed for the other uniforms).
+  const gl = r.getContext();
+  const uniformVectors = gl.getParameter(
+    gl.MAX_FRAGMENT_UNIFORM_VECTORS,
+  ) as number;
+  if (lighting.lights.length > uniformVectors - 16)
     throw new PreviewError(
       "preview.too-many-lights",
-      `the profile declares ${lighting.lights.length} lights; the preview renders at most ${MAX_LIGHTS}`,
+      `the profile declares ${lighting.lights.length} lights; this graphics driver supports at most ${Math.max(0, uniformVectors - 16)} (MAX_FRAGMENT_UNIFORM_VECTORS ${uniformVectors}). Merge lights with the same space or reduce them`,
     );
 
   let target: RenderTarget | undefined;

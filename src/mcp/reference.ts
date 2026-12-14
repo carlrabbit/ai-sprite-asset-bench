@@ -11,18 +11,13 @@ import semantics from "../../docs/specs/dsl-semantics.md" with { type: "text" };
 import production from "../../docs/specs/sprite-production.md" with {
   type: "text",
 };
-import pkg from "../../package.json" with { type: "json" };
+import { PRODUCT_COMMIT, PRODUCT_VERSION } from "../bridge/version";
 import { buildTopics, type Documents, type Topic } from "./reference-topics";
 
-declare const __BUILD_INFO__: { commit: string } | undefined;
-
 export const SERVER_NAME = "ai-sprite-asset-bench";
-export const SERVER_VERSION: string = (pkg as { version: string }).version;
+export const SERVER_VERSION: string = PRODUCT_VERSION;
 /** Version of the reference set; changes whenever any embedded document changes. */
-export const BUILD: { commit: string } =
-  typeof __BUILD_INFO__ !== "undefined" && __BUILD_INFO__
-    ? __BUILD_INFO__
-    : { commit: "development" };
+export const BUILD: { commit: string } = { commit: PRODUCT_COMMIT };
 
 export const DOCUMENTS: Documents = {
   grammar,

@@ -5,12 +5,14 @@
 // structured `failure`); malformed input is an SDK protocol error; bridge/editor problems are
 // results with phase `bridge`.
 
-import { mkdir, stat, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { BRIDGE_PROTOCOL, OPERATIONS } from "../bridge/protocol";
+import { compatibility } from "../bridge/version";
 import { BridgeClient, BridgeUnavailable, endpointFromEnv } from "./client";
+import { writeOutputs } from "./output";
 import {
   BUILD,
   REFERENCE_VERSION,
@@ -299,6 +301,10 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           const hello = await deps.bridge.open();
           bridge.connected = true;
           bridge.plugin = hello.plugin;
+          bridge.compatibility = compatibility(
+            { version: SERVER_VERSION, commit: BUILD.commit },
+            hello.plugin,
+          );
           bridge.host = hello.host;
           bridge.operations = hello.operations;
           editor = await deps.bridge.call("status", {}, 15_000);
@@ -343,8 +349,11 @@ export function createMcpServer(deps: ServerDeps): McpServer {
       };
       const hostInfo = bridge.host as { version?: string } | undefined;
       const pluginInfo = bridge.plugin as { version?: string } | undefined;
+      const compat = bridge.compatibility as
+        | { status: string; message: string }
+        | undefined;
       const line = bridge.connected
-        ? `connected to Blockbench ${hostInfo?.version ?? "?"}, plugin ${pluginInfo?.version ?? "?"}`
+        ? `connected to Blockbench ${hostInfo?.version ?? "?"}, plugin ${pluginInfo?.version ?? "?"}${compat && compat.status !== "matched" ? ` [${compat.status}: ${compat.message}]` : ""}`
         : `editor not connected (${(bridge.error as { code: string } | undefined)?.code ?? "unknown"}); reference tools work offline`;
       return {
         content: [
@@ -841,33 +850,16 @@ export function createMcpServer(deps: ServerDeps): McpServer {
             `${outputPrefix ?? ""}${im.role === "sheet" ? "sheet" : `view-${im.index}-${im.name}`}.png`,
           ),
         }));
-        if (!overwrite) {
-          for (const t of targets) {
-            const exists = await stat(t.path).then(
-              () => true,
-              () => false,
-            );
-            if (exists)
-              return fail(
-                "preview",
-                "preview.output-exists",
-                `'${t.path}' exists; pass overwrite:true to replace it (nothing was written)`,
-              );
-          }
-        }
-        try {
-          for (const t of targets) {
-            await mkdir(dirname(t.path), { recursive: true });
-            await writeFile(t.path, Buffer.from(t.im.data, "base64"));
-            files.push(t.path);
-          }
-        } catch (e) {
-          return fail(
-            "preview",
-            "preview.output-failed",
-            `could not write preview files: ${(e as Error).message}`,
-          );
-        }
+        const result = await writeOutputs(
+          dir,
+          targets.map((t) => ({ path: t.path, data: t.im.data })),
+          overwrite === true,
+        );
+        if (!result.ok)
+          return fail("preview", result.code, result.message, {
+            written: result.written,
+          });
+        files.push(...result.files);
       }
       const meta: Json = JSON.parse(JSON.stringify(data));
       for (const v of (meta.views as Json[]) ?? []) {
