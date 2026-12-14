@@ -186,7 +186,7 @@ const isZero = (v: Vec3): boolean => v[0] === 0 && v[1] === 0 && v[2] === 0;
 /** Resolve a caller-supplied declaration reference to a unique qualified id, or explain why not. */
 export function resolveDeclarationId(
   model: ResolvedModel,
-  kind: "asset" | "composition" | "pose",
+  kind: "asset" | "composition" | "pose" | "production",
   id: string,
 ): { ok: true; id: DeclId } | { ok: false; diagnostic: RealizeDiagnostic } {
   const all = model.ofKind(kind);

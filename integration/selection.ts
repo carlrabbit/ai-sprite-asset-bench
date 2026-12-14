@@ -11,6 +11,8 @@ export const GROUP_NAMES = [
   "persistence",
   "lifecycle",
   "example",
+  "preview",
+  "mcp",
 ] as const;
 export type GroupName = (typeof GROUP_NAMES)[number];
 

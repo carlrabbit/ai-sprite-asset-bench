@@ -29,5 +29,10 @@
     "prove:integration-failure": "bun run scripts/prove-integration-failure.ts",
     "test:integration:infrastructure": "bun test tests/integration/infrastructure",
     "test:integration:blockbench": "bun run scripts/test-blockbench.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "^4"
   }
 }

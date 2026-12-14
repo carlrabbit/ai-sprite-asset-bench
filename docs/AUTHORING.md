@@ -1,0 +1,44 @@
+# Agent authoring guide (MCP)
+
+Concise guidance served by the MCP server (`get_reference` topic `guide`, resource `asset-bench://reference/guide`). The language itself is defined by the grammar and semantics topics; this page is the working loop and the tool conventions.
+
+## The loop
+
+1. **Retrieve knowledge.** `get_reference` (no topic) lists topics; read `grammar`/`semantics` slices as needed (`geometry`, `rigging`, `appearance`, `motion`, `composition`, `production`) and the complete `example`. You never need the whole grammar at once.
+2. **Write ordinary files.** Create `.voxel` source files with your usual filesystem tools. There is no source-writing tool: files are yours.
+3. **Validate.** `validate` with `workspace: { root, files }` and `entries` (or an in-memory `snapshot`). It compiles with the same compiler `realize` uses and changes nothing in the editor. Fix diagnostics (they carry document, line and column) and repeat.
+4. **Realize.** `realize` a selected `asset` (optionally a named `pose`) or a `composition`. The result `key` names the generated Blockbench project; pass `replace: true` to regenerate a target that already owns a project.
+5. **Look.** `preview` the key: `mode: "orientation"` for the standard front/left/back/right rest-pose sheet, or `profile: "<production>"` for the views of a production profile you authored. Images come back as real PNG content plus metadata.
+6. **Refine.** Edit the sources, `validate`, `realize` with `replace`, `preview`. Optionally `save` a `.bbmodel` for inspection.
+
+## Source and import rules
+
+- A workspace is the set of files you list. Names are the paths relative to `workspace.root`, with `/` separators (`library/shape.voxel`). Imports are explicit: `import "library/shape.voxel" as s`. Nothing is discovered; list every file the entries need (entries plus their imports, and a separate profile file if you use one).
+- `entries` are the documents compiled together; put the document with your asset/composition **and** the one with the production profile in `entries` when the profile lives in a separate file.
+- Targets and profiles are referenced by qualified id (`preview.voxel#shape`) or by a name that is unique in the compiled workspace. An ambiguous name returns the qualified candidates.
+- `.bbmodel` files are derived artifacts, never source.
+
+## Conventions that decide how things look
+
+- Right-handed, Y up, **+Z is forward** (the front of an asset faces +Z); the anatomical left of a humanoid is **+X**. Fit the model to this orientation instead of compensating with a camera.
+- Lengths are physical units; `density` is voxels per unit (it is not a scale). One physical unit is 16 Blockbench units in the editor.
+- A **rig contract** declares bones/anchors/IK chains; a **rig** gives them concrete transforms; an **appearance** attaches geometry parts to a rig's bones in prioritized layers; an **asset** selects an appearance; **poses** are static offsets from rest; a **composition** places asset instances in a common scene (an `align` line places an instance by anchor).
+- Rotation is degrees, X then Y then Z about fixed axes. Poses add offsets to rest.
+
+## Preview semantics
+
+- Cameras are orthographic, defined only by a **production profile** (or the standard orientation mode): elevation, view azimuths (0 = front/+Z, 90 = left/+X, 180 = back, 270 = right), `pixels_per_unit`, lighting. Author another profile for another angle, scale or lighting; there is no camera override.
+- All views of one preview share one origin (the asset or composition origin), one scale and one pixel lattice. `offset` is the integer top-left of the image relative to the projected origin; images are cropped to the occupied pixels (plus `padding`), never re-centered.
+- Output is a transparent PNG (binary alpha, straight color). Flat profiles (ambient 1, no lights) return the authored sRGB colors exactly. Lit profiles use ambient plus Lambert directional lights (`world`, `asset` or `camera` space); see `production`.
+- `profile` previews render the project's **current** state: the realized pose, or a composition's instance poses. `orientation` previews always render the **rest** pose of an asset and put a posed project back afterwards.
+- A profile that asks for color and depth still yields **color only**; the result says so. Preview is for inspection, not production output.
+- Contact sheets (`sheet`) are labeled inspection images. `sheetScale` enlarges them by an integer (nearest neighbor); each view's own `pixelsPerUnit` is unchanged.
+
+## Limits
+
+No animation playback or sampling: a composition with clips or constraints must be realized with `staticInspection: true` and is shown at its instance poses. IK is position-only and evaluated statically; unreachable targets and unsatisfied alignment come back as warnings, not failures. Depth output, atlases and manifests are not produced.
+
+## Tool conventions
+
+- Domain outcomes are returned as results: `ok: false` with `failure { phase, code, message, diagnostics? }` and the MCP result flagged `isError`. Bridge/editor problems use phases `bridge` and codes `bridge.*` (editor absent, wrong token, timeout). Malformed tool input is a protocol error.
+- Mutating tools never close or change anything you did not realize: `release` closes only generated projects; `save` needs `overwrite: true` to replace a file; `open` loads an existing `.bbmodel` for inspection only.
