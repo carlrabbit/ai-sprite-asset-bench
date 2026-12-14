@@ -44,7 +44,7 @@ interface Conn {
   close(): Promise<void>;
 }
 
-async function connectServer(
+export async function connectServer(
   env: Record<string, string>,
   entry = SERVER_ENTRY,
   cwd?: string,
@@ -71,7 +71,7 @@ type ToolOut = {
   structuredContent?: Record<string, any>;
 };
 
-async function call(
+export async function call(
   conn: Conn,
   name: string,
   args: Record<string, unknown> = {},
@@ -81,7 +81,7 @@ async function call(
     arguments: args,
   })) as unknown as ToolOut;
 }
-async function callOk(
+export async function callOk(
   conn: Conn,
   name: string,
   args: Record<string, unknown> = {},
@@ -106,7 +106,7 @@ const bridgeApi = (page: GroupContext["page"], fn: string, arg?: unknown) =>
     [fn, arg] as const,
   );
 
-async function startBridge(
+export async function startBridge(
   ctx: GroupContext,
   token = TOKEN,
   port = 0,
@@ -116,7 +116,7 @@ async function startBridge(
   };
   return r.port;
 }
-const stopBridge = (ctx: GroupContext) => bridgeApi(ctx.page, "stop");
+export const stopBridge = (ctx: GroupContext) => bridgeApi(ctx.page, "stop");
 const bridgeStatus = (ctx: GroupContext) =>
   bridgeApi(ctx.page, "status") as Promise<{
     listening: boolean;
@@ -177,6 +177,7 @@ export async function mcp(ctx: GroupContext): Promise<void> {
             "open",
             "release",
             "preview",
+            "produce",
           ].sort(),
         );
         expect(c.client.getInstructions()).toContain("validate");

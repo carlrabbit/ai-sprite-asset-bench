@@ -97,6 +97,10 @@ Debug endpoints exist only on loopback and only while an owned test process runs
 
 **A3 measurements (2026-12-14):** all eight groups after F5-F7: 1 launch, 618 expectations, group times geometry 0.7, rig 0.3, pose 1.3, appearance 0.2, composition 1.5, persistence 1.9, lifecycle 5.0, example 1.1 s; command about 22 s; `check:static` 173 unit tests. Infrastructure tests and `prove:integration-failure` were not repeated (unchanged behavior).
 
+## Sprite production (M0006)
+
+`production` is a selectable real-host group (three scenarios: partitions/depth/registration/failure atomicity on a tiny asset, the worked example with a small profile, and a real SDK stdio MCP `produce` call with refusal and late-failure cases). Pure scheduling, depth quantization, PNG encoding and path tests live in `tests/unit/preview/production.test.ts`. The disposable test profile pre-seeds the filesystem permission for its artifact folder only. Final run: `bun run test:integration:blockbench production preview` in one launch.
+
 ## MCP server, bridge and preview (M0004)
 
 **Layout.** `src/preview` (pure camera basis/framing, lighting math, bitmap font and contact-sheet compositor; host-free tsconfig), `src/bridge` (framing/handshake protocol shared by both ends; host-free tsconfig), `src/mcp` (Bun server: tools, resources, reference topics, bridge client, workspace reader; entry `main.ts`), plugin side `src/plugin/preview.ts` (private WebGL renderer, scene gathering, shader, PNG encoding), `bridge.ts` and `bridge-handlers.ts`. `bun run typecheck` now also checks `src/preview` and `src/bridge`. `bun run build:dist` (`scripts/build-dist.ts`) writes the installation layout described in [MCP](MCP.md).

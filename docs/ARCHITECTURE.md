@@ -60,7 +60,7 @@ M0001 tested Blockbench Desktop 5.2.4, renderer JS IIFE lifecycle and real edito
 | Composition | One project per target, one frame group per instance, alignment `P = targetAnchorFrame * inverse(ownAnchorFrame)` using the *evaluated* anchor frames (FK plus the native IK result of both participants, see below); clips/constraints are preserved in the result as unevaluated and refused unless static inspection is requested | Synchronized motion (later milestone) |
 | Appearance | Native Collections named `inst:<partition>@<priority>`, membership exact and independent of bones | Collection visibility semantics for rendering |
 | Persistence | `Codecs.project.compile({ bitmaps: true })` then `Blockbench.writeFile` (success only after the write call confirmed); `.bbmodel` embeds PNG data URLs; collections, IK links and uuids survive reopen via `Blockbench.read` + `loadModelFile` | Large-model save time |
-| Color/depth | Not implemented | All: later milestone |
+| Color/depth | Delivered (M0006): per-partition color pass plus highp depth pass over the same meshes, camera and crop | All |
 
 Ownership: a registry keyed by target (kind plus qualified id) maps to the generated project. Guarantees (A2):
 
@@ -95,4 +95,4 @@ Preview is a transport-independent operation over evaluated native scenes inside
 
 Use the established TypeScript/Bun/Biome and real-host CDP integration testing baseline in ENGINEERING.md. Test pure language/volume semantics without editor startup, and verify adapter/production behavior through the actual editor. Focus on the agreed observable contract and representative assets, not a separate generalized testing framework or artistic approval bureaucracy. Build implementation milestones around coherent capabilities across these boundaries; no product milestone or additional M0001 obligation is created here.
 
-Remaining technical design questions: exact host API calls and native solver behavior, cuboid/material realization details, depth pass/readback and individual sprite package I/O, MCP transport and lifecycle, performance and artistic quality. The specification selects concrete initial language/production conventions while allowing equivalent internal implementation. Material product-level limitations require owner discussion; routine technical choices may be made within ready milestone scope.
+Remaining technical design questions: exact host API calls and native solver behavior, cuboid/material realization details, MCP transport and lifecycle, performance and artistic quality. The specification selects concrete initial language/production conventions while allowing equivalent internal implementation. Material product-level limitations require owner discussion; routine technical choices may be made within ready milestone scope.

@@ -12,6 +12,7 @@ import {
   ownedKeys,
   type PreviewRequest,
   preview,
+  produce,
   type RealizeRequest,
   realize,
   release,
@@ -131,6 +132,15 @@ export function makeHandlers(status: StatusProvider): Handlers {
       const o = obj(args, "preview");
       str(o, "key", "preview");
       return preview(o as unknown as PreviewRequest);
+    },
+    produce: (args) => {
+      const o = obj(args, "produce");
+      // The bridge never shows a permission prompt: `interactive` is not accepted from callers.
+      return produce({
+        key: str(o, "key", "produce"),
+        profile: str(o, "profile", "produce"),
+        outputDir: str(o, "outputDir", "produce"),
+      });
     },
   };
 }

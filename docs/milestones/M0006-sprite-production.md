@@ -1,7 +1,7 @@
 # Milestone — Engine-independent sprite production and publication
 
 **ID:** M0006  
-**State:** ready  
+**State:** done  
 **Type:** feature
 
 ## Implementation responsibility
@@ -95,4 +95,10 @@ Implementation/test permission is limited to repository work and disposable host
 
 ## Completion note (filled after implementation)
 
-Record delivered outcomes, material technical choices, focused commands/results and timings, cleanup, accepted/unverified limits and any real blocker. Reconcile all eight obligation IDs and the current documentation.
+**Delivered (all eight obligations done).** MCP `produce {key, profile, outputDir}` (bridge protocol 3) renders every authored partition separately inside Blockbench (reusing the native motion evaluator and offscreen renderer) and publishes individual color PNGs, optional RG16 depth PNGs and a versioned `manifest.json` into a new, permission-granted folder. Documentation and embedded reference topics are updated.
+
+**Material choices.** Depth is a second highp fragment pass over the same meshes, camera and crop (R high byte, G low byte, uncovered = 0, out-of-range fails rather than clamps). The plugin has its own PNG encoder (RGBA8 with host zlib, stored-block fallback) to avoid canvas processing. File names come from indices only. Filesystem writes need a user-allowed folder (`plugin_permissions.json`, via the *Allow sprite production output folder...* editor action); the bridge/MCP never prompt. Existing destinations are refused; the manifest is written last and failure removes only what the call created. Standalone-clip events are one cycle (`iteration 0`); compositions use all occurrences in [0, D].
+
+**Verification (actual).** `bun run check:static`: pass (284 unit tests, 14 new, ~5.4 s wall). `bun run test:integration:blockbench production preview`: one owned launch, 1 pass, 0 fail, 20467 expect() calls, 25 s total (preview 8.4 s, production 5.6 s: stack 1.5 s, worked example 2.1 s, real MCP route 2.0 s); measured packages 141 ms (stack) and 629/513 ms (worked example); graceful shutdown in 4.9 s, 0 cleanup failures. Other groups were not run; the `mcp` group's offline tool inventory was updated to include `produce` but not executed.
+
+**Limitations.** Verified only on Windows 11 / Blockbench 5.2.4 / one GPU path; no consumer-engine import or real game output; no atlas, GIF or engine formats; no performance/artistic evaluation at scale; the permission check is directory-prefix based and Blockbench's scoped fs offers no true isolation.

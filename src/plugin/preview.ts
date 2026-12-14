@@ -76,6 +76,7 @@ interface ThreeNs {
     z?: number,
   ) => { x: number; y: number; z: number };
   Vector4: new (x?: number, y?: number, z?: number, w?: number) => unknown;
+  Vector2: new (x?: number, y?: number) => unknown;
   Matrix4: new () => { makeBasis(x: unknown, y: unknown, z: unknown): unknown };
   OrthographicCamera: new (
     l: number,
@@ -203,10 +204,36 @@ ${lightCount > 0 ? `    for (int i = 0; i < ${lightCount}; i++) f += lights[i].w
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+/**
+ * Depth fragment shader: physical depth d = dot(vWorld / HOST_SCALE - O, C) in highp, quantized as
+ * q = floor(((d - dMin) / (dMax - dMin)) * 65535 + 0.5) into R (high byte) and G (low byte). The
+ * output is raw data (no lighting, color space or blending). A covered fragment whose q is outside
+ * 0..65535 writes the distinguishable flag B = 1 instead; the caller diagnoses it on readback.
+ */
+const DEPTH_FRAGMENT = `
+precision highp float;
+varying vec3 vWorld;
+uniform vec3 toCamera;
+uniform vec3 origin;
+uniform vec2 range;
+void main() {
+  float d = dot(vWorld / ${HOST_SCALE.toFixed(1)} - origin, toCamera);
+  float q = floor(((d - range.x) / (range.y - range.x)) * 65535.0 + 0.5);
+  if (!(q >= 0.0 && q <= 65535.0)) {
+    gl_FragColor = vec4(0.0, 0.0, 1.0, 1.0);
+    return;
+  }
+  float hi = floor(q / 256.0);
+  float lo = q - hi * 256.0;
+  gl_FragColor = vec4(hi / 255.0, lo / 255.0, 0.0, 1.0);
+}`;
+
 // ---- scene gathering -----------------------------------------------------------------------------
 
 export interface SceneCube {
   readonly instance: string;
+  /** Authored render partition id (`layer` or `layer/sublayer`) of the instance. */
+  readonly partition: string;
   readonly mesh: Obj3;
   readonly color: readonly [number, number, number];
   /** World-space corners (physical units). */
@@ -265,6 +292,7 @@ export function gatherScene(owned: Owned): SceneCube[] {
             corners.push(applyMatrix(mesh.matrixWorld, x, y, z));
       out.push({
         instance: inst.name,
+        partition: c.partition,
         mesh,
         color: colors.get(c.material) ?? [255, 0, 255],
         corners,
@@ -331,6 +359,18 @@ export interface ViewRender {
   /** Straight RGBA8, top row first. */
   readonly rgba: Uint8ClampedArray;
   readonly covered: number;
+  /** Production only: straight RGBA8 depth samples (R high byte, G low byte, A 255 when covered). */
+  readonly depthRgba?: Uint8ClampedArray;
+  /** Covered pixels whose nearest visible depth is outside the profile range. */
+  readonly depthOutOfRange?: number;
+  /** Covered pixels of the depth pass (equals `covered`: one rasterization lattice). */
+  readonly depthCovered?: number;
+}
+
+/** Depth channel request: the profile's common range [min, max] in physical units. */
+export interface DepthSpec {
+  readonly min: number;
+  readonly max: number;
 }
 
 export class PreviewError extends Error {
@@ -361,6 +401,7 @@ export function renderView(
   lighting: Lighting,
   padding: number,
   rawBudget = Number.POSITIVE_INFINITY,
+  depthSpec?: DepthSpec,
 ): ViewRender {
   const T = three();
   const origin: Vec3 = [0, 0, 0];
@@ -382,10 +423,11 @@ export function renderView(
   // Two RGBA buffers of this size exist at once while a view is read back (the target readback and
   // the retained copy), so both must fit what is left of the raw image budget; decided from the
   // crop dimensions, before any buffer exists.
-  if (2 * rgbaBytes(crop.width, crop.height) > rawBudget)
+  const buffers = depthSpec ? 4 : 2;
+  if (buffers * rgbaBytes(crop.width, crop.height) > rawBudget)
     throw new PreviewError(
       "preview.response-too-large",
-      `the view needs ${crop.width}x${crop.height} pixels (${Math.round(rgbaBytes(crop.width, crop.height) / 1048576)} MiB raw RGBA, two buffers at once while reading back), more than the ${Math.max(0, Math.round(rawBudget / 1048576))} MiB of raw image memory left for this request; use a smaller pixels_per_unit or request fewer views or times per call`,
+      `the view needs ${crop.width}x${crop.height} pixels (${Math.round(rgbaBytes(crop.width, crop.height) / 1048576)} MiB raw RGBA, ${buffers} buffers at once while reading back), more than the ${Math.max(0, Math.round(rawBudget / 1048576))} MiB of raw image memory left for this request; use a smaller pixels_per_unit or request fewer views or times per call`,
     );
   const depth = depthExtent(
     corners.map(
@@ -448,6 +490,7 @@ export function renderView(
     );
 
   let target: RenderTarget | undefined;
+  const depthMaterials: { dispose(): void }[] = [];
   try {
     for (const c of scene) {
       const rot = rotations.get(c.instance) ?? IDENTITY_ROT;
@@ -529,17 +572,78 @@ export function renderView(
         rgba[i - 1] = 0;
       }
     }
+    let depth2: Pick<
+      ViewRender,
+      "depthRgba" | "depthOutOfRange" | "depthCovered"
+    > = {};
+    if (depthSpec) {
+      // Second pass over the same meshes, camera, target and lattice with the raw-data material:
+      // the nearest visible fragment of this scene wins through the native depth buffer.
+      const depthMaterial = new T.ShaderMaterial({
+        vertexShader: VERTEX,
+        fragmentShader: DEPTH_FRAGMENT,
+        uniforms: {
+          toCamera: { value: toCamera },
+          origin: { value: new T.Vector3(origin[0], origin[1], origin[2]) },
+          range: { value: new T.Vector2(depthSpec.min, depthSpec.max) },
+        },
+        blending: T.NoBlending,
+        side: T.DoubleSide,
+        depthTest: true,
+        depthWrite: true,
+        transparent: false,
+      });
+      depthMaterials.push(depthMaterial);
+      const depthGraph = new T.Scene();
+      for (const c of scene) {
+        const mesh = new T.Mesh(c.mesh.geometry, depthMaterial);
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.elements = [...c.mesh.matrixWorld.elements];
+        mesh.matrixWorldNeedsUpdate = true;
+        mesh.frustumCulled = false;
+        depthGraph.add(mesh);
+      }
+      r.setClearColor(0x000000, 0);
+      r.render(depthGraph, camera);
+      const draw = new Uint8Array(crop.width * crop.height * 4);
+      r.readRenderTargetPixels(target, 0, 0, crop.width, crop.height, draw);
+      const drgba = new Uint8ClampedArray(draw.length);
+      let dCovered = 0;
+      let invalid = 0;
+      for (let y = 0; y < crop.height; y++) {
+        const src = (crop.height - 1 - y) * stride;
+        drgba.set(draw.subarray(src, src + stride), y * stride);
+      }
+      for (let i = 3; i < drgba.length; i += 4) {
+        if ((drgba[i] as number) !== 0) {
+          drgba[i] = 255;
+          dCovered++;
+          if ((drgba[i - 1] as number) !== 0) invalid++;
+        } else {
+          drgba[i - 3] = 0;
+          drgba[i - 2] = 0;
+          drgba[i - 1] = 0;
+        }
+      }
+      depth2 = {
+        depthRgba: drgba,
+        depthOutOfRange: invalid,
+        depthCovered: dCovered,
+      };
+    }
     return {
       width: crop.width,
       height: crop.height,
       offset: [crop.x, crop.y],
       rgba,
       covered,
+      ...depth2,
     };
   } finally {
     r.setRenderTarget(null);
     target?.dispose();
     for (const m of materials.values()) m.dispose();
+    for (const m of depthMaterials) m.dispose();
   }
 }
 

@@ -24,6 +24,20 @@ import {
   ORIENTATION_VIEWS,
   type ViewSpec,
 } from "../preview/camera";
+import {
+  estimateManifestBytes,
+  type FramePlan,
+  frameSchedule,
+  MANIFEST_BYTE_LIMIT,
+  MANIFEST_SCHEMA_VERSION,
+  type Manifest,
+  type ManifestEvent,
+  type ManifestSprite,
+  oneCycle,
+  ProductionRangeError,
+  pathWidths,
+  tidyVec,
+} from "../preview/production";
 import type { SheetView } from "../preview/sheet";
 import { MotionRangeError, timeProblem } from "../realize/motion";
 import {
@@ -42,6 +56,7 @@ import {
   eventsFor,
   freezePlacements,
   type MotionSession,
+  readInstances,
   readSample,
   type SceneSample,
 } from "./motion";
@@ -58,6 +73,17 @@ import {
   PreviewError,
   renderView,
 } from "./preview";
+import {
+  addSamples,
+  basesOf,
+  captureFrame,
+  layersOf,
+  newInstances,
+  PackageWriter,
+  ProductionError,
+  prepareDestination,
+  spriteBuffers,
+} from "./production";
 import {
   activate,
   buildProject,
@@ -82,7 +108,8 @@ export type FailurePhase =
   | "host"
   | "persistence"
   | "preview"
-  | "motion";
+  | "motion"
+  | "production";
 
 export interface Failure {
   readonly phase: FailurePhase;
@@ -93,6 +120,8 @@ export interface Failure {
   readonly diagnostics?: readonly (Diagnostic | RealizeDiagnostic)[];
   /** Native projects this operation could not dispose of and that are still open (uuids). */
   readonly leftoverProjects?: readonly string[];
+  /** Production: files/directories of this call that could not be removed after a failure (no manifest exists). */
+  readonly incompleteOutput?: readonly string[];
 }
 
 export type Outcome<T> =
@@ -757,7 +786,9 @@ export interface SampleWarnings {
 }
 export type SampledScene = SceneSample & SampleWarnings;
 
-function sampleWarnings(s: SceneSample): RealizeDiagnostic[] {
+function sampleWarnings(
+  s: Pick<SceneSample, "ik" | "time">,
+): RealizeDiagnostic[] {
   return s.ik
     .filter((o) => o.status === "unsatisfied")
     .map((o) => ikWarning(o, s.time));
@@ -1651,7 +1682,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
       warnings.push({
         severity: "warning",
         code: "preview.color-only",
-        message: `profile '${prod.id}' requests color+depth: this is a color preview only. Depth range [${prod.depthRange.min}, ${prod.depthRange.max}], fps ${prod.fps} and channels stay authoritative for future production and are not rendered here`,
+        message: `profile '${prod.id}' requests color+depth: this is a combined color preview only. Depth range [${prod.depthRange.min}, ${prod.depthRange.max}], fps ${prod.fps} and channels apply to the produce operation (independent partitions with matching depth PNGs) and are not rendered here`,
         target: req.key,
       });
   } else {
@@ -2029,4 +2060,399 @@ function previewNow(req: PreviewRequest): PreviewResult {
     if (e instanceof PreviewError) return bad(e.code, e.message);
     return bad("preview.failed", `preview failed: ${errorMessage(e)}`);
   }
+}
+
+// ---- production -------------------------------------------------------------------------------------
+
+export interface ProduceRequest {
+  /** Ownership key of a generated project (the realize summary's `key`): the realized asset/pose/clip or composition. */
+  readonly key: string;
+  /** Production declaration (qualified id, or a name unique in the compiled workspace). */
+  readonly profile: string;
+  /** Absolute path of the NEW package directory; its parent must exist and be writable by the plugin. */
+  readonly outputDir: string;
+  /**
+   * Explicit editor action only: may show the native folder-permission prompt. The bridge and MCP
+   * never set it (a noninteractive call is refused with setup instructions instead).
+   */
+  readonly interactive?: boolean;
+}
+
+export interface ProductionCounts {
+  readonly frames: number;
+  readonly directions: number;
+  readonly layers: number;
+  readonly instances: number;
+  readonly sprites: number;
+  readonly emptySprites: number;
+  readonly colorFiles: number;
+  readonly depthFiles: number;
+  readonly events: number;
+  readonly bytesWritten: number;
+}
+
+export type ProduceResult = Outcome<{
+  readonly production: {
+    readonly key: string;
+    readonly outputDir: string;
+    readonly manifestPath: string;
+    readonly schemaVersion: number;
+    readonly sourceId: string;
+    readonly profileId: string;
+    readonly target: Manifest["target"];
+    readonly durationSeconds: number | null;
+    readonly loop: boolean;
+    readonly channels: readonly string[];
+    readonly counts: ProductionCounts;
+    readonly elapsedMs: number;
+  };
+  readonly warnings: readonly RealizeDiagnostic[];
+}>;
+
+/**
+ * Produce the engine-independent sprite package of an owned, realized target: every authored
+ * render partition in every profile view and frame as individual PNG files, then the manifest.
+ * One synchronous native section inside the exclusive lane (evaluation, capture and file writes
+ * never interleave with another selected-project mutation); the previous evaluated time,
+ * selection and camera are put back, also on failure. Failure leaves no manifest and removes
+ * what this call created.
+ */
+export function produce(req: ProduceRequest): Promise<ProduceResult> {
+  return exclusive(() => produceNow(req));
+}
+
+const MAX_WARNINGS = 50;
+
+function produceNow(req: ProduceRequest): ProduceResult {
+  const t0 = performance.now();
+  const r = record(req.key);
+  if (!r)
+    return fail(
+      "lifecycle",
+      "lifecycle.unknown-key",
+      `no open generated project for '${req.key}'`,
+      { key: req.key },
+    );
+  const bad = (code: string, message: string) =>
+    fail("production", code, message, { key: req.key });
+  if (typeof req.profile !== "string" || req.profile.length === 0)
+    return bad(
+      "production.bad-request",
+      "production needs a production profile (qualified id or unique name)",
+    );
+  const id = resolveDeclarationId(r.model, "production", req.profile);
+  if (!id.ok)
+    return fail(
+      "target",
+      id.diagnostic.code.replace("realize.", "production."),
+      id.diagnostic.message,
+      { key: req.key, diagnostics: [id.diagnostic] },
+    );
+  const prod = r.model.find("production", id.id);
+  if (!prod)
+    return bad("production.unknown-profile", `no production '${req.profile}'`);
+
+  const plan0 = r.owned.plan;
+  const motion = plan0.motion;
+  const session = r.session;
+  const kind = plan0.target.kind;
+  if (
+    kind === "composition" &&
+    r.options.staticInspection &&
+    (motion.clips.length > 0 || motion.constraints.length > 0)
+  )
+    return bad(
+      "production.static-inspection",
+      `'${req.key}' is a structure-only inspection of a moving composition (${motion.clips.length} clip(s), ${motion.constraints.length} constraint(s) are not evaluated), so it cannot be produced as evaluated motion. Realize the composition again with replace and without staticInspection`,
+    );
+  const reason = unreliable.get(r.owned);
+  if (reason && !session)
+    return bad(
+      "production.state-unreliable",
+      `the native model of '${req.key}' is not a reliable state (${reason}); set the pose again or realize the target again with replace before producing`,
+    );
+  if (!motion.evaluated !== (session === null))
+    return bad(
+      "production.not-production-ready",
+      `'${req.key}' is not in a state production can use; realize the target again with replace`,
+    );
+
+  // ---- schedule and capacities (pure; nothing touched yet)
+  const duration = motion.evaluated ? motion.duration : null;
+  const loop = motion.mode === "clip" && Boolean(motion.clips[0]?.loop);
+  let schedule: ReturnType<typeof frameSchedule>;
+  try {
+    schedule = frameSchedule(prod.fps, duration, loop);
+  } catch (e) {
+    if (e instanceof ProductionRangeError) return bad(e.code, e.message);
+    throw e;
+  }
+  const layers = layersOf(plan0);
+  const dirs = prod.views.length;
+  const anchors = plan0.instances.reduce((n, i) => n + i.anchors.length, 0);
+  const sprites = schedule.count * dirs * layers.length;
+  const estimate = estimateManifestBytes({
+    frames: schedule.count,
+    directions: dirs,
+    layers: layers.length,
+    instances: plan0.instances.length,
+    anchors,
+  });
+  if (!Number.isSafeInteger(sprites) || estimate > MANIFEST_BYTE_LIMIT)
+    return bad(
+      "production.too-large",
+      `${schedule.count} frames x ${dirs} directions x ${layers.length} layers (${sprites} sprites) need a manifest of about ${Math.round(estimate / 1048576)} MiB, more than one JSON document can be built (${Math.round(MANIFEST_BYTE_LIMIT / 1048576)} MiB); lower the profile's fps, use fewer directions, or produce a shorter clip`,
+    );
+  if (session && motion.domain) {
+    const last = schedule.at(schedule.count - 1).timeSeconds;
+    for (const t of [0, last]) {
+      const problem = timeProblem(motion.domain, t);
+      if (problem) return bad("production.time-invalid", problem);
+    }
+  }
+  const depth = prod.depthCompatible;
+  const buffers = spriteBuffers(depth);
+
+  // ---- events (pure)
+  let events: ManifestEvent[] = [];
+  if (session && duration !== null) {
+    try {
+      const all = eventsFor(session, plan0, 0, duration);
+      events = (motion.mode === "clip" ? oneCycle(all) : all).map((o) => ({
+        instanceId: o.instance,
+        timeSeconds: o.time,
+        name: o.name,
+        payload: o.payload,
+      }));
+    } catch (e) {
+      if (e instanceof MotionRangeError) return bad(e.code, e.message);
+      throw e;
+    }
+  }
+
+  // ---- destination and permission (nothing created yet)
+  let writer: PackageWriter;
+  try {
+    writer = new PackageWriter(
+      prepareDestination(req.outputDir, req.interactive === true),
+    );
+  } catch (e) {
+    if (e instanceof ProductionError) return bad(e.code, e.message);
+    return bad("production.failed", errorMessage(e));
+  }
+  const dir = req.outputDir;
+
+  const bases = basesOf(prod);
+  const widths = pathWidths(schedule.count, dirs, layers.length);
+  const instances = newInstances(r.model, plan0);
+  const frames: FramePlan[] = [];
+  const allSprites: ManifestSprite[] = [];
+  const warnings: RealizeDiagnostic[] = [...plan0.warnings];
+  let more = 0;
+  const warn = (w: RealizeDiagnostic): void => {
+    if (warnings.length < MAX_WARNINGS) warnings.push(w);
+    else more++;
+  };
+  const priorTime = session?.time ?? null;
+  const restoreViewports = captureViewports();
+  let error: unknown;
+  let restoreError: unknown;
+  try {
+    inProject(r.owned.project, `producing '${req.key}'`, () => {
+      try {
+        writer.begin(depth ? ["color", "depth"] : ["color"]);
+        const ctx = {
+          owned: r.owned,
+          profile: prod,
+          layers,
+          bases,
+          widths,
+          writer,
+          rawBudget: budgets.raw,
+        };
+        for (let i = 0; i < schedule.count; i++) {
+          const frame = schedule.at(i);
+          let sampled: ReturnType<typeof readInstances>;
+          if (session) {
+            const ev = evaluateAt(r.owned, session, frame.timeSeconds);
+            for (const w of sampleWarnings({
+              time: frame.timeSeconds,
+              ik: ev.ik,
+            }))
+              warn(w);
+            sampled = readInstances(r.owned, ev.plan);
+          } else sampled = readInstances(r.owned, r.owned.plan);
+          frames.push(frame);
+          allSprites.push(...captureFrame(ctx, frame));
+          addSamples(instances, sampled, i, bases, prod.pixelsPerUnit);
+        }
+      } catch (e) {
+        error = e;
+      }
+      // The previous evaluated time always goes back, also after a failure; a failed
+      // restoration is reported, never swallowed.
+      if (session) {
+        try {
+          evaluateAt(r.owned, session, priorTime as number);
+        } catch (e) {
+          restoreError = e;
+        }
+      }
+    });
+  } catch (e) {
+    error ??= e;
+  }
+  restoreViewports();
+  const removeOutput = (): string[] => writer.abort().leftover;
+  const withLeftover = (left: string[], extra: Partial<Failure>) =>
+    left.length > 0 ? { ...extra, incompleteOutput: left } : extra;
+  if (restoreError !== undefined) {
+    playbackHooks.stop(req.key, "the native state is unreliable");
+    const detail = `the previous time ${priorTime} of '${req.key}' could not be put back after production: ${errorMessage(restoreError)}${error === undefined ? "" : ` (production had failed first: ${errorMessage(error)})`}`;
+    unreliable.set(r.owned, detail);
+    const left = removeOutput();
+    return fail(
+      "production",
+      "production.restore-failed",
+      `${detail}; the editor model does not reliably represent any time until it is evaluated again (set_time or evaluate). No package was published${left.length ? `; could not remove: ${left.join(", ")}` : ""}`,
+      withLeftover(left, { key: req.key }),
+    );
+  }
+  if (session) unreliable.delete(r.owned);
+  if (error !== undefined) {
+    const left = removeOutput();
+    const tail = left.length
+      ? ` The package directory '${dir}' is INCOMPLETE and has no manifest.json; these entries of this call could not be removed: ${left.join(", ")}`
+      : " No package was published; the files this call created were removed.";
+    const extra = withLeftover(left, { key: req.key });
+    if (error instanceof ProductionError)
+      return fail("production", error.code, `${error.message}.${tail}`, extra);
+    if (error instanceof BudgetError)
+      return fail(
+        "production",
+        error.code.replace("preview.", "production."),
+        `${error.message}.${tail}`,
+        extra,
+      );
+    if (error instanceof MotionError)
+      return fail("motion", error.code, `${error.message}.${tail}`, extra);
+    if (error instanceof ProjectContextError) {
+      const f = contextFailure(
+        error,
+        "production.failed",
+        "production",
+        req.key,
+      );
+      return fail(
+        f.failure.phase,
+        f.failure.code,
+        `${f.failure.message}.${tail}`,
+        { ...f.failure, ...extra },
+      );
+    }
+    return fail(
+      "production",
+      "production.failed",
+      `production failed: ${errorMessage(error)}.${tail}`,
+      extra,
+    );
+  }
+
+  // ---- manifest last, only now that every image and the native restoration succeeded
+  const manifest: Manifest = {
+    schemaVersion: MANIFEST_SCHEMA_VERSION,
+    sourceId: plan0.target.id,
+    target: {
+      kind,
+      poseId: plan0.target.pose,
+      animationId: plan0.target.animation,
+    },
+    profileId: prod.id,
+    profile: {
+      projection: "orthographic",
+      pixelsPerUnit: prod.pixelsPerUnit,
+      elevationDegrees: prod.elevation,
+      fps: prod.fps,
+      depthMin: prod.depthRange.min,
+      depthMax: prod.depthRange.max,
+      ambient: prod.ambient,
+      lightingSpace: prod.lightingSpace,
+      lights: prod.lights.map((l) => ({
+        direction: tidyVec(l.unitDirection),
+        intensity: l.intensity,
+      })),
+      channels: prod.channels,
+    },
+    durationSeconds: duration,
+    loop,
+    directions: prod.views.map((v) => ({
+      index: v.index,
+      name: v.name,
+      azimuthDegrees: v.azimuth,
+    })),
+    frames,
+    layers: layers.map((l) => ({
+      id: l.id,
+      instanceId: l.instance,
+      name: l.name,
+      sublayer: l.sublayer,
+      priority: l.priority,
+    })),
+    sprites: allSprites,
+    events,
+    instances,
+  };
+  let manifestPath: string;
+  try {
+    manifestPath = writer.publish(`${JSON.stringify(manifest)}\n`);
+  } catch (e) {
+    const left = removeOutput();
+    return fail(
+      "production",
+      "production.write-failed",
+      `could not publish the manifest: ${errorMessage(e)}. ${
+        left.length
+          ? `The package directory '${dir}' is INCOMPLETE and has no manifest.json; could not remove: ${left.join(", ")}`
+          : "No package was published; the files this call created were removed."
+      }`,
+      withLeftover(left, { key: req.key }),
+    );
+  }
+  if (more > 0)
+    warnings.push({
+      severity: "warning",
+      code: "production.more-warnings",
+      message: `${more} further warning(s) of the same kinds were not listed`,
+      target: req.key,
+    });
+  const empty = allSprites.filter((s) => s.colorPath === null).length;
+  return {
+    ok: true,
+    production: {
+      key: req.key,
+      outputDir: dir,
+      manifestPath,
+      schemaVersion: MANIFEST_SCHEMA_VERSION,
+      sourceId: manifest.sourceId,
+      profileId: prod.id,
+      target: manifest.target,
+      durationSeconds: duration,
+      loop,
+      channels: prod.channels,
+      counts: {
+        frames: frames.length,
+        directions: dirs,
+        layers: layers.length,
+        instances: instances.length,
+        sprites: allSprites.length,
+        emptySprites: empty,
+        colorFiles: allSprites.length - empty,
+        depthFiles: depth ? allSprites.length - empty : 0,
+        events: events.length,
+        bytesWritten: writer.bytes,
+      },
+      elapsedMs: Math.round(performance.now() - t0),
+    },
+    warnings,
+  };
 }

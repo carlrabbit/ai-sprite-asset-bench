@@ -26,6 +26,7 @@ import {
   open,
   ownedKeys,
   preview,
+  produce,
   type RealizeRequest,
   type RealizeResult,
   realize,
@@ -44,12 +45,14 @@ import {
   playSelected,
 } from "./playback-panel";
 import { disposePreviewRenderer, previewRendererActive } from "./preview";
+import { requestOutputAccess } from "./production";
 
 export const PLUGIN_ID = "ai_sprite_asset_bench";
 export const PLUGIN_VERSION = PRODUCT_VERSION;
 export const ACTION_ID = "ai_sprite_asset_bench_realize";
 export const BRIDGE_START_ACTION_ID = "ai_sprite_asset_bench_bridge_start";
 export const BRIDGE_STOP_ACTION_ID = "ai_sprite_asset_bench_bridge_stop";
+export const OUTPUT_ACCESS_ACTION_ID = "ai_sprite_asset_bench_output_access";
 const CONFIG_KEY = "ai_sprite_asset_bench.bridge";
 
 export interface BridgeConfig {
@@ -71,6 +74,13 @@ export interface ProductApi {
   validate: typeof validate;
   listProjects: typeof listProjects;
   preview: typeof preview;
+  /** Engine-independent sprite package production of a realized target (direct filesystem output). */
+  produce: typeof produce;
+  /** Check (or, interactively, request) the plugin's permission to write packages under a folder. */
+  allowProductionOutput(
+    folder: string,
+    interactive?: boolean,
+  ): { granted: boolean; folder: string; reason?: string };
   /** Exact-time observational evaluation of an animated project. */
   evaluate: typeof evaluate;
   /** Put an animated project at an exact time (the editor playhead). */
@@ -216,6 +226,9 @@ const api: ProductApi = {
   validate,
   listProjects,
   preview,
+  produce,
+  allowProductionOutput: (folder, interactive = false) =>
+    requestOutputAccess(folder, interactive),
   evaluate,
   setTime,
   playback: {
@@ -239,7 +252,39 @@ let startAction: Action | undefined;
 let stopAction: Action | undefined;
 let playAction: Action | undefined;
 let pauseAction: Action | undefined;
+let outputAction: Action | undefined;
 let playbackPanel: { dispose(): void } | undefined;
+
+/** Explicit user action: allow the plugin to write sprite packages under one parent folder. */
+function showOutputAccessDialog(): void {
+  const dialog = new Dialog({
+    id: `${OUTPUT_ACCESS_ACTION_ID}_dialog`,
+    title: "Allow sprite production output folder",
+    form: {
+      info: {
+        type: "info",
+        text: "Sprite production writes each package as a NEW sub-folder (PNG files and a manifest) and never replaces or deletes existing files. Enter the parent folder you will choose as outputDir's parent; Blockbench then asks for the permission. Choose 'Always allow for this plugin' to keep it.",
+      },
+      folder: {
+        label: "Parent folder (absolute path)",
+        type: "text",
+        value: "",
+      },
+    },
+    onConfirm(form: Record<string, unknown>) {
+      const folder = String(form.folder ?? "").trim();
+      if (!folder) return;
+      const r = requestOutputAccess(folder, true);
+      Blockbench.showQuickMessage(
+        r.granted
+          ? `Sprite packages may be written under ${r.folder}`
+          : `No permission for ${r.folder}: ${r.reason ?? "denied"}`,
+        4000,
+      );
+    },
+  } as never);
+  dialog.show();
+}
 
 /** Explicit user action: configure and start the local bridge (asks for the net permission if needed). */
 function showBridgeDialog(): void {
@@ -423,6 +468,14 @@ BBPlugin.register(PLUGIN_ID, {
     });
     MenuBar.addAction(startAction, "file");
     MenuBar.addAction(stopAction, "file");
+    outputAction = new Action(OUTPUT_ACCESS_ACTION_ID, {
+      name: "Allow sprite production output folder...",
+      description:
+        "Grant the plugin permission to write sprite packages as new sub-folders of a chosen parent folder",
+      icon: "folder_open",
+      click: showOutputAccessDialog,
+    });
+    MenuBar.addAction(outputAction, "file");
     playAction = new Action(PLAY_ACTION_ID, {
       name: "Play generated animation",
       description:
@@ -463,8 +516,15 @@ BBPlugin.register(PLUGIN_ID, {
     playback.stopAll("the plugin was unloaded");
     playbackPanel?.dispose();
     playbackPanel = undefined;
-    for (const a of [startAction, stopAction, playAction, pauseAction])
+    for (const a of [
+      startAction,
+      stopAction,
+      playAction,
+      pauseAction,
+      outputAction,
+    ])
       a?.delete();
+    outputAction = undefined;
     startAction = undefined;
     stopAction = undefined;
     playAction = undefined;
