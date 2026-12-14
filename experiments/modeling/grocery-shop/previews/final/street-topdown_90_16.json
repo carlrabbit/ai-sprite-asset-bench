@@ -1,0 +1,55 @@
+{
+  "label": "street-topdown_90_16",
+  "key": "grocery-shop:street",
+  "target": {
+    "kind": "composition",
+    "id": "models/shop_stock.voxel#stocked_street_view"
+  },
+  "mode": "profile",
+  "request": {
+    "profile": "topdown_90_16",
+    "sheet": false
+  },
+  "profile": {
+    "id": "models/profiles.voxel#topdown_90_16",
+    "elevation": 90,
+    "pixelsPerUnit": 16,
+    "ambient": 0.78,
+    "lightingSpace": "world",
+    "lights": [
+      {
+        "direction": [
+          -0.4494385524950301,
+          0.7990018711022757,
+          0.39950093555113786
+        ],
+        "intensity": 0.38
+      }
+    ],
+    "channels": [
+      "color"
+    ]
+  },
+  "views": [
+    {
+      "timeIndex": 0,
+      "time": null,
+      "index": 0,
+      "name": "overhead",
+      "azimuth": 45,
+      "elevation": 90,
+      "pixelsPerUnit": 16,
+      "width": 238,
+      "height": 238,
+      "offset": [
+        -136,
+        -102
+      ],
+      "coveredPixels": 26670
+    }
+  ],
+  "files": [
+    "street-topdown_90_16-overhead.png"
+  ],
+  "sheet": null
+}

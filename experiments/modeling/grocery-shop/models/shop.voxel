@@ -1,0 +1,368 @@
+import "geometry.voxel" as g
+import "wordmark.voxel" as logo
+
+rig_contract shop_frame
+    bone root parent none
+
+rig market_rig
+    contract shop_frame
+    bone root
+        position 0 0 0
+
+appearance market_roof_on
+    rig market_rig
+    layer structure
+        priority 0
+        part shell
+            geometry g.wall_shell
+            attach root
+            position -5 0.125 -4
+        part floor
+            geometry g.shop_floor
+            attach root
+            position -5 0  -4
+    layer frontage
+        priority 20
+        part left_window_glass
+            geometry g.storefront_glass
+            attach root
+            position -3.875 1.125 3.9375
+        part right_window_glass
+            geometry g.storefront_glass
+            attach root
+            position 2.125 1.125 3.9375
+        part east_clerestory_glass
+            geometry g.east_clerestory_glass
+            attach root
+            position 4.9375 2.625 -1.75
+        part west_service_door
+            geometry g.service_door
+            attach root
+            position -5.0625 0.25 -2.5
+        part service_door_glazing
+            geometry g.service_door_window
+            attach root
+            position -5.125 1 -2.125
+        part entrance_door
+            geometry g.door_leaf
+            attach root
+            position -0.75 0.25 3.875
+        part entrance_glazing
+            geometry g.door_glazing
+            attach root
+            position -0.40625 1.25 4
+        part door_kick
+            geometry g.door_kick
+            attach root
+            position -0.75 0.375 4
+        part canopy_panel_1
+            geometry g.canopy_panel_green
+            attach root
+            position -3.5 2.75 3.75
+        part canopy_panel_2
+            geometry g.canopy_panel_cream
+            attach root
+            position -2.625 2.75 3.75
+        part canopy_panel_3
+            geometry g.canopy_panel_green
+            attach root
+            position -1.75 2.75 3.75
+        part canopy_panel_4
+            geometry g.canopy_panel_cream
+            attach root
+            position -0.875 2.75 3.75
+        part canopy_panel_5
+            geometry g.canopy_panel_green
+            attach root
+            position 0 2.75 3.75
+        part canopy_panel_6
+            geometry g.canopy_panel_cream
+            attach root
+            position 0.875 2.75 3.75
+        part canopy_panel_7
+            geometry g.canopy_panel_green
+            attach root
+            position 1.75 2.75 3.75
+        part canopy_panel_8
+            geometry g.canopy_panel_cream
+            attach root
+            position 2.625 2.75 3.75
+        part fascia_sign
+            geometry g.signboard
+            attach root
+            position -4.25 3.125 3.75
+        part sign_field
+            geometry g.sign_inset
+            attach root
+            position -3.75 3.1875 3.885
+        part sign_wordmark
+            geometry logo.wordmark
+            attach root
+            position -1.03125 3.21875 4.01
+        part left_pier
+            geometry g.facade_pier
+            attach root
+            position -4.25 0.25 3.875
+        part center_pier
+            geometry g.facade_pier
+            attach root
+            position -1 0.25 3.875
+        part right_pier
+            geometry g.facade_pier
+            attach root
+            position 4 0.25 3.875
+        part right_door_jamb
+            geometry g.facade_pier
+            attach root
+            position 1 0.25 3.875
+        part window_head
+            geometry g.transom
+            attach root
+            position -4.875 2.875 3.875
+        part corner_trim_west
+            geometry g.pilaster
+            attach root
+            position -5 0.25 -3.875
+        part corner_trim_east
+            geometry g.pilaster
+            attach root
+            position 4.75 0.25 -3.875
+    layer interior
+        priority 10
+        part aisle_shelf_left
+            geometry g.shelf_body
+            attach root
+            position -3.25 0.25 -2.25
+        part aisle_shelf_center
+            geometry g.shelf_body
+            attach root
+            position -0.25 0.25 -2.25
+        part aisle_shelf_right
+            geometry g.shelf_body
+            attach root
+            position 2.75 0.25 -2.25
+        part left_shelf_tier_low
+            geometry g.shelf_slat
+            attach root
+            position -3.25 0.625 -2.25
+        part left_shelf_tier_mid
+            geometry g.shelf_slat
+            attach root
+            position -3.25 1.125 -2.25
+        part left_shelf_tier_high
+            geometry g.shelf_slat
+            attach root
+            position -3.25 1.625 -2.25
+        part center_shelf_tier_low
+            geometry g.shelf_slat
+            attach root
+            position -0.25 0.625 -2.25
+        part center_shelf_tier_mid
+            geometry g.shelf_slat
+            attach root
+            position -0.25 1.125 -2.25
+        part center_shelf_tier_high
+            geometry g.shelf_slat
+            attach root
+            position -0.25 1.625 -2.25
+        part right_shelf_tier_low
+            geometry g.shelf_slat
+            attach root
+            position 2.75 0.625 -2.25
+        part right_shelf_tier_mid
+            geometry g.shelf_slat
+            attach root
+            position 2.75 1.125 -2.25
+        part right_shelf_tier_high
+            geometry g.shelf_slat
+            attach root
+            position 2.75 1.625 -2.25
+        part produce_counter
+            geometry g.checkout
+            attach root
+            position 1.125 0.25 1.75
+        part counter_surface
+            geometry g.counter_top
+            attach root
+            position 1 1.25 1.625
+        part produce_crate_west
+            geometry g.produce_crates
+            attach root
+            position -4.25 0.25 2.25
+        part produce_crate_east
+            geometry g.produce_crates
+            attach root
+            position -3.125 0.25 2.25
+        part produce_green
+            geometry g.produce_fill
+            attach root
+            position -4.1875 0.625 2.3125
+        part produce_red
+            geometry g.produce_fill
+            attach root
+            position -3.125 0.625 2.3125
+        part refrigerator
+            geometry g.fridge
+            attach root
+            position 3.375 0.25 -3.5
+        part refrigerator_glass
+            geometry g.fridge_door
+            attach root
+            position 3.5 0.4375 -2.4375
+        part ceiling_light_front
+            geometry g.interior_light
+            attach root
+            position -2.5 3.375 1
+        part ceiling_light_rear
+            geometry g.interior_light
+            attach root
+            position 1.5 3.375 -2
+    layer roof
+        priority 30
+        part roof_deck
+            geometry g.roof_slab
+            attach root
+            position -5 3.5 -4
+        part parapet_front
+            geometry g.roof_rail_front
+            attach root
+            position -5 3.75 3.75
+        part parapet_back
+            geometry g.roof_rail_front
+            attach root
+            position -5 3.75 -4
+        part parapet_west
+            geometry g.roof_rail_side
+            attach root
+            position -5 3.75 -3.75
+        part parapet_east
+            geometry g.roof_rail_side
+            attach root
+            position 4.75 3.75 -3.75
+        part exhaust_housing
+            geometry g.rear_vent
+            attach root
+            position -3.5 3.75 -3.25
+        part vent_louver_1
+            geometry g.vent_rib
+            attach root
+            position -3.375 3.875 -1.96875
+        part vent_louver_2
+            geometry g.vent_rib
+            attach root
+            position -3.125 3.875 -1.96875
+        part vent_louver_3
+            geometry g.vent_rib
+            attach root
+            position -2.875 3.875 -1.96875
+        part vent_louver_4
+            geometry g.vent_rib
+            attach root
+            position -2.625 3.875 -1.96875
+        part vent_louver_5
+            geometry g.vent_rib
+            attach root
+            position -2.375 3.875 -1.96875
+        part vent_louver_6
+            geometry g.vent_rib
+            attach root
+            position -2.125 3.875 -1.96875
+        part rooftop_flue
+            geometry g.flue
+            attach root
+            position 2.5 3.75 -2.75
+
+appearance market_open_air
+    based_on market_roof_on
+    remove layer roof
+
+asset grocery_shop
+    appearance market_roof_on
+    bounds from -5 0 -4 to 5 4.5 4
+
+asset grocery_shop_open
+    appearance market_open_air
+    bounds from -5 0 -4 to 5 3.75 4
+
+rig_contract shopper_frame
+    bone root parent none
+
+rig shopper_rig
+    contract shopper_frame
+    bone root
+        position 0 0 0
+
+appearance shopper
+    rig shopper_rig
+    layer body
+        priority 0
+        part torso
+            geometry g.human_torso
+            attach root
+            position -0.28125 0.75 -0.15625
+        part head
+            geometry g.human_head
+            attach root
+            position -0.1875 1.3125 -0.1875
+        part cap
+            geometry g.human_cap
+            attach root
+            position -0.1875 1.6875 -0.1875
+        part arm_left
+            geometry g.human_arm
+            attach root
+            position -0.46875 0.6875 -0.125
+        part arm_right
+            geometry g.human_arm
+            attach root
+            position 0.28125 0.6875 -0.125
+        part hand_left
+            geometry g.human_hand
+            attach root
+            position -0.46875 0.4375 -0.125
+        part hand_right
+            geometry g.human_hand
+            attach root
+            position 0.28125 0.4375 -0.125
+        part leg_left
+            geometry g.human_leg
+            attach root
+            position -0.1875 0 -0.125
+        part leg_right
+            geometry g.human_leg
+            attach root
+            position 0.0625 0 -0.125
+
+asset reference_shopper
+    appearance shopper
+    bounds from -0.5 0 -0.2 to 0.5 1.75 0.2
+
+appearance forecourt
+    rig market_rig
+    layer paving
+        priority 0
+        part walk
+            geometry g.sidewalk
+            attach root
+            position -6 0 4
+        part outer_edge
+            geometry g.curb_edge
+            attach root
+            position -6 0.125 5.875
+
+asset street_paving
+    appearance forecourt
+    bounds from -6 0 4 to 6 0.25 6
+
+composition street_view
+    instance shop
+        asset grocery_shop
+    instance paving
+        asset street_paving
+    instance shopper
+        asset reference_shopper
+        position -1.5 0.125 5.15
+
+composition interior_view
+    instance shop
+        asset grocery_shop_open

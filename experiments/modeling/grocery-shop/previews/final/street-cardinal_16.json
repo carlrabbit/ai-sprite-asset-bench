@@ -1,0 +1,106 @@
+{
+  "label": "street-cardinal_16",
+  "key": "grocery-shop:street",
+  "target": {
+    "kind": "composition",
+    "id": "models/shop_stock.voxel#stocked_street_view"
+  },
+  "mode": "profile",
+  "request": {
+    "profile": "cardinal_16",
+    "sheet": true
+  },
+  "profile": {
+    "id": "models/profiles.voxel#cardinal_16",
+    "elevation": 30,
+    "pixelsPerUnit": 16,
+    "ambient": 0.78,
+    "lightingSpace": "world",
+    "lights": [
+      {
+        "direction": [
+          -0.4494385524950301,
+          0.7990018711022757,
+          0.39950093555113786
+        ],
+        "intensity": 0.38
+      }
+    ],
+    "channels": [
+      "color"
+    ]
+  },
+  "views": [
+    {
+      "timeIndex": 0,
+      "time": null,
+      "index": 0,
+      "name": "front",
+      "azimuth": 0,
+      "elevation": 30,
+      "pixelsPerUnit": 16,
+      "width": 192,
+      "height": 136,
+      "offset": [
+        -96,
+        -88
+      ],
+      "coveredPixels": 22246
+    },
+    {
+      "timeIndex": 0,
+      "time": null,
+      "index": 1,
+      "name": "left",
+      "azimuth": 90,
+      "elevation": 30,
+      "pixelsPerUnit": 16,
+      "width": 160,
+      "height": 144,
+      "offset": [
+        -96,
+        -96
+      ],
+      "coveredPixels": 20842
+    },
+    {
+      "timeIndex": 0,
+      "time": null,
+      "index": 2,
+      "name": "back",
+      "azimuth": 180,
+      "elevation": 30,
+      "pixelsPerUnit": 16,
+      "width": 192,
+      "height": 120,
+      "offset": [
+        -96,
+        -88
+      ],
+      "coveredPixels": 19718
+    },
+    {
+      "timeIndex": 0,
+      "time": null,
+      "index": 3,
+      "name": "right",
+      "azimuth": 270,
+      "elevation": 30,
+      "pixelsPerUnit": 16,
+      "width": 160,
+      "height": 144,
+      "offset": [
+        -64,
+        -96
+      ],
+      "coveredPixels": 20846
+    }
+  ],
+  "files": [
+    "street-cardinal_16-front.png",
+    "street-cardinal_16-left.png",
+    "street-cardinal_16-back.png",
+    "street-cardinal_16-right.png"
+  ],
+  "sheet": "street-cardinal_16-sheet.png"
+}

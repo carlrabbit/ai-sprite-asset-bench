@@ -1,0 +1,28 @@
+material blockout
+    color #7D9274
+
+geometry blockout_mass
+    size 80 30 64
+    density 8
+    origin 5 0 4
+    fill blockout all
+
+rig_contract blockout_frame
+    bone root parent none
+
+rig blockout_rig
+    contract blockout_frame
+    bone root
+        position 0 0 0
+
+appearance blockout_appearance
+    rig blockout_rig
+    layer mass
+        priority 0
+        part block
+            geometry blockout_mass
+            attach root
+
+asset blockout_shop
+    appearance blockout_appearance
+    bounds from -5 0 -4 to 5 3.75 4

@@ -1,0 +1,55 @@
+{
+  "label": "street-oblique_45_16",
+  "key": "grocery-shop:street",
+  "target": {
+    "kind": "composition",
+    "id": "models/shop_stock.voxel#stocked_street_view"
+  },
+  "mode": "profile",
+  "request": {
+    "profile": "oblique_45_16",
+    "sheet": false
+  },
+  "profile": {
+    "id": "models/profiles.voxel#oblique_45_16",
+    "elevation": 45,
+    "pixelsPerUnit": 16,
+    "ambient": 0.78,
+    "lightingSpace": "world",
+    "lights": [
+      {
+        "direction": [
+          -0.4494385524950301,
+          0.7990018711022757,
+          0.39950093555113786
+        ],
+        "intensity": 0.38
+      }
+    ],
+    "channels": [
+      "color"
+    ]
+  },
+  "views": [
+    {
+      "timeIndex": 0,
+      "time": null,
+      "index": 0,
+      "name": "front_oblique",
+      "azimuth": 45,
+      "elevation": 45,
+      "pixelsPerUnit": 16,
+      "width": 238,
+      "height": 214,
+      "offset": [
+        -136,
+        -118
+      ],
+      "coveredPixels": 28127
+    }
+  ],
+  "files": [
+    "street-oblique_45_16-front_oblique.png"
+  ],
+  "sheet": null
+}

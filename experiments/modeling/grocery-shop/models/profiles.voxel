@@ -1,0 +1,96 @@
+production cardinal_16
+    projection orthographic
+    elevation 30
+    directions 4
+    pixels_per_unit 16
+    fps 1
+    depth_range -8 8
+    ambient 0.78
+    lighting_space world
+    light direction -0.45 0.8 0.4 intensity 0.38
+    channels
+        color
+
+production oblique_30_8
+    projection orthographic
+    elevation 30
+    views
+        front_oblique 45
+    pixels_per_unit 8
+    fps 1
+    depth_range -8 8
+    ambient 0.78
+    lighting_space world
+    light direction -0.45 0.8 0.4 intensity 0.38
+    channels
+        color
+
+production oblique_30_16
+    projection orthographic
+    elevation 30
+    views
+        front_oblique 45
+    pixels_per_unit 16
+    fps 1
+    depth_range -8 8
+    ambient 0.78
+    lighting_space world
+    light direction -0.45 0.8 0.4 intensity 0.38
+    channels
+        color
+
+production oblique_30_32
+    projection orthographic
+    elevation 30
+    views
+        front_oblique 45
+    pixels_per_unit 32
+    fps 1
+    depth_range -8 8
+    ambient 0.78
+    lighting_space world
+    light direction -0.45 0.8 0.4 intensity 0.38
+    channels
+        color
+
+production oblique_45_16
+    projection orthographic
+    elevation 45
+    views
+        front_oblique 45
+    pixels_per_unit 16
+    fps 1
+    depth_range -8 8
+    ambient 0.78
+    lighting_space world
+    light direction -0.45 0.8 0.4 intensity 0.38
+    channels
+        color
+
+production oblique_60_16
+    projection orthographic
+    elevation 60
+    views
+        front_oblique 45
+    pixels_per_unit 16
+    fps 1
+    depth_range -8 8
+    ambient 0.78
+    lighting_space world
+    light direction -0.45 0.8 0.4 intensity 0.38
+    channels
+        color
+
+production topdown_90_16
+    projection orthographic
+    elevation 90
+    views
+        overhead 45
+    pixels_per_unit 16
+    fps 1
+    depth_range -8 8
+    ambient 0.78
+    lighting_space world
+    light direction -0.45 0.8 0.4 intensity 0.38
+    channels
+        color

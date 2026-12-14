@@ -1,0 +1,369 @@
+material limestone
+    color #C7B79C
+material brick
+    color #A65E46
+material trim_green
+    color #385F4B
+material deep_green
+    color #263F35
+material cream
+    color #E7D7B5
+material glass
+    color #75969A
+material frame
+    color #29363A
+material roof
+    color #59635F
+material metal
+    color #9BA29A
+material produce_red
+    color #B9503A
+material produce_yellow
+    color #D1A542
+material produce_green
+    color #66844A
+material wood
+    color #8C6643
+material counter
+    color #6A5747
+material tile
+    color #D6CDB8
+material dark
+    color #222A28
+material skin
+    color #C8956D
+material coat
+    color #4E715B
+material trousers
+    color #48535A
+
+geometry block_8
+    parameters
+        sx integer
+        sy integer
+        sz integer
+        surface material
+    size $sx $sy $sz
+    density 8
+    fill $surface all
+
+geometry block_16
+    parameters
+        sx integer
+        sy integer
+        sz integer
+        surface material
+    size $sx $sy $sz
+    density 16
+    fill $surface all
+
+geometry wall_shell
+    size 80 28 64
+    density 8
+    palette
+        B brick
+        L limestone
+        G trim_green
+        F frame
+        W glass
+        C cream
+    fill brick all
+    // Hollow interior with quarter-meter perimeter walls and a thick rear service wall.
+    remove from 0 0 0 to 79 0 63
+    remove from 2 1 2 to 77 27 61
+    // Main entrance at the center of the street-facing +Z wall.
+    remove from 34 1 62 to 45 18 63
+    // Paired shopfront display windows, 1.75 m high.
+    remove from 9 8 62 to 22 21 63
+    remove from 57 8 62 to 70 21 63
+    // High clerestory band on the east facade.
+    remove from 78 20 18 to 79 24 43
+    // Service door in the west wall near the rear.
+    remove from 0 1 12 to 1 18 23
+
+geometry shop_floor
+    use block_8
+        sx 80
+        sy 2
+        sz 64
+        surface tile
+
+geometry sidewalk
+    use block_8
+        sx 96
+        sy 1
+        sz 16
+        surface limestone
+
+geometry curb_edge
+    use block_8
+        sx 96
+        sy 1
+        sz 1
+        surface deep_green
+
+geometry roof_slab
+    use block_8
+        sx 80
+        sy 2
+        sz 64
+        surface roof
+
+geometry storefront_glass
+    use block_16
+        sx 28
+        sy 28
+        sz 1
+        surface glass
+
+geometry door_leaf
+    use block_16
+        sx 24
+        sy 36
+        sz 2
+        surface trim_green
+
+geometry door_glazing
+    use block_16
+        sx 13
+        sy 18
+        sz 1
+        surface glass
+
+geometry signboard
+    use block_8
+        sx 68
+        sy 5
+        sz 2
+        surface cream
+
+geometry sign_inset
+    use block_8
+        sx 60
+        sy 4
+        sz 1
+        surface deep_green
+
+geometry pilaster
+    use block_8
+        sx 2
+        sy 26
+        sz 2
+        surface limestone
+
+geometry transom
+    use block_8
+        sx 80
+        sy 2
+        sz 2
+        surface cream
+
+geometry rear_vent
+    use block_8
+        sx 12
+        sy 5
+        sz 10
+        surface metal
+
+geometry vent_rib
+    use block_8
+        sx 1
+        sy 2
+        sz 4
+        surface dark
+
+geometry shelf_body
+    use block_8
+        sx 1
+        sy 17
+        sz 18
+        surface wood
+
+geometry shelf_slat
+    use block_8
+        sx 3
+        sy 1
+        sz 18
+        surface cream
+
+geometry produce_crates
+    use block_8
+        sx 7
+        sy 5
+        sz 6
+        surface wood
+
+geometry produce_fill
+    use block_8
+        sx 6
+        sy 3
+        sz 5
+        surface produce_green
+
+geometry checkout
+    use block_8
+        sx 18
+        sy 8
+        sz 6
+        surface counter
+
+geometry counter_top
+    use block_8
+        sx 20
+        sy 1
+        sz 8
+        surface cream
+
+geometry fridge
+    use block_8
+        sx 10
+        sy 23
+        sz 9
+        surface frame
+
+geometry fridge_door
+    use block_16
+        sx 16
+        sy 20
+        sz 1
+        surface glass
+
+geometry interior_light
+    use block_8
+        sx 6
+        sy 1
+        sz 3
+        surface cream
+
+geometry human_torso
+    use block_16
+        sx 9
+        sy 9
+        sz 5
+        surface coat
+
+geometry human_head
+    use block_16
+        sx 6
+        sy 7
+        sz 6
+        surface skin
+
+geometry human_cap
+    use block_16
+        sx 6
+        sy 1
+        sz 6
+        surface dark
+
+geometry human_arm
+    use block_16
+        sx 3
+        sy 10
+        sz 4
+        surface coat
+
+geometry human_hand
+    use block_16
+        sx 3
+        sy 4
+        sz 4
+        surface skin
+
+geometry human_leg
+    use block_16
+        sx 3
+        sy 12
+        sz 4
+        surface trousers
+
+geometry canopy_panel_green
+    use block_8
+        sx 7
+        sy 2
+        sz 12
+        surface trim_green
+
+geometry canopy_panel_cream
+    use block_8
+        sx 7
+        sy 2
+        sz 12
+        surface cream
+
+geometry roof_rail_front
+    use block_8
+        sx 80
+        sy 2
+        sz 2
+        surface deep_green
+
+geometry roof_rail_side
+    use block_8
+        sx 2
+        sy 2
+        sz 60
+        surface deep_green
+
+geometry facade_pier
+    use block_8
+        sx 2
+        sy 26
+        sz 2
+        surface limestone
+
+geometry east_clerestory_glass
+    use block_16
+        sx 1
+        sy 10
+        sz 52
+        surface glass
+
+geometry service_door
+    use block_16
+        sx 1
+        sy 36
+        sz 24
+        surface trim_green
+
+geometry service_door_window
+    use block_16
+        sx 1
+        sy 12
+        sz 12
+        surface glass
+
+geometry goods_red
+    use block_16
+        sx 6
+        sy 5
+        sz 6
+        surface produce_red
+
+geometry goods_yellow
+    use block_16
+        sx 6
+        sy 5
+        sz 6
+        surface produce_yellow
+
+geometry goods_green
+    use block_16
+        sx 6
+        sy 5
+        sz 6
+        surface produce_green
+
+geometry flue
+    use block_8
+        sx 4
+        sy 6
+        sz 4
+        surface metal
+
+geometry door_kick
+    use block_16
+        sx 24
+        sy 2
+        sz 1
+        surface dark

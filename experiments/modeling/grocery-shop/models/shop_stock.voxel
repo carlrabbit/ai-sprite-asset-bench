@@ -1,0 +1,140 @@
+import "geometry.voxel" as g
+import "shop.voxel" as s
+
+appearance market_stocked
+    based_on s.market_roof_on
+    layer groceries
+        priority 15
+        part goods_left_1_1
+            geometry g.goods_green
+            attach root
+            position -3.125 0.75 -2.125
+        part goods_left_1_2
+            geometry g.goods_red
+            attach root
+            position -3.125 0.75 -1.375
+        part goods_left_1_3
+            geometry g.goods_yellow
+            attach root
+            position -3.125 0.75 -0.625
+        part goods_left_2_1
+            geometry g.goods_red
+            attach root
+            position -3.125 1.25 -2.125
+        part goods_left_2_2
+            geometry g.goods_yellow
+            attach root
+            position -3.125 1.25 -1.375
+        part goods_left_2_3
+            geometry g.goods_green
+            attach root
+            position -3.125 1.25 -0.625
+        part goods_left_3_1
+            geometry g.goods_yellow
+            attach root
+            position -3.125 1.75 -2.125
+        part goods_left_3_2
+            geometry g.goods_green
+            attach root
+            position -3.125 1.75 -1.375
+        part goods_left_3_3
+            geometry g.goods_red
+            attach root
+            position -3.125 1.75 -0.625
+        part goods_center_1_1
+            geometry g.goods_red
+            attach root
+            position -0.125 0.75 -2.125
+        part goods_center_1_2
+            geometry g.goods_yellow
+            attach root
+            position -0.125 0.75 -1.375
+        part goods_center_1_3
+            geometry g.goods_green
+            attach root
+            position -0.125 0.75 -0.625
+        part goods_center_2_1
+            geometry g.goods_yellow
+            attach root
+            position -0.125 1.25 -2.125
+        part goods_center_2_2
+            geometry g.goods_green
+            attach root
+            position -0.125 1.25 -1.375
+        part goods_center_2_3
+            geometry g.goods_red
+            attach root
+            position -0.125 1.25 -0.625
+        part goods_center_3_1
+            geometry g.goods_green
+            attach root
+            position -0.125 1.75 -2.125
+        part goods_center_3_2
+            geometry g.goods_red
+            attach root
+            position -0.125 1.75 -1.375
+        part goods_center_3_3
+            geometry g.goods_yellow
+            attach root
+            position -0.125 1.75 -0.625
+        part goods_right_1_1
+            geometry g.goods_yellow
+            attach root
+            position 2.875 0.75 -2.125
+        part goods_right_1_2
+            geometry g.goods_green
+            attach root
+            position 2.875 0.75 -1.375
+        part goods_right_1_3
+            geometry g.goods_red
+            attach root
+            position 2.875 0.75 -0.625
+        part goods_right_2_1
+            geometry g.goods_green
+            attach root
+            position 2.875 1.25 -2.125
+        part goods_right_2_2
+            geometry g.goods_red
+            attach root
+            position 2.875 1.25 -1.375
+        part goods_right_2_3
+            geometry g.goods_yellow
+            attach root
+            position 2.875 1.25 -0.625
+        part goods_right_3_1
+            geometry g.goods_red
+            attach root
+            position 2.875 1.75 -2.125
+        part goods_right_3_2
+            geometry g.goods_yellow
+            attach root
+            position 2.875 1.75 -1.375
+        part goods_right_3_3
+            geometry g.goods_green
+            attach root
+            position 2.875 1.75 -0.625
+
+appearance market_stocked_open
+    based_on market_stocked
+    remove layer roof
+
+asset grocery_shop_stocked
+    appearance market_stocked
+    bounds from -5 0 -4 to 5 4.5 4
+
+asset grocery_shop_stocked_open
+    appearance market_stocked_open
+    bounds from -5 0 -4 to 5 3.75 4
+
+composition stocked_street_view
+    instance shop
+        asset grocery_shop_stocked
+    instance paving
+        asset s.street_paving
+    instance shopper
+        asset s.reference_shopper
+        position -1.5 0.125 5.15
+
+composition stocked_interior_view
+    instance shop
+        asset grocery_shop_stocked_open

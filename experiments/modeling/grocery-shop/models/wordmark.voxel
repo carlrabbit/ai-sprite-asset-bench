@@ -1,0 +1,16 @@
+import "geometry.voxel" as g
+
+geometry wordmark
+    size 33 7 1
+    density 16
+    palette
+        C g.cream
+    slices z
+        0
+            CCCCC..CCCC...CCCCC..CCCCC..C...C
+            C......C...C..C......C......C...C
+            CCCC...CCCC...CCCC...CCCC...CCCCC
+            C......C..C...C..........C..C...C
+            C......C...C..C..........C..C...C
+            C......C...C..C..........C..C...C
+            C......C...C..CCCCC..CCCCC..C...C
