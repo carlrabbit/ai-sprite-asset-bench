@@ -5,6 +5,8 @@
 import { BadArguments, type Handlers } from "./bridge";
 import {
   describe,
+  type EvaluateRequest,
+  evaluate,
   listProjects,
   open,
   ownedKeys,
@@ -15,6 +17,7 @@ import {
   release,
   save,
   setPose,
+  setTime,
   validate,
 } from "./operations";
 
@@ -92,6 +95,27 @@ export function makeHandlers(status: StatusProvider): Handlers {
           "set_pose: 'pose' must be a pose name or null for rest",
         );
       return setPose(key, (pose as string | null | undefined) ?? null);
+    },
+    evaluate: (args) => {
+      const o = obj(args, "evaluate");
+      str(o, "key", "evaluate");
+      if (!Array.isArray(o.times))
+        throw new BadArguments("evaluate: 'times' must be an array of seconds");
+      if (o.events !== undefined) {
+        const e = obj(o.events, "evaluate events");
+        if (typeof e.from !== "number" || typeof e.to !== "number")
+          throw new BadArguments(
+            "evaluate: 'events' needs numeric 'from' and 'to'",
+          );
+      }
+      return evaluate(o as unknown as EvaluateRequest);
+    },
+    set_time: (args) => {
+      const o = obj(args, "set_time");
+      const key = str(o, "key", "set_time");
+      if (typeof o.time !== "number")
+        throw new BadArguments("set_time: 'time' must be a number of seconds");
+      return setTime({ key, time: o.time });
     },
     save: (args) => {
       const o = obj(args, "save");

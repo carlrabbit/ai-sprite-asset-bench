@@ -40,7 +40,7 @@ Use a common explicit physical-unit conversion, not the voxel density as a globa
 | Geometry evaluation | Deterministic voxel-cell construction and reusable geometry |
 | Resolved domain model | Geometry, contract/rig, appearance, asset, pose/clip, composition and production definitions; host-independent |
 | Blockbench adapter | Physical unit/axis conversion, mesh/cuboid and material realization, transform hierarchy, anchors, model lifecycle |
-| Animation/composition adapter | Explicit authoritative DSL-time channel sampling and constraint dependencies; native FK/IK, evaluated scene sampling and plugin-driven playback in actual editor (M0005 A1, planned) |
+| Animation/composition adapter | Explicit authoritative DSL-time channel sampling and constraint dependencies; native FK/IK, evaluated scene sampling and plugin-driven playback in actual editor (M0005, delivered) |
 | Production | In-editor orthographic rendering, independent partitions, channel capture, atlas packing and manifest |
 | Asset operations | Agent-facing load/resolve/preview/evaluate/produce operations with structured diagnostics, independent of transport |
 
@@ -75,7 +75,9 @@ The adapter translates DSL conventions rather than leaking Blockbench units, UUI
 
 Evaluate each render sample from the resolved baseline, not prior editor state. Ensure temporary helper geometry and render-state overrides do not contaminate subsequent renders or optional appearance partitions. Actual isolation and resource disposal follow host lifecycle; no specific custom isolation framework prescribed.
 
-## Motion evaluation direction (M0005 A1, planned; not delivered)
+## Motion evaluation (M0005, delivered)
+
+Implemented as one authoritative evaluator: `src/realize/motion.ts` (pure clip clocks, channel precedence, shortest-path rotation, closed-interval events), `src/realize/schedule.ts` (pure chain-level dependency ordering, write-conflict and cycle diagnosis, plant prerequisite closure), `src/realize/plan.ts` (the plan at one time) and, inside the editor, `src/plugin/solve.ts` (native FK/IK scheduler using a temporary helper animation, controller placement per target space, residuals measured from the final native state), `src/plugin/motion.ts` (per-time evaluation, plant capture, scene samples) and `src/plugin/playback.ts` (interactive play/pause). Every consumer (playback, `evaluate`, `set_time`, temporal `preview`) calls the same `evaluateAt`. Decisions and verified limits are in the [Step 2 completion note](milestones/M0005-animation.md). The original direction follows.
 
 Owner accepted the [Step 1 investigation](research/animation-evaluation.md) and selected one explicit DSL-time evaluator for clip clocks, channel precedence, shortest-path rotations and composition dependencies, delegating actual native transformations and positional IK to Blockbench. Native timelines are not the authority; the tested default Euler path differs from the DSL, per-animator quaternion interpolation still snaps near keys, and native tracks cannot express the agreed clip/constraint schedule. Temporary native IK helper animations are allowed, but do not bake a second timeline or let one play on top of evaluated poses.
 

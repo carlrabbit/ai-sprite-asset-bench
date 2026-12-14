@@ -14,8 +14,10 @@ import {
   type ViewSpec,
 } from "../preview/camera";
 import type { SheetView } from "../preview/sheet";
+import { timeProblem } from "../realize/motion";
 import {
   type EvaluatedAnchors,
+  type MotionRequest,
   planRealization,
   type RealizationPlan,
   type RealizeDiagnostic,
@@ -23,6 +25,15 @@ import {
   type RealizeTarget,
   resolveDeclarationId,
 } from "../realize/plan";
+import {
+  type Evaluation,
+  evaluateAt,
+  eventsFor,
+  freezePlacements,
+  type MotionSession,
+  readSample,
+  type SceneSample,
+} from "./motion";
 import { hostApi } from "./native";
 import {
   captureViewports,
@@ -49,6 +60,7 @@ import {
   repose,
   restoreSelection,
 } from "./realizer";
+import { MotionError } from "./solve";
 
 export type FailurePhase =
   | "source"
@@ -57,7 +69,8 @@ export type FailurePhase =
   | "lifecycle"
   | "host"
   | "persistence"
-  | "preview";
+  | "preview"
+  | "motion";
 
 export interface Failure {
   readonly phase: FailurePhase;
@@ -86,10 +99,29 @@ export interface RealizeRequest {
   readonly key?: string;
 }
 
+/** What time-based state the generated project actually represents. */
+export interface MotionState {
+  /** false: rest, a named static pose or static inspection (no time axis). */
+  readonly evaluated: boolean;
+  readonly mode: "static" | "clip" | "composition";
+  readonly animation: string | null;
+  /** The time the editor model currently represents (the playhead). */
+  readonly time: number | null;
+  /** Clip duration (standalone) or composition duration. */
+  readonly duration: number | null;
+  /** Standalone clip only. */
+  readonly loop: boolean | null;
+  /** Composition times are 0..duration; a standalone clip accepts any finite time >= 0. */
+  readonly timeDomain: "bounded" | "unbounded" | null;
+  readonly clips: RealizationPlan["motion"]["clips"];
+  readonly playing: boolean;
+}
+
 export interface Summary {
   readonly key: string;
   readonly projectUuid: string;
   readonly target: RealizationPlan["target"];
+  readonly motion: MotionState;
   readonly instances: readonly string[];
   readonly counts: {
     readonly groups: number;
@@ -108,14 +140,31 @@ export type RealizeResult = Outcome<{
   readonly warnings: readonly RealizeDiagnostic[];
   readonly ik: readonly IkOutcome[];
   readonly motion: RealizationPlan["motion"];
+  /** Present for an animated target: the evaluated state at the realized time. */
+  readonly sample?: SceneSample;
 }>;
 
 interface Record_ {
   readonly owned: Owned;
   readonly model: ResolvedModel;
-  readonly target: RealizeTarget;
+  /** Static pose mode may replace the target (an animation ends when a named pose is set). */
+  target: RealizeTarget;
   readonly options: RealizeOptions;
+  /** Motion state; null for a static (rest, named pose or static inspection) project. */
+  session: MotionSession | null;
 }
+
+/**
+ * Narrow seam to the interactive playback module (which depends on this one): lets operations
+ * report playback state and stop playback before a deliberate seek or a static pose.
+ */
+export const playbackHooks: {
+  playing(key: string): boolean;
+  stop(key: string, reason: string): void;
+} = {
+  playing: () => false,
+  stop: () => {},
+};
 
 const registry = new Map<string, Record_>();
 
@@ -163,7 +212,25 @@ function record(key: string): Record_ | undefined {
   return r;
 }
 
-function summarize(owned: Owned): Summary {
+function motionState(owned: Owned, session: MotionSession | null): MotionState {
+  const m = owned.plan.motion;
+  return {
+    evaluated: m.evaluated,
+    mode: m.mode,
+    animation: owned.plan.target.animation,
+    time: session ? session.time : null,
+    duration: m.evaluated ? m.duration : null,
+    loop:
+      m.mode === "clip"
+        ? ((m.clips[0] as { loop: boolean }).loop ?? null)
+        : null,
+    timeDomain: m.domain ? (m.domain.bounded ? "bounded" : "unbounded") : null,
+    clips: m.clips,
+    playing: playbackHooks.playing(owned.key),
+  };
+}
+
+function summarize(owned: Owned, session: MotionSession | null): Summary {
   const H = hostApi();
   let groups = 0;
   let cubes = 0;
@@ -180,6 +247,7 @@ function summarize(owned: Owned): Summary {
     key: owned.key,
     projectUuid: owned.project.uuid,
     target: owned.plan.target,
+    motion: motionState(owned, session),
     instances: owned.plan.instances.map((i) => i.name),
     counts: {
       groups,
@@ -227,7 +295,25 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
     );
   }
   const options = req.options ?? {};
-  const planned = planRealization(compiled.model, req.target, options);
+  let planned = planRealization(compiled.model, req.target, options);
+  // Motion: the project is built from the time-zero baseline (no follow/plant), so initial
+  // placement is computed from full evaluated anchors; the requested time is evaluated after
+  // placement is frozen (see `finalize`).
+  let baseline: MotionRequest | undefined;
+  const wantedTime = planned.ok ? planned.plan.motion.time : null;
+  if (planned.ok && planned.plan.motion.evaluated) {
+    baseline = {
+      time: 0,
+      skip: new Set(planned.plan.motion.constraints.map((_, i) => i)),
+    };
+    planned = planRealization(
+      compiled.model,
+      req.target,
+      options,
+      undefined,
+      baseline,
+    );
+  }
   if (!planned.ok) {
     const first = planned.diagnostics[0];
     const targeting =
@@ -259,15 +345,48 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
       req.target,
       options,
       evaluated,
+      baseline,
     );
     return again.ok ? again.plan : null;
   };
+  let session: MotionSession | null = null;
+  const sessionTarget: RealizeTarget = {
+    kind: plan.target.kind,
+    id: plan.target.id,
+    ...(plan.target.pose ? { pose: plan.target.pose } : {}),
+    ...(plan.target.animation ? { animation: plan.target.animation } : {}),
+  };
+  let evaluation: Evaluation | undefined;
   let built: Awaited<ReturnType<typeof buildProject>>;
   try {
-    built = await buildProject(key, plan, key, replan);
+    built = await buildProject(key, plan, key, replan, {
+      ...(plan.motion.evaluated
+        ? {
+            finalize: (owned: Owned) => {
+              const s: MotionSession = {
+                model: compiled.model,
+                target: sessionTarget,
+                options,
+                placements: freezePlacements(owned.plan),
+                plants: new Map(),
+                time: 0,
+                last: null,
+              };
+              evaluation = evaluateAt(owned, s, wantedTime ?? 0);
+              session = s;
+              return {
+                ik: evaluation.ik,
+                warnings: [...evaluation.plan.warnings],
+              };
+            },
+          }
+        : {}),
+    });
   } catch (e) {
     // The builder disposed of the candidate (or reported what it could not); put the selection back.
     restoreSelection(selectedBefore);
+    if (e instanceof MotionError)
+      return fail("motion", e.code, e.message, { key });
     if (e instanceof ProjectContextError)
       return contextFailure(e, "host.build-failed", "host", key);
     return fail(
@@ -315,8 +434,9 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
   registry.set(key, {
     owned: built.owned,
     model: compiled.model,
-    target: req.target,
+    target: sessionTarget,
     options,
+    session,
   });
   // The new generated project is the selected one (closing the old one restores the selection it had).
   const warnings: RealizeDiagnostic[] = [...plan.warnings, ...built.warnings];
@@ -339,23 +459,49 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
   }
   for (const o of built.ik)
     if (o.status === "unsatisfied") warnings.push(ikWarning(o));
+  let sample: SceneSample | undefined;
+  if (session && evaluation) {
+    try {
+      sample = inProject(built.owned.project, `reading '${key}'`, () =>
+        readSample(
+          built.owned,
+          session as MotionSession,
+          evaluation as Evaluation,
+        ),
+      );
+    } catch (e) {
+      warnings.push({
+        severity: "warning",
+        code: "motion.sample-unavailable",
+        message: `the evaluated state could not be read back: ${errorMessage(e)}`,
+        member: key,
+      });
+    }
+  }
   return {
     ok: true,
-    summary: summarize(built.owned),
+    summary: summarize(built.owned, session),
     warnings,
     ik: built.ik,
     motion: built.owned.plan.motion,
+    ...(sample ? { sample } : {}),
   };
 }
 
-function ikWarning(o: IkOutcome): RealizeDiagnostic {
+function ikWarning(o: IkOutcome, time?: number | null): RealizeDiagnostic {
+  const when = time === undefined || time === null ? "" : ` at time ${time}`;
+  const by =
+    o.driver === "follow" || o.driver === "plant" ? ` (${o.driver})` : "";
   return {
     severity: "warning",
     code: "realize.ik-unsatisfied",
-    message: `IK chain '${o.instance}.${o.chain}' did not reach its target: ${o.error.toFixed(4)} units short (target is ${o.distanceFromRoot.toFixed(4)} from the chain root, chain reach ${o.reach.toFixed(4)}, native tolerance ${IK_TOLERANCE})`,
+    message: `IK chain '${o.instance}.${o.chain}'${by}${when} did not reach its target: ${o.error.toFixed(4)} units short (target is ${o.distanceFromRoot.toFixed(4)} from the chain root, chain reach ${o.reach.toFixed(4)}, native tolerance ${IK_TOLERANCE}); expected ${fmt3(o.target)}, achieved ${fmt3(o.end)}`,
     member: `${o.instance}.${o.chain}`,
   };
 }
+
+const fmt3 = (v: readonly number[]): string =>
+  `(${v.map((x) => x.toFixed(4)).join(", ")})`;
 
 /** Re-evaluate a named static pose (or rest) on an owned asset project, always starting from rest. */
 export function setPose(
@@ -384,6 +530,7 @@ export function setPose(
         "named poses apply to asset targets; compositions take instance poses from their source",
         { key },
       );
+    // A named pose (or rest) is static inspection: it ends any clip evaluation of this project.
     const next: RealizeTarget =
       pose === null
         ? { kind: "asset", id: r.target.id }
@@ -399,17 +546,336 @@ export function setPose(
       );
     }
     try {
+      playbackHooks.stop(key, "a static pose was set");
       const ik = inProject(r.owned.project, `posing '${key}'`, () =>
         repose(r.owned, planned.plan),
       );
+      r.target = next;
+      r.session = null;
       const warnings: RealizeDiagnostic[] = [...planned.plan.warnings];
       for (const o of ik)
         if (o.status === "unsatisfied") warnings.push(ikWarning(o));
-      return { ok: true as const, ik, warnings, summary: summarize(r.owned) };
+      return {
+        ok: true as const,
+        ik,
+        warnings,
+        summary: summarize(r.owned, r.session),
+      };
     } catch (e) {
+      if (e instanceof MotionError)
+        return fail("motion", e.code, e.message, { key });
       return contextFailure(e, "host.pose-failed", "host", key);
     }
   });
+}
+
+// ---- motion: evaluate / set_time ---------------------------------------------------------------------
+
+/** Run a unit of native work in the exclusive operation lane (used by interactive playback). */
+export const runExclusive = <T>(fn: () => Promise<T> | T): Promise<T> =>
+  exclusive(fn);
+
+/** Identity and time axis of an owned animated project, or undefined (not open / not animated). */
+export function motionInfo(key: string):
+  | {
+      readonly uuid: string;
+      readonly time: number;
+      readonly duration: number;
+      readonly loop: boolean;
+    }
+  | undefined {
+  const r = record(key);
+  if (!r?.session) return undefined;
+  const m = r.owned.plan.motion;
+  return {
+    uuid: r.owned.project.uuid,
+    time: r.session.time,
+    duration: m.duration,
+    loop: m.mode === "clip" ? Boolean(m.clips[0]?.loop) : false,
+  };
+}
+
+const MAX_TIMES = 256;
+const MAX_EVENT_ITERATIONS = 10_000;
+
+export interface SampleWarnings {
+  readonly warnings: readonly RealizeDiagnostic[];
+}
+export type SampledScene = SceneSample & SampleWarnings;
+
+function sampleWarnings(s: SceneSample): RealizeDiagnostic[] {
+  return s.ik
+    .filter((o) => o.status === "unsatisfied")
+    .map((o) => ikWarning(o, s.time));
+}
+
+type Sampling =
+  | {
+      readonly ok: true;
+      readonly results: readonly { time: number; ev: Evaluation }[];
+      readonly scenes: SampledScene[];
+    }
+  | { readonly ok: false; readonly failure: Failure };
+
+/**
+ * Evaluate several times of an animated project inside one selected-project section. The prior
+ * evaluated time is always put back (`restore`), also after a failed time; an unrecoverable
+ * restoration is reported with its own code instead of being swallowed. `body` runs after each
+ * evaluation while that state is live (rendering reads the native scene there).
+ */
+function sampleSection(
+  r: Record_,
+  key: string,
+  times: readonly number[],
+  restore: boolean,
+  body?: (ev: Evaluation, index: number) => void,
+): Sampling {
+  const session = r.session as MotionSession;
+  const prior = session.time;
+  const restoreViewports = captureViewports();
+  const results: { time: number; ev: Evaluation }[] = [];
+  const scenes: SampledScene[] = [];
+  let error: unknown;
+  let restoreError: unknown;
+  try {
+    inProject(r.owned.project, `evaluating '${key}'`, () => {
+      try {
+        times.forEach((t, i) => {
+          const ev = evaluateAt(r.owned, session, t);
+          const sample = readSample(r.owned, session, ev);
+          results.push({ time: t, ev });
+          scenes.push({ ...sample, warnings: sampleWarnings(sample) });
+          body?.(ev, i);
+        });
+      } catch (e) {
+        error = e;
+      }
+      if (restore || error !== undefined) {
+        try {
+          evaluateAt(r.owned, session, prior);
+        } catch (e) {
+          restoreError = e;
+        }
+      }
+    });
+  } catch (e) {
+    error ??= e;
+  }
+  restoreViewports();
+  if (restoreError !== undefined)
+    return {
+      ok: false,
+      failure: {
+        phase: "motion",
+        code: "motion.restore-failed",
+        message: `the previous time ${prior} of '${key}' could not be put back: ${errorMessage(restoreError)}${error === undefined ? "" : ` (the evaluation had failed first: ${errorMessage(error)})`}; the editor model may not represent time ${prior}`,
+        key,
+      },
+    };
+  if (error !== undefined) {
+    if (error instanceof MotionError)
+      return {
+        ok: false,
+        failure: {
+          phase: "motion",
+          code: error.code,
+          message: error.message,
+          key,
+        },
+      };
+    if (error instanceof ProjectContextError)
+      return contextFailure(error, "motion.failed", "motion", key);
+    return {
+      ok: false,
+      failure: {
+        phase: "motion",
+        code: "motion.evaluation-failed",
+        message: `evaluation failed: ${errorMessage(error)}; the previous state at time ${prior} was restored`,
+        key,
+      },
+    };
+  }
+  return { ok: true, results, scenes };
+}
+
+function animatedRecord(
+  key: string,
+):
+  | { ok: true; r: Record_ & { session: MotionSession } }
+  | { ok: false; failure: Failure } {
+  const r = record(key);
+  if (!r)
+    return fail(
+      "lifecycle",
+      "lifecycle.unknown-key",
+      `no open generated project for '${key}'`,
+      { key },
+    );
+  if (!r.session)
+    return fail(
+      "motion",
+      "motion.not-animated",
+      `'${key}' is not an animated project (it is a static rest/pose/inspection realization); realize an asset with an animation, or a composition without staticInspection`,
+      { key },
+    );
+  return { ok: true, r: r as Record_ & { session: MotionSession } };
+}
+
+function checkTimes(
+  r: Record_ & { session: MotionSession },
+  key: string,
+  times: readonly unknown[],
+): { ok: true; times: number[] } | { ok: false; failure: Failure } {
+  const domain = r.owned.plan.motion.domain;
+  if (!Array.isArray(times) || times.length === 0)
+    return fail(
+      "motion",
+      "motion.bad-request",
+      "times must be a non-empty list of seconds",
+      { key },
+    );
+  if (times.length > MAX_TIMES)
+    return fail(
+      "motion",
+      "motion.bad-request",
+      `at most ${MAX_TIMES} times per request (got ${times.length})`,
+      { key },
+    );
+  for (const t of times) {
+    const problem = domain ? timeProblem(domain, t) : "no time axis";
+    if (problem) return fail("motion", "motion.time-invalid", problem, { key });
+  }
+  return { ok: true, times: [...times] as number[] };
+}
+
+export interface EvaluateRequest {
+  readonly key: string;
+  /** Exact times in seconds, evaluated in the order given. */
+  readonly times: readonly number[];
+  /** Also list event occurrences in this closed interval of seconds. */
+  readonly events?: { readonly from: number; readonly to: number };
+}
+
+export type EvaluateResult = Outcome<{
+  readonly key: string;
+  readonly motion: MotionState;
+  /** One entry per requested time, in request order. */
+  readonly samples: readonly SampledScene[];
+  readonly events?: {
+    readonly from: number;
+    readonly to: number;
+    readonly occurrences: ReturnType<typeof eventsFor>;
+  };
+}>;
+
+/**
+ * Observational sampling: evaluate exact times of an owned animated project and report the
+ * scene (roots, anchors, clip clocks, IK and constraint outcomes) without changing the editor:
+ * the evaluated time, selection, camera and saved state are as before.
+ */
+export function evaluate(req: EvaluateRequest): Promise<EvaluateResult> {
+  return exclusive(() => evaluateNow(req));
+}
+
+function evaluateNow(req: EvaluateRequest): EvaluateResult {
+  const a = animatedRecord(req.key);
+  if (!a.ok) return a;
+  const { r } = a;
+  const checked = checkTimes(r, req.key, req.times);
+  if (!checked.ok) return checked;
+  let range: { from: number; to: number } | undefined;
+  if (req.events) {
+    const { from, to } = req.events;
+    const domain = r.owned.plan.motion.domain;
+    const bad = [from, to]
+      .map((v) => (domain ? timeProblem(domain, v) : null))
+      .find(Boolean);
+    if (bad)
+      return fail("motion", "motion.time-invalid", `events interval: ${bad}`, {
+        key: req.key,
+      });
+    if (from > to)
+      return fail(
+        "motion",
+        "motion.time-invalid",
+        `events interval is reversed (from ${from} > to ${to})`,
+        { key: req.key },
+      );
+    const loops = r.owned.plan.motion.clips.filter(
+      (c) => c.loop && (to - from) / c.duration > MAX_EVENT_ITERATIONS,
+    );
+    if (loops.length > 0)
+      return fail(
+        "motion",
+        "motion.events-too-many",
+        `the events interval spans more than ${MAX_EVENT_ITERATIONS} loops of '${loops[0]?.animation}'`,
+        { key: req.key },
+      );
+    range = { from, to };
+  }
+  const sampling = sampleSection(r, req.key, checked.times, true);
+  if (!sampling.ok) return sampling;
+  return {
+    ok: true,
+    key: req.key,
+    motion: motionState(r.owned, r.session),
+    samples: sampling.scenes,
+    ...(range
+      ? {
+          events: {
+            ...range,
+            occurrences: eventsFor(
+              r.session,
+              r.owned.plan,
+              range.from,
+              range.to,
+            ),
+          },
+        }
+      : {}),
+  };
+}
+
+export interface SetTimeRequest {
+  readonly key: string;
+  readonly time: number;
+}
+
+export type SetTimeResult = Outcome<{
+  readonly key: string;
+  readonly motion: MotionState;
+  readonly sample: SampledScene;
+}>;
+
+/**
+ * Deliberate editor mutation: put an owned animated project at an exact time (the playhead).
+ * Stops active interactive playback. A failed evaluation restores the previous time.
+ */
+export function setTime(req: SetTimeRequest): Promise<SetTimeResult> {
+  return exclusive(() => seekNow(req.key, req.time, { stopPlayback: true }));
+}
+
+/** Lane-internal seek (also used by interactive playback ticks, which keep playing). */
+export function seekNow(
+  key: string,
+  time: number,
+  options: { stopPlayback: boolean },
+): SetTimeResult {
+  const a = animatedRecord(key);
+  if (!a.ok) return a;
+  const { r } = a;
+  const checked = checkTimes(r, key, [time]);
+  if (!checked.ok) return checked;
+  if (options.stopPlayback)
+    playbackHooks.stop(key, "the time was set explicitly");
+  const sampling = sampleSection(r, key, checked.times, false);
+  if (!sampling.ok) return sampling;
+  return {
+    ok: true,
+    key,
+    motion: motionState(r.owned, r.session),
+    sample: sampling.scenes[0] as SampledScene,
+  };
 }
 
 /**
@@ -599,6 +1065,7 @@ export function release(key: string): Promise<Outcome<object>> {
         `no open generated project for '${key}'`,
         { key },
       );
+    playbackHooks.stop(key, "the project was released");
     const problem = await closeProject(r.owned.project);
     if (problem)
       return fail(
@@ -656,7 +1123,7 @@ export function describe(
   return {
     ok: true,
     description: {
-      summary: summarize(r.owned),
+      summary: summarize(r.owned, r.session),
       identities: ids,
       collections: [...r.owned.collections.values()].map((c) => ({
         name: c.name,
@@ -767,6 +1234,9 @@ export interface ProjectInfo {
   readonly key: string | null;
   readonly target: { readonly kind: string; readonly id: string } | null;
   readonly pose: string | null;
+  readonly animation: string | null;
+  /** Time-based state of a generated project (null for projects this plugin did not generate). */
+  readonly motion: MotionState | null;
   readonly saved: boolean;
   readonly savePath: string;
 }
@@ -799,6 +1269,8 @@ export function listProjects(): {
             }
           : null,
         pose: own?.[1].owned.plan.target.pose ?? null,
+        animation: own?.[1].owned.plan.target.animation ?? null,
+        motion: own ? motionState(own[1].owned, own[1].session) : null,
         saved: p.saved,
         savePath: p.save_path,
       };
@@ -827,9 +1299,20 @@ export interface PreviewRequest {
   readonly sheetScale?: number;
   /** Return each view's own PNG (default true). */
   readonly includeViews?: boolean;
+  /**
+   * Animated projects: render exactly this time (seconds) instead of the editor's current state.
+   * Nonmutating: the editor is left at the time it was at.
+   */
+  readonly time?: number;
+  /** Animated projects: render these exact times in the order given (a temporal contact sheet). */
+  readonly times?: readonly number[];
 }
 
 export interface PreviewView {
+  /** Index of the requested time in `times` (0 for a single state). */
+  readonly timeIndex: number;
+  /** Evaluated time in seconds; null for a static project. */
+  readonly time: number | null;
   readonly index: number;
   readonly name: string;
   readonly azimuth: number;
@@ -854,10 +1337,16 @@ export interface PreviewData {
   readonly rest: boolean;
   readonly staticInspection: boolean;
   readonly motion: {
-    readonly evaluated: false;
+    readonly evaluated: boolean;
     readonly clips: number;
     readonly constraints: number;
+    readonly mode?: "clip" | "composition";
+    readonly animation?: string | null;
   };
+  /** Animated projects: the times rendered, in order (view entries and sheet cells are time-major). */
+  readonly times?: readonly number[];
+  /** Animated projects: the evaluated scene of each rendered time (roots, anchors, clocks, IK). */
+  readonly samples?: readonly (SampledScene & { readonly timeIndex: number })[];
   readonly colorOnly: true;
   readonly profile?: {
     readonly id: string;
@@ -881,6 +1370,7 @@ export interface PreviewData {
     readonly sheetScale: number;
     readonly columns: number;
     readonly cells: readonly {
+      readonly timeIndex: number;
       readonly view: number;
       readonly label: string;
       readonly cell: { x: number; y: number; width: number; height: number };
@@ -903,6 +1393,8 @@ export type PreviewResult = Outcome<{ readonly preview: PreviewData }>;
 export function preview(req: PreviewRequest): Promise<PreviewResult> {
   return exclusive(() => previewNow(req));
 }
+
+const MAX_PREVIEW_TIMES = 64;
 
 function previewNow(req: PreviewRequest): PreviewResult {
   const r = record(req.key);
@@ -1014,19 +1506,54 @@ function previewNow(req: PreviewRequest): PreviewResult {
 
   if (
     (req.includeViews ?? true) === false &&
-    !(req.sheet ?? selected.length > 1)
+    !(req.sheet ?? selected.length * (req.times?.length ?? 1) > 1)
   )
     return bad(
       "preview.no-output",
       "this request would return no image: includeViews is false and no contact sheet is produced (a single view has no sheet unless sheet is true). Enable includeViews or request a sheet",
     );
 
+  const session = r.session;
+  const timeList: readonly number[] | undefined =
+    req.times ?? (req.time !== undefined ? [req.time] : undefined);
+  if (req.times !== undefined && req.time !== undefined)
+    return bad("preview.bad-request", "give either time or times, not both");
+  if (timeList) {
+    if (!session)
+      return bad(
+        "preview.not-animated",
+        `'${req.key}' is not an animated project (static rest/pose/inspection), so it has no times to render; omit time/times, or realize an asset with an animation or a composition without staticInspection`,
+      );
+    if (mode === "orientation")
+      return bad(
+        "preview.bad-request",
+        "the standard orientation preview is the canonical rest pose of a standalone asset and takes no time; use a profile preview with time/times",
+      );
+    if (timeList.length === 0 || timeList.length > MAX_PREVIEW_TIMES)
+      return bad(
+        "preview.bad-request",
+        `times must list 1..${MAX_PREVIEW_TIMES} times (got ${timeList.length})`,
+      );
+    const domain = r.owned.plan.motion.domain;
+    for (const t of timeList) {
+      const problem = domain ? timeProblem(domain, t) : "no time axis";
+      if (problem) return bad("preview.time-invalid", problem);
+    }
+    if (new Set(timeList).size !== timeList.length)
+      return bad(
+        "preview.duplicate-time",
+        "times must be distinct (each requested time is one image identity)",
+      );
+  }
+
   const plan0 = r.owned.plan;
-  const needRest = mode === "orientation" && plan0.target.pose !== null;
+  // The orientation preview of a posed/animated project is the canonical rest pose.
+  const needRest =
+    mode === "orientation" && (plan0.target.pose !== null || session !== null);
   const kind = plan0.target.kind;
   const renderState = {
     pose: plan0.target.pose,
-    rest: kind === "asset" && plan0.target.pose === null,
+    rest: kind === "asset" && plan0.target.pose === null && session === null,
   };
   let restPlan: RealizationPlan | undefined;
   if (needRest) {
@@ -1048,52 +1575,83 @@ function previewNow(req: PreviewRequest): PreviewResult {
   }
   if (mode === "orientation") renderState.rest = true;
 
-  let rendered: { job: ViewSpec; view: ReturnType<typeof renderView> }[];
+  interface Rendered {
+    job: ViewSpec;
+    view: ReturnType<typeof renderView>;
+    timeIndex: number;
+    time: number | null;
+  }
+  let rendered: Rendered[];
+  const samples: (SampledScene & { timeIndex: number })[] = [];
+  const priorTime = session?.time ?? null;
   const restoreViewports = captureViewports();
   try {
     // Native mesh geometry exists only for the selected project, so the owned project is selected for
     // the duration of this synchronous section and the previous selection is given back afterwards
     // (the same context rule every other native operation follows).
     rendered = inProject(r.owned.project, `rendering '${req.key}'`, () => {
-      let rendered:
-        | {
-            job: (typeof selected)[number];
-            view: ReturnType<typeof renderView>;
-          }[]
-        | undefined;
+      const out: Rendered[] = [];
       let renderError: unknown;
-      try {
-        // The temporary rest transition is part of the protected section: it can fail after
-        // mutating native state, and the restoration below must then still run.
-        if (restPlan) repose(r.owned, restPlan);
+      const renderAll = (timeIndex: number, time: number | null): void => {
         const scene = gatherScene(r.owned);
         if (scene.length === 0)
           throw new PreviewError(
             "preview.no-geometry",
             "the realized project contains no cuboids to render",
           );
-        rendered = selected.map((job) => ({
-          job,
-          view: renderView(
-            r.owned,
-            scene,
-            { azimuth: job.azimuth, elevation },
-            ppu,
-            lighting,
-            padding,
-          ),
-        }));
+        for (const job of selected)
+          out.push({
+            job,
+            timeIndex,
+            time,
+            view: renderView(
+              r.owned,
+              scene,
+              { azimuth: job.azimuth, elevation },
+              ppu,
+              lighting,
+              padding,
+            ),
+          });
+      };
+      try {
+        // The temporary rest/time transitions are part of the protected section: they can fail
+        // after mutating native state, and the restoration below must then still run.
+        if (restPlan) repose(r.owned, restPlan);
+        if (timeList && session) {
+          timeList.forEach((t, timeIndex) => {
+            const ev = evaluateAt(r.owned, session, t);
+            const sample = readSample(r.owned, session, ev);
+            samples.push({
+              ...sample,
+              warnings: sampleWarnings(sample),
+              timeIndex,
+            });
+            renderAll(timeIndex, t);
+          });
+        } else {
+          if (session?.last && !restPlan) {
+            const sample = readSample(r.owned, session, session.last);
+            samples.push({
+              ...sample,
+              warnings: sampleWarnings(sample),
+              timeIndex: 0,
+            });
+          }
+          renderAll(0, session && !restPlan ? session.time : null);
+        }
       } catch (e) {
         renderError = e;
       }
-      // Always put the previous pose back; a failed restoration is surfaced, never swallowed.
-      if (restPlan) {
+      // Always put the previous state back; a failed restoration is surfaced, never swallowed.
+      if (restPlan || timeList) {
         try {
-          repose(r.owned, plan0);
+          if (session) evaluateAt(r.owned, session, priorTime as number);
+          else repose(r.owned, plan0);
         } catch (e) {
           throw new PreviewError(
             "preview.restore-failed",
-            `the previous pose of '${req.key}' could not be put back: ${errorMessage(e)}${
+            `the previous state of '${req.key}' could not be put back: ${errorMessage(e)}${
               renderError === undefined
                 ? ""
                 : ` (the preview itself had failed first: ${errorMessage(renderError)})`
@@ -1102,11 +1660,13 @@ function previewNow(req: PreviewRequest): PreviewResult {
         }
       }
       if (renderError !== undefined) throw renderError;
-      return rendered ?? [];
+      return out;
     });
   } catch (e) {
     restoreViewports();
     if (e instanceof PreviewError) return bad(e.code, e.message);
+    if (e instanceof MotionError)
+      return fail("motion", e.code, e.message, { key: req.key });
     if (e instanceof ProjectContextError)
       return contextFailure(e, "preview.failed", "preview", req.key);
     return bad("preview.failed", `preview failed: ${errorMessage(e)}`);
@@ -1115,35 +1675,49 @@ function previewNow(req: PreviewRequest): PreviewResult {
 
   try {
     const includeViews = req.includeViews ?? true;
-    const views: PreviewView[] = rendered.map(({ job, view }) => ({
-      index: job.index,
-      name: job.name,
-      azimuth: job.azimuth,
-      elevation,
-      pixelsPerUnit: ppu,
-      width: view.width,
-      height: view.height,
-      offset: view.offset,
-      coveredPixels: view.covered,
-      ...(includeViews
-        ? {
-            png: encodePng({
-              width: view.width,
-              height: view.height,
-              data: view.rgba,
-            }),
-          }
-        : {}),
-    }));
+    const timed = session !== null && !restPlan;
+    const views: PreviewView[] = rendered.map(
+      ({ job, view, timeIndex, time }) => ({
+        timeIndex,
+        time,
+        index: job.index,
+        name: job.name,
+        azimuth: job.azimuth,
+        elevation,
+        pixelsPerUnit: ppu,
+        width: view.width,
+        height: view.height,
+        offset: view.offset,
+        coveredPixels: view.covered,
+        ...(includeViews
+          ? {
+              png: encodePng({
+                width: view.width,
+                height: view.height,
+                data: view.rgba,
+              }),
+            }
+          : {}),
+      }),
+    );
     const wantSheet = req.sheet ?? rendered.length > 1;
     let sheet: PreviewData["sheet"];
     if (wantSheet) {
-      const sheetViews: SheetView[] = rendered.map(({ job, view }) => ({
-        label: `${job.name} ${job.azimuth}`.toUpperCase(),
+      const sheetViews: SheetView[] = rendered.map(({ job, view, time }) => ({
+        label:
+          `${timed && time !== null ? `T=${time} ` : ""}${job.name} ${job.azimuth}`.toUpperCase(),
         image: { width: view.width, height: view.height, data: view.rgba },
         offset: view.offset,
       }));
-      const composed = composeSheet(sheetViews, { sheetScale });
+      // Time-major cells: one row per time when several views are shown.
+      const columns =
+        timeList && timeList.length > 1 && selected.length > 1
+          ? Math.min(selected.length, 8)
+          : undefined;
+      const composed = composeSheet(sheetViews, {
+        sheetScale,
+        ...(columns ? { columns } : {}),
+      });
       sheet = {
         png: encodePng(composed.image),
         width: composed.image.width,
@@ -1151,7 +1725,8 @@ function previewNow(req: PreviewRequest): PreviewResult {
         sheetScale: composed.layout.sheetScale,
         columns: composed.layout.columns,
         cells: composed.layout.cells.map((c) => ({
-          view: (rendered[c.index] as { job: ViewSpec }).job.index,
+          timeIndex: (rendered[c.index] as Rendered).timeIndex,
+          view: (rendered[c.index] as Rendered).job.index,
           label: c.label,
           cell: c.cell,
           image: c.image,
@@ -1173,6 +1748,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
         target: req.key,
       });
     warnings.push(...plan0.warnings);
+    for (const s of samples) warnings.push(...s.warnings);
     return {
       ok: true,
       preview: {
@@ -1183,10 +1759,26 @@ function previewNow(req: PreviewRequest): PreviewResult {
         rest: renderState.rest,
         staticInspection,
         motion: {
-          evaluated: false,
+          evaluated: motion.evaluated && !restPlan,
           clips: motion.clips.length,
           constraints: motion.constraints.length,
+          ...(session && !restPlan
+            ? {
+                mode: motion.mode === "clip" ? "clip" : "composition",
+                animation: plan0.target.animation,
+              }
+            : {}),
         },
+        ...(timed
+          ? {
+              times: [...new Set(rendered.map((x) => x.timeIndex))].map(
+                (i) =>
+                  (rendered.find((x) => x.timeIndex === i) as Rendered)
+                    .time as number,
+              ),
+              samples,
+            }
+          : {}),
         colorOnly: true,
         ...(profileInfo ? { profile: profileInfo } : {}),
         origin: [0, 0, 0],

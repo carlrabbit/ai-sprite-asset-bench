@@ -13,6 +13,7 @@ export const GROUP_NAMES = [
   "example",
   "preview",
   "mcp",
+  "motion",
 ] as const;
 export type GroupName = (typeof GROUP_NAMES)[number];
 

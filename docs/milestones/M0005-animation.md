@@ -1,7 +1,7 @@
 # Milestone — Animation and composition evaluation
 
 **ID:** M0005  
-**State:** ready (Step 1 accepted; Step 2 authorized by A1)  
+**State:** Step 2 delivered, awaiting owner acceptance (Step 1 accepted)  
 **Type:** feature, with an investigation-first checkpoint
 
 ## Implementation responsibility
@@ -165,4 +165,37 @@ Investigation complete 2026-12-14 on planning baseline `790185e`; evidence in [a
 
 ### Step 2 — Final completion
 
-A1 authorized final implementation on 2026-12-14. Pending Step 2 completion evidence.
+Implemented 2026-12-14 on accepted baseline `d16f125`; evidence below is from this workstation (Windows 11, Blockbench 5.2.4, Bun 1.4.5).
+
+**Delivered**
+- **AC-01** pure continuous-time evaluator (`src/realize/motion.ts`): clip clocks (loop wrap, non-loop clamp with exact terminal, delayed start), channel precedence track > clip base pose > instance pose > rest, step exact at the key, shortest-path slerp, closed-interval events with loop-seam pairing; 1e-9 s snapping, no frame quantization.
+- **AC-02** native FK/IK through one scheduler (`src/plugin/solve.ts`): chain-level read/write dependencies (`schedule.ts`), `asset`/`local`/`composition` target spaces from native frames, temporary helper animation removed in `finally`, residuals measured from the final native state, `motion.ambiguous-write` / `motion.dependency-cycle` diagnostics.
+- **AC-03** compositions: delayed clip starts, time-zero frozen alignment, dynamic follow, dependency-aware plant capture (recursive, memoized, cycle-checked, independent of seek history). Static realization shares the scheduler.
+- **AC-04** plugin play/pause/seek (`playback.ts`, panel and menu actions), MCP `evaluate`/`set_time`, `realize` with `animation`/`time`, `preview` with `time`/`times` (time-major sheets, per-time file names). Bridge protocol 1 → 2.
+- **AC-05** `evaluate` is the reusable sample boundary: placement, root bone and anchors (position + unit quaternion, physical composition space), clip clock, IK/constraint outcomes, event occurrences.
+- **AC-06** unit tests (`tests/unit/realization/motion.test.ts`) and the `motion` integration group plus an MCP motion scenario.
+- **DOC-01** README, SPECS, ARCHITECTURE, AUTHORING, MCP, MILESTONES updated; this note; ledger.
+
+**Verification (actual)**
+- `bun run check:static`: build, five typechecks, Biome (123 files) and 237 unit tests, all passing (about 4 s).
+- `bun run test:integration:blockbench`: all 11 groups (82 scenarios) in one owned editor launch, 1 pass / 0 fail, 5632 assertions, 45.5 s wall; group times geometry 729 ms, rig 309, pose 1356, appearance 266, composition 1909, persistence 1929, lifecycle 5049, example 1353, preview 4712, mcp 13073, motion 4944; graceful shutdown 4.1 s, cleanup failures 0, no editor process or `.tmp/cdp-*` profile left.
+- `bun run test:integration:infrastructure` (affected by the protocol bump): the first run had 23 pass / 1 fail, a 5 s timeout of `the real listener inspection runs…` (process inspection, unrelated to the changes); the rerun passed 24 / 24 (73.6 s).
+- Motion group evidence: grip == handle within 2e-3 for every time inside a moving follow window and not outside it; repeated and out-of-order times identical (≤1e-9); frozen alignment (prop placement identical at 0, 0.5, 1, 0); plant holds its start position over the interval for a cold seek and for sequential/backwards seeks; unreachable follow reports shortfall at that time; playback progresses (> 2 ticks in 350 ms), pauses without drift, ends exactly at the duration, ignores a stale tick, stops on release; preview sheets are byte-deterministic, nonmutating and time-major; an injected native failure restores the previous time and pose.
+- Representative evidence: [temporal contact sheet](../images/m0005/temporal-contact-sheet.png) (`green_reach`, profile `game`, front/left, t = 0, 0.2, 0.4, 0.6, 0.8).
+
+**Consequential decisions**
+1. All solving (static and animated) goes through the chain-level scheduler; `solveStaticIk` is gone. Local targets use the native holder frame at solve time.
+2. The project is built from the time-zero baseline (constraints skipped); placements are frozen from it, then the requested time is evaluated inside the protected build (a failure disposes the candidate).
+3. A composition with clips or constraints now evaluates at time 0 by default (`realize.motion-unevaluated` is gone); `staticInspection` keeps the structure-only behaviour and `preview.motion-unevaluated`.
+4. Bridge protocol is 2: an old plugin could silently render static for a request with `times`.
+5. `set_pose` on an animated asset ends clip inspection (documented). Orientation preview takes no time; temporal previews are profile mode.
+6. IK tolerance 1e-3 physical units; time snap 1e-9 s.
+
+**Verified limits / not verified**
+- The panel renders and loads with the plugin (the full run loads it) but its Vue UI was not clicked or inspected; playback is verified through the API and the lifecycle seam.
+- Native FK rotation fidelity rests on the Step 1 probes and the pure unit tests; the Step 2 host scenarios verify root translation, geometric relations (grip/handle, plant hold) and determinism rather than re-comparing every rotation to an oracle. Local-space IK targets are verified by residual and reported target, not an independent coordinate oracle.
+- The events scenario on the host only checks the metadata plumbing; ordering and loop-seam semantics are covered by unit tests. The `composition.plant-cycle` path and the write-conflict path are covered at the pure/schedule level and the conflict/cycle fixtures (which may be refused by the planner before evaluation); a plant-start cycle on the host was not constructed.
+- Evaluation cost was not optimized (one `Canvas.updateAll()` per job); measured scenario times above are small for the example scenes, larger scenes are unmeasured.
+- Performance, persistence of playback state across editor restarts, GIF encoding and production publication are out of scope. Persistent installation into the owner's normal environment is not done.
+
+**Blockers:** none. Awaiting owner acceptance of Step 2.

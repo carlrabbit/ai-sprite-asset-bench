@@ -36,6 +36,8 @@ export const TOOL_NAMES = [
   "describe",
   "list_projects",
   "set_pose",
+  "evaluate",
+  "set_time",
   "save",
   "open",
   "release",
@@ -45,7 +47,8 @@ export const TOOL_NAMES = [
 const INSTRUCTIONS = `AI Sprite Asset Bench: author voxel DSL sources with your own file tools, then validate, realize and preview them in Blockbench.
 Loop: get_reference (topic 'guide' first; slices geometry, rigging, appearance, motion, composition, production; full 'example') -> write .voxel files -> validate (workspace {root, files} + entries, or an inline snapshot) -> realize (target asset/composition; result 'key') -> preview (mode 'orientation' for the standard front/left/back/right rest-pose sheet, or profile '<production>' for a profile's views) -> refine sources and realize again with replace.
 Conventions: +Z is forward, +X is the anatomical left; imports and entries are explicit file lists (no discovery); .bbmodel files are derived artifacts, never source. Put the production profile's document in entries when it is a separate file.
-Preview is a deterministic offscreen color render of the realized native model (orthographic, common origin/scale, transparent PNG). A profile that requests depth still yields color only. Motion is never evaluated: compositions with clips or constraints need staticInspection.
+Preview is a deterministic offscreen color render of the realized native model (orthographic, common origin/scale, transparent PNG). A profile that requests depth still yields color only.
+Motion is evaluated in continuous time (seconds), always from the definitions: realize an asset with target.animation (and optional target.time, default 0) or a composition (animated at its time 0 unless staticInspection:true); then evaluate {key, times[], events?} for exact scene samples (roots, anchors, clip clocks, IK/constraint outcomes; nonmutating), set_time {key, time} to move the editor playhead, and preview with time/times for a temporal contact sheet (one row per time, one column per view). Events are metadata only. Static pose tools (set_pose) end clip inspection.
 Failures: tool results with isError carry failure {phase, code, message, diagnostics?}. Phase 'bridge' means the editor is not connected (start Blockbench with the plugin and its bridge); get_reference and status work offline.`;
 
 const failureSchema = z.looseObject({
@@ -511,7 +514,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
     {
       title: "Realize an asset or composition in Blockbench",
       description:
-        "Compile and create a generated Blockbench Generic Model project for one target. A target that already owns a project needs replace:true. Returns the ownership `key`, counts, warnings (including unsatisfied IK/alignment) and motion status. Compositions with clips or constraints need staticInspection:true (motion is never evaluated).",
+        "Compile and create a generated Blockbench Generic Model project for one target. A target that already owns a project needs replace:true. Returns the ownership `key`, counts, warnings (including unsatisfied IK/alignment) and motion status. A composition with clips or constraints is evaluated at time 0 (follow/plant constraints included); staticInspection:true keeps the old structure-only realization. An asset with target.animation is evaluated at target.time (default 0).",
       inputSchema: z.object({
         ...sourceShape,
         target: z.object({
@@ -521,6 +524,19 @@ export function createMcpServer(deps: ServerDeps): McpServer {
             .string()
             .optional()
             .describe("Named static pose (asset only)"),
+          animation: z
+            .string()
+            .optional()
+            .describe(
+              "Animation to evaluate (asset only; qualified id or unique name; mutually exclusive with pose)",
+            ),
+          time: z
+            .number()
+            .min(0)
+            .optional()
+            .describe(
+              "Seconds; asset+animation or composition with motion (default 0)",
+            ),
         }),
         staticInspection: z.boolean().optional(),
         replace: z
@@ -661,6 +677,64 @@ export function createMcpServer(deps: ServerDeps): McpServer {
       ),
   );
 
+  // ---- evaluate / set_time ---------------------------------------------------------------------
+  server.registerTool(
+    "evaluate",
+    {
+      title: "Evaluate exact times of an animated project",
+      description:
+        "Nonmutating exact-time evaluation of a generated animated project (an asset realized with animation, or a composition with clips/constraints). Always evaluated from the definitions, so times may be given in any order and need no prior playback. Returns one scene sample per time: instance placement, root bone and anchor world positions with unit quaternions (x,y,z,w; composition space for compositions), clip clocks (phase, local time, iteration, holding), IK outcomes and constraint states. Optional events {from,to}: event occurrences in the closed interval in time/iteration/declaration order (metadata only; never executed). The editor's current time and selection are left unchanged.",
+      inputSchema: z.object({
+        key: z.string(),
+        times: z.array(z.number().min(0)).min(1).max(256),
+        events: z
+          .object({ from: z.number().min(0), to: z.number().min(0) })
+          .optional(),
+      }),
+      outputSchema: z.looseObject({
+        ...outcomeShape,
+        samples: z.array(z.looseObject({})).optional(),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (input) =>
+      viaBridge(
+        "evaluate",
+        input,
+        (r) =>
+          `evaluated '${input.key}' at ${input.times.length} time(s): ${input.times.join(", ")}${
+            ((r.samples as Json[]) ?? []).some(
+              (s) => ((s.warnings as Json[]) ?? []).length > 0,
+            )
+              ? " (with warnings)"
+              : ""
+          }`,
+      ),
+  );
+
+  server.registerTool(
+    "set_time",
+    {
+      title: "Set the editor playhead of an animated project",
+      description:
+        "Move a generated animated project's editor model to an exact time (stops interactive playback). Mutates the editor state only, not any file. A failed evaluation restores the previous time.",
+      inputSchema: z.object({ key: z.string(), time: z.number().min(0) }),
+      outputSchema: z.looseObject({ ...outcomeShape }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ key, time }) =>
+      viaBridge(
+        "set_time",
+        { key, time },
+        () => `'${key}' is now at time ${time}`,
+      ),
+  );
+
   // ---- save / open / release ------------------------------------------------------------------
   server.registerTool(
     "save",
@@ -766,10 +840,27 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           .min(0)
           .optional()
           .describe("Transparent pixels added on every side"),
+        time: z
+          .number()
+          .min(0)
+          .optional()
+          .describe(
+            "Animated projects: render this exact time (seconds) without changing the editor's time",
+          ),
+        times: z
+          .array(z.number().min(0))
+          .min(1)
+          .max(64)
+          .optional()
+          .describe(
+            "Animated projects: render these exact distinct times; the sheet has one row per time and one column per view",
+          ),
         sheet: z
           .boolean()
           .optional()
-          .describe("Contact sheet (default: when more than one view)"),
+          .describe(
+            "Contact sheet (default: when more than one image would be shown)",
+          ),
         sheetScale: z
           .number()
           .int()
@@ -822,13 +913,22 @@ export function createMcpServer(deps: ServerDeps): McpServer {
       }
       if (raw.ok !== true) return outcome(raw, () => "");
       const data = (raw.preview ?? raw.data ?? raw) as Json & {
-        views: (Json & { png?: string; name: string; index: number })[];
+        views: (Json & {
+          png?: string;
+          name: string;
+          index: number;
+          timeIndex: number;
+          time: number | null;
+        })[];
         sheet?: Json & { png: string };
       };
+      const timed = (data.times as number[] | undefined) !== undefined;
       const images: {
         role: string;
         index?: number;
         name?: string;
+        timeIndex?: number;
+        time?: number | null;
         data: string;
       }[] = [];
       if (data.sheet?.png) images.push({ role: "sheet", data: data.sheet.png });
@@ -838,6 +938,8 @@ export function createMcpServer(deps: ServerDeps): McpServer {
             role: "view",
             index: v.index,
             name: v.name,
+            timeIndex: v.timeIndex,
+            time: v.time,
             data: v.png,
           });
       // Optional artifacts: decide every destination first, never replace implicitly.
@@ -847,7 +949,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           im,
           path: join(
             dir,
-            `${outputPrefix ?? ""}${im.role === "sheet" ? "sheet" : `view-${im.index}-${im.name}`}.png`,
+            `${outputPrefix ?? ""}${imageFileStem(im, timed)}.png`,
           ),
         }));
         const result = await writeOutputs(
@@ -866,7 +968,10 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         // Bytes travel as image content; metadata keeps the mapping instead of the payload.
         delete v.png;
         v.image = images.findIndex(
-          (im) => im.role === "view" && im.index === v.index,
+          (im) =>
+            im.role === "view" &&
+            im.index === v.index &&
+            im.timeIndex === v.timeIndex,
         );
       }
       if (meta.sheet) {
@@ -880,11 +985,11 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         `${String(data.mode)} preview of '${String(data.key)}'; color preview only.`,
         ...images.map(
           (im, i) =>
-            `image ${i}: ${im.role === "sheet" ? "contact sheet" : `view ${im.index} '${im.name}'`}`,
+            `image ${i}: ${im.role === "sheet" ? "contact sheet" : `view ${im.index} '${im.name}'${im.time !== undefined && im.time !== null ? ` at time ${im.time}` : ""}`}`,
         ),
         ...(data.views as Json[]).map(
           (v) =>
-            `view ${String(v.index)} ${String(v.name)}: ${String(v.width)}x${String(v.height)} px, offset (${((v.offset as number[]) ?? []).join(", ")})`,
+            `view ${String(v.index)} ${String(v.name)}${v.time !== null && v.time !== undefined ? ` t=${String(v.time)}` : ""}: ${String(v.width)}x${String(v.height)} px, offset (${((v.offset as number[]) ?? []).join(", ")})`,
         ),
         ...warnings.map(
           (w) => `warning ${String(w.code)}: ${String(w.message)}`,
@@ -906,7 +1011,13 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           images: images.map((im) => ({
             role: im.role,
             ...(im.index !== undefined
-              ? { index: im.index, name: im.name }
+              ? {
+                  index: im.index,
+                  name: im.name,
+                  ...(im.timeIndex !== undefined && timed
+                    ? { timeIndex: im.timeIndex, time: im.time }
+                    : {}),
+                }
               : {}),
           })),
           ...(files.length ? { files } : {}),
@@ -916,6 +1027,25 @@ export function createMcpServer(deps: ServerDeps): McpServer {
   );
 
   return server;
+}
+
+/**
+ * Deterministic file stem of one preview image: the sheet, or a view; animated previews carry
+ * the time index (and the view index) so two times of one view never collide.
+ */
+export function imageFileStem(
+  im: {
+    role: string;
+    index?: number;
+    name?: string;
+    timeIndex?: number;
+  },
+  timed: boolean,
+): string {
+  if (im.role === "sheet") return "sheet";
+  return timed
+    ? `time-${im.timeIndex}-view-${im.index}-${im.name}`
+    : `view-${im.index}-${im.name}`;
 }
 
 /** Build dependencies from the process environment (the stdio entry point). */

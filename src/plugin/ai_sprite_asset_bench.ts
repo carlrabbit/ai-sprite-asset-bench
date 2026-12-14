@@ -21,6 +21,7 @@ import { currentOwnedKeys, makeHandlers } from "./bridge-handlers";
 import {
   clearOwnership,
   describe,
+  evaluate,
   listProjects,
   open,
   ownedKeys,
@@ -31,8 +32,16 @@ import {
   release,
   save,
   setPose,
+  setTime,
   validate,
 } from "./operations";
+import * as playback from "./playback";
+import {
+  createPlaybackPanel,
+  PAUSE_ACTION_ID,
+  PLAY_ACTION_ID,
+  playSelected,
+} from "./playback-panel";
 import { disposePreviewRenderer, previewRendererActive } from "./preview";
 
 export const PLUGIN_ID = "ai_sprite_asset_bench";
@@ -61,6 +70,18 @@ export interface ProductApi {
   validate: typeof validate;
   listProjects: typeof listProjects;
   preview: typeof preview;
+  /** Exact-time observational evaluation of an animated project. */
+  evaluate: typeof evaluate;
+  /** Put an animated project at an exact time (the editor playhead). */
+  setTime: typeof setTime;
+  /** Interactive play/pause of an animated project (one playback at a time). */
+  playback: {
+    play: typeof playback.play;
+    pause: typeof playback.pause;
+    status: typeof playback.status;
+    /** Test seam: stale-tick identity checks (not product behavior). */
+    testSeam: typeof playback.testSeam;
+  };
   /** Whether the private preview renderer currently exists (released on unload). */
   previewRendererActive: typeof previewRendererActive;
   /** Form-level entry the editor dialog uses: one source text, one target. */
@@ -83,6 +104,8 @@ export interface FormInput {
   readonly kind: "asset" | "composition";
   readonly target: string;
   readonly pose?: string;
+  readonly animation?: string;
+  readonly time?: number;
   readonly staticInspection?: boolean;
   readonly replace?: boolean;
 }
@@ -108,6 +131,8 @@ function toRequest(f: FormInput): RealizeRequest {
       kind: f.kind,
       id: f.target,
       ...(f.pose ? { pose: f.pose } : {}),
+      ...(f.animation ? { animation: f.animation } : {}),
+      ...(f.time !== undefined ? { time: f.time } : {}),
     },
     options: { staticInspection: f.staticInspection ?? false },
     replace: f.replace ?? false,
@@ -188,6 +213,14 @@ const api: ProductApi = {
   validate,
   listProjects,
   preview,
+  evaluate,
+  setTime,
+  playback: {
+    play: playback.play,
+    pause: playback.pause,
+    status: playback.status,
+    testSeam: playback.testSeam,
+  },
   previewRendererActive,
   showDialog: showRealizeDialog,
   async realizeFromForm(form) {
@@ -200,6 +233,9 @@ const api: ProductApi = {
 let action: Action | undefined;
 let startAction: Action | undefined;
 let stopAction: Action | undefined;
+let playAction: Action | undefined;
+let pauseAction: Action | undefined;
+let playbackPanel: { dispose(): void } | undefined;
 
 /** Explicit user action: configure and start the local bridge (asks for the net permission if needed). */
 function showBridgeDialog(): void {
@@ -286,6 +322,17 @@ function showRealizeDialog(snapshot: Readonly<Record<string, string>>): void {
         type: "text",
         value: "",
       },
+      animation: {
+        label: "Animation (asset only, optional; evaluated at the time below)",
+        type: "text",
+        value: "",
+      },
+      time: {
+        label: "Time in seconds (animation / composition motion)",
+        type: "number",
+        value: 0,
+        min: 0,
+      },
       staticInspection: {
         label:
           "Static inspection (rest/instance pose only; no motion evaluation)",
@@ -307,6 +354,8 @@ function showRealizeDialog(snapshot: Readonly<Record<string, string>>): void {
             kind: form.kind as "asset" | "composition",
             target: String(form.target),
             pose: String(form.pose ?? ""),
+            animation: String(form.animation ?? ""),
+            time: Number(form.time ?? 0),
             staticInspection: Boolean(form.staticInspection),
             replace: Boolean(form.replace),
           }),
@@ -370,6 +419,24 @@ BBPlugin.register(PLUGIN_ID, {
     });
     MenuBar.addAction(startAction, "file");
     MenuBar.addAction(stopAction, "file");
+    playAction = new Action(PLAY_ACTION_ID, {
+      name: "Play generated animation",
+      description:
+        "Play the animated generated project (one playback at a time)",
+      icon: "play_arrow",
+      click: playSelected,
+    });
+    pauseAction = new Action(PAUSE_ACTION_ID, {
+      name: "Pause generated animation",
+      description: "Pause playback; the evaluated time stays",
+      icon: "pause",
+      click: () => {
+        playback.pause();
+      },
+    });
+    MenuBar.addAction(playAction, "file");
+    MenuBar.addAction(pauseAction, "file");
+    playbackPanel = createPlaybackPanel();
     // Autostart only when the permission is already granted: no prompt without an explicit action.
     const config = readConfig();
     if (config?.autostart)
@@ -389,9 +456,15 @@ BBPlugin.register(PLUGIN_ID, {
       state.activeActions -= 1;
     }
     void bridge.stop();
-    for (const a of [startAction, stopAction]) a?.delete();
+    playback.stopAll("the plugin was unloaded");
+    playbackPanel?.dispose();
+    playbackPanel = undefined;
+    for (const a of [startAction, stopAction, playAction, pauseAction])
+      a?.delete();
     startAction = undefined;
     stopAction = undefined;
+    playAction = undefined;
+    pauseAction = undefined;
     clearOwnership();
     disposePreviewRenderer();
     if (host.AiSpriteAssetBench === api) host.AiSpriteAssetBench = undefined;

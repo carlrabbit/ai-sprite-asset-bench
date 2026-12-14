@@ -6,7 +6,9 @@
 // The first request of every connection must be `hello` carrying the shared token and protocol
 // version; anything else is refused and the connection closed.
 
-export const BRIDGE_PROTOCOL = 1;
+// 2: motion (time-based) targets, `evaluate`/`set_time`, temporal `preview`. An older plugin would
+// ignore the new request fields and answer with a static state, so the versions must match.
+export const BRIDGE_PROTOCOL = 2;
 export const DEFAULT_PORT = 48731;
 /** Largest accepted frame (a base64 contact sheet is far below this). */
 export const MAX_FRAME_BYTES = 128 * 1024 * 1024;
@@ -20,6 +22,8 @@ export const OPERATIONS = [
   "describe",
   "list_projects",
   "set_pose",
+  "evaluate",
+  "set_time",
   "save",
   "open",
   "release",

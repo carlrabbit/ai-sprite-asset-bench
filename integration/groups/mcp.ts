@@ -31,6 +31,7 @@ import {
   PREVIEW_ENTRIES,
   previewSeed,
 } from "../../tests/fixtures/preview/seed";
+import { exampleDocuments } from "../../tests/fixtures/realization/example";
 import { decodePng, fromBase64, must } from "../../tests/support/png";
 import { type GroupContext, op } from "../context";
 import { ROOT } from "../host";
@@ -170,6 +171,8 @@ export async function mcp(ctx: GroupContext): Promise<void> {
             "describe",
             "list_projects",
             "set_pose",
+            "evaluate",
+            "set_time",
             "save",
             "open",
             "release",
@@ -1024,6 +1027,71 @@ export async function mcp(ctx: GroupContext): Promise<void> {
       } finally {
         await c.close();
         fake.close();
+      }
+    },
+  );
+
+  await ctx.scenario(
+    "mcp",
+    "motion over MCP: realize animated, evaluate, set_time and temporal preview files",
+    async () => {
+      const port = await startBridge(ctx);
+      const conn = await connectServer({
+        AI_SPRITE_BRIDGE_PORT: String(port),
+        AI_SPRITE_BRIDGE_TOKEN: TOKEN,
+      });
+      try {
+        const docs = exampleDocuments();
+        const r = await callOk(conn, "realize", {
+          snapshot: docs,
+          entries: ["scene.voxel"],
+          target: { kind: "composition", id: "scene.voxel#green_reach" },
+        });
+        const key: string = r.structuredContent?.summary.key;
+        expect(r.structuredContent?.summary.motion.evaluated).toBe(true);
+        const e = await callOk(conn, "evaluate", {
+          key,
+          times: [0.8, 0.2],
+          events: { from: 0, to: 0.8 },
+        });
+        expect(e.structuredContent?.samples).toHaveLength(2);
+        expect(e.structuredContent?.samples[0].time).toBe(0.8);
+        expect(Array.isArray(e.structuredContent?.events.occurrences)).toBe(
+          true,
+        );
+        const bad = await call(conn, "evaluate", { key, times: [99] });
+        expect(bad.isError).toBe(true);
+        expect(bad.structuredContent?.failure.code).toBe("motion.time-invalid");
+        const st = await callOk(conn, "set_time", { key, time: 0.4 });
+        expect(st.structuredContent?.motion.time).toBe(0.4);
+        const outDir = join(ctx.artifactDir, "mcp-temporal");
+        await rm(outDir, { recursive: true, force: true });
+        const pv = await callOk(conn, "preview", {
+          key,
+          profile: "game",
+          views: ["front", "left"],
+          times: [0, 0.4],
+          outputDir: outDir,
+        });
+        const files = ((pv.structuredContent?.files ?? []) as string[]).map(
+          (f) => f.replace(/^.*[\\/]/, ""),
+        );
+        expect(files.sort()).toEqual(
+          [
+            "sheet.png",
+            "time-0-view-0-front.png",
+            "time-0-view-2-left.png",
+            "time-1-view-0-front.png",
+            "time-1-view-2-left.png",
+          ].sort(),
+        );
+        expect(pv.content.filter((x) => x.type === "image")).toHaveLength(5);
+        // the preview did not move the playhead set before it
+        const d = await callOk(conn, "describe", { key });
+        expect(d.structuredContent?.description.summary.motion.time).toBe(0.4);
+      } finally {
+        await conn.close();
+        await stopBridge(ctx);
       }
     },
   );

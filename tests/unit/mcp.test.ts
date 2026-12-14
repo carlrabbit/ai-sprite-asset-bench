@@ -95,7 +95,7 @@ describe("bridge endpoint configuration", () => {
 
 describe("server definition", () => {
   test("constructs without an editor and names the tool set", () => {
-    expect(TOOL_NAMES).toHaveLength(11);
+    expect(TOOL_NAMES).toHaveLength(13);
     const s = createMcpServer({
       bridge: { code: "bridge.no-token", message: "x" },
     });

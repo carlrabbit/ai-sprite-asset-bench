@@ -6,6 +6,7 @@ import { example } from "./example";
 import { geometry } from "./geometry";
 import { lifecycle } from "./lifecycle";
 import { mcp } from "./mcp";
+import { motion } from "./motion";
 import { persistence } from "./persistence";
 import { pose } from "./pose";
 import { preview } from "./preview";
@@ -22,4 +23,5 @@ export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   example,
   preview,
   mcp,
+  motion,
 };

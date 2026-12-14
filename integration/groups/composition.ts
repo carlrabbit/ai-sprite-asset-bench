@@ -8,13 +8,7 @@ import {
   alignSeed,
   transformSeed,
 } from "../../tests/fixtures/realization/seeds";
-import {
-  expectNear,
-  type Failure,
-  type GroupContext,
-  realize,
-  realizeOk,
-} from "../context";
+import { expectNear, type GroupContext, realize, realizeOk } from "../context";
 import { bb, type FrameJson } from "../probe";
 
 const T = "transform.voxel";
@@ -133,25 +127,23 @@ export async function composition(ctx: GroupContext): Promise<void> {
 
   await ctx.scenario(
     "composition",
-    "motion-bearing compositions need explicit static inspection",
+    "motion-bearing compositions evaluate by default; static inspection keeps structure only",
     async () => {
       const files = exampleDocuments();
-      const refused = await realize(page, {
+      const evaluated = await realizeOk(page, {
         snapshot: files,
         entries: ["scene.voxel"],
         target: { kind: "composition", id: "green_reach" },
       });
-      expect(refused.ok).toBe(false);
-      const failure = (refused as { failure: Failure }).failure;
-      expect(failure.phase).toBe("realize");
-      expect(failure.code).toBe("realize.motion-unevaluated");
-      expect((await bb<{ open: number }>(page, "project")).open).toBe(0); // nothing was created
+      expect(evaluated.motion.evaluated).toBe(true);
+      expect(evaluated.summary.motion.time).toBe(0);
 
       const ok = await realizeOk(page, {
         snapshot: files,
         entries: ["scene.voxel"],
         target: { kind: "composition", id: "green_reach" },
         options: { staticInspection: true },
+        replace: true,
       });
       expect(ok.motion.evaluated).toBe(false);
       // The resolved clip and constraint definitions are preserved for the later evaluator.
@@ -161,6 +153,9 @@ export async function composition(ctx: GroupContext): Promise<void> {
           animation: "motion.voxel#reach",
           start: 0,
           end: 0.8,
+          duration: 0.8,
+          loop: false,
+          clock: null,
         },
       ]);
       expect(ok.motion.constraints).toHaveLength(1);
@@ -190,12 +185,6 @@ export async function composition(ctx: GroupContext): Promise<void> {
         ...transformSeed(),
         [T]: `${transformSeed()[T]}${MOTION}`,
       };
-      const plain = await realize(page, {
-        snapshot,
-        entries: [T],
-        target: { kind: "composition", id: "animated_align" },
-      });
-      expect(plain.ok).toBe(false);
       const r = await realizeOk(page, {
         snapshot,
         entries: [T],

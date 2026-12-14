@@ -6,6 +6,7 @@ import type {
   ContractChain,
   DeclId,
   MaterialIdentity,
+  ResolvedAnimation,
   ResolvedAppearance,
   ResolvedAsset,
   ResolvedComposition,
@@ -27,6 +28,15 @@ import {
   invert,
   matrixToEuler,
 } from "./frames";
+import {
+  activeConstraints,
+  type ClipClock,
+  type ClipInput,
+  type PoseData,
+  sampleInstance,
+  type TimeDomain,
+  timeProblem,
+} from "./motion";
 
 export type TargetKind = "asset" | "composition";
 
@@ -34,8 +44,34 @@ export interface RealizeTarget {
   readonly kind: TargetKind;
   /** Qualified declaration id (`doc#name`) or a name that is unique among the model's declarations of that kind. */
   readonly id: string;
-  /** Standalone asset only: a named static pose. */
+  /**
+   * Standalone asset only: a named static pose. Together with `animation` it is the initial
+   * (instance) pose the clip's channels replace.
+   */
   readonly pose?: string;
+  /** Standalone asset only: a compatible animation, evaluated by continuous time. */
+  readonly animation?: string;
+  /**
+   * Time in seconds the realized state represents (default 0). Needs an animation (asset) or a
+   * composition that declares motion; a composition accepts 0..duration, a standalone clip any
+   * finite non-negative time (loop wraps, otherwise the terminal pose holds).
+   */
+  readonly time?: number;
+}
+
+/**
+ * How one plan is evaluated in time. Internal to the evaluator: the plan for a time depends on
+ * the frozen placement, which constraints take part, and the plant positions captured for them.
+ */
+export interface MotionRequest {
+  /** Overrides `target.time`. */
+  readonly time?: number;
+  /** Frozen instance placements (composition space). Absent: placed by alignment at time zero. */
+  readonly placements?: ReadonlyMap<string, Frame>;
+  /** Constraint indexes that do not take part (all of them for the baseline used by alignment). */
+  readonly skip?: ReadonlySet<number>;
+  /** Captured composition-space plant positions by constraint index. */
+  readonly plants?: ReadonlyMap<number, Vec3>;
 }
 
 export interface RealizeOptions {
@@ -105,8 +141,19 @@ export interface PlanAnchor {
   readonly frame: Frame;
 }
 
+export type TargetSource = "pose" | "base" | "track" | "follow" | "plant";
+
 export interface PlanChain {
   readonly name: string;
+  /** What currently drives the chain's target (null: no target, the chain is plain FK). */
+  readonly driver: TargetSource | null;
+  /** The active composition constraint driving this chain, when any. */
+  readonly constraint: {
+    readonly index: number;
+    readonly kind: "follow" | "plant";
+    readonly targetInstance?: string;
+    readonly targetAnchor?: string;
+  } | null;
   /** Root-to-end bone path, inclusive. */
   readonly bones: readonly string[];
   readonly source: string;
@@ -145,6 +192,8 @@ export interface PlanInstance {
     readonly targetAnchor: string;
   } | null;
   readonly clip: ResolvedInstance["clip"];
+  /** Clip clock at the evaluated time (null without a clip or when motion is not evaluated). */
+  readonly clock: ClipClock | null;
   readonly bones: readonly PlanBone[];
   readonly anchors: readonly PlanAnchor[];
   readonly chains: readonly PlanChain[];
@@ -157,21 +206,33 @@ export interface RealizationPlan {
     readonly kind: TargetKind;
     readonly id: DeclId;
     readonly pose: DeclId | null;
+    /** Standalone asset clip, or null. */
+    readonly animation: DeclId | null;
   };
   /** Unique materials in first-use order. */
   readonly materials: readonly MaterialIdentity[];
   readonly instances: readonly PlanInstance[];
-  /** Resolved motion definitions retained for a later evaluator; none of it is evaluated. */
+  /** Motion definitions and, when evaluated, the time and clocks the plan represents. */
   readonly motion: {
-    readonly evaluated: false;
+    /** The plan represents an evaluation at `time` (false: static rest/instance-pose inspection). */
+    readonly evaluated: boolean;
+    readonly mode: "static" | "clip" | "composition";
+    readonly time: number | null;
+    /** Clip duration (standalone clip) or composition duration. */
     readonly duration: number;
+    readonly domain: TimeDomain | null;
     readonly clips: readonly {
       readonly instance: string;
       readonly animation: DeclId;
       readonly start: number;
       readonly end: number;
+      readonly duration: number;
+      readonly loop: boolean;
+      readonly clock: ClipClock | null;
     }[];
     readonly constraints: readonly ResolvedConstraint[];
+    /** Constraint indexes active at the evaluated time and taking part in this plan. */
+    readonly active: readonly number[];
   };
   readonly warnings: readonly RealizeDiagnostic[];
 }
@@ -186,7 +247,7 @@ const isZero = (v: Vec3): boolean => v[0] === 0 && v[1] === 0 && v[2] === 0;
 /** Resolve a caller-supplied declaration reference to a unique qualified id, or explain why not. */
 export function resolveDeclarationId(
   model: ResolvedModel,
-  kind: "asset" | "composition" | "pose" | "production",
+  kind: "asset" | "composition" | "pose" | "production" | "animation",
   id: string,
 ): { ok: true; id: DeclId } | { ok: false; diagnostic: RealizeDiagnostic } {
   const all = model.ofKind(kind);
@@ -224,6 +285,8 @@ interface InstanceInput {
   readonly name: string;
   readonly asset: ResolvedAsset;
   readonly pose: ResolvedPose | null;
+  /** Clip sampled by time when motion is evaluated. */
+  readonly motionClip: ClipInput | null;
   readonly explicit: { position: Vec3; rotation: Vec3 };
   readonly aligned: PlanInstance["aligned"];
   readonly clip: ResolvedInstance["clip"];
@@ -237,7 +300,7 @@ interface Posed {
 }
 
 /** FK baseline: rest transforms plus the pose's translation and rotation offsets. */
-function posedRig(rig: ResolvedRig, pose: ResolvedPose | null): Posed {
+function posedRig(rig: ResolvedRig, pose: PoseData | null): Posed {
   const trans = new Map(pose?.translations.map((t) => [t.bone, t.value]));
   const rots = new Map(pose?.rotations.map((r) => [r.bone, r.value]));
   const byName = new Map(rig.bones.map((b) => [b.name, b]));
@@ -284,12 +347,46 @@ function posedRig(rig: ResolvedRig, pose: ResolvedPose | null): Posed {
   return { bones, anchors, byBone: done };
 }
 
-/** Plan the realization of one target from a compiled model. Pure; performs no host operation. */
+const boxCache = new WeakMap<ResolvedModel, Map<DeclId, PlanBox[]>>();
+
+/** Cuboid decomposition of a geometry, computed once per compiled model (never per sample). */
+function boxesFor(model: ResolvedModel, id: DeclId): PlanBox[] | undefined {
+  let byId = boxCache.get(model);
+  if (!byId) {
+    byId = new Map();
+    boxCache.set(model, byId);
+  }
+  const have = byId.get(id);
+  if (have) return have;
+  const g = model.find("geometry", id);
+  if (!g?.volume) return undefined;
+  const vol = g.volume;
+  const list = decomposeCuboids(vol).map((c): PlanBox => {
+    const p = cuboidPhysical(c, vol);
+    return {
+      lo: p.lo,
+      hi: p.hi,
+      cellLo: c.lo,
+      cellHi: c.hi,
+      material: c.material.id,
+    };
+  });
+  byId.set(id, list);
+  return list;
+}
+
+/**
+ * Plan the realization of one target from a compiled model. Pure; performs no host operation.
+ * With an animation or a composition that declares motion (and no static inspection) the plan
+ * represents the evaluation at one time: channels are sampled from the definitions, placement is
+ * frozen from time zero, and active follow/plant constraints are marked on their chains.
+ */
 export function planRealization(
   model: ResolvedModel,
   target: RealizeTarget,
   options: RealizeOptions = {},
   evaluated?: EvaluatedAnchors,
+  request?: MotionRequest,
 ): PlanResult {
   const fail = (
     code: string,
@@ -311,8 +408,13 @@ export function planRealization(
   const inputs: InstanceInput[] = [];
   let targetId: DeclId;
   let poseId: DeclId | null = null;
+  let animationId: DeclId | null = null;
   let duration = 0;
   let constraints: readonly ResolvedConstraint[] = [];
+  let mode: "static" | "clip" | "composition" = "static";
+  let domain: TimeDomain | null = null;
+  let hasMotion = false;
+  const clipAnimations = new Map<string, ResolvedAnimation>();
 
   if (target.kind === "asset") {
     const r = resolveDeclarationId(model, "asset", target.id);
@@ -333,14 +435,39 @@ export function planRealization(
         );
       }
     }
+    let motionClip: ClipInput | null = null;
+    let clip: ResolvedInstance["clip"] = null;
+    if (target.animation !== undefined) {
+      const a = resolveDeclarationId(model, "animation", target.animation);
+      if (!a.ok) return { ok: false, diagnostics: [a.diagnostic] };
+      const anim = model.find("animation", a.id) as ResolvedAnimation;
+      if (anim.contract !== asset.contract)
+        return fail(
+          "realize.animation-incompatible",
+          `animation '${anim.id}' is for contract '${anim.contract}' but asset '${asset.id}' uses contract '${asset.contract}'`,
+          anim.id,
+        );
+      const base = anim.basePose
+        ? (model.find("pose", anim.basePose) ?? null)
+        : null;
+      motionClip = { animation: anim, basePose: base, start: 0 };
+      clip = { animation: anim.id, start: 0, end: anim.duration };
+      animationId = anim.id;
+      mode = "clip";
+      hasMotion = true;
+      duration = anim.duration;
+      domain = { kind: "asset", duration: anim.duration, bounded: false };
+      clipAnimations.set(asset.name, anim);
+    }
     const appearance = model.find("appearance", asset.appearance);
     inputs.push({
       name: asset.name,
       asset,
       pose,
+      motionClip,
       explicit: { position: ZERO, rotation: ZERO },
       aligned: null,
-      clip: null,
+      clip,
       partitions: appearance?.partitions ?? [],
     });
   } else {
@@ -348,6 +475,11 @@ export function planRealization(
       return fail(
         "realize.pose-not-allowed",
         "a composition takes poses per instance from its source; 'pose' applies only to an asset target",
+      );
+    if (target.animation !== undefined)
+      return fail(
+        "realize.animation-not-allowed",
+        "a composition plays the clips its instances declare; 'animation' applies only to an asset target",
       );
     const r = resolveDeclarationId(model, "composition", target.id);
     if (!r.ok) return { ok: false, diagnostics: [r.diagnostic] };
@@ -360,17 +492,32 @@ export function planRealization(
       (clipped.length > 0 || comp.constraints.length > 0) &&
       !options.staticInspection
     ) {
-      return fail(
-        "realize.motion-unevaluated",
-        `composition '${comp.id}' declares ${clipped.length} clip(s) and ${comp.constraints.length} constraint(s); motion evaluation is not part of static realization. Request explicit static inspection (rest/instance pose only) to realize its structure`,
-      );
+      mode = "composition";
+      hasMotion = true;
+      domain = { kind: "composition", duration: comp.duration, bounded: true };
     }
     for (const i of comp.instances) {
       const asset = model.find("asset", i.asset) as ResolvedAsset;
+      let motionClip: ClipInput | null = null;
+      if (i.clip) {
+        const anim = model.find("animation", i.clip.animation);
+        if (anim) {
+          clipAnimations.set(i.name, anim);
+          if (hasMotion)
+            motionClip = {
+              animation: anim,
+              basePose: anim.basePose
+                ? (model.find("pose", anim.basePose) ?? null)
+                : null,
+              start: i.clip.start,
+            };
+        }
+      }
       inputs.push({
         name: i.name,
         asset,
         pose: i.pose ? (model.find("pose", i.pose) ?? null) : null,
+        motionClip,
         explicit: { position: i.position, rotation: i.rotation },
         aligned: i.align,
         clip: i.clip,
@@ -379,13 +526,59 @@ export function planRealization(
     }
   }
 
-  // Posed rigs first: alignment needs anchor frames of the instances it relates.
-  const rigs = new Map<string, Posed>();
+  const requested = request?.time ?? target.time;
+  if (requested !== undefined && !hasMotion)
+    return fail(
+      "realize.time-without-motion",
+      target.kind === "asset"
+        ? "a time needs an animation: this asset target has none (name an animation, or omit the time)"
+        : options.staticInspection
+          ? "static inspection does not evaluate motion, so it has no time; omit the time or the static inspection request"
+          : "this composition declares no clips or constraints, so it has no time axis; omit the time",
+    );
+  const time = hasMotion ? (requested ?? 0) : null;
+  if (hasMotion && domain) {
+    const problem = timeProblem(domain, time);
+    if (problem) return fail("realize.time-invalid", problem);
+  }
+  const t = time ?? 0;
+  const skip = request?.skip ?? new Set<number>();
+  const activeIdx = hasMotion
+    ? activeConstraints(constraints, t).filter((i) => !skip.has(i))
+    : [];
+
+  // Sampled (or static) pose data per instance at the requested time, and at time zero for placement.
+  const sampled = new Map<string, ReturnType<typeof sampleInstance>>();
+  const sampledZero = new Map<string, ReturnType<typeof sampleInstance>>();
+  for (const inp of inputs) {
+    if (hasMotion) {
+      sampled.set(inp.name, sampleInstance(inp.pose, inp.motionClip, t));
+      sampledZero.set(
+        inp.name,
+        t === 0
+          ? (sampled.get(inp.name) as ReturnType<typeof sampleInstance>)
+          : sampleInstance(inp.pose, inp.motionClip, 0),
+      );
+    } else {
+      const staticPose: PoseData | null = inp.pose;
+      const one = { pose: staticPose ?? EMPTY_POSE, clock: null };
+      sampled.set(inp.name, one);
+      sampledZero.set(inp.name, one);
+    }
+  }
+
+  // Posed rigs: alignment needs anchor frames of the instances it relates (at time zero).
+  const rigsT = new Map<string, Posed>();
+  const rigsZero = new Map<string, Posed>();
   for (const inp of inputs) {
     const rig = model.find("rig", inp.asset.rig);
     if (!rig)
       return fail("realize.missing-rig", `rig '${inp.asset.rig}' not found`);
-    rigs.set(inp.name, posedRig(rig, inp.pose));
+    const st = sampled.get(inp.name) as ReturnType<typeof sampleInstance>;
+    const s0 = sampledZero.get(inp.name) as ReturnType<typeof sampleInstance>;
+    const posedT = posedRig(rig, st.pose);
+    rigsT.set(inp.name, posedT);
+    rigsZero.set(inp.name, t === 0 ? posedT : posedRig(rig, s0.pose));
   }
 
   // Placement frames, resolving initial alignment target-before-source (acyclic by the compiler).
@@ -394,16 +587,21 @@ export function planRealization(
   const placementOf = (name: string): Frame | undefined => {
     const have = placements.get(name);
     if (have) return have;
+    const frozen = hasMotion ? request?.placements?.get(name) : undefined;
+    if (frozen) {
+      placements.set(name, frozen);
+      return frozen;
+    }
     const inp = inputs.find((i) => i.name === name);
     if (!inp || resolving.has(name)) return undefined;
     resolving.add(name);
     let frame: Frame;
     if (inp.aligned) {
       const tgt = placementOf(inp.aligned.targetInstance);
-      const tAnchor = rigs
+      const tAnchor = rigsZero
         .get(inp.aligned.targetInstance)
         ?.anchors.find((a) => a.name === inp.aligned?.targetAnchor);
-      const own = rigs
+      const own = rigsZero
         .get(name)
         ?.anchors.find((a) => a.name === inp.aligned?.anchor);
       if (!tgt || !tAnchor || !own) {
@@ -419,16 +617,17 @@ export function planRealization(
       const oFrame =
         evaluated?.get(evaluatedAnchorKey(name, own.name)) ?? own.frame;
       frame = compose(compose(tgt, tFrame), invert(oFrame));
-      for (const n of [name, inp.aligned.targetInstance]) {
-        if (inputs.find((i) => i.name === n)?.clip) {
-          warnings.push({
-            severity: "warning",
-            code: "realize.alignment-unevaluated-motion",
-            message: `alignment of '${name}' to '${inp.aligned.targetInstance}.${inp.aligned.targetAnchor}' was computed from rest/instance pose; '${n}' has a clip whose time-zero evaluation is not available yet`,
-            member: name,
-          });
+      if (!hasMotion)
+        for (const n of [name, inp.aligned.targetInstance]) {
+          if (inputs.find((i) => i.name === n)?.clip) {
+            warnings.push({
+              severity: "warning",
+              code: "realize.alignment-unevaluated-motion",
+              message: `alignment of '${name}' to '${inp.aligned.targetInstance}.${inp.aligned.targetAnchor}' was computed from rest/instance pose; '${n}' has a clip whose time-zero evaluation was not requested (static inspection)`,
+              member: name,
+            });
+          }
         }
-      }
     } else {
       frame = frameOf(inp.explicit.position, inp.explicit.rotation);
     }
@@ -437,31 +636,11 @@ export function planRealization(
     return frame;
   };
 
-  const geometryBoxes = new Map<DeclId, PlanBox[]>();
-  const boxesOf = (id: DeclId): PlanBox[] | undefined => {
-    const have = geometryBoxes.get(id);
-    if (have) return have;
-    const g = model.find("geometry", id);
-    if (!g?.volume) return undefined;
-    const vol = g.volume;
-    const list = decomposeCuboids(vol).map((c): PlanBox => {
-      const p = cuboidPhysical(c, vol);
-      return {
-        lo: p.lo,
-        hi: p.hi,
-        cellLo: c.lo,
-        cellHi: c.hi,
-        material: c.material.id,
-      };
-    });
-    geometryBoxes.set(id, list);
-    return list;
-  };
   const materialSeen = new Map<string, MaterialIdentity>();
   const instances: PlanInstance[] = [];
 
   for (const inp of inputs) {
-    const posed = rigs.get(inp.name) as Posed;
+    const posed = rigsT.get(inp.name) as Posed;
     const placementFrame = placementOf(inp.name);
     if (!placementFrame)
       return fail(
@@ -484,7 +663,7 @@ export function planRealization(
       ];
       for (const grp of groups) {
         for (const p of grp.list) {
-          const boxes = boxesOf(p.geometry);
+          const boxes = boxesFor(model, p.geometry);
           if (!boxes)
             return fail(
               "realize.geometry-unavailable",
@@ -513,9 +692,45 @@ export function planRealization(
       }
     }
 
+    const st = sampled.get(inp.name) as ReturnType<typeof sampleInstance>;
     const chains: PlanChain[] = [];
     for (const c of rig.chains) {
-      const pc = planChain(c, rig, posed, inp.pose, placementFrame);
+      // The active follow/plant of this chain, when any (the compiler rejects overlapping ones).
+      const k = activeIdx.find((i) => {
+        const cs = constraints[i] as ResolvedConstraint;
+        return cs.instance === inp.name && cs.chain === c.name;
+      });
+      const cs = k === undefined ? undefined : constraints[k];
+      let override: ChainOverride | undefined;
+      if (cs && k !== undefined) {
+        if (cs.kind === "plant") {
+          override = {
+            index: k,
+            kind: "plant",
+            position: request?.plants?.get(k) ?? null,
+          };
+        } else {
+          const tp = placementOf(cs.targetInstance);
+          const ta = rigsT
+            .get(cs.targetInstance)
+            ?.anchors.find((a) => a.name === cs.targetAnchor);
+          if (!tp || !ta)
+            return fail(
+              "realize.follow-target",
+              `follow target '${cs.targetInstance}.${cs.targetAnchor}' of '${inp.name}.${c.name}' is not part of this composition`,
+              `${inp.name}.${c.name}`,
+            );
+          override = {
+            index: k,
+            kind: "follow",
+            targetInstance: cs.targetInstance,
+            targetAnchor: cs.targetAnchor,
+            // Estimate from the FK pose; the evaluator reads the real anchor at solve time.
+            position: compose(tp, ta.frame).t,
+          };
+        }
+      }
+      const pc = planChain(c, rig, posed, st.pose, placementFrame, override);
       if (!pc.ok) return fail(pc.code, pc.message, `${inp.name}.${c.name}`);
       chains.push(pc.chain);
     }
@@ -535,6 +750,7 @@ export function planRealization(
       placementFrame,
       aligned: inp.aligned,
       clip: inp.clip,
+      clock: hasMotion ? st.clock : null,
       bones: posed.bones,
       anchors: posed.anchors,
       chains,
@@ -546,29 +762,55 @@ export function planRealization(
   return {
     ok: true,
     plan: {
-      target: { kind: target.kind, id: targetId, pose: poseId },
+      target: {
+        kind: target.kind,
+        id: targetId,
+        pose: poseId,
+        animation: animationId,
+      },
       materials: [...materialSeen.values()],
       instances,
       motion: {
-        evaluated: false,
+        evaluated: hasMotion,
+        mode,
+        time,
         duration,
-        clips: inputs.flatMap((i) =>
-          i.clip
-            ? [
-                {
-                  instance: i.name,
-                  animation: i.clip.animation,
-                  start: i.clip.start,
-                  end: i.clip.end,
-                },
-              ]
-            : [],
-        ),
+        domain,
+        clips: inputs.flatMap((i) => {
+          if (!i.clip) return [];
+          const anim = clipAnimations.get(i.name);
+          return [
+            {
+              instance: i.name,
+              animation: i.clip.animation,
+              start: i.clip.start,
+              end: i.clip.end,
+              duration: anim?.duration ?? i.clip.end - i.clip.start,
+              loop: anim?.loop ?? false,
+              clock: hasMotion
+                ? ((sampled.get(i.name) as ReturnType<typeof sampleInstance>)
+                    .clock ?? null)
+                : null,
+            },
+          ];
+        }),
         constraints,
+        active: activeIdx,
       },
       warnings,
     },
   };
+}
+
+const EMPTY_POSE: PoseData = { rotations: [], translations: [], targets: [] };
+
+interface ChainOverride {
+  readonly index: number;
+  readonly kind: "follow" | "plant";
+  readonly targetInstance?: string;
+  readonly targetAnchor?: string;
+  /** Composition-space position (follow: FK estimate; plant: captured, null until captured). */
+  readonly position: Vec3 | null;
 }
 
 function findMaterial(
@@ -590,8 +832,9 @@ function planChain(
   },
   _rig: ResolvedRig,
   posed: Posed,
-  pose: ResolvedPose | null,
+  pose: PoseData | null,
   placement: Frame,
+  override?: ChainOverride,
 ):
   | { ok: true; chain: PlanChain }
   | { ok: false; code: string; message: string } {
@@ -603,28 +846,56 @@ function planChain(
     : IDENTITY_FRAME;
   const t = pose?.targets.find((x) => x.chain === c.name);
   let target: PlanChain["target"] = null;
-  if (t) {
+  let driver: TargetSource | null = null;
+  const fromAsset = (
+    space: SpaceName,
+    authored: Vec3,
+    asset: Vec3,
+  ): NonNullable<PlanChain["target"]> => ({
+    space,
+    authored,
+    asset,
+    distanceFromRoot: Math.hypot(
+      asset[0] - root.frame.t[0],
+      asset[1] - root.frame.t[1],
+      asset[2] - root.frame.t[2],
+    ),
+  });
+  if (override) {
+    driver = override.kind;
+    if (override.position)
+      target = fromAsset(
+        "composition",
+        override.position,
+        apply(invert(placement), override.position),
+      );
+  } else if (t) {
+    driver = t.source ?? "pose";
     const asset =
       t.space === "composition"
         ? apply(invert(placement), t.position)
         : t.space === "asset"
           ? t.position
           : apply(parentFrame, t.position);
-    target = {
-      space: t.space,
-      authored: t.position,
-      asset,
-      distanceFromRoot: Math.hypot(
-        asset[0] - root.frame.t[0],
-        asset[1] - root.frame.t[1],
-        asset[2] - root.frame.t[2],
-      ),
-    };
+    target = fromAsset(t.space, t.position, asset);
   }
   return {
     ok: true,
     chain: {
       name: c.name,
+      driver,
+      constraint: override
+        ? {
+            index: override.index,
+            kind: override.kind,
+            ...(override.targetInstance
+              ? {
+                  targetInstance: override.targetInstance,
+                  targetAnchor: override.targetAnchor as string,
+                }
+              : {}),
+          }
+        : null,
       bones: c.bones,
       source: c.root,
       end: c.end,
