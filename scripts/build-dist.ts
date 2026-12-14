@@ -31,7 +31,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, parse, resolve, sep } from "node:path";
 import { PRODUCT_VERSION } from "../src/bridge/version";
 
 const root = resolve(import.meta.dir, "..");
@@ -67,7 +67,27 @@ const exists = (p: string) =>
 type FileEntry = { bytes: number; sha256: string };
 
 /** What an existing destination allows: nothing to preserve, or the files a prior manifest owns. */
+/** No existing ancestor of the destination (nor the destination) may be a link/junction or a non-directory. */
+async function checkDestinationPath(): Promise<void> {
+  const { root: driveRoot } = parse(out);
+  let cur = driveRoot;
+  for (const part of out.slice(driveRoot.length).split(sep).filter(Boolean)) {
+    cur = join(cur, part);
+    const s = await exists(cur);
+    if (!s) return; // the rest does not exist yet and is created as ordinary directories
+    if (s.isSymbolicLink())
+      refuse(
+        `'${cur}' (on the path to the destination '${out}') is a symbolic link or junction, so the destination would be redirected. Choose a destination whose path contains no links; nothing was changed.`,
+      );
+    if (!s.isDirectory())
+      refuse(
+        `'${cur}' (on the path to the destination '${out}') is not a directory. Choose another destination; nothing was changed.`,
+      );
+  }
+}
+
 async function inspectDestination(): Promise<Map<string, FileEntry>> {
+  await checkDestinationPath();
   const st = await exists(out);
   if (!st) return new Map();
   if (st.isSymbolicLink())
@@ -114,6 +134,8 @@ async function inspectDestination(): Promise<Map<string, FileEntry>> {
   }
   // Every owned file that is present must still be what we wrote; links are never followed.
   for (const [rel, entry] of owned) {
+    // Parents first: a file is only read or hashed through real directories.
+    await checkParents(rel);
     const p = join(out, ...rel.split("/"));
     const s = await exists(p);
     if (!s) continue;

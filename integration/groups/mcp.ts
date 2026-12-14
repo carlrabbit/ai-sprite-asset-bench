@@ -10,7 +10,9 @@ import {
   readdir,
   readFile,
   rm,
+  rmdir,
   stat,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { createServer, connect as tcpConnect } from "node:net";
@@ -548,7 +550,10 @@ export async function mcp(ctx: GroupContext): Promise<void> {
           );
           try {
             const st2 = (await callOk(c2, "status")).structuredContent;
-            expect(st2?.bridge.compatibility.status).toBe("matched");
+            // Equal clean commits are matched; a dirty tree can never be confirmed, even for one build command.
+            expect(st2?.bridge.compatibility.status).toBe(
+              manifest.dirty ? "unverified" : "matched",
+            );
             expect(st2?.bridge.plugin.commit).toBe(manifest.commit);
             expect(st2?.bridge.plugin.version).toBe(manifest.version);
             expect(st2?.server.commit).toBe(manifest.commit);
@@ -659,6 +664,70 @@ export async function mcp(ctx: GroupContext): Promise<void> {
         expect(await readFile(join(mixed, "INSTALL.md"), "utf8")).toBe(
           "my own install notes",
         );
+
+        // Redirected paths (real directory junctions, owned temporary directories only).
+        const real = join(base, "real");
+        await mkdir(real, { recursive: true });
+        await writeFile(join(real, "sentinel.txt"), "behind the link");
+        const viaLink = join(base, "via-link");
+        await symlink(real, viaLink, "junction");
+        try {
+          // A destination below a redirected ancestor (the destination itself does not exist yet).
+          const below = await runBuild(join(viaLink, "layout"));
+          expect(below.code).toBe(2);
+          expect(below.text).toContain("symbolic link or junction");
+          expect(below.text).toContain(viaLink);
+          expect(await readdir(real)).toEqual(["sentinel.txt"]);
+          expect(await readFile(join(real, "sentinel.txt"), "utf8")).toBe(
+            "behind the link",
+          );
+        } finally {
+          await rmdir(viaLink); // removes the link, never its target
+        }
+
+        // A previous manifest-owned file that the new build no longer produces, beneath a parent that
+        // was replaced by a junction. Its bytes agree with the manifest, so only the path check can
+        // stop the build from reading and deleting it through the redirect.
+        const upd = join(base, "update");
+        expect((await runBuild(upd)).code).toBe(0);
+        const elsewhere = join(base, "elsewhere");
+        await mkdir(elsewhere, { recursive: true });
+        const legacy = "obsolete legacy file";
+        await writeFile(join(elsewhere, "old.txt"), legacy);
+        const man = JSON.parse(
+          await readFile(join(upd, "manifest.json"), "utf8"),
+        );
+        const { createHash } = await import("node:crypto");
+        man.files["legacy/old.txt"] = {
+          bytes: legacy.length,
+          sha256: createHash("sha256").update(legacy).digest("hex"),
+        };
+        await writeFile(join(upd, "manifest.json"), JSON.stringify(man));
+        const legacyLink = join(upd, "legacy");
+        await symlink(elsewhere, legacyLink, "junction");
+        const serverBytes = await bytesOf(join(upd, "mcp", "server.js"));
+        const manifestBytes = await bytesOf(join(upd, "manifest.json"));
+        try {
+          const redirected = await runBuild(upd);
+          expect(redirected.code).toBe(2);
+          expect(redirected.text).toContain(legacyLink);
+          expect(await readFile(join(elsewhere, "old.txt"), "utf8")).toBe(
+            legacy,
+          );
+          // Refused before any change to the destination.
+          expect(await bytesOf(join(upd, "mcp", "server.js"))).toBe(
+            serverBytes,
+          );
+          expect(await bytesOf(join(upd, "manifest.json"))).toBe(manifestBytes);
+        } finally {
+          await rmdir(legacyLink);
+        }
+        // Without the redirect the same recognized layout updates normally (the obsolete file is
+        // simply absent), and a missing ordinary directory is not mistaken for a link.
+        expect((await runBuild(upd)).code).toBe(0);
+        expect(
+          (await runBuild(join(base, "new", "deeper", "layout"))).code,
+        ).toBe(0);
       } finally {
         await rm(base, { recursive: true, force: true });
       }

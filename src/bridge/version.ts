@@ -29,7 +29,20 @@ export interface Compatibility {
   readonly message: string;
 }
 
-/** Compare the server's identity with the editor plugin's. Protocol agreement is checked by hello. */
+/** A build identity that can establish equivalence: a clean, known commit. */
+const isCleanCommit = (commit: string | undefined): commit is string =>
+  typeof commit === "string" &&
+  commit !== "" &&
+  commit !== DEVELOPMENT &&
+  commit !== "unknown" &&
+  !commit.includes("+dirty");
+
+/**
+ * Compare the server's identity with the editor plugin's. Protocol agreement is checked by hello.
+ * Only equal versions with equal clean commits are `matched`; dirty, development, unknown or
+ * missing build identities cannot prove two builds are the same sources (two different uncommitted
+ * states share one `+dirty` string), so they are `unverified`.
+ */
 export function compatibility(
   server: ProductIdentity,
   plugin: Partial<ProductIdentity>,
@@ -41,15 +54,15 @@ export function compatibility(
       status: "mismatch",
       message: `the MCP server is ${at(server)} but the editor plugin is ${at(plugin)}; reference documents and behavior may not match. Install the plugin and server from the same build`,
     };
-  if (server.commit === DEVELOPMENT || plugin.commit === DEVELOPMENT)
-    return {
-      status: "unverified",
-      message: `same version ${server.version}, but a development build is involved (server ${server.commit}, plugin ${plugin.commit ?? "unknown build"}), so the build cannot be confirmed identical`,
-    };
-  if (plugin.commit !== server.commit)
-    return {
-      status: "mismatch",
-      message: `the MCP server is build ${server.commit} but the editor plugin is build ${plugin.commit ?? "unknown"}; reference documents and behavior may not match. Install the plugin and server from the same build`,
-    };
-  return { status: "matched", message: `server and plugin are ${at(server)}` };
+  if (isCleanCommit(server.commit) && isCleanCommit(plugin.commit))
+    return server.commit === plugin.commit
+      ? { status: "matched", message: `server and plugin are ${at(server)}` }
+      : {
+          status: "mismatch",
+          message: `the MCP server is build ${server.commit} but the editor plugin is build ${plugin.commit}; reference documents and behavior may not match. Install the plugin and server from the same build`,
+        };
+  return {
+    status: "unverified",
+    message: `same version ${server.version}, but the build identity cannot establish that server (${server.commit}) and plugin (${plugin.commit ?? "unknown build"}) come from the same sources (dirty, development or unknown builds are not comparable); rebuild both from one clean commit for a verified match`,
+  };
 }

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { writeOutputs } from "../../src/mcp/output";
+import { writeOutputs } from "../../../src/mcp/output";
 
 const b64 = (s: string) => Buffer.from(s).toString("base64");
 

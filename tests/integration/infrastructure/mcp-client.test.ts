@@ -4,8 +4,8 @@ import {
   BRIDGE_PROTOCOL,
   encodeFrame,
   FrameDecoder,
-} from "../../src/bridge/protocol";
-import { BridgeClient } from "../../src/mcp/client";
+} from "../../../src/bridge/protocol";
+import { BridgeClient } from "../../../src/mcp/client";
 
 /** A minimal stand-in bridge: hello, `status`, and `slow` (answered only when released). */
 function fakeBridge() {
