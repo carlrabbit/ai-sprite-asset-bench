@@ -1,6 +1,6 @@
 # Worked example — modular articulated character
 
-**Non-normative design example:** 2026-12-13. A complete source bundle illustrating the grammar and semantic contract. No parser or actual production renderer exists yet; examples are manually checked, not executed or rendered. This intentionally exercises geometry density, imports, parameters, maps, concrete rig contracts, FK/IK, appearance variants, multi-asset composition and depth-layered production. The simple stylized proportions are illustrative, not an artistic style requirement.
+**Non-normative design example:** 2026-12-13. A complete source bundle illustrating the grammar and semantic contract. It is executed by the unit tests (`tests/unit/dsl/example.test.ts` extracts the five documents from this file and compiles them through `src/dsl`, asserting concrete voxel and rig results; see [DSL guide](../DSL.md)). No actual production renderer exists yet; nothing here is rendered. This intentionally exercises geometry density, imports, parameters, maps, concrete rig contracts, FK/IK, appearance variants, multi-asset composition and depth-layered production. The simple stylized proportions are illustrative, not an artistic style requirement.
 
 ## 1. Shared geometry and materials — geometry.voxel
 

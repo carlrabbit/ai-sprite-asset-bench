@@ -1,6 +1,6 @@
 # DSL grammar
 
-**Status:** authoritative planning baseline, 2026-12-13. See [semantics](dsl-semantics.md). Not yet implemented or released.
+**Status:** authoritative planning baseline, 2026-12-13. See [semantics](dsl-semantics.md). Implemented by `src/dsl` (M0002); see the [DSL guide](../DSL.md).
 
 ## Lexical and structural conventions
 
