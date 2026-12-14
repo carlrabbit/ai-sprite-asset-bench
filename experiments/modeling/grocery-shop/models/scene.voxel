@@ -1,0 +1,244 @@
+import "architecture.voxel" as a
+import "furnishings.voxel" as p
+
+composition shop_closed
+    instance shop
+        asset a.moss_market
+    instance pavement
+        asset p.pavement
+        position 0 0 4
+    instance shelf_west
+        asset p.stocked_shelf
+        position -2.125 0.25 0.25
+    instance shelf_east
+        asset p.stocked_shelf
+        position 0.75 0.25 0.25
+    instance checkout
+        asset p.checkout
+        position 3.125 0.25 2.125
+    instance cooler
+        asset p.cooler
+        position 0.5 0.25 -3.25
+    instance stock_crate_1
+        asset p.crate
+        position -3.875 0.25 -3
+    instance stock_crate_2
+        asset p.crate
+        position -3 0.25 -3
+    instance stock_crate_3
+        asset p.crate
+        position -3.875 0.75 -3
+    instance outside_crate
+        asset p.crate
+        position 4 0.125 4.75
+    instance outside_bin
+        asset p.bin
+        position -4.5 0.125 4.875
+
+composition shop_cutaway
+    instance shop
+        asset a.moss_market_open
+    instance pavement
+        asset p.pavement
+        position 0 0 4
+    instance shelf_west
+        asset p.stocked_shelf
+        position -2.125 0.25 0.25
+    instance shelf_east
+        asset p.stocked_shelf
+        position 0.75 0.25 0.25
+    instance checkout
+        asset p.checkout
+        position 3.125 0.25 2.125
+    instance cooler
+        asset p.cooler
+        position 0.5 0.25 -3.25
+    instance stock_crate_1
+        asset p.crate
+        position -3.875 0.25 -3
+    instance stock_crate_2
+        asset p.crate
+        position -3 0.25 -3
+    instance stock_crate_3
+        asset p.crate
+        position -3.875 0.75 -3
+    instance outside_crate
+        asset p.crate
+        position 4 0.125 4.75
+    instance outside_bin
+        asset p.bin
+        position -4.5 0.125 4.875
+
+composition shop_with_person
+    instance shop
+        asset a.moss_market
+    instance pavement
+        asset p.pavement
+        position 0 0 4
+    instance shelf_west
+        asset p.stocked_shelf
+        position -2.125 0.25 0.25
+    instance shelf_east
+        asset p.stocked_shelf
+        position 0.75 0.25 0.25
+    instance checkout
+        asset p.checkout
+        position 3.125 0.25 2.125
+    instance cooler
+        asset p.cooler
+        position 0.5 0.25 -3.25
+    instance stock_crate_1
+        asset p.crate
+        position -3.875 0.25 -3
+    instance stock_crate_2
+        asset p.crate
+        position -3 0.25 -3
+    instance stock_crate_3
+        asset p.crate
+        position -3.875 0.75 -3
+    instance outside_crate
+        asset p.crate
+        position 4 0.125 4.75
+    instance outside_bin
+        asset p.bin
+        position -4.5 0.125 4.875
+    instance person
+        asset p.scale_person
+        position -2.625 0.125 5.125
+
+composition shop_cutaway_with_person
+    instance shop
+        asset a.moss_market_open
+    instance pavement
+        asset p.pavement
+        position 0 0 4
+    instance shelf_west
+        asset p.stocked_shelf
+        position -2.125 0.25 0.25
+    instance shelf_east
+        asset p.stocked_shelf
+        position 0.75 0.25 0.25
+    instance checkout
+        asset p.checkout
+        position 3.125 0.25 2.125
+    instance cooler
+        asset p.cooler
+        position 0.5 0.25 -3.25
+    instance stock_crate_1
+        asset p.crate
+        position -3.875 0.25 -3
+    instance stock_crate_2
+        asset p.crate
+        position -3 0.25 -3
+    instance stock_crate_3
+        asset p.crate
+        position -3.875 0.75 -3
+    instance outside_crate
+        asset p.crate
+        position 4 0.125 4.75
+    instance outside_bin
+        asset p.bin
+        position -4.5 0.125 4.875
+    instance person
+        asset p.scale_person
+        position -2.625 0.125 5.125
+
+production oblique_8
+    projection orthographic
+    elevation 45
+    views
+        front_left 45
+    pixels_per_unit 8
+    fps 1
+    depth_range -20 20
+    lighting_space world
+    ambient 0.58
+    light direction -1 2 1 intensity 0.65
+    channels
+        color
+
+production oblique_16
+    projection orthographic
+    elevation 45
+    views
+        front_left 45
+        back_right 225
+    pixels_per_unit 16
+    fps 1
+    depth_range -20 20
+    lighting_space world
+    ambient 0.58
+    light direction -1 2 1 intensity 0.65
+    channels
+        color
+
+production oblique_32
+    projection orthographic
+    elevation 45
+    views
+        front_left 45
+    pixels_per_unit 32
+    fps 1
+    depth_range -20 20
+    lighting_space world
+    ambient 0.58
+    light direction -1 2 1 intensity 0.65
+    channels
+        color
+
+production low_16
+    projection orthographic
+    elevation 30
+    views
+        front_left 45
+    pixels_per_unit 16
+    fps 1
+    depth_range -20 20
+    lighting_space world
+    ambient 0.58
+    light direction -1 2 1 intensity 0.65
+    channels
+        color
+
+production steep_16
+    projection orthographic
+    elevation 60
+    views
+        front_left 45
+    pixels_per_unit 16
+    fps 1
+    depth_range -20 20
+    lighting_space world
+    ambient 0.58
+    light direction -1 2 1 intensity 0.65
+    channels
+        color
+
+production top_16
+    projection orthographic
+    elevation 90
+    views
+        front 0
+    pixels_per_unit 16
+    fps 1
+    depth_range -20 20
+    lighting_space world
+    ambient 0.58
+    light direction -1 2 1 intensity 0.65
+    channels
+        color
+
+production inspection_48
+    projection orthographic
+    elevation 45
+    views
+        front_left 45
+        back_right 225
+    pixels_per_unit 48
+    fps 1
+    depth_range -20 20
+    lighting_space world
+    ambient 0.58
+    light direction -1 2 1 intensity 0.65
+    channels
+        color

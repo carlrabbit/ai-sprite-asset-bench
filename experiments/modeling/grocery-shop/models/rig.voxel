@@ -1,0 +1,6 @@
+rig_contract static_object
+    bone root parent none
+rig static_root
+    contract static_object
+    bone root
+        position 0 0 0
