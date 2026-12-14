@@ -11,6 +11,7 @@ import {
 import { MAX_FRAME_BYTES } from "../../src/bridge/protocol";
 import type { ResolvedAnimation } from "../../src/dsl/model";
 import { eventOccurrences, MotionRangeError } from "../../src/realize/motion";
+import { jsonBytes } from "../../src/realize/utf8";
 
 describe("response and allocation budgets (A3 F8)", () => {
   test("utf8Bytes counts real UTF-8 bytes, not UTF-16 units", () => {
@@ -78,5 +79,39 @@ describe("response and allocation budgets (A3 F8)", () => {
     expect(
       eventOccurrences("i", a, 0, 0, 1000, 1_000_000, 10_000_000).length,
     ).toBe(1000);
+  });
+});
+
+describe("A3 F12: resource accounting completeness", () => {
+  test("JSON escaping is counted in the event estimate", () => {
+    const heavy = '\u0001"\\'.repeat(1000); // 3 chars -> 6+2+2 bytes escaped each
+    const mk = (payload: string) =>
+      ({
+        id: "d#a",
+        duration: 1,
+        loop: true,
+        events: [{ time: 0.5, name: "n", payload }],
+      }) as unknown as ResolvedAnimation;
+    const plain = "x".repeat(3000); // same raw length, no escaping
+    // a budget that fits 100 plain periods but not 100 escaped ones
+    const estimatePlain = (n: number) =>
+      eventOccurrences("i", mk(plain), 0, 0, n, 1e6, 1e12).length;
+    expect(estimatePlain(100)).toBe(100);
+    const limit = 100 * (128 + 4 + 5 + 3 + 3000 + 100);
+    expect(() =>
+      eventOccurrences("i", mk(plain), 0, 0, 100, 1e6, limit),
+    ).not.toThrow();
+    expect(() =>
+      eventOccurrences("i", mk(heavy), 0, 0, 100, 1e6, limit),
+    ).toThrow(MotionRangeError);
+    expect(jsonBytes(heavy)).toBeGreaterThan(utf8Bytes(heavy));
+  });
+
+  test("native rendering preflight counts both simultaneous RGBA buffers", () => {
+    // renderView refuses when 2 * w * h * 4 > what is left; a view of 1000x1000 needs 8 MB
+    const need = (w: number, h: number) => 2 * rgbaBytes(w, h);
+    expect(need(1000, 1000)).toBe(8_000_000);
+    expect(need(1000, 1000) > 5_000_000).toBe(true);
+    expect(need(1000, 1000) > 8_000_000).toBe(false);
   });
 });

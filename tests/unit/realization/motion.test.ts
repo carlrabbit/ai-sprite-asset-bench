@@ -502,3 +502,55 @@ describe("A3 F7: exact boundaries are not overridden by approximate arithmetic",
     expect(c.iteration * 60 + c.localTime).toBe(t);
   });
 });
+
+describe("A3 F11: loop iteration lies in its reconstructed seam interval", () => {
+  const c = { duration: 0.1, loop: true };
+  test("start 0.3, period 0.1, t 0.9: iteration 5 (the next seam reconstructs above t)", () => {
+    expect(0.3 + 6 * 0.1).toBe(0.9000000000000001);
+    const k = clipClock(c, 0.3, 0.9);
+    expect(k.iteration).toBe(5);
+    expect(k.localTime).toBeGreaterThan(0.0999);
+    expect(k.localTime).toBeLessThanOrEqual(0.1);
+    // the reconstructed seam itself starts iteration 6 at local time 0
+    expect(clipClock(c, 0.3, 0.9000000000000001)).toMatchObject({
+      iteration: 6,
+      localTime: 0,
+    });
+  });
+  test("every returned iteration contains t in [seam(k), seam(k+1))", () => {
+    for (const start of [0, 0.2, 0.3, 0.7])
+      for (let i = 0; i < 400; i++) {
+        const t = start + i * 0.1;
+        const { iteration: k } = clipClock(c, start, t);
+        expect(t).toBeGreaterThanOrEqual(start + k * 0.1);
+        expect(t).toBeLessThan(start + (k + 1) * 0.1);
+      }
+  });
+  test("an end-of-iteration event and a start event share one timestamp", () => {
+    const a = {
+      id: "d#a",
+      duration: 0.1,
+      loop: true,
+      events: [
+        { time: 0.1, name: "end", payload: null },
+        { time: 0, name: "begin", payload: null },
+      ],
+    } as never;
+    const o = eventOccurrences("i", a, 0.3, 0.9, 0.9000000000000001);
+    // iteration 5's end (0.1) is iteration 6's seam; both name the identical double
+    const end = o.find((e) => e.name === "end");
+    const begin = o.find((e) => e.name === "begin");
+    expect(end?.time).toBe(0.9000000000000001);
+    expect(begin?.time).toBe(end?.time as number);
+    // a zero-width query at 0.9 sees neither (the reconstructed seam is above it)
+    expect(eventOccurrences("i", a, 0.3, 0.9, 0.9)).toEqual([]);
+  });
+  test("an unresolvable seam placement is refused, never looped on", () => {
+    expect(() => clipClock({ duration: 1e-3, loop: true }, 1e30, 1e30)).toThrow(
+      MotionRangeError,
+    ); // seams coincide at this magnitude
+    expect(() =>
+      clipClock({ duration: 1e-3, loop: true }, 1e17, 1e17 + 16),
+    ).toThrow(MotionRangeError);
+  });
+});

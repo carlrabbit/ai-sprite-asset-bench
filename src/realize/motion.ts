@@ -18,7 +18,7 @@ import type {
   SpaceName,
 } from "../dsl/model";
 import { matrixToEuler } from "./frames";
-import { utf8Bytes } from "./utf8";
+import { jsonBytes } from "./utf8";
 
 /**
  * Numerical policy. Time is never snapped, rounded to a grid or compared through an epsilon:
@@ -122,6 +122,19 @@ export interface ClipClock {
   readonly compare: (x: number) => number;
 }
 
+/** Canonical scene time of the start of loop iteration `k` (the one expression every seam uses). */
+const seamTime = (start: number, k: number, D: number): number => start + k * D;
+/**
+ * Scene time of clip-local boundary `x` in iteration `k`. The end of an iteration (`x === D`) is
+ * the seam of the next one, so an end event and a start event share one timestamp.
+ */
+const boundaryTime = (
+  start: number,
+  k: number,
+  D: number,
+  x: number,
+): number => (x === D ? seamTime(start, k + 1, D) : seamTime(start, k, D) + x);
+
 /** Why a looping clip cannot be evaluated at `t` (unresolvable iteration), or null. */
 export function loopProblem(
   clip: { readonly duration: number; readonly loop: boolean },
@@ -157,27 +170,34 @@ export function clipClock(
   const D = clip.duration;
   const s = t - start;
   const compareAt = (k: number) => (x: number) => {
-    const b = start + k * D + x;
+    const b = boundaryTime(start, k, D, x);
     return t < b ? -1 : t > b ? 1 : 0;
   };
   if (clip.loop) {
     const problem = loopProblem(clip, start, t);
     if (problem)
       throw new MotionRangeError("motion.time-unresolvable", problem);
+    // The iteration is the one whose reconstructed scene-time interval [seam(k), seam(k+1))
+    // contains t; the quotient is only the starting estimate (it can be off by one near a seam).
     let k = Math.floor(s / D);
-    let local = s - k * D;
-    if (local < 0) {
+    // A rounded estimate is off by at most a step or two; more means the reconstructed seams of
+    // this magnitude cannot separate the iterations (the period is below the spacing of doubles).
+    let steps = 0;
+    const unresolved = () =>
+      new MotionRangeError(
+        "motion.time-unresolvable",
+        `time ${t} cannot be placed in a loop iteration: the ${D} s period is below the spacing of representable scene times near the clip start ${start}`,
+      );
+    while (t < seamTime(start, k, D)) {
       k -= 1;
-      local += D;
-    } else if (local >= D) {
-      k += 1;
-      local = Math.max(local - D, 0);
+      if (++steps > 4) throw unresolved();
     }
-    // Reconstructed seams decide: the requested time is the start of iteration k or k + 1 exactly.
-    if (t === start + (k + 1) * D) {
+    while (t >= seamTime(start, k + 1, D)) {
       k += 1;
-      local = 0;
-    } else if (t === start + k * D) local = 0;
+      if (++steps > 4) throw unresolved();
+    }
+    const local =
+      t === seamTime(start, k, D) ? 0 : Math.min(Math.max(s - k * D, 0), D);
     return {
       phase: "active",
       localTime: local,
@@ -468,11 +488,11 @@ export function eventOccurrences(
   // Authored names and payloads have no length bound, so the count alone does not bound the bytes
   // the occurrences serialize to. Estimate them (exact UTF-8 of the strings, a fixed allowance for
   // the numeric fields) before anything is allocated.
-  const fixed = 128 + utf8Bytes(instance) + utf8Bytes(animation.id);
+  const fixed = 128 + jsonBytes(instance) + jsonBytes(animation.id);
   let perPeriod = 0;
   list.forEach((e, i) => {
     if (!dropped.has(i))
-      perPeriod += fixed + utf8Bytes(e.name) + utf8Bytes(e.payload ?? "");
+      perPeriod += fixed + jsonBytes(e.name) + jsonBytes(e.payload);
   });
   const estimate = (last - first + 1) * perPeriod;
   if (estimate > maxBytes)
@@ -484,7 +504,7 @@ export function eventOccurrences(
   for (let k = first; k <= last; k++) {
     list.forEach((e, i) => {
       if (dropped.has(i)) return;
-      const time = start + k * D + e.time;
+      const time = boundaryTime(start, k, D, e.time);
       if (time < from || time > to) return; // closed interval, exact (reconstructed time)
       out.push({
         time,
@@ -537,10 +557,10 @@ export function sceneEvents(
     for (const o of got)
       bytes +=
         128 +
-        utf8Bytes(o.instance) +
-        utf8Bytes(o.animation) +
-        utf8Bytes(o.name) +
-        utf8Bytes(o.payload ?? "");
+        jsonBytes(o.instance) +
+        jsonBytes(o.animation) +
+        jsonBytes(o.name) +
+        jsonBytes(o.payload);
     all.push(...got);
   }
   return all.sort(

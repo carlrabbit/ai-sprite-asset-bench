@@ -17,3 +17,7 @@ export function utf8Bytes(s: string): number {
   }
   return n;
 }
+
+/** UTF-8 bytes of a value's JSON form, so escaping (quotes, backslashes, control characters) is counted. */
+export const jsonBytes = (value: unknown): number =>
+  utf8Bytes(JSON.stringify(value));

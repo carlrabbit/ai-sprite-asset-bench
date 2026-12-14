@@ -379,12 +379,13 @@ export function renderView(
       "preview.too-large",
       `the view needs ${crop.width}x${crop.height} pixels at ${pixelsPerUnit} pixels per unit, above the renderer limit of ${limit}; use a smaller pixels_per_unit`,
     );
-  // The raw RGBA of this view (target readback + the retained copy) must fit what is left of the
-  // raw image budget; decided from the crop dimensions, before any buffer exists.
-  if (rgbaBytes(crop.width, crop.height) > rawBudget)
+  // Two RGBA buffers of this size exist at once while a view is read back (the target readback and
+  // the retained copy), so both must fit what is left of the raw image budget; decided from the
+  // crop dimensions, before any buffer exists.
+  if (2 * rgbaBytes(crop.width, crop.height) > rawBudget)
     throw new PreviewError(
       "preview.response-too-large",
-      `the view needs ${crop.width}x${crop.height} pixels (${Math.round(rgbaBytes(crop.width, crop.height) / 1048576)} MiB raw RGBA), more than the ${Math.max(0, Math.round(rawBudget / 1048576))} MiB of raw image memory left for this request; use a smaller pixels_per_unit or request fewer views or times per call`,
+      `the view needs ${crop.width}x${crop.height} pixels (${Math.round(rgbaBytes(crop.width, crop.height) / 1048576)} MiB raw RGBA, two buffers at once while reading back), more than the ${Math.max(0, Math.round(rawBudget / 1048576))} MiB of raw image memory left for this request; use a smaller pixels_per_unit or request fewer views or times per call`,
     );
   const depth = depthExtent(
     corners.map(
