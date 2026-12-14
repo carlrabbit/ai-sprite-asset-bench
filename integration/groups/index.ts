@@ -5,8 +5,10 @@ import { composition } from "./composition";
 import { example } from "./example";
 import { geometry } from "./geometry";
 import { lifecycle } from "./lifecycle";
+import { mcp } from "./mcp";
 import { persistence } from "./persistence";
 import { pose } from "./pose";
+import { preview } from "./preview";
 import { rig } from "./rig";
 
 export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
@@ -18,4 +20,6 @@ export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   persistence,
   lifecycle,
   example,
+  preview,
+  mcp,
 };

@@ -164,11 +164,15 @@ export async function launchHost(
   label: string,
   extraArgs: string[] = [],
   leadingArgs: string[] = [],
+  prepare?: (profile: string) => Promise<void>,
 ): Promise<Host> {
   await mkdir(TMP_ROOT, { recursive: true });
   const profile = await mkdtemp(join(TMP_ROOT, `${label}-`));
   let child: ReturnType<typeof Bun.spawn>;
   try {
+    // Test-owned profile preparation before the editor starts (for example a pre-seeded plugin
+    // permission file, which the editor reads only at startup). Never applied to another profile.
+    if (prepare) await prepare(profile);
     child = Bun.spawn(
       [exe, ...leadingArgs, "--userData", profile, ...extraArgs],
       { stdout: "ignore", stderr: "pipe" },
@@ -470,6 +474,8 @@ export interface HostOptions {
   args?: string[];
   /** Test seams: stand-in leading arguments, root identity lookup, and shortened budgets. */
   leadingArgs?: string[];
+  /** Runs against the fresh disposable profile before the editor is spawned. */
+  prepare?: (profile: string) => Promise<void>;
   lookup?: typeof identify;
   runBudgetMs?: number;
   stopBudgets?: Partial<StopBudgets>;
@@ -490,6 +496,7 @@ export async function withHost<T>(
     opts.label,
     opts.args,
     opts.leadingArgs,
+    opts.prepare,
   );
   let value: T | undefined;
   let failed = false;

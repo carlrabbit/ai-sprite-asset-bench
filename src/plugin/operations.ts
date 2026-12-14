@@ -8,14 +8,33 @@ import {
   type ResolvedModel,
 } from "../dsl";
 import {
+  ORIENTATION_DEFAULT_PPU,
+  ORIENTATION_ELEVATION,
+  ORIENTATION_VIEWS,
+  type ViewSpec,
+} from "../preview/camera";
+import type { SheetView } from "../preview/sheet";
+import {
   type EvaluatedAnchors,
   planRealization,
   type RealizationPlan,
   type RealizeDiagnostic,
   type RealizeOptions,
   type RealizeTarget,
+  resolveDeclarationId,
 } from "../realize/plan";
 import { hostApi } from "./native";
+import {
+  captureViewports,
+  composeSheet,
+  encodePng,
+  FLAT_LIGHTING,
+  gatherScene,
+  type Lighting,
+  lightingOf,
+  PreviewError,
+  renderView,
+} from "./preview";
 import {
   activate,
   buildProject,
@@ -32,7 +51,13 @@ import {
 } from "./realizer";
 
 export type FailurePhase =
-  "source" | "target" | "realize" | "lifecycle" | "host" | "persistence";
+  | "source"
+  | "target"
+  | "realize"
+  | "lifecycle"
+  | "host"
+  | "persistence"
+  | "preview";
 
 export interface Failure {
   readonly phase: FailurePhase;
@@ -653,4 +678,526 @@ export function ownedKeys(): string[] {
 /** Forget every association (plugin unload). Open projects are never closed or modified. */
 export function clearOwnership(): void {
   registry.clear();
+}
+
+// ---- validate / list_projects --------------------------------------------------------------------
+
+export interface DeclarationInfo {
+  readonly id: string;
+  readonly kind: string;
+  readonly name: string;
+  readonly document: string;
+  readonly line: number;
+  /** Production profiles: what a preview request can select. */
+  readonly profile?: {
+    readonly views: readonly { name: string; azimuth: number }[];
+    readonly elevation: number;
+    readonly pixelsPerUnit: number;
+    readonly lightingSpace: string;
+    readonly ambient: number;
+    readonly channels: readonly string[];
+  };
+}
+
+/**
+ * Compile a source snapshot with the same compiler realization uses. Creates, selects and changes
+ * no native project; the result is diagnostics plus the declarations that can be targeted.
+ */
+export function validate(req: {
+  readonly snapshot: Readonly<Record<string, string>>;
+  readonly entries: readonly string[];
+}): Outcome<{
+  readonly documents: readonly string[];
+  readonly declarations: readonly DeclarationInfo[];
+  readonly warnings: readonly Diagnostic[];
+}> {
+  let compiled: ReturnType<typeof compile>;
+  try {
+    compiled = compile(req.snapshot, { entries: req.entries });
+  } catch (e) {
+    return fail(
+      "source",
+      "source.exception",
+      `compiler failure: ${errorMessage(e)}`,
+    );
+  }
+  if (!compiled.ok) {
+    const errors = compiled.diagnostics.filter((d) => d.severity === "error");
+    return fail(
+      "source",
+      "source.invalid",
+      `source has ${errors.length} error(s): ${compiled.diagnostics.map(formatDiagnostic).join("; ")}`,
+      { diagnostics: compiled.diagnostics },
+    );
+  }
+  const declarations = compiled.model.declarations.map(
+    (d): DeclarationInfo => ({
+      id: d.id,
+      kind: d.kind,
+      name: d.name,
+      document: d.document,
+      line: d.span.line,
+      ...(d.kind === "production"
+        ? {
+            profile: {
+              views: d.views.map((v) => ({ name: v.name, azimuth: v.azimuth })),
+              elevation: d.elevation,
+              pixelsPerUnit: d.pixelsPerUnit,
+              lightingSpace: d.lightingSpace,
+              ambient: d.ambient,
+              channels: d.channels,
+            },
+          }
+        : {}),
+    }),
+  );
+  return {
+    ok: true,
+    documents: compiled.model.documents,
+    declarations,
+    warnings: compiled.diagnostics,
+  };
+}
+
+export interface ProjectInfo {
+  readonly uuid: string;
+  readonly name: string;
+  readonly selected: boolean;
+  /** Ownership key when this is a generated project of this plugin. */
+  readonly key: string | null;
+  readonly target: { readonly kind: string; readonly id: string } | null;
+  readonly pose: string | null;
+  readonly saved: boolean;
+  readonly savePath: string;
+}
+
+/** Every open native project; generated ones carry their ownership key and target. */
+export function listProjects(): {
+  readonly ownedKeys: readonly string[];
+  readonly projects: readonly ProjectInfo[];
+} {
+  const H = hostApi();
+  const selected = H.getProject()?.uuid;
+  const byUuid = new Map<string, [string, Record_]>();
+  for (const k of ownedKeys()) {
+    const r = registry.get(k);
+    if (r) byUuid.set(r.owned.project.uuid, [k, r]);
+  }
+  return {
+    ownedKeys: ownedKeys(),
+    projects: H.ModelProject.all.map((p): ProjectInfo => {
+      const own = byUuid.get(p.uuid);
+      return {
+        uuid: p.uuid,
+        name: p.name,
+        selected: p.uuid === selected,
+        key: own?.[0] ?? null,
+        target: own
+          ? {
+              kind: own[1].owned.plan.target.kind,
+              id: own[1].owned.plan.target.id,
+            }
+          : null,
+        pose: own?.[1].owned.plan.target.pose ?? null,
+        saved: p.saved,
+        savePath: p.save_path,
+      };
+    }),
+  };
+}
+
+// ---- preview ----------------------------------------------------------------------------------------
+
+export interface PreviewRequest {
+  /** Ownership key of a generated project (the realize summary's `key`). */
+  readonly key: string;
+  /** `profile` renders the resolved production profile's views; `orientation` the standard rest-pose four views. */
+  readonly mode?: "profile" | "orientation";
+  /** Production declaration (qualified id, or a name unique in the compiled workspace). Required for `profile`. */
+  readonly profile?: string;
+  /** Subset of view names; the result keeps the declaration (or orientation) order. */
+  readonly views?: readonly string[];
+  /** Orientation only: pixels per physical unit (default 64). Profile previews always use the profile's scale. */
+  readonly pixelsPerUnit?: number;
+  /** Integer transparent padding on every side of every view (default 0). */
+  readonly padding?: number;
+  /** Compose a labeled contact sheet (default: when more than one view is rendered). */
+  readonly sheet?: boolean;
+  /** Integer nearest-neighbor enlargement of the contact sheet (default 1). */
+  readonly sheetScale?: number;
+  /** Return each view's own PNG (default true). */
+  readonly includeViews?: boolean;
+}
+
+export interface PreviewView {
+  readonly index: number;
+  readonly name: string;
+  readonly azimuth: number;
+  readonly elevation: number;
+  readonly pixelsPerUnit: number;
+  readonly width: number;
+  readonly height: number;
+  /** Integer top-left of the image relative to the projected origin. */
+  readonly offset: readonly [number, number];
+  readonly coveredPixels: number;
+  /** Base64 PNG (RGBA8, straight alpha); absent when views were not requested. */
+  readonly png?: string;
+}
+
+export interface PreviewData {
+  readonly key: string;
+  readonly target: { readonly kind: string; readonly id: string };
+  readonly mode: "profile" | "orientation";
+  /** Named static pose that was rendered, or null for rest. */
+  readonly pose: string | null;
+  /** The rendered state is the rest pose of a standalone asset. */
+  readonly rest: boolean;
+  readonly staticInspection: boolean;
+  readonly motion: {
+    readonly evaluated: false;
+    readonly clips: number;
+    readonly constraints: number;
+  };
+  readonly colorOnly: true;
+  readonly profile?: {
+    readonly id: string;
+    readonly elevation: number;
+    readonly pixelsPerUnit: number;
+    readonly ambient: number;
+    readonly lightingSpace: string;
+    readonly lights: readonly {
+      direction: readonly number[];
+      intensity: number;
+    }[];
+    readonly channels: readonly string[];
+  };
+  readonly origin: readonly [number, number, number];
+  readonly hostScale: number;
+  readonly views: readonly PreviewView[];
+  readonly sheet?: {
+    readonly png: string;
+    readonly width: number;
+    readonly height: number;
+    readonly sheetScale: number;
+    readonly columns: number;
+    readonly cells: readonly {
+      readonly view: number;
+      readonly label: string;
+      readonly cell: { x: number; y: number; width: number; height: number };
+      readonly image: { x: number; y: number; width: number; height: number };
+      readonly origin: readonly [number, number];
+    }[];
+  };
+  readonly warnings: readonly RealizeDiagnostic[];
+}
+
+export type PreviewResult = Outcome<{ readonly preview: PreviewData }>;
+
+/**
+ * Render an owned generated project offscreen. The whole operation is one synchronous native
+ * section inside the exclusive operation lane: nothing else changes the project while views are
+ * evaluated, rendered and encoded. The editor viewport, selection and the project's saved state
+ * are not touched; an orientation preview of a posed asset re-lays the project out at rest and
+ * always puts the previous pose back (even on failure).
+ */
+export function preview(req: PreviewRequest): Promise<PreviewResult> {
+  return exclusive(() => previewNow(req));
+}
+
+function previewNow(req: PreviewRequest): PreviewResult {
+  const r = record(req.key);
+  if (!r)
+    return fail(
+      "lifecycle",
+      "lifecycle.unknown-key",
+      `no open generated project for '${req.key}'`,
+      { key: req.key },
+    );
+  const bad = (code: string, message: string) =>
+    fail("preview", code, message, { key: req.key });
+  const mode = req.mode ?? "profile";
+  if (mode !== "profile" && mode !== "orientation")
+    return bad("preview.bad-request", `unknown preview mode '${String(mode)}'`);
+  const padding = req.padding ?? 0;
+  if (!Number.isInteger(padding) || padding < 0)
+    return bad("preview.bad-request", "padding must be a non-negative integer");
+  const sheetScale = req.sheetScale ?? 1;
+  if (!Number.isInteger(sheetScale) || sheetScale < 1)
+    return bad("preview.bad-request", "sheetScale must be a positive integer");
+
+  let all: readonly ViewSpec[];
+  let elevation: number;
+  let ppu: number;
+  let lighting: Lighting;
+  let profileInfo: PreviewData["profile"];
+  const warnings: RealizeDiagnostic[] = [];
+  if (mode === "profile") {
+    if (!req.profile)
+      return bad(
+        "preview.bad-request",
+        "profile mode needs a production profile (qualified id or unique name)",
+      );
+    if (req.pixelsPerUnit !== undefined)
+      return bad(
+        "preview.bad-request",
+        "pixelsPerUnit applies to orientation previews only; a profile preview uses the profile's scale (author another profile for another scale)",
+      );
+    const id = resolveDeclarationId(r.model, "production", req.profile);
+    if (!id.ok)
+      return fail(
+        "target",
+        id.diagnostic.code.replace("realize.", "preview."),
+        id.diagnostic.message,
+        { key: req.key, diagnostics: [id.diagnostic] },
+      );
+    const prod = r.model.find("production", id.id);
+    if (!prod)
+      return bad("preview.unknown-profile", `no production '${req.profile}'`);
+    all = prod.views.map((v) => ({
+      index: v.index,
+      name: v.name,
+      azimuth: v.azimuth,
+    }));
+    elevation = prod.elevation;
+    ppu = prod.pixelsPerUnit;
+    lighting = lightingOf(prod);
+    profileInfo = {
+      id: prod.id,
+      elevation: prod.elevation,
+      pixelsPerUnit: prod.pixelsPerUnit,
+      ambient: prod.ambient,
+      lightingSpace: prod.lightingSpace,
+      lights: prod.lights.map((l) => ({
+        direction: l.unitDirection,
+        intensity: l.intensity,
+      })),
+      channels: prod.channels,
+    };
+    if (prod.depthCompatible)
+      warnings.push({
+        severity: "warning",
+        code: "preview.color-only",
+        message: `profile '${prod.id}' requests color+depth: this is a color preview only. Depth range [${prod.depthRange.min}, ${prod.depthRange.max}], fps ${prod.fps} and channels stay authoritative for future production and are not rendered here`,
+        target: req.key,
+      });
+  } else {
+    if (req.profile)
+      return bad(
+        "preview.bad-request",
+        "orientation previews are independent of production profiles; omit profile",
+      );
+    ppu = req.pixelsPerUnit ?? ORIENTATION_DEFAULT_PPU;
+    if (!(Number.isFinite(ppu) && ppu > 0))
+      return bad("preview.bad-request", "pixelsPerUnit must be positive");
+    all = ORIENTATION_VIEWS;
+    elevation = ORIENTATION_ELEVATION;
+    lighting = FLAT_LIGHTING;
+    if (r.owned.plan.target.kind !== "asset")
+      return bad(
+        "preview.orientation-requires-asset",
+        "the standard orientation preview is the rest pose of a standalone asset; this project realizes a composition (use a profile preview for compositions)",
+      );
+  }
+
+  let selected = all;
+  if (req.views) {
+    const unknown = req.views.filter((n) => !all.some((v) => v.name === n));
+    if (unknown.length > 0)
+      return bad(
+        "preview.unknown-view",
+        `unknown view(s) ${unknown.map((n) => `'${n}'`).join(", ")}; available: ${all.map((v) => v.name).join(", ")}`,
+      );
+    if (req.views.length === 0)
+      return bad("preview.bad-request", "views must not be empty");
+    selected = all.filter((v) => req.views?.includes(v.name));
+  }
+
+  if (
+    (req.includeViews ?? true) === false &&
+    !(req.sheet ?? selected.length > 1)
+  )
+    return bad(
+      "preview.no-output",
+      "this request would return no image: includeViews is false and no contact sheet is produced (a single view has no sheet unless sheet is true). Enable includeViews or request a sheet",
+    );
+
+  const plan0 = r.owned.plan;
+  const needRest = mode === "orientation" && plan0.target.pose !== null;
+  const kind = plan0.target.kind;
+  const renderState = {
+    pose: plan0.target.pose,
+    rest: kind === "asset" && plan0.target.pose === null,
+  };
+  let restPlan: RealizationPlan | undefined;
+  if (needRest) {
+    const planned = planRealization(
+      r.model,
+      { kind: "asset", id: plan0.target.id },
+      r.options,
+    );
+    if (!planned.ok)
+      return fail(
+        "realize",
+        planned.diagnostics[0]?.code ?? "realize.failed",
+        planned.diagnostics.map((d) => d.message).join("; "),
+        { key: req.key, diagnostics: planned.diagnostics },
+      );
+    restPlan = planned.plan;
+    renderState.pose = null;
+    renderState.rest = true;
+  }
+  if (mode === "orientation") renderState.rest = true;
+
+  let rendered: { job: ViewSpec; view: ReturnType<typeof renderView> }[];
+  const restoreViewports = captureViewports();
+  try {
+    // Native mesh geometry exists only for the selected project, so the owned project is selected for
+    // the duration of this synchronous section and the previous selection is given back afterwards
+    // (the same context rule every other native operation follows).
+    rendered = inProject(r.owned.project, `rendering '${req.key}'`, () => {
+      let rendered:
+        | {
+            job: (typeof selected)[number];
+            view: ReturnType<typeof renderView>;
+          }[]
+        | undefined;
+      let renderError: unknown;
+      try {
+        // The temporary rest transition is part of the protected section: it can fail after
+        // mutating native state, and the restoration below must then still run.
+        if (restPlan) repose(r.owned, restPlan);
+        const scene = gatherScene(r.owned);
+        if (scene.length === 0)
+          throw new PreviewError(
+            "preview.no-geometry",
+            "the realized project contains no cuboids to render",
+          );
+        rendered = selected.map((job) => ({
+          job,
+          view: renderView(
+            r.owned,
+            scene,
+            { azimuth: job.azimuth, elevation },
+            ppu,
+            lighting,
+            padding,
+          ),
+        }));
+      } catch (e) {
+        renderError = e;
+      }
+      // Always put the previous pose back; a failed restoration is surfaced, never swallowed.
+      if (restPlan) {
+        try {
+          repose(r.owned, plan0);
+        } catch (e) {
+          throw new PreviewError(
+            "preview.restore-failed",
+            `the previous pose of '${req.key}' could not be put back: ${errorMessage(e)}${
+              renderError === undefined
+                ? ""
+                : ` (the preview itself had failed first: ${errorMessage(renderError)})`
+            }`,
+          );
+        }
+      }
+      if (renderError !== undefined) throw renderError;
+      return rendered ?? [];
+    });
+  } catch (e) {
+    restoreViewports();
+    if (e instanceof PreviewError) return bad(e.code, e.message);
+    if (e instanceof ProjectContextError)
+      return contextFailure(e, "preview.failed", "preview", req.key);
+    return bad("preview.failed", `preview failed: ${errorMessage(e)}`);
+  }
+  restoreViewports();
+
+  try {
+    const includeViews = req.includeViews ?? true;
+    const views: PreviewView[] = rendered.map(({ job, view }) => ({
+      index: job.index,
+      name: job.name,
+      azimuth: job.azimuth,
+      elevation,
+      pixelsPerUnit: ppu,
+      width: view.width,
+      height: view.height,
+      offset: view.offset,
+      coveredPixels: view.covered,
+      ...(includeViews
+        ? {
+            png: encodePng({
+              width: view.width,
+              height: view.height,
+              data: view.rgba,
+            }),
+          }
+        : {}),
+    }));
+    const wantSheet = req.sheet ?? rendered.length > 1;
+    let sheet: PreviewData["sheet"];
+    if (wantSheet) {
+      const sheetViews: SheetView[] = rendered.map(({ job, view }) => ({
+        label: `${job.name} ${job.azimuth}`.toUpperCase(),
+        image: { width: view.width, height: view.height, data: view.rgba },
+        offset: view.offset,
+      }));
+      const composed = composeSheet(sheetViews, { sheetScale });
+      sheet = {
+        png: encodePng(composed.image),
+        width: composed.image.width,
+        height: composed.image.height,
+        sheetScale: composed.layout.sheetScale,
+        columns: composed.layout.columns,
+        cells: composed.layout.cells.map((c) => ({
+          view: (rendered[c.index] as { job: ViewSpec }).job.index,
+          label: c.label,
+          cell: c.cell,
+          image: c.image,
+          origin: c.origin,
+        })),
+      };
+    }
+    const motion = plan0.motion;
+    const staticInspection = Boolean(r.options.staticInspection);
+    if (
+      kind === "composition" &&
+      staticInspection &&
+      (motion.clips.length > 0 || motion.constraints.length > 0)
+    )
+      warnings.push({
+        severity: "warning",
+        code: "preview.motion-unevaluated",
+        message: `static inspection: ${motion.clips.length} clip(s) and ${motion.constraints.length} constraint(s) are not evaluated; the image shows the rest/instance poses only, never an animation frame`,
+        target: req.key,
+      });
+    warnings.push(...plan0.warnings);
+    return {
+      ok: true,
+      preview: {
+        key: req.key,
+        target: { kind, id: plan0.target.id },
+        mode,
+        pose: renderState.pose,
+        rest: renderState.rest,
+        staticInspection,
+        motion: {
+          evaluated: false,
+          clips: motion.clips.length,
+          constraints: motion.constraints.length,
+        },
+        colorOnly: true,
+        ...(profileInfo ? { profile: profileInfo } : {}),
+        origin: [0, 0, 0],
+        hostScale: HOST_SCALE,
+        views,
+        ...(sheet ? { sheet } : {}),
+        warnings,
+      },
+    };
+  } catch (e) {
+    if (e instanceof PreviewError) return bad(e.code, e.message);
+    return bad("preview.failed", `preview failed: ${errorMessage(e)}`);
+  }
 }

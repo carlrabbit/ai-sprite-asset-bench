@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "ai-sprite-asset-bench": {
+      "type": "stdio",
+      "command": "bun",
+      "args": ["run", "src/mcp/main.ts"],
+      "env": {
+        "AI_SPRITE_BRIDGE_PORT": "${AI_SPRITE_BRIDGE_PORT:-48731}",
+        "AI_SPRITE_BRIDGE_TOKEN": "${AI_SPRITE_BRIDGE_TOKEN}"
+      }
+    }
+  }
+}

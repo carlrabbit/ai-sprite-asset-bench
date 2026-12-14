@@ -1,0 +1,628 @@
+// Deterministic offscreen color preview of an owned, realized native project. All camera,
+// rasterization, readback, PNG encoding and contact-sheet composition happen here, inside the
+// editor renderer process, with a private WebGLRenderer and render target: the visible viewport,
+// its camera, selection, grid and visibility are never read or written, and no editor helper
+// (anchors, IK controllers, outlines, gizmos, background) can enter the image because the clean
+// render scene is built only from the owned cube meshes' geometry and evaluated world matrices.
+//
+// Pure math (camera basis, lattice framing, lighting convention, sheet layout) lives in
+// ../preview and is unit tested without the editor.
+
+import type { ResolvedProduction } from "../dsl";
+import {
+  type CameraBasis,
+  cameraBasis,
+  cropBounds,
+  depthExtent,
+  type Vec3,
+} from "../preview/camera";
+import {
+  IDENTITY_ROT,
+  type LightInput,
+  lightInWorld,
+  type Rot3,
+  type WorldLight,
+} from "../preview/lighting";
+import { composeSheet, type Rgba, type SheetLayout } from "../preview/sheet";
+import { layoutInstance } from "../realize/layout";
+import { hostApi } from "./native";
+import { HOST_SCALE, type InstanceNatives, type Owned } from "./realizer";
+
+// ---- minimal typing of the host THREE (r129) pieces used here ------------------------------------
+
+interface Mat4 {
+  elements: number[];
+}
+interface BufferAttr {
+  count: number;
+  getX(i: number): number;
+  getY(i: number): number;
+  getZ(i: number): number;
+}
+interface Geometry {
+  attributes: { position?: BufferAttr };
+}
+interface Obj3 {
+  matrixWorld: Mat4;
+  updateWorldMatrix(parents: boolean, children: boolean): void;
+  geometry?: Geometry;
+}
+interface ThreeNs {
+  Scene: new () => { add(o: unknown): void };
+  Mesh: new (
+    g: unknown,
+    m: unknown,
+  ) => {
+    matrixAutoUpdate: boolean;
+    matrix: { elements: number[] };
+    matrixWorldNeedsUpdate: boolean;
+    frustumCulled: boolean;
+  };
+  ShaderMaterial: new (
+    p: Record<string, unknown>,
+  ) => {
+    uniforms: Record<string, { value: unknown }>;
+    dispose(): void;
+  };
+  Vector3: new (
+    x?: number,
+    y?: number,
+    z?: number,
+  ) => { x: number; y: number; z: number };
+  Vector4: new (x?: number, y?: number, z?: number, w?: number) => unknown;
+  Matrix4: new () => { makeBasis(x: unknown, y: unknown, z: unknown): unknown };
+  OrthographicCamera: new (
+    l: number,
+    r: number,
+    t: number,
+    b: number,
+    n: number,
+    f: number,
+  ) => {
+    position: { set(x: number, y: number, z: number): void };
+    quaternion: { setFromRotationMatrix(m: unknown): void };
+    updateMatrixWorld(force?: boolean): void;
+    updateProjectionMatrix(): void;
+  };
+  WebGLRenderer: new (p: Record<string, unknown>) => Renderer;
+  WebGLRenderTarget: new (
+    w: number,
+    h: number,
+    o?: Record<string, unknown>,
+  ) => RenderTarget;
+  NoBlending: number;
+  DoubleSide: number;
+  NearestFilter: number;
+  RGBAFormat: number;
+  UnsignedByteType: number;
+  LinearEncoding: number;
+}
+interface RenderTarget {
+  dispose(): void;
+}
+interface Renderer {
+  capabilities: { maxTextureSize: number };
+  getContext(): WebGLRenderingContext;
+  setPixelRatio(r: number): void;
+  setSize(w: number, h: number, updateStyle?: boolean): void;
+  setClearColor(c: number, a: number): void;
+  setRenderTarget(t: RenderTarget | null): void;
+  render(s: unknown, c: unknown): void;
+  readRenderTargetPixels(
+    t: RenderTarget,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    buf: Uint8Array,
+  ): void;
+  dispose(): void;
+  forceContextLoss(): void;
+  outputEncoding: number;
+  autoClear: boolean;
+}
+
+const three = (): ThreeNs => hostApi().THREE as unknown as ThreeNs;
+
+// ---- shared renderer, disposed on plugin unload --------------------------------------------------
+
+let shared: Renderer | null = null;
+function renderer(): Renderer {
+  if (shared) return shared;
+  const T = three();
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const r = new T.WebGLRenderer({
+    canvas,
+    antialias: false,
+    alpha: true,
+    premultipliedAlpha: false,
+    preserveDrawingBuffer: false,
+    powerPreference: "default",
+  });
+  r.setPixelRatio(1);
+  r.autoClear = true;
+  r.outputEncoding = T.LinearEncoding;
+  shared = r;
+  return r;
+}
+
+/** Release the private renderer (plugin unload/reload). Native shared geometry/textures are untouched. */
+export function disposePreviewRenderer(): void {
+  if (!shared) return;
+  try {
+    shared.dispose();
+    shared.forceContextLoss();
+  } catch {}
+  shared = null;
+}
+
+/** Whether a private renderer currently exists (for lifecycle checks). */
+export const previewRendererActive = (): boolean => shared !== null;
+
+// ---- shader implementing ../preview/lighting.ts ---------------------------------------------------
+
+const VERTEX = `
+varying vec3 vWorld;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+/** Fragment shader specialized to the profile's light count (no fixed semantic maximum). */
+const fragmentShader = (lightCount: number): string => `
+precision highp float;
+varying vec3 vWorld;
+uniform vec3 baseSrgb;
+uniform float flatColor;
+uniform float ambient;
+${lightCount > 0 ? `uniform vec4 lights[${lightCount}];` : ""}
+uniform vec3 toCamera;
+vec3 toLinear(vec3 c) {
+  return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
+}
+vec3 toSrgb(vec3 c) {
+  return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308)));
+}
+void main() {
+  vec3 col = baseSrgb;
+  if (flatColor < 0.5) {
+    vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+    if (dot(n, toCamera) < 0.0) n = -n;
+    float f = ambient;
+${lightCount > 0 ? `    for (int i = 0; i < ${lightCount}; i++) f += lights[i].w * max(0.0, dot(n, lights[i].xyz));` : ""}
+    col = toSrgb(clamp(toLinear(baseSrgb) * f, 0.0, 1.0));
+  }
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+// ---- scene gathering -----------------------------------------------------------------------------
+
+export interface SceneCube {
+  readonly instance: string;
+  readonly mesh: Obj3;
+  readonly color: readonly [number, number, number];
+  /** World-space corners (physical units). */
+  readonly corners: readonly Vec3[];
+}
+
+const hex = (c: string): [number, number, number] => [
+  Number.parseInt(c.slice(1, 3), 16),
+  Number.parseInt(c.slice(3, 5), 16),
+  Number.parseInt(c.slice(5, 7), 16),
+];
+
+function applyMatrix(m: Mat4, x: number, y: number, z: number): Vec3 {
+  const e = m.elements;
+  const g = (i: number): number => e[i] as number;
+  return [
+    (g(0) * x + g(4) * y + g(8) * z + g(12)) / HOST_SCALE,
+    (g(1) * x + g(5) * y + g(9) * z + g(13)) / HOST_SCALE,
+    (g(2) * x + g(6) * y + g(10) * z + g(14)) / HOST_SCALE,
+  ];
+}
+
+/** Evaluated native cube meshes of the owned project with authored colors and world corners. */
+export function gatherScene(owned: Owned): SceneCube[] {
+  const colors = new Map(owned.plan.materials.map((m) => [m.id, hex(m.color)]));
+  const out: SceneCube[] = [];
+  for (const inst of owned.plan.instances) {
+    const nat = owned.instances.get(inst.name) as InstanceNatives;
+    const lay = layoutInstance(inst);
+    lay.cubes.forEach((c, i) => {
+      const cube = nat.cubes[i];
+      const mesh = cube?.mesh as unknown as Obj3 | undefined;
+      const pos = mesh?.geometry?.attributes.position;
+      if (!mesh || !pos) return;
+      // Evaluated world transform: refresh this mesh and its ancestors from their local state.
+      mesh.updateWorldMatrix(true, false);
+      let min: [number, number, number] = [Infinity, Infinity, Infinity];
+      let max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+      for (let v = 0; v < pos.count; v++) {
+        const p = [pos.getX(v), pos.getY(v), pos.getZ(v)] as const;
+        min = [
+          Math.min(min[0], p[0]),
+          Math.min(min[1], p[1]),
+          Math.min(min[2], p[2]),
+        ];
+        max = [
+          Math.max(max[0], p[0]),
+          Math.max(max[1], p[1]),
+          Math.max(max[2], p[2]),
+        ];
+      }
+      const corners: Vec3[] = [];
+      for (const x of [min[0], max[0]])
+        for (const y of [min[1], max[1]])
+          for (const z of [min[2], max[2]])
+            corners.push(applyMatrix(mesh.matrixWorld, x, y, z));
+      out.push({
+        instance: inst.name,
+        mesh,
+        color: colors.get(c.material) ?? [255, 0, 255],
+        corners,
+      });
+    });
+  }
+  return out;
+}
+
+/** Evaluated root-bone orientation of an instance (placement and pose included), row-major, scale removed. */
+export function rootRotation(nat: InstanceNatives): Rot3 {
+  const rootBone = nat.plan.bones.find((b) => b.parent === null);
+  const g = rootBone ? nat.bones.get(rootBone.name) : undefined;
+  const mesh = g?.mesh as unknown as Obj3 | undefined;
+  if (!mesh) return IDENTITY_ROT;
+  mesh.updateWorldMatrix(true, false);
+  const e = mesh.matrixWorld.elements;
+  const col = (c: number): Vec3 => {
+    const v: Vec3 = [
+      e[c * 4] as number,
+      e[c * 4 + 1] as number,
+      e[c * 4 + 2] as number,
+    ];
+    const l = Math.hypot(...v) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  };
+  const x = col(0);
+  const y = col(1);
+  const z = col(2);
+  return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
+}
+
+// ---- rendering ------------------------------------------------------------------------------------
+
+export interface Lighting {
+  readonly ambient: number;
+  readonly space: "world" | "asset" | "camera";
+  readonly lights: readonly LightInput[];
+  readonly unlit: boolean;
+}
+export const FLAT_LIGHTING: Lighting = {
+  ambient: 1,
+  space: "world",
+  lights: [],
+  unlit: true,
+};
+
+export function lightingOf(p: ResolvedProduction): Lighting {
+  return {
+    ambient: p.ambient,
+    space: p.lightingSpace,
+    lights: p.lights.map((l) => ({
+      direction: l.unitDirection,
+      intensity: l.intensity,
+    })),
+    unlit: p.unlit,
+  };
+}
+
+export interface ViewRender {
+  readonly width: number;
+  readonly height: number;
+  readonly offset: readonly [number, number];
+  /** Straight RGBA8, top row first. */
+  readonly rgba: Uint8ClampedArray;
+  readonly covered: number;
+}
+
+export class PreviewError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "PreviewError";
+  }
+}
+
+export interface ViewJob {
+  readonly azimuth: number;
+  readonly elevation: number;
+}
+
+/**
+ * Render one view of the gathered scene on the common lattice: origin O = (0,0,0) of the asset or
+ * composition, `pixelsPerUnit` shared by every view, integer crop bounds from the projected
+ * geometry. Temporary resources (target, materials, scene) are disposed in `finally`.
+ */
+export function renderView(
+  owned: Owned,
+  scene: readonly SceneCube[],
+  job: ViewJob,
+  pixelsPerUnit: number,
+  lighting: Lighting,
+  padding: number,
+): ViewRender {
+  const T = three();
+  const origin: Vec3 = [0, 0, 0];
+  const basis: CameraBasis = cameraBasis(job.azimuth, job.elevation);
+  const corners = scene.flatMap((c) => c.corners);
+  const crop = cropBounds(corners, origin, basis, pixelsPerUnit, padding);
+  if (!crop)
+    throw new PreviewError(
+      "preview.no-geometry",
+      "the realized project has no renderable geometry to preview (empty or degenerate extent in this view)",
+    );
+  const r = renderer();
+  const limit = r.capabilities.maxTextureSize;
+  if (crop.width > limit || crop.height > limit)
+    throw new PreviewError(
+      "preview.too-large",
+      `the view needs ${crop.width}x${crop.height} pixels at ${pixelsPerUnit} pixels per unit, above the renderer limit of ${limit}; use a smaller pixels_per_unit`,
+    );
+  const depth = depthExtent(
+    corners.map(
+      (p) => [p[0] * HOST_SCALE, p[1] * HOST_SCALE, p[2] * HOST_SCALE] as Vec3,
+    ),
+    origin,
+    basis,
+  );
+  if (!depth) throw new PreviewError("preview.no-geometry", "no scene depth");
+
+  const rotations = new Map<string, Rot3>();
+  for (const [name, nat] of owned.instances)
+    rotations.set(name, rootRotation(nat));
+
+  const sceneGraph = new T.Scene();
+  const materials = new Map<string, ReturnType<typeof makeMaterial>>();
+  const toCamera = new T.Vector3(basis.C[0], basis.C[1], basis.C[2]);
+  const makeMaterial = (
+    color: readonly [number, number, number],
+    world: readonly WorldLight[],
+  ) => {
+    const lightArray = world.map(
+      (l) =>
+        new T.Vector4(
+          l.direction[0],
+          l.direction[1],
+          l.direction[2],
+          l.intensity,
+        ),
+    );
+    return new T.ShaderMaterial({
+      vertexShader: VERTEX,
+      fragmentShader: fragmentShader(world.length),
+      uniforms: {
+        baseSrgb: {
+          value: new T.Vector3(color[0] / 255, color[1] / 255, color[2] / 255),
+        },
+        flatColor: { value: lighting.unlit ? 1 : 0 },
+        ambient: { value: lighting.ambient },
+        ...(world.length > 0 ? { lights: { value: lightArray } } : {}),
+        toCamera: { value: toCamera },
+      },
+      blending: T.NoBlending,
+      side: T.DoubleSide,
+      depthTest: true,
+      depthWrite: true,
+      transparent: false,
+    });
+  };
+  // The only limit is the real one: fragment uniform vectors of this GPU/driver (a few are
+  // needed for the other uniforms).
+  const gl = r.getContext();
+  const uniformVectors = gl.getParameter(
+    gl.MAX_FRAGMENT_UNIFORM_VECTORS,
+  ) as number;
+  if (lighting.lights.length > uniformVectors - 16)
+    throw new PreviewError(
+      "preview.too-many-lights",
+      `the profile declares ${lighting.lights.length} lights; this graphics driver supports at most ${Math.max(0, uniformVectors - 16)} (MAX_FRAGMENT_UNIFORM_VECTORS ${uniformVectors}). Merge lights with the same space or reduce them`,
+    );
+
+  let target: RenderTarget | undefined;
+  try {
+    for (const c of scene) {
+      const rot = rotations.get(c.instance) ?? IDENTITY_ROT;
+      const world = lighting.lights.map((l) =>
+        lightInWorld(lighting.space, l, basis, rot),
+      );
+      const key = `${c.instance}|${c.color.join(",")}`;
+      let m = materials.get(key);
+      if (!m) {
+        m = makeMaterial(c.color, world);
+        materials.set(key, m);
+      }
+      const mesh = new T.Mesh(c.mesh.geometry, m);
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix.elements = [...c.mesh.matrixWorld.elements];
+      mesh.matrixWorldNeedsUpdate = true;
+      mesh.frustumCulled = false;
+      sceneGraph.add(mesh);
+    }
+
+    const pad = HOST_SCALE;
+    const span = depth.max - depth.min;
+    const toBb = HOST_SCALE / pixelsPerUnit; // Blockbench units per pixel
+    const camera = new T.OrthographicCamera(
+      crop.x * toBb,
+      (crop.x + crop.width) * toBb,
+      -crop.y * toBb,
+      -(crop.y + crop.height) * toBb,
+      pad * 0.5,
+      span + pad * 1.5,
+    );
+    const dist = depth.max + pad;
+    camera.position.set(
+      basis.C[0] * dist,
+      basis.C[1] * dist,
+      basis.C[2] * dist,
+    );
+    camera.quaternion.setFromRotationMatrix(
+      new T.Matrix4().makeBasis(
+        new T.Vector3(...basis.R),
+        new T.Vector3(...basis.U),
+        new T.Vector3(...basis.C),
+      ),
+    );
+    camera.updateMatrixWorld(true);
+    camera.updateProjectionMatrix();
+
+    target = new T.WebGLRenderTarget(crop.width, crop.height, {
+      format: T.RGBAFormat,
+      type: T.UnsignedByteType,
+      minFilter: T.NearestFilter,
+      magFilter: T.NearestFilter,
+      depthBuffer: true,
+      stencilBuffer: false,
+    });
+    r.setClearColor(0x000000, 0);
+    r.setRenderTarget(target);
+    r.render(sceneGraph, camera);
+    const raw = new Uint8Array(crop.width * crop.height * 4);
+    r.readRenderTargetPixels(target, 0, 0, crop.width, crop.height, raw);
+
+    // GL rows run bottom to top; images run top to bottom.
+    const rgba = new Uint8ClampedArray(raw.length);
+    const stride = crop.width * 4;
+    let covered = 0;
+    for (let y = 0; y < crop.height; y++) {
+      const src = (crop.height - 1 - y) * stride;
+      rgba.set(raw.subarray(src, src + stride), y * stride);
+    }
+    for (let i = 3; i < rgba.length; i += 4) {
+      const a = rgba[i] as number;
+      if (a !== 0) {
+        // Binary coverage: any covered pixel is fully opaque, anything else is zero.
+        rgba[i] = 255;
+        covered++;
+      } else {
+        rgba[i - 3] = 0;
+        rgba[i - 2] = 0;
+        rgba[i - 1] = 0;
+      }
+    }
+    return {
+      width: crop.width,
+      height: crop.height,
+      offset: [crop.x, crop.y],
+      rgba,
+      covered,
+    };
+  } finally {
+    r.setRenderTarget(null);
+    target?.dispose();
+    for (const m of materials.values()) m.dispose();
+  }
+}
+
+// ---- PNG -------------------------------------------------------------------------------------------
+
+/** Encode straight RGBA8 as PNG (base64, no data-URL prefix) with the editor's canvas encoder. */
+export function encodePng(image: Rgba): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx)
+    throw new PreviewError(
+      "preview.encode-failed",
+      "no 2D canvas context for PNG encoding",
+    );
+  ctx.putImageData(
+    new ImageData(new Uint8ClampedArray(image.data), image.width, image.height),
+    0,
+    0,
+  );
+  const url = canvas.toDataURL("image/png");
+  const prefix = "data:image/png;base64,";
+  if (!url.startsWith(prefix))
+    throw new PreviewError("preview.encode-failed", "PNG encoding failed");
+  return url.slice(prefix.length);
+}
+
+export type { SheetLayout };
+export { composeSheet };
+
+// ---- viewport protection ------------------------------------------------------------------------------
+
+interface ViewportLike {
+  camera: {
+    position: {
+      x: number;
+      y: number;
+      z: number;
+      set(x: number, y: number, z: number): void;
+    };
+    quaternion: {
+      x: number;
+      y: number;
+      z: number;
+      w: number;
+      set(x: number, y: number, z: number, w: number): void;
+    };
+    zoom?: number;
+    updateMatrixWorld?(force?: boolean): void;
+    updateProjectionMatrix?(): void;
+  };
+  controls?: {
+    target?: {
+      x: number;
+      y: number;
+      z: number;
+      set(x: number, y: number, z: number): void;
+    };
+  };
+}
+
+/**
+ * Selecting a project to read its native meshes makes the editor save and reload its editor state
+ * (camera included), which perturbs the camera by float noise. Capture every interactive viewport's
+ * camera exactly and return the function that writes the captured values back.
+ */
+export function captureViewports(): () => void {
+  const g = globalThis as unknown as { Preview?: { all?: ViewportLike[] } };
+  const views = g.Preview?.all ?? [];
+  const saved = views.map((v) => ({
+    v,
+    p: [v.camera.position.x, v.camera.position.y, v.camera.position.z] as const,
+    q: [
+      v.camera.quaternion.x,
+      v.camera.quaternion.y,
+      v.camera.quaternion.z,
+      v.camera.quaternion.w,
+    ] as const,
+    zoom: v.camera.zoom,
+    t: v.controls?.target
+      ? ([
+          v.controls.target.x,
+          v.controls.target.y,
+          v.controls.target.z,
+        ] as const)
+      : undefined,
+  }));
+  return () => {
+    for (const s of saved) {
+      try {
+        s.v.camera.position.set(...s.p);
+        s.v.camera.quaternion.set(...s.q);
+        if (s.zoom !== undefined) s.v.camera.zoom = s.zoom;
+        if (s.t && s.v.controls?.target) s.v.controls.target.set(...s.t);
+        s.v.camera.updateMatrixWorld?.(true);
+        s.v.camera.updateProjectionMatrix?.();
+      } catch {}
+    }
+  };
+}

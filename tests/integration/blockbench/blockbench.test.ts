@@ -6,6 +6,8 @@
  * <group...>` or BLOCKBENCH_GROUPS; unknown names fail before any editor is launched.
  */
 import { expect, test } from "bun:test";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { makeContext } from "../../../integration/context";
 import { GROUPS } from "../../../integration/groups";
@@ -33,6 +35,16 @@ test(
         exe: findBlockbenchExecutable(),
         label: "cdp",
         runBudgetMs: RUN_BUDGET_MS,
+        // Test-owned disposable profile only: pre-grant the plugin's scoped loopback `net`
+        // permission (read once at editor startup) so the bridge can start non-interactively.
+        prepare: async (profile) => {
+          await writeFile(
+            join(profile, "plugin_permissions.json"),
+            JSON.stringify({
+              ai_sprite_asset_bench: { allowed: { net: true } },
+            }),
+          );
+        },
         args: [
           "--remote-debugging-port=0",
           "--remote-debugging-address=127.0.0.1",
