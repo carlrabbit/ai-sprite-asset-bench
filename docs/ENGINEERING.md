@@ -36,7 +36,7 @@ Research under docs/research is non-authoritative. Promote resolved operative co
 | `bun run watch` | Rebuild the fixture on change |
 | `bun run typecheck` | Strict `tsc` over `src`, `tests`, `integration`, `scripts` |
 | `bun run lint` / `bun run format` | Biome check / write formatting |
-| `bun run test:unit` | **Unit** (`tests/unit`, 129 tests including the DSL suite in `tests/unit/dsl`, about 1.5 s): pure deterministic logic only; no subprocess, PowerShell, filesystem fixture or editor. The fast feedback path |
+| `bun run test:unit` | **Unit** (`tests/unit`, 145 tests including the DSL suite in `tests/unit/dsl`, about 1.5 s): pure deterministic logic only; no subprocess, PowerShell, filesystem fixture or editor. The fast feedback path |
 | `bun run test:integration:infrastructure` | **Infrastructure integration** (`tests/integration/infrastructure`, 19 tests, about 70 s): real Windows process, inspection, listener, termination, timeout and profile-cleanup operations against disposable stand-ins; needs Windows PowerShell but no Blockbench |
 | `bun run test:integration:blockbench` | **Blockbench integration** (`tests/integration/blockbench`, 1 test, about 9 s): rebuilds the fixture, then drives the installed editor over CDP |
 | `bun run test:integration` | Both integration suites, sequentially |

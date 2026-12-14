@@ -287,8 +287,8 @@ describe("worked example: five documents through the real entrypoint", () => {
         position: [0, 0, 0],
       });
       expect(actor?.partitions.map((p) => p.id)).toEqual([
-        "body/default",
-        "legs/default",
+        "body",
+        "legs",
         "shirt/torso",
         "shirt/sleeves",
       ]);
@@ -299,7 +299,7 @@ describe("worked example: five documents through the real entrypoint", () => {
         position: [-0.5375, 0.525, 0.1625],
         clip: null,
       });
-      expect(prop?.partitions.map((p) => p.id)).toEqual(["body/default"]);
+      expect(prop?.partitions.map((p) => p.id)).toEqual(["body"]);
       expect(
         (actor?.partitions.length ?? 0) + (prop?.partitions.length ?? 0),
       ).toBe(5);

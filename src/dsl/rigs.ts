@@ -511,7 +511,7 @@ export function partitionsOf(
   for (const l of layers) {
     if (l.parts.length > 0) {
       out.push({
-        id: `${l.name}/default`,
+        id: l.name,
         layer: l.name,
         sublayer: null,
         priority: l.priority,

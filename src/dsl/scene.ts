@@ -12,6 +12,7 @@ import type {
   ResolvedConstraint,
   ResolvedContract,
   ResolvedInstance,
+  ResolvedRig,
 } from "./model";
 import { resolveAnimation, resolvePose } from "./motion";
 import { resolveAsset } from "./rigs";
@@ -23,6 +24,8 @@ const vec = (v: Vec3Lit): Vec3 => [v[0].value, v[1].value, v[2].value];
 interface InstInfo {
   readonly name: string;
   readonly contract: ResolvedContract;
+  /** The instance's concrete rig, used for anchor rest offsets. */
+  readonly rig: ResolvedRig | undefined;
   readonly span: Span;
 }
 
@@ -121,6 +124,7 @@ export function resolveComposition(
       info.set(inst.name.name, {
         name: inst.name.name,
         contract,
+        rig: ctx.peek<ResolvedRig>(asset.rig),
         span: inst.name.span,
       });
       assets.set(inst.name.name, asset);
@@ -471,7 +475,18 @@ export function resolveComposition(
         return active.filter((d) => {
           if (d.instance !== f.targetInstance) return false;
           const ch = ti.contract.chains.find((x) => x.name === d.chain);
-          return ch ? subtree(ti.contract, ch.root).has(anchor.bone) : false;
+          if (!ch || !subtree(ti.contract, ch.root).has(anchor.bone))
+            return false;
+          // Position dependence, not mere subtree membership: a chain rotates about its root
+          // joint, so an anchor sitting exactly on that pivot (root bone, zero local offset)
+          // is not moved by the chain. Anything else in the subtree is, and an anchor whose
+          // rest offset is unknown is conservatively treated as dependent.
+          const rest = ti.rig?.anchors.find((a) => a.name === anchor.name);
+          const onPivot =
+            anchor.bone === ch.root &&
+            rest !== undefined &&
+            rest.position.every((c) => c === 0);
+          return !onPivot;
         });
       };
       const state = new Map<(typeof active)[number], 1 | 2>();

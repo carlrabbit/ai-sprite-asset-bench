@@ -280,9 +280,24 @@ function buildDef(ctx: Ctx, found: Found<"geometry">): GeomDef | undefined {
       declared,
     );
     if (!t) return undefined;
-    const tdef = geometryDef(ctx, t);
-    if (!tdef) return undefined;
-    if (tdef.form !== "template") {
+    // Cheap checks before recursive expansion: a target that is being built right now closes a
+    // cycle (self-use or mutual use), and a target that is syntactically not a template can
+    // never be instantiated, so neither needs (or may) be expanded.
+    const cycle = ctx.cycleThrough(`def:${t.id}`);
+    if (cycle) {
+      const chain = cycle.map((c) => c.replace(/^def:/, ""));
+      fail(
+        "ref.cycle",
+        `geometry expansion cycle: ${chain.join(" -> ")}`,
+        use.ref.span,
+        { expected: "an acyclic 'use' chain", actual: chain.join(" -> ") },
+      );
+      return undefined;
+    }
+    const targetForm = geometryFormOf(t.node);
+    const tdef = targetForm === "template" ? geometryDef(ctx, t) : undefined;
+    if (targetForm === "template" && !tdef) return undefined;
+    if (!tdef) {
       fail(
         "geometry.not-template",
         `'${use.ref.alias ? `${use.ref.alias}.` : ""}${use.ref.name}' is not a template (it declares no 'parameters'), so it cannot be instantiated with 'use'`,
@@ -290,7 +305,7 @@ function buildDef(ctx: Ctx, found: Found<"geometry">): GeomDef | undefined {
         {
           expected: "a geometry template",
           actual:
-            tdef.form === "instance"
+            targetForm === "instance"
               ? "an instantiated geometry"
               : "a concrete geometry",
         },
@@ -974,7 +989,20 @@ function runBody(
     );
   }
   const origin = v3(body.origin);
-  const vol = new VolumeBuilder(size, density, origin);
+  let vol: VolumeBuilder;
+  const cellCount = size[0] * size[1] * size[2];
+  try {
+    if (!Number.isSafeInteger(cellCount)) throw new RangeError("cell count");
+    vol = new VolumeBuilder(size, density, origin);
+  } catch {
+    // Dense storage could not be provided; report it instead of failing the whole compile.
+    throw new GeoFail(
+      "geometry.allocation",
+      `a ${size.join("x")} volume (${cellCount} cells) cannot be represented in memory`,
+      fieldSpan("size"),
+      { expected: "a volume that fits in memory", actual: String(cellCount) },
+    );
+  }
   const palette = new Map<string, MaterialIdentity>();
   for (const [k, v] of body.palette ?? []) palette.set(k, mat(v));
 
@@ -1094,7 +1122,7 @@ function runBody(
           const [lo, hi] = boxOf(op.region, op.span);
           const off = v3(op.offset);
           const count = num(op.count);
-          if (!Number.isInteger(count) || count < 0) {
+          if (!Number.isSafeInteger(count) || count < 0) {
             throw new GeoFail(
               "geometry.repeat-count",
               `repeat count must be a nonnegative integer (found ${count})`,
@@ -1124,7 +1152,10 @@ function runBody(
               );
             }
           }
-          for (let k = 1; k <= count; k++) {
+          // A zero offset rewrites every cell onto itself, and an empty snapshot copies nothing:
+          // both are no-ops (region and bounds were still validated above), so never iterate.
+          const noop = snap.length === 0 || off.every((d) => d === 0);
+          for (let k = 1; !noop && k <= count; k++) {
             for (const c of snap)
               vol.set(
                 c.x + off[0] * k,

@@ -161,7 +161,7 @@ export interface ResolvedLayer {
 }
 /** An independent render partition: a layer's default parts or one sublayer. */
 export interface ResolvedPartition {
-  /** `layer/default` or `layer/sublayer`. */
+  /** `layer` for the layer's direct parts, `layer/sublayer` for a sublayer; identifiers never contain "/", so a sublayer named `default` stays distinct. */
   readonly id: string;
   readonly layer: string;
   readonly sublayer: string | null;

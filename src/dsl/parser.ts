@@ -83,6 +83,29 @@ const NUM_RANGE = /^([+-]?\d+(?:\.\d+)?)\.\.([+-]?\d+(?:\.\d+)?)$/;
 const INT_RANGE = /^([+-]?\d+)(?:\.\.([+-]?\d+))?$/;
 
 /** Token cursor over one logical line. Methods throw SyntaxFail on mismatch. */
+/**
+ * Converts a lexically valid number. The result must be finite, and an integer-spelled literal
+ * must be an exactly representable safe integer: silently rounded coordinates, counts and
+ * indices would change meaning.
+ */
+function numberLiteral(
+  text: string,
+  span: Span,
+): NumLit | { readonly message: string; readonly span: Span } {
+  const value = Number(text);
+  if (!Number.isFinite(value)) {
+    return { message: `number ${text} is not finite`, span };
+  }
+  const integer = !text.includes(".");
+  if (integer && !Number.isSafeInteger(value)) {
+    return {
+      message: `integer ${text} is outside the exactly representable range (|n| <= ${Number.MAX_SAFE_INTEGER})`,
+      span,
+    };
+  }
+  return { kind: "num", value, integer, span };
+}
+
 class Toks {
   private i = 0;
   readonly tokens: Token[];
@@ -205,20 +228,11 @@ class Toks {
     };
   }
   private numTok(t: Token): NumLit {
-    const value = Number(t.text);
-    if (!Number.isFinite(value)) {
-      return this.fail(
-        "syntax.number-range",
-        `number ${t.text} is not finite`,
-        t,
-      );
+    const lit = numberLiteral(t.text, this.span(t));
+    if ("message" in lit) {
+      return this.fail("syntax.number-range", lit.message, t);
     }
-    return {
-      kind: "num",
-      value,
-      integer: !t.text.includes("."),
-      span: this.span(t),
-    };
+    return lit;
   }
   number(what = "number"): NumLit {
     const t = this.next(what);
@@ -313,12 +327,16 @@ class Toks {
       return this.mismatch("time range written start..end without spaces", t);
     }
     const split = t.column + (m[1]?.length ?? 0);
-    const mk = (text: string, a: number, b: number): NumLit => ({
-      kind: "num",
-      value: Number(text),
-      integer: !text.includes("."),
-      span: spanOf(this.document, this.line.line, a, b),
-    });
+    const mk = (text: string, a: number, b: number): NumLit => {
+      const lit = numberLiteral(
+        text,
+        spanOf(this.document, this.line.line, a, b),
+      );
+      if ("message" in lit) {
+        throw new SyntaxFail("syntax.number-range", lit.message, lit.span, {});
+      }
+      return lit;
+    };
     return {
       start: mk(m[1] ?? "", t.column, split),
       end: mk(m[2] ?? "", split + 2, t.endColumn),
@@ -802,12 +820,18 @@ class Parser {
       t.finish();
       const first = m[1] ?? "";
       const split = tok.column + first.length;
-      const mk = (text: string, a: number, b: number): NumLit => ({
-        kind: "num",
-        value: Number(text),
-        integer: true,
-        span: spanOf(this.doc, sl.line, a, b),
-      });
+      const mk = (text: string, a: number, b: number): NumLit => {
+        const lit = numberLiteral(text, spanOf(this.doc, sl.line, a, b));
+        if ("message" in lit) {
+          throw new SyntaxFail(
+            "syntax.number-range",
+            lit.message,
+            lit.span,
+            {},
+          );
+        }
+        return lit;
+      };
       const from = mk(
         first,
         tok.column,

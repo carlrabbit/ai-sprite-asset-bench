@@ -333,7 +333,7 @@ describe("appearances, variants and assets", () => {
       ["back", ["k"]],
     ]);
     expect(base?.partitions.map((p) => p.id)).toEqual([
-      "body/default",
+      "body",
       "cloth/front",
       "cloth/back",
     ]);
@@ -359,9 +359,9 @@ describe("appearances, variants and assets", () => {
     expect(variant?.layers[0]).toEqual(base?.layers[0]);
     expect(variant?.layers[0]).not.toBe(base?.layers[0]);
     expect(variant?.partitions.map((p) => p.id)).toEqual([
-      "body/default",
-      "cloth/default",
-      "hat/default",
+      "body",
+      "cloth",
+      "hat",
     ]);
   });
 
@@ -692,14 +692,14 @@ describe("compositions", () => {
     expect(scene?.duration).toBe(2.5);
     expect(scene?.durationInferred).toBe(true);
     expect(scene?.instances[0]?.partitions.map((p) => p.id)).toEqual([
-      "body/default",
+      "body",
       "cloth/front",
       "cloth/back",
     ]);
     expect(scene?.instances[1]?.partitions.map((p) => p.id)).toEqual([
-      "body/default",
-      "cloth/default",
-      "hat/default",
+      "body",
+      "cloth",
+      "hat",
     ]);
   });
 
