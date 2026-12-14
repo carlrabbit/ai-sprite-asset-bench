@@ -621,6 +621,13 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       const unrelated = await createUnrelated(page);
       const bState = await nativeState(page, b.summary.projectUuid);
       const uState = await nativeState(page, unrelated.uuid);
+      // An unsaved owned project: a failed close must not mark it saved (F5).
+      await page.evaluate((u) => {
+        const p = ModelProject.all.find((x) => x.uuid === u);
+        if (p) p.saved = false;
+      }, a.summary.projectUuid);
+      const aState = await nativeState(page, a.summary.projectUuid);
+      expect(aState).toContain('"saved":false');
       const seam = (uuid: string, mode: "refuse" | "reject") =>
         page.evaluate(
           ([u, m]) => {
@@ -656,6 +663,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       expect(refused.failure?.code).toBe("lifecycle.close-failed");
       expect(await open()).toBe(count);
       expect(await op<string[]>(page, "ownedKeys")).toContain(a.summary.key);
+      expect(await nativeState(page, a.summary.projectUuid)).toBe(aState);
       await unseam(a.summary.projectUuid);
       await seam(a.summary.projectUuid, "reject");
       const rejected = await op<{ ok: boolean; failure?: Failure }>(
@@ -665,6 +673,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       );
       expect(rejected.ok).toBe(false);
       expect(rejected.failure?.message).toContain("injected close rejection");
+      expect(await nativeState(page, a.summary.projectUuid)).toBe(aState);
 
       // Replacement: the previous project stays open and owned, the candidate is disposed.
       const replaced = await op<{ ok: boolean; failure?: Failure }>(
@@ -688,6 +697,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
         ),
       ).toBe(true);
       expect(await selectedUuid(page)).toBe(unrelated.uuid);
+      expect(await nativeState(page, a.summary.projectUuid)).toBe(aState);
       expect(await nativeState(page, b.summary.projectUuid)).toBe(bState);
       expect(await nativeState(page, unrelated.uuid)).toBe(uState);
 
@@ -722,6 +732,138 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       expect(released.ok).toBe(true);
       expect(await open()).toBe(count - 1);
       expect(await nativeState(page, unrelated.uuid)).toBe(uState);
+    },
+  );
+
+  await ctx.scenario(
+    "lifecycle",
+    "a candidate that vanishes while the previous project closes is never reported as success",
+    async () => {
+      const a = await realizeOk(page, {
+        snapshot: transformSeed(),
+        entries: [T],
+        target: { kind: "asset", id: "hinge_asset" },
+      });
+      const unrelated = await createUnrelated(page);
+      const uState = await nativeState(page, unrelated.uuid);
+      const keep = await page.evaluate(() => ModelProject.all.length);
+      // While the previous project is being closed the user closes the new (still unregistered) one.
+      await page.evaluate(
+        ([u, key]) => {
+          const prev = ModelProject.all.find(
+            (x) => x.uuid === u,
+          ) as unknown as {
+            close: (f?: boolean) => Promise<boolean>;
+          };
+          prev.close = async function (this: ModelProject, force?: boolean) {
+            const fresh = ModelProject.all.find(
+              (p) => p.uuid !== u && p.name === key,
+            );
+            if (fresh) await ModelProject.prototype.close.call(fresh, true);
+            delete (this as unknown as { close?: unknown }).close;
+            return ModelProject.prototype.close.call(this, force);
+          };
+        },
+        [a.summary.projectUuid, a.summary.key] as const,
+      );
+      const r = await op<{ ok: boolean; failure?: Failure }>(page, "realize", {
+        snapshot: transformSeed(),
+        entries: [T],
+        target: { kind: "asset", id: "hinge_asset" },
+        replace: true,
+      });
+      expect(r.ok).toBe(false);
+      expect(r.failure?.code).toBe("lifecycle.candidate-lost");
+      // Reconciled to what really remains: neither generated project, no stale ownership.
+      expect(await op<string[]>(page, "ownedKeys")).not.toContain(
+        a.summary.key,
+      );
+      expect(await page.evaluate(() => ModelProject.all.length)).toBe(keep - 1);
+      expect(await nativeState(page, unrelated.uuid)).toBe(uState);
+      // Recovery: a fresh realization works.
+      expect(
+        (
+          await realize(page, {
+            snapshot: transformSeed(),
+            entries: [T],
+            target: { kind: "asset", id: "hinge_asset" },
+          })
+        ).ok,
+      ).toBe(true);
+    },
+  );
+
+  await ctx.scenario(
+    "lifecycle",
+    "an open candidate whose final selection is refused stays owned and says so",
+    async () => {
+      const a = await realizeOk(page, {
+        snapshot: transformSeed(),
+        entries: [T],
+        target: { kind: "asset", id: "hinge_asset" },
+      });
+      const unrelated = await createUnrelated(page);
+      const uState = await nativeState(page, unrelated.uuid);
+      await page.evaluate(
+        ([n, prev]) => {
+          const original = ModelProject.prototype.select;
+          (
+            globalThis as unknown as { __restoreSelect: () => void }
+          ).__restoreSelect = () => {
+            ModelProject.prototype.select = original;
+          };
+          // Refuse selecting the new generated project (same name, different uuid than the old one).
+          ModelProject.prototype.select = function (this: ModelProject) {
+            if (this.name === n && this.uuid !== prev) return false;
+            return original.call(this);
+          };
+        },
+        [a.summary.key, a.summary.projectUuid] as const,
+      );
+      let r: {
+        ok: boolean;
+        summary?: { projectUuid: string };
+        warnings?: { code: string }[];
+      };
+      try {
+        r = (await op(page, "realize", {
+          snapshot: transformSeed(),
+          entries: [T],
+          target: { kind: "asset", id: "hinge_asset" },
+          replace: true,
+        })) as typeof r;
+      } finally {
+        await page.evaluate(() =>
+          (
+            globalThis as unknown as { __restoreSelect: () => void }
+          ).__restoreSelect(),
+        );
+      }
+      expect(r.ok).toBe(true);
+      expect(r.warnings?.map((w) => w.code)).toContain(
+        "lifecycle.not-selected",
+      );
+      const uuid = (r.summary as { projectUuid: string }).projectUuid;
+      // Open and owned (not a disappeared candidate), previous one gone, unrelated untouched.
+      expect(
+        await page.evaluate(
+          (u) => ModelProject.all.some((p) => p.uuid === u),
+          uuid,
+        ),
+      ).toBe(true);
+      expect(
+        await page.evaluate(
+          (u) => ModelProject.all.some((p) => p.uuid === u),
+          a.summary.projectUuid,
+        ),
+      ).toBe(false);
+      expect(await op<string[]>(page, "ownedKeys")).toContain(a.summary.key);
+      expect(await selectedUuid(page)).not.toBe(uuid);
+      expect(await nativeState(page, unrelated.uuid)).toBe(uState);
+      // Recoverable: the ordinary operation works once selection is possible again.
+      expect(
+        (await op<{ ok: boolean }>(page, "setPose", a.summary.key, null)).ok,
+      ).toBe(true);
     },
   );
 }

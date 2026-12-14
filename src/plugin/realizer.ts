@@ -19,6 +19,7 @@ import {
   type RealizationPlan,
   type RealizeDiagnostic,
 } from "../realize/plan";
+import { settleLoop } from "../realize/settle";
 import {
   type HostApi,
   hostApi,
@@ -171,7 +172,7 @@ export async function closeProject(
 ): Promise<string | null> {
   if (!isOpen(project)) return null;
   try {
-    project.saved = true;
+    // force=true already skips the save prompt; a refused or failed close must not alter saved state.
     const result = await project.close(true);
     if (result === false)
       return `Blockbench refused to close '${project.name}' (locked project?)`;
@@ -576,10 +577,10 @@ function settleStatic(
     }
   if (pairs.size === 0) return { ik, warnings: [] };
   let used: Map<string, Frame> | null = null; // null: the plan used FK-only anchor frames
-  let worst = 0;
-  for (let pass = 0; pass < MAX_ALIGNMENT_PASSES; pass++) {
-    const evaluated = new Map<string, Frame>();
-    worst = 0;
+  let evaluated = new Map<string, Frame>();
+  const measure = (): number => {
+    evaluated = new Map<string, Frame>();
+    let worst = 0;
     for (const [k, [inst, anchor]] of pairs) {
       const e = evaluatedAnchor(H, owned, inst, anchor);
       evaluated.set(k, e);
@@ -589,31 +590,37 @@ function settleStatic(
       const was = used?.get(k) ?? (fk as { frame: Frame }).frame;
       worst = Math.max(worst, frameDelta(e, was));
     }
-    if (worst <= FRAME_EPS) return { ik, warnings: [] };
+    return worst;
+  };
+  const step = (): boolean => {
     const next = replan(evaluated);
-    if (!next)
-      return {
-        ik,
-        warnings: [
-          {
-            severity: "warning",
-            code: "realize.alignment-unevaluated",
-            message:
-              "alignment could not be re-planned from the evaluated anchor frames",
-          },
-        ],
-      };
+    if (!next) return false;
     used = evaluated;
     plan = next;
     ik = applyPlan(H, owned, plan);
-  }
+    return true;
+  };
+  const outcome = settleLoop(MAX_ALIGNMENT_PASSES, FRAME_EPS, measure, step);
+  if (outcome.status === "settled") return { ik, warnings: [] };
+  if (outcome.status === "unplannable")
+    return {
+      ik,
+      warnings: [
+        {
+          severity: "warning",
+          code: "realize.alignment-unevaluated",
+          message:
+            "alignment could not be re-planned from the evaluated anchor frames",
+        },
+      ],
+    };
   return {
     ik,
     warnings: [
       {
         severity: "warning",
         code: "realize.alignment-unconverged",
-        message: `static alignment did not settle after ${MAX_ALIGNMENT_PASSES} passes (anchor frames still differ by ${worst.toExponential(2)}): the placement and an IK target in composition space depend on each other. Alignment is not claimed; use an asset- or local-space target for the aligned instance's own IK`,
+        message: `static alignment is not settled: after ${outcome.steps} re-placements the anchor frames used for placement still differ from the evaluated ones by ${outcome.residual.toExponential(2)} (physical units / matrix entries). Alignment is not claimed for the returned state. This can happen when an aligned instance's placement and an IK target in composition space constrain each other; an asset- or local-space target avoids that`,
       },
     ],
   };

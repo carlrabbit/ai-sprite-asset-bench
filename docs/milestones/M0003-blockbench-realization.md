@@ -230,4 +230,15 @@ Completed 2026-12-14 against amended baseline `3c6b21f` (PR 3, not merged). The 
 
 ## A3 completion note (filled after correction)
 
-Pending correction and review.
+Completed 2026-12-14 against amended baseline `be32f28` (PR 3, not merged). Earlier completion notes are kept as history.
+
+**Corrections.**
+- *F5.* `closeProject` no longer sets `saved = true` before closing (force-close already skips the save prompt), so a refused or rejected close leaves the still-open project's saved state unchanged.
+- *F6.* The bounded settle loop moved into a small pure helper (`src/realize/settle.ts`) and now measures the state after the last permitted re-placement. A composition that settles exactly on the last step is settled; otherwise the `realize.alignment-unconverged` warning reports the actual final discrepancy and no longer asserts a cause. Limit (four re-placements) unchanged.
+- *F7.* `realize` checks the candidate still exists before closing the previous project, after that awaited close and at final activation. Vanished candidate: `lifecycle.candidate-lost` (previous left alone if seen before its close; ownership reconciled to what remains if it was already closed; no stale association). Open but unselectable candidate: stays owned with warning `lifecycle.not-selected`.
+
+**Verification.** Pure: `settle.test.ts` (settled at zero steps, converged exactly at the last permitted step, nonconvergent with its true final residual, unplannable); the boundary case is the one the reviewed control flow reported as unconverged. Host (lifecycle): the close-refusal scenario now uses an explicitly unsaved owned project and asserts unchanged saved state after refused/rejected release and failed replacement; new scenarios close the candidate during the previous project's awaited close, and refuse selection of an open candidate. Mutation checks: restoring `saved = true` and disabling the candidate-existence checks each fail the lifecycle group. Composition group re-run unchanged and passing. Final: `check:static` pass (173 unit tests); all eight groups in one launch: 1 pass, 618 expectations, about 22 s, cleanup failures 0, no leftover `.tmp/cdp-*`. Infrastructure and failure-propagation probes reused from earlier evidence (unaffected).
+
+**Decision.** For the unselectable-but-open candidate a warning (not a failure) was chosen: the realization is complete and recoverable and the contract already carries warnings.
+
+**Remaining limitations.** Unchanged from A2 (coupled alignment diagnosed not solved, unconstrained IK end orientation, picker/dialog click path unverified, clip-dependent alignment unevaluated, Windows 11 / Blockbench 5.2.4 only).

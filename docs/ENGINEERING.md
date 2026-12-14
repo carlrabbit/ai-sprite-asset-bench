@@ -44,9 +44,9 @@ Research under docs/research is non-authoritative. Promote resolved operative co
 | `bun run watch` | Rebuild both bundles on change |
 | `bun run typecheck` | Strict `tsc` over `src`, `tests`, `integration`, `scripts`, plus the host-free project `src/realize/tsconfig.json` (no host types may leak into the pure layer) |
 | `bun run lint` / `bun run format` | Biome check / write formatting |
-| `bun run test:unit` | **Unit** (`tests/unit`, 169 tests including the DSL suite in `tests/unit/dsl`, about 1.5 s): pure deterministic logic only; no subprocess, PowerShell, filesystem fixture or editor. The fast feedback path |
+| `bun run test:unit` | **Unit** (`tests/unit`, 173 tests including the DSL suite in `tests/unit/dsl`, about 1.5 s): pure deterministic logic only; no subprocess, PowerShell, filesystem fixture or editor. The fast feedback path |
 | `bun run test:integration:infrastructure` | **Infrastructure integration** (`tests/integration/infrastructure`, 19 tests, about 70 s): real Windows process, inspection, listener, termination, timeout and profile-cleanup operations against disposable stand-ins; needs Windows PowerShell but no Blockbench |
-| `bun run test:integration:blockbench [group...]` | **Blockbench integration** (`tests/integration/blockbench`, one test running the selected scenario groups, about 20 s for all eight): rebuilds both bundles, launches one owned editor, runs the groups, shuts down. See *Product plugin and selective host tests* |
+| `bun run test:integration:blockbench [group...]` | **Blockbench integration** (`tests/integration/blockbench`, one test running the selected scenario groups, about 22 s for all eight): rebuilds both bundles, launches one owned editor, runs the groups, shuts down. See *Product plugin and selective host tests* |
 | `bun run test:integration` | Both integration suites, sequentially |
 | `bun run check` | `check:static` then `test:integration` (all three categories, about 80 s in total); any failure exits nonzero |
 | `bun run check:static` | build + typecheck + lint + unit tests only (no host, no OS integration) |
@@ -94,3 +94,5 @@ Debug endpoints exist only on loopback and only while an owned test process runs
 **Verification boundary: the editor action.** *Realize voxel DSL target...* uses the standard `Blockbench.import` picker and a dialog. The lifecycle test verifies that the action is registered and invokes the form-level operation (`realizeFromForm`) the dialog uses; the OS file picker and the dialog click path are not driven (no OS-level automation was added). This is a verification boundary, not a known product limitation.
 
 **Seams used by the A2 host tests** (all restored in `finally`): prototype/instance patching of `ModelProject#close`, `Texture#add` and the global `newProject`, `Project.locked`, and the global `embed_textures` setting, always inside the disposable profile.
+
+**A3 measurements (2026-12-14):** all eight groups after F5-F7: 1 launch, 618 expectations, group times geometry 0.7, rig 0.3, pose 1.3, appearance 0.2, composition 1.5, persistence 1.9, lifecycle 5.0, example 1.1 s; command about 22 s; `check:static` 173 unit tests. Infrastructure tests and `prove:integration-failure` were not repeated (unchanged behavior).

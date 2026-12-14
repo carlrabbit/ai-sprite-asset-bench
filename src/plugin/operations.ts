@@ -252,6 +252,19 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
       { key },
     );
   }
+  const candidate = built.owned.project;
+  const lost = (detail: string, previousClosed: boolean) =>
+    fail(
+      "lifecycle",
+      "lifecycle.candidate-lost",
+      `the new generated project for '${key}' no longer exists ${detail}; ${previousClosed ? "the previous generated project had already been closed, so no generated project remains for this target" : "the previous generated project was left open and owned"}`,
+      { key },
+    );
+  // Local check: a closed or vanished candidate is never reported as a realization.
+  if (!isOpen(candidate)) {
+    restoreSelection(selectedBefore);
+    return lost("before the previous project was replaced", false);
+  }
   if (previous) {
     const problem = await closeProject(previous.owned.project);
     if (problem) {
@@ -269,6 +282,10 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
       );
     }
     registry.delete(key);
+    if (!isOpen(candidate)) {
+      restoreSelection(selectedBefore);
+      return lost("while the previous project was being closed", true);
+    }
   }
   registry.set(key, {
     owned: built.owned,
@@ -277,10 +294,24 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
     options,
   });
   // The new generated project is the selected one (closing the old one restores the selection it had).
-  try {
-    activate(built.owned.project, "showing the realized project");
-  } catch {}
   const warnings: RealizeDiagnostic[] = [...plan.warnings, ...built.warnings];
+  try {
+    activate(candidate, "showing the realized project");
+  } catch (e) {
+    if (!isOpen(candidate)) {
+      // Gone, not merely unselectable: forget the stale association.
+      registry.delete(key);
+      restoreSelection(selectedBefore);
+      return lost("when it was selected", Boolean(previous));
+    }
+    // Open but not selectable: ownership stays recoverable, the outcome says it is not the active tab.
+    warnings.push({
+      severity: "warning",
+      code: "lifecycle.not-selected",
+      message: `the generated project for '${key}' is open and owned but could not be made the selected project: ${errorMessage(e)}`,
+      member: key,
+    });
+  }
   for (const o of built.ik)
     if (o.status === "unsatisfied") warnings.push(ikWarning(o));
   return {
