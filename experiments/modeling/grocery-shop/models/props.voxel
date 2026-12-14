@@ -1,0 +1,235 @@
+// Reusable independent props (16 voxels/m): produce crates, display stand, bench, bins, hand truck,
+// pallet, planter and cartons. Every geometry is bounded tightly with its min corner at the origin; each
+// prop is also exposed as its own asset so compositions can place it freely.
+import "materials.voxel" as m
+import "library.voxel" as lib
+
+// ---- slatted produce crate with a heaped load: 0.75 x 0.44 x 0.69 m ---------------------------------------------------
+geometry crate
+    parameters
+        fruit material
+        accent material
+    size 12 7 11
+    density 16
+    fill m.wood_dark from 0 0 0 to 11 6 10
+    fill m.wood from 0 1 0 to 11 1 10
+    fill m.wood from 0 3 0 to 11 3 10
+    fill m.wood from 0 5 0 to 11 5 10
+    remove from 1 1 1 to 10 6 9
+    fill $fruit from 1 1 1 to 10 4 9
+    fill $fruit from 2 5 2 to 9 5 8
+    fill $accent from 3 6 4 to 4 6 5
+    fill $accent from 7 6 6 to 8 6 7
+    fill $accent from 5 5 2 to 6 5 3
+
+geometry crate_apple
+    use crate
+        fruit m.apple
+        accent m.lettuce
+geometry crate_orange
+    use crate
+        fruit m.orange_fruit
+        accent m.lemon
+geometry crate_lemon
+    use crate
+        fruit m.lemon
+        accent m.orange_fruit
+geometry crate_lettuce
+    use crate
+        fruit m.lettuce
+        accent m.leaf_dark
+geometry crate_tomato
+    use crate
+        fruit m.tomato
+        accent m.apple
+
+// ---- outdoor produce stand: pallet base with three stacked crates -------------------------------------------------------
+geometry produce_stand
+    size 28 16 12
+    density 16
+    fill m.wood_dark from 0 0 0 to 27 0 11
+    fill m.wood from 0 1 0 to 27 1 11
+    remove from 4 1 0 to 5 1 11
+    remove from 11 1 0 to 12 1 11
+    remove from 18 1 0 to 19 1 11
+    remove from 25 1 0 to 26 1 11
+    include crate_apple at 0 2 1
+    include crate_orange at 14 2 1
+    include crate_lemon at 7 9 1
+
+// ---- slatted park bench with a green backrest: 1.625 x 0.875 x 0.44 m ---------------------------------------------------
+geometry bench
+    size 26 14 7
+    density 16
+    fill m.metal_dark from 2 0 1 to 2 5 5
+    fill m.metal_dark from 23 0 1 to 23 5 5
+    fill m.metal_dark from 2 6 0 to 2 13 0
+    fill m.metal_dark from 23 6 0 to 23 13 0
+    fill m.wood from 0 6 1 to 25 6 2
+    fill m.wood from 0 6 4 to 25 6 5
+    fill m.wood from 0 6 3 to 25 6 3
+    fill m.green_dark from 0 8 0 to 25 9 0
+    fill m.green_dark from 0 11 0 to 25 12 0
+    fill m.metal_dark from 1 6 1 to 24 6 1
+
+// ---- wheelie-style bins -------------------------------------------------------------------------------------------------
+geometry bin
+    parameters
+        body material
+        lid material
+    size 9 15 9
+    density 16
+    fill $body from 0 0 0 to 8 12 8
+    fill $lid from 0 13 0 to 8 14 8
+    fill m.frame from 0 12 0 to 8 12 8
+    fill m.frame from 1 7 0 to 7 7 0
+    fill m.frame from 0 0 7 to 1 1 8
+    fill m.frame from 7 0 7 to 8 1 8
+    fill m.metal_dark from 2 14 0 to 6 14 1
+geometry bin_green
+    use bin
+        body m.bin_green
+        lid m.green_dark
+geometry bin_grey
+    use bin
+        body m.bin_grey
+        lid m.frame_light
+
+// ---- sack truck ---------------------------------------------------------------------------------------------------------
+geometry hand_truck
+    size 10 18 12
+    density 16
+    fill m.can_blue from 2 2 8 to 2 17 8
+    fill m.can_blue from 7 2 8 to 7 17 8
+    fill m.can_blue from 2 8 8 to 7 8 8
+    fill m.can_blue from 2 13 8 to 7 13 8
+    fill m.metal_dark from 2 17 8 to 7 17 9
+    fill m.metal from 2 1 1 to 7 1 8
+    fill m.frame from 0 1 9 to 1 2 10
+    fill m.frame from 0 0 9 to 1 0 10
+    fill m.frame from 0 3 9 to 1 3 10
+    fill m.frame from 0 1 8 to 1 2 8
+    fill m.frame from 0 1 11 to 1 2 11
+    fill m.frame from 8 1 9 to 9 2 10
+    fill m.frame from 8 0 9 to 9 0 10
+    fill m.frame from 8 3 9 to 9 3 10
+    fill m.frame from 8 1 8 to 9 2 8
+    fill m.frame from 8 1 11 to 9 2 11
+
+geometry carton_stack
+    size 11 14 10
+    density 16
+    fill m.carton from 0 0 0 to 10 6 9
+    fill m.carton_dark from 5 0 9 to 5 6 9
+    fill m.carton from 1 7 1 to 9 13 8
+    fill m.carton_dark from 5 7 8 to 5 13 8
+    fill m.label_cream from 2 9 8 to 3 10 8
+
+// ---- euro-style pallet with two layers of cartons: 1.25 x 1.1 x 0.875 m ------------------------------------------------
+geometry pallet_boxes
+    size 20 15 14
+    density 16
+    fill m.wood_dark from 0 0 0 to 1 1 13
+    fill m.wood_dark from 9 0 0 to 10 1 13
+    fill m.wood_dark from 18 0 0 to 19 1 13
+    fill m.wood from 0 2 0 to 19 2 13
+    fill m.carton from 0 3 0 to 9 8 6
+    repeat from 0 3 0 to 9 8 6 offset 10 0 0 count 1
+    repeat from 0 3 0 to 19 8 6 offset 0 0 7 count 1
+    repeat from 0 3 0 to 19 8 13 offset 0 6 0 count 1
+    fill m.carton_dark from 9 3 0 to 9 14 13
+    fill m.carton_dark from 0 3 6 to 19 14 6
+    fill m.carton_dark from 0 8 0 to 19 8 13
+    fill m.label_cream from 2 5 0 to 4 6 0
+    fill m.label_cream from 12 11 0 to 14 12 0
+
+// ---- planter with a clipped shrub -----------------------------------------------------------------------------------------
+geometry planter
+    size 20 16 10
+    density 16
+    fill m.wood_dark from 0 0 0 to 19 7 9
+    fill m.wood from 0 2 0 to 19 2 9
+    fill m.wood from 0 5 0 to 19 5 9
+    fill m.soil from 1 7 1 to 18 7 8
+    fill m.leaf from 3 8 2 to 16 11 7
+    fill m.leaf_dark from 5 12 3 to 14 14 6
+    fill m.leaf from 6 15 4 to 13 15 5
+    fill m.lettuce from 4 9 8 to 5 10 8
+    fill m.lettuce from 12 10 1 to 13 11 1
+    fill m.lettuce from 9 13 6 to 10 14 6
+    fill m.leaf_dark from 3 8 7 to 6 9 7
+
+// ---- independent assets -------------------------------------------------------------------------------------------------
+appearance ap_produce_stand
+    rig lib.static_rig
+    layer body
+        priority 10
+        part stand
+            geometry produce_stand
+            attach root
+asset prop_produce_stand
+    appearance ap_produce_stand
+
+appearance ap_bench
+    rig lib.static_rig
+    layer body
+        priority 10
+        part bench
+            geometry bench
+            attach root
+asset prop_bench
+    appearance ap_bench
+
+appearance ap_bin_green
+    rig lib.static_rig
+    layer body
+        priority 10
+        part bin
+            geometry bin_green
+            attach root
+asset prop_bin_green
+    appearance ap_bin_green
+
+appearance ap_bin_grey
+    rig lib.static_rig
+    layer body
+        priority 10
+        part bin
+            geometry bin_grey
+            attach root
+asset prop_bin_grey
+    appearance ap_bin_grey
+
+appearance ap_hand_truck
+    rig lib.static_rig
+    layer body
+        priority 10
+        part truck
+            geometry hand_truck
+            attach root
+        part load
+            geometry carton_stack
+            attach root
+            position 0.0625 0.0625 -0.125
+asset prop_hand_truck
+    appearance ap_hand_truck
+
+appearance ap_pallet
+    rig lib.static_rig
+    layer body
+        priority 10
+        part pallet
+            geometry pallet_boxes
+            attach root
+asset prop_pallet
+    appearance ap_pallet
+
+appearance ap_planter
+    rig lib.static_rig
+    layer body
+        priority 10
+        part planter
+            geometry planter
+            attach root
+asset prop_planter
+    appearance ap_planter

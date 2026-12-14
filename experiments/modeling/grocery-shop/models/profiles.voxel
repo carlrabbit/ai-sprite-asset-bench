@@ -1,0 +1,118 @@
+// Exploratory preview profiles (not product defaults). All use one flat-ish lit setup so that views stay
+// comparable: world-space key light from front-right-above, modest ambient. fps and depth_range are
+// required by the grammar even though only color previews are produced here.
+
+production e30_p16
+    projection orthographic
+    elevation 30
+    views
+        front_left 45
+    pixels_per_unit 16
+    fps 1
+    depth_range -30 30
+    ambient 0.6
+    lighting_space world
+    light direction 0.55 0.75 0.45 intensity 0.5
+    channels
+        color
+
+production e45_p16
+    projection orthographic
+    elevation 45
+    views
+        front_left 45
+    pixels_per_unit 16
+    fps 1
+    depth_range -30 30
+    ambient 0.6
+    lighting_space world
+    light direction 0.55 0.75 0.45 intensity 0.5
+    channels
+        color
+
+production e60_p16
+    projection orthographic
+    elevation 60
+    views
+        front_left 45
+    pixels_per_unit 16
+    fps 1
+    depth_range -30 30
+    ambient 0.6
+    lighting_space world
+    light direction 0.55 0.75 0.45 intensity 0.5
+    channels
+        color
+
+production e90_p16
+    projection orthographic
+    elevation 90
+    views
+        front 0
+    pixels_per_unit 16
+    fps 1
+    depth_range -30 30
+    ambient 0.6
+    lighting_space world
+    light direction 0.55 0.75 0.45 intensity 0.5
+    channels
+        color
+
+production e45_p8
+    projection orthographic
+    elevation 45
+    views
+        front_left 45
+    pixels_per_unit 8
+    fps 1
+    depth_range -30 30
+    ambient 0.6
+    lighting_space world
+    light direction 0.55 0.75 0.45 intensity 0.5
+    channels
+        color
+
+production e45_p32
+    projection orthographic
+    elevation 45
+    views
+        front_left 45
+    pixels_per_unit 32
+    fps 1
+    depth_range -30 30
+    ambient 0.6
+    lighting_space world
+    light direction 0.55 0.75 0.45 intensity 0.5
+    channels
+        color
+
+production e30_p32
+    projection orthographic
+    elevation 30
+    views
+        front_left 45
+    pixels_per_unit 32
+    fps 1
+    depth_range -30 30
+    ambient 0.6
+    lighting_space world
+    light direction 0.55 0.75 0.45 intensity 0.5
+    channels
+        color
+
+production front_side_p16
+    projection orthographic
+    elevation 15
+    views
+        front 0
+        left 90
+        back 180
+        right 270
+    pixels_per_unit 16
+    fps 1
+    depth_range -30 30
+    ambient 0.6
+    lighting_space world
+    light direction 0.55 0.75 0.45 intensity 0.5
+    channels
+        color

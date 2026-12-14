@@ -1,0 +1,20 @@
+// Shared building blocks: a generic parametric box and the single-root static rig used by every
+// shop asset (shell, props, person). One physical unit = one meter.
+rig_contract static_prop
+    bone root parent none
+
+rig static_rig
+    contract static_prop
+    bone root
+        position 0 0 0
+
+geometry box
+    parameters
+        w integer
+        h integer
+        d integer
+        dens number
+        mat material
+    size $w $h $d
+    density $dens
+    fill $mat all

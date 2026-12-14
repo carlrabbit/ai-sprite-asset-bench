@@ -1,0 +1,30 @@
+{ "models": "experiments/modeling/grocery-shop/models", "outDir": "experiments/modeling/grocery-shop/previews/final",
+  "runs": [
+   { "target": {"kind":"asset","id":"shop.voxel#grocery_shop"}, "key": "grocery-experiment:shop", "entries": ["shop.voxel","profiles.voxel"],
+     "previews": [
+      { "name": "cardinal-flat-p16", "request": {"mode":"orientation","pixelsPerUnit":16,"sheet":true,"sheetScale":2,"includeViews":false} },
+      { "name": "cardinal-lit-e15-p16", "request": {"mode":"profile","profile":"profiles.voxel#front_side_p16","sheet":true,"sheetScale":2,"includeViews":false} },
+      { "name": "roof-on-e30-p16", "request": {"mode":"profile","profile":"profiles.voxel#e30_p16"} },
+      { "name": "roof-on-e45-p16", "request": {"mode":"profile","profile":"profiles.voxel#e45_p16"} },
+      { "name": "roof-on-e60-p16", "request": {"mode":"profile","profile":"profiles.voxel#e60_p16"} },
+      { "name": "roof-on-e90-p16", "request": {"mode":"profile","profile":"profiles.voxel#e90_p16"} },
+      { "name": "roof-on-e45-p8", "request": {"mode":"profile","profile":"profiles.voxel#e45_p8"} },
+      { "name": "roof-on-e45-p32", "request": {"mode":"profile","profile":"profiles.voxel#e45_p32"} } ] },
+   { "target": {"kind":"asset","id":"shop.voxel#grocery_shop_roof_off"}, "key": "grocery-experiment:roof-off", "entries": ["shop.voxel","profiles.voxel"],
+     "previews": [
+      { "name": "roof-off-e45-p16", "request": {"mode":"profile","profile":"profiles.voxel#e45_p16"} },
+      { "name": "roof-off-e60-p16", "request": {"mode":"profile","profile":"profiles.voxel#e60_p16"} },
+      { "name": "roof-off-e90-p16", "request": {"mode":"profile","profile":"profiles.voxel#e90_p16"} },
+      { "name": "roof-off-e45-p32", "request": {"mode":"profile","profile":"profiles.voxel#e45_p32"} } ] },
+   { "target": {"kind":"asset","id":"shop.voxel#grocery_shop_cutaway"}, "key": "grocery-experiment:cutaway", "entries": ["shop.voxel","profiles.voxel"],
+     "previews": [ { "name": "cutaway-e30-p32", "request": {"mode":"profile","profile":"profiles.voxel#e30_p32"} } ] },
+   { "target": {"kind":"composition","id":"shop.voxel#scale_front"}, "key": "grocery-experiment:scale-front", "entries": ["shop.voxel","profiles.voxel"],
+     "previews": [
+      { "name": "person-scale-front-e15-p16", "request": {"mode":"profile","profile":"profiles.voxel#front_side_p16","views":["front","left"],"sheet":true,"sheetScale":2,"includeViews":false} },
+      { "name": "person-scale-e30-p32", "request": {"mode":"profile","profile":"profiles.voxel#e30_p32"} } ] },
+   { "target": {"kind":"composition","id":"shop.voxel#scene_roof_on"}, "key": "grocery-experiment:scene-on", "entries": ["shop.voxel","profiles.voxel"],
+     "previews": [ { "name": "scene-roof-on-e30-p32", "request": {"mode":"profile","profile":"profiles.voxel#e30_p32"} } ] },
+   { "target": {"kind":"composition","id":"shop.voxel#scene_roof_off"}, "key": "grocery-experiment:scene-off", "entries": ["shop.voxel","profiles.voxel"],
+     "previews": [
+      { "name": "scene-roof-off-e45-p32", "request": {"mode":"profile","profile":"profiles.voxel#e45_p32"} },
+      { "name": "scene-roof-off-e90-p16", "request": {"mode":"profile","profile":"profiles.voxel#e90_p16"} } ] } ] }
