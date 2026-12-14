@@ -1,7 +1,7 @@
 # Milestone — MCP integration and deterministic visual preview
 
 **ID:** M0004  
-**State:** in review  
+**State:** implementing  
 **Type:** feature
 
 ## Implementation responsibility
@@ -119,6 +119,63 @@ Affected-tests-first: relevant unit file for camera/frame/color math; preview gr
 
 Update README, ENGINEERING, direct MCP/preview usage/reference/setup documentation, affected architecture and spec status statements to actual delivered behavior. Document build/runtime SDK versions, the exact installation/config commands and permission request, supported tools and input/result examples, resource topic index, preview scale/framing/color/lighting behavior and known limitations, actual host/API decisions, test selection and evidence. Keep historical prior milestones and existing production design intact; no claim that color preview is production-ready depth-compatible output. Reconcile all obligations and milestone index, write durable completion note with actual evidence and consequential choices. Release publication, broad compatibility qualification, minimized/headless execution and game-side consumption remain deferred. No separate formal human review gate.
 
+## Amendment A1 — Safe distribution and preview outputs, bridge lifecycle and rendering corrections (2026-12-14)
+
+**Reviewed implementation:** `e47ead47217a1b31d24d69901f1e140fe028eee1` (PR #4). Owner requested this amendment following review. The SDK v2 stdio server, permission-controlled authenticated loopback TCP bridge, reference delivery, native offscreen evaluated-geometry rendering, profile camera/framing and lighting approach, installation layout and existing verification organization are accepted. Correct the following findings within the original outcomes. Retain the twelve effective acceptance IDs, earlier evidence, and implementation history. No change to product scope is authorized.
+
+### F1 — Protect unrelated files during distribution builds (AC-10)
+
+**Merge blocker.** `scripts/build-dist.ts:34` recursively removes the caller-selected output directory before building, including any pre-existing unrelated content. The explicit destination is not authorization to delete its whole contents. This is especially consequential for the intended reusable per-user installation layout.
+
+Replace this behavior with a small safe build/update path. A fresh or empty destination is supported; an existing destination may update files demonstrably belonging to this distribution (e.g. recognizable prior manifest and owned relative paths), or fail with actionable instructions to choose an empty directory when ownership is uncertain. Refusing ambiguous destinations is acceptable. Preserve unrelated contents, including on build failure; do not recursively clear an arbitrary directory or follow a redirected output path into unrelated contents. Use a staged build or equivalent ordinary file handling if useful. No general installer, backup service, cleanup framework, machine-wide installation or automatic migration of unrelated tools.
+
+**Focused verification:** extend the current disposable distribution check: build a fresh layout, exercise the documented rebuild/update behavior, and use an occupied destination with unrelated sentinel file/subdirectory contents. Either supported safe rebuild or explicit refusal must leave unrelated bytes intact, including a file colliding with an output name when its ownership cannot be established. Test only disposable paths; never test against actual shared tooling or source directories. Preserve the copied-installation MCP client verification.
+
+### F2 — Enforce explicit overwrite semantics for preview PNGs (AC-09)
+
+**Merge blocker.** `src/mcp/server.ts:846–861` treats every stat error as absence and subsequently writes without exclusive creation. Two MCP processes can both pass the existence check and overwrite each other's output. The original requirement is no implicit overwrite, not just a successful sequential check.
+
+When overwrite is not explicitly true, use exclusive creation (e.g. `writeFile(..., {flag: "wx"})`), not check-then-unconditional-write. Treat existing/unreadable destinations and other write errors truthfully; distinguish existing target from other failures where possible. Retain ordinary preflight of all planned destinations if useful, but it is not the final safety boundary. Explicit overwrite remains supported. If an error happens after some files have already been created, report the actual partial result accurately; do not delete another caller's files in an attempted rollback or promise a transactional batch. Use the existing local filesystem path, not a new coordination service.
+
+**Focused verification:** retain the sequential no-overwrite and explicit overwrite cases; exercise concurrent calls from two actual MCP clients against the same disposable PNG destination (one view, no sheet is sufficient). Assert one winner, the other reports a conflict/failure, and the winning bytes are preserved. An exclusive-create failure must not be reported as success. Include an economical existing-destination/error contrast where it distinguishes the incorrect path; no artificial filesystem stress suite.
+
+### F3 — Make asynchronous bridge startup, disposal and reconnect truthful (AC-01, AC-02)
+
+In `src/plugin/bridge.ts:145–212`, the server is recorded only after the listen callback completes, so overlapping starts can create more than one listener and stop/unload during pending startup can miss the listener. In `src/mcp/client.ts`, socket event handlers call global teardown without verifying that the socket is still the current connection; a late close/error from an obsolete socket can tear down a newly connected one.
+
+Use a proportionate lifecycle guard (explicit pending server/start state, identity or generation checks, or equivalent simple approach). Reserve/track the owned listener before awaiting readiness; overlapping starts must not produce an untracked listener or replace active identity/token. Stop/unload must dispose owned starting and active listeners and sockets; a late listen callback must not publish a stopped instance. A subsequent start must work without leaked listeners; failures such as port-in-use leave recoverable state. Guard client connect, reply and teardown callbacks by their actual socket/attempt identity; pending work from one connection must not reject or corrupt a later connection. Preserve handshake, request correlation, actionable disconnect/failure results, optional permission behavior, local-only addressing, and ordinary reconnect on the next call. Keep native operation serialization unchanged. Do not require a generalized cancellation system for already-dispatched native operations or an external supervisor.
+
+**Focused verification:** reuse the `mcp` group and narrow deterministic seams where needed: overlapping start, stop/unload during a pending listen, then successful restart, checking no orphaned listener/socket; a stale socket callback after reconnect must not drop the replacement. Exercise the actual listener and real SDK call after recovery, retain existing wrong-token/stop/restart/concurrent-client and plugin-unload behavior. No OS permission-dialog automation or stress matrix.
+
+### F4 — Restore native pose on failure during temporary rest transition (AC-08, AC-09)
+
+In `src/plugin/operations.ts:1049`, the temporary `repose(r.owned, restPlan)` happens before the protected render/restore section. If that operation partially mutates native state and then throws, the previous pose is not restored. The current failure regression only exercises a render error after successful rest transition.
+
+Protect the temporary rest transition itself as part of the restoration path. Attempt restoration of the previous evaluated pose if the temporary transition has begun, including when it fails; restore prior selection, viewport and saved state as required by the original preview contract. Keep both original failure and any actual restoration problem actionable; do not silently claim the previous pose is intact if restoration fails. Preserve existing behavior for profile previews and successful orientation previews. Reuse existing native operations, not a second IK evaluator or generalized state transaction framework.
+
+**Focused verification:** extend the existing preview restoration scenario with a controlled one-time failure during temporary rest application after at least one native mutation. Confirm structured failure, restored previous evaluated pose/plan and relevant saved/selection/viewport state, unchanged unrelated projects and a subsequent successful profile preview. Retain the existing post-transition render failure test. Use a narrow seam in the actual native path, not an independent mock renderer.
+
+### F5 — Remove the unagreed fixed eight-light product restriction (AC-07)
+
+`src/plugin/preview.ts:165,427–431` hardcodes `MAX_LIGHTS = 8` and rejects a production profile with more lights. The authoritative DSL/lighting contract has no such quota. This is an unagreed product restriction, not a demonstrated host limit.
+
+Support arbitrary authored directional-light lists subject to actual renderer/resource capability, preserving the existing ambient plus directional linear-light Lambert response, world/camera/asset reference spaces, alpha and flat-color behavior. A shader specialized to the required light count, or another appropriate bounded hardware-compatible approach, is a reasonable technical option. Derive/report real implementation or hardware limits if encountered; no arbitrary fixed semantic maximum or silent truncation. No new DSL validation limit, generalized rendering pipeline, additional channels or lighting features. If the tested host imposes a real limitation, explain the evidence and available technical alternatives; escalate only a genuine required product trade-off.
+
+**Focused verification:** add a small profile with more than eight lights to the existing native lighting scenario; choose intensities and directions so a contribution beyond the first eight changes an unsaturated interior pixel according to the existing analytic lighting convention. Verify decoded RGBA against the independent expected response. Preserve existing flat, partial ambient and world/camera/asset tests. No need for a broad light-count benchmark.
+
+### F6 — Small consistency repairs (AC-05, AC-08, AC-09, AC-10, DOC-01)
+
+- Plugin reports version 0.1.0 while package/server/distribution reports 0.0.0 (`src/plugin/ai_sprite_asset_bench.ts`, `src/mcp/reference.ts`, `scripts/build-dist.ts`, `package.json`). Use shared version/build provenance for plugin, server, bundled references and manifest, with meaningful mismatch diagnostics at connection/status. Preserve the bridge protocol version as its separate compatibility identity. Development checkout operation and dirty-build reporting should remain useful; no release publication, elaborate fingerprinting system or forced release-version decision. Verify the copied distribution and loaded plugin report consistent identity and an incompatible version/protocol is diagnosed, rather than silently claiming version-matched references.
+- `preview` can accept a request which produces neither individual images nor a sheet (`includeViews: false`, `sheet: false`, or equivalent resolved defaults). Reject a request that would produce no visual output with an actionable diagnostic; keep valid sheet-only and view-only previews. A minimal focused positive/negative check through the existing operation/MCP path suffices.
+- Remove the erroneous reference to `projection oblique` in `docs/MCP.md`. The current DSL supports orthographic projection only. Clarify editor-wide ownership keys: clients using one editor share the generated-project registry; recommend explicit workspace-specific keys across consuming repositories, without adding workspace namespaces or changing ownership semantics. Reconcile documentation with actual output safety, lifecycle, version and lighting behavior.
+- Address newly introduced Biome warnings where practical in the touched implementation/tests. The reported 46 warnings are not an authorization for a repository-wide lint cleanup, rule changes or a new zero-warning acceptance gate; report remaining warnings accurately.
+
+### A1 completion
+
+Use existing `mcp` and `preview` scenario groups, reusable seeds and narrowly targeted unit checks during correction. Extend current tests rather than introducing new test orchestration. At completion run `bun run check:static` and all ten Blockbench groups once in one owned visible editor launch; rerun infrastructure only if affected. Reuse prior 19 passing infrastructure results and unaffected evidence as appropriate. Report test durations, actual outcome and cleanup. Reconcile all twelve effective obligations, update direct docs and the A1 completion note, preserving the original completion note as history. Return corrected PR for review without merging.
+
+Accepted boundaries remain unchanged: Windows 11 / Blockbench 5.2.4 qualification, no required minimized/headless execution, no native permission-dialog automation, no mandatory actual Codex trusted-project registration test or persistent install in the owner's normal environment. Existing representative PNGs may remain as documentation artifacts, not golden snapshots. Do not introduce MCP architecture changes, new product limits, dynamic motion, layer/depth output, atlas/manifest, public distribution or additional release qualification.
+
 ## Completion note (filled after implementation)
 
 Completed 2026-12-14 on branch `planning/M0004-mcp-preview` (PR 4, not merged). Host: Blockbench Desktop 5.2.4 (Electron 43.4, Chromium 150, THREE r129), Windows 11, Bun 1.4.5. Usage, setup and schemas: [MCP and preview](../MCP.md).
@@ -138,3 +195,7 @@ Completed 2026-12-14 on branch `planning/M0004-mcp-preview` (PR 4, not merged). 
 
 **Limitations.** Color only (profile depth is reported as `preview.color-only`); no layer/partition separation, atlas, manifest or motion sampling; a visible editor window is assumed; Windows 11 / Blockbench 5.2.4 / Bun 1.4.5 only; the Codex project configuration was written from its documentation and not exercised (project config requires a trusted project); the editor start action's dialog and permission prompt are not driven by automation (the form-level path and the permission-denied case are); persistent installation into the owner's normal environment was not performed and needs separate authorization; 46 Biome warnings (non-null assertions and `any` in test code) remain.
 
+
+## A1 completion note (filled after correction)
+
+Pending correction and review.
