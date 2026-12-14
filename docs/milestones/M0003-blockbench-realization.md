@@ -51,7 +51,8 @@ The owner selected merged cuboids, Generic Model, disposable native persistence,
 - **AC-07:** Realize standalone named static poses and static composition instance poses according to the agreed FK and IK semantics, preserving rest baseline and diagnosing incompatible, unsatisfied or unsupported host behavior; no clip sampling/playback.
 - **AC-08:** Realize a static multi-asset composition in one project with instance-local identities, authored placements and static initial anchor alignment; allow explicit rest/pose-only structural inspection of animated compositions without claiming evaluated motion.
 - **AC-09:** Provide an explicit generated-project lifecycle: separate Generic Model project per realization target, safe source-driven regeneration/replacement, and native .bbmodel save/reopen with usable textures and native hierarchy/rig/partition organization; preserve unrelated projects/files.
-- **AC-10:** Verify the actual loaded product plugin against installed Blockbench via the established CDP route, including the complete worked-example assets and composition, contrasting nontrivial transformations/materials/pose/IK and persistence, and cleanup/lifecycle without new host-test infrastructure.
+- **AC-10.1:** Verify the actual loaded product plugin against installed Blockbench via the established CDP route, including the complete worked-example assets and composition, contrasting nontrivial transformations/materials/pose/IK and persistence, and cleanup/lifecycle without new host-test infrastructure.
+- **AC-10.2:** Provide reusable authored DSL seeds and independent expected results, disposable isolated native test artifacts, and independently selectable real-host scenario groups sharing one owned editor startup per run where practical, with documented affected-tests-first commands and verification.
 - **DOC-01:** Document the actual editor invocation, realization mapping, project ownership/save/reopen/regeneration behavior, limitations and real-host findings; reconcile build/dev/validation instructions and affected authority without claiming deferred motion or rendering functionality.
 
 ## Execution obligation ledger
@@ -76,6 +77,47 @@ Use existing `bun run check:static` for final build/typecheck/lint/unit verifica
 **Important risks:** incorrect physical scale/pivot/rotation mapping despite correct native-looking hierarchy; color marker vs real texture; merging across independent parts or partitions; source/name collisions across instances; hidden stale project resources; false native IK setup or inactive target claiming solved pose; loss of texture/rig/partition state on native round trip; accidental mutation of unrelated user state. The contrasting checks target these risks.
 
 **Deferred to release:** distributable plugin qualification and supported-platform compatibility. MCP, dynamic motion, rendering and actual sprite artifacts are later capability milestones, not release-only checks of this work.
+
+## Amendment A1 — Reusable verification seeds and selective execution (2026-12-14)
+
+**Planning baseline before A1:** `a2202dc7aa108d893644031553e30e569b85dd4b`. Owner requested that test inputs, generated artifacts and test execution costs be planned explicitly before implementation. This is a refinement of verification deliverables, not new product behavior. Original capability and validation scenarios remain effective.
+
+### Authored seeds and independent oracles
+
+Use the concrete [seed functions](../../tests/fixtures/realization/seeds.ts) and [independent physical/cell expectations](../../tests/fixtures/realization/README.md) committed with this amendment, plus the existing five-document worked example. These are small, source-level, reusable fixtures; the implementer may correct ordinary fixture mistakes or simplify fixtures while preserving the behaviors and independent expectations, recording the change. The planner checked source structure and numerical expectations by inspection/calculation, not execution against Bun or Blockbench. Compile seeds early and confirm the intended assertions. Move/re-export the existing worked-example extractor to a shared test-fixture location if useful; do not duplicate the example or introduce a generic fixture library. Tests can use fresh snapshots returned by the functions, with small inline modifications for focused failure/regeneration cases.
+
+- Unit: exact same-material cuboid covering, material identity, mixed/sparse/empty/solid and deterministic behavior; pure transformation math and space conversion with independently calculated expected values when useful. No host dependency, file output, mock editor or generated model needed.
+- Host: use the asymmetric transform and IK seeds for focused native tests, and the worked example for representative full asset/variant/composition integration. Assertions must read actual native scene objects, material/texture pixels, native membership and saved/reopened projects. Expected values must not be produced by the adapter being tested. The numeric oracles supplement the original validation scenarios, not a one-assertion-per-row coverage gate.
+
+### Independent named real-host groups
+
+Refine AC-10 into AC-10.1 (existing real-host verification) and AC-10.2 (reusable seeds, artifact isolation and selective execution). Organize the current single sequential Blockbench scenario into small named, independently runnable logical groups. Required selection granularity: `geometry` (material/texture and scale), `rig` (native transforms/anchors), `pose` (static FK and native IK), `appearance` (variants and partition membership), `composition` (placement/alignment), `persistence` (save/close/reopen), `lifecycle` (replacement, error/isolation and plugin load/reload/uninstall, including original fixture lifecycle), `example` (representative complete worked example). Names are engineering selections, not product commands. Keep groups small and coherent; pure tests belong in existing unit paths, e.g. tests/unit/realization. No separate process for each assertion, no artificial matrix of all combinations.
+
+Provide a documented direct selection interface via the existing `test:integration:blockbench` command, e.g. `bun run test:integration:blockbench pose` or an equally simple environment-based selector using ordinary Bun scripts. One or several groups may be selected; no selector means all groups. Unknown/empty-match selection must fail clearly before launching the editor, not falsely pass. Use a minimal list/dispatch in the existing harness and ordinary Bun test selection for unit tests; do not introduce a test framework, dependency graph, automatic impact analyzer, service or persistent test daemon. A selected run should build only once and start one owned editor/profile. Full host run should also reuse that single editor process and product plugin where practical. The lifecycle group may load/reload/uninstall explicitly; other groups establish the registration they need without depending on lifecycle having run first. Each scenario independently establishes and disposes its own required native project state and uses a separate fresh source snapshot; no order dependence, shared mutable generated project, or reuse of prior native files. Use the existing host ownership/cleanup guarantees. If one host cannot be reused after a real lifecycle failure, report the failure rather than hiding it. Preserve failure injection and existing infrastructure guarantees; only adjust operational timing with measured need and bounded cleanup margin.
+
+Verify selective behavior proportionately: run a focused host group (e.g. pose) alone and one full host run for final acceptance, recording which groups executed; the full run must execute every named group with one owned launch unless a documented host limitation requires otherwise. Check that unknown selector is rejected without host startup. No additional permanent self-testing system for the test runner.
+
+### Test artifacts
+
+Tracked inputs and oracle descriptions under tests/fixtures/realization; ordinary unit and integration test sources stay in their existing categories. Native .bbmodel files, embedded/external test textures and any useful diagnostic outputs are generated only within the owned ignored .tmp test-run directory. Persistence creates and reopens its own artifact in the same run. No tracked generated models, large serialized golden files, UUID snapshots or persistent cache of test outputs. Prefer native state/numeric assertions. Delete test-owned artifacts with the normal verified run cleanup (on incomplete host ownership cleanup retain the run directory as already required by M0001); do not sweep unrelated directories or normal profiles. Explicitly retained diagnostic outputs, if genuinely useful, remain disposable and documented, not required baselines.
+
+### Development testing economics
+
+Affected-tests-first is required engineering practice (see updated ENGINEERING.md). Do not execute every test or aggregate command after every small increment, review correction, or bug fix. Examples:
+
+| Change | Normal feedback |
+|---|---|
+| Cuboid decomposition | relevant realization unit file(s) |
+| Pure transform/space math | focused unit tests; affected rig/pose host group when native behavior changes |
+| Native material or geometry mapping | geometry group |
+| IK setup or pose | pose group, related pure tests |
+| Appearance or alignment | appearance or composition group |
+| Native serialization | persistence group |
+| Project ownership or plugin registration | lifecycle group |
+| Process/cleanup harness | relevant infrastructure tests; affected host scenario when needed |
+| Milestone completion | check:static once and all host groups once; infrastructure only if its behavior was affected |
+
+Build/typecheck/lint as relevant. Broaden scope when a change crosses boundaries, impacts shared behavior or invalidates earlier evidence; do not skip relevant regressions for speed. Existing category/aggregate commands remain available and their coverage stays intact. Record actual focused and final verification, host startup count and representative duration (observations, not a performance budget or arbitrary pass/fail threshold). Keep this guidance practical: no per-change testing ledger, no automatic scheduling, no arbitrary global time limits.
 
 ## Documentation and other obligations
 

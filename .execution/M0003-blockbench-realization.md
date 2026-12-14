@@ -3,7 +3,7 @@
 > Planner-seeded operational completeness inventory. The ready milestone is authoritative; this is not a validation matrix.
 
 **Milestone:** docs/milestones/M0003-blockbench-realization.md
-**Updated:** 2026-12-14 (planning)
+**Updated:** 2026-12-14 (A1 planning)
 
 ## Planned obligations
 
@@ -18,8 +18,16 @@
 | AC-07 | Realize standalone named static poses and static composition instance poses according to the agreed FK and IK semantics, preserving rest baseline and diagnosing incompatible, unsatisfied or unsupported host behavior; no clip sampling/playback. | pending | |
 | AC-08 | Realize a static multi-asset composition in one project with instance-local identities, authored placements and static initial anchor alignment; allow explicit rest/pose-only structural inspection of animated compositions without claiming evaluated motion. | pending | |
 | AC-09 | Provide an explicit generated-project lifecycle: separate Generic Model project per realization target, safe source-driven regeneration/replacement, and native .bbmodel save/reopen with usable textures and native hierarchy/rig/partition organization; preserve unrelated projects/files. | pending | |
-| AC-10 | Verify the actual loaded product plugin against installed Blockbench via the established CDP route, including the complete worked-example assets and composition, contrasting nontrivial transformations/materials/pose/IK and persistence, and cleanup/lifecycle without new host-test infrastructure. | pending | |
+| AC-10 | Verify the actual loaded product plugin against installed Blockbench via the established CDP route, including the complete worked-example assets and composition, contrasting nontrivial transformations/materials/pose/IK and persistence, and cleanup/lifecycle without new host-test infrastructure. | superseded | A1 (2026-12-14): replaced by AC-10.1 and AC-10.2. |
+| AC-10.1 | Verify the actual loaded product plugin against installed Blockbench via the established CDP route, including the complete worked-example assets and composition, contrasting nontrivial transformations/materials/pose/IK and persistence, and cleanup/lifecycle without new host-test infrastructure. | pending | A1: retains original verification obligation. |
+| AC-10.2 | Provide reusable authored DSL seeds and independent expected results, disposable isolated native test artifacts, and independently selectable real-host scenario groups sharing one owned editor startup per run where practical, with documented affected-tests-first commands and verification. | pending | A1: concrete seeds, artifact and test-selection deliverable. |
 | DOC-01 | Document the actual editor invocation, realization mapping, project ownership/save/reopen/regeneration behavior, limitations and real-host findings; reconcile build/dev/validation instructions and affected authority without claiming deferred motion or rendering functionality. | pending | |
+
+## Amendments
+
+| Amendment | Change |
+|---|---|
+| A1 (2026-12-14) | Refined AC-10 into AC-10.1 and AC-10.2; original AC-10 retained as superseded. No product scope changes. |
 
 ## Completion accounting
 
