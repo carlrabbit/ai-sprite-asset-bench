@@ -60,3 +60,7 @@ The host tolerance is to be measured against the actual installed Blockbench, do
 ## Generated artifacts
 
 Use fresh source snapshots and disposable native projects per independently runnable scenario. Save .bbmodel and any needed textures under that run's owned ignored .tmp directory; never commit them or use a previously generated file as a prerequisite. Persistence tests create and reopen their own file. Reuse the editor process and loaded product plugin across selected groups where safe, but do not share mutable project state or rely on scenario order. See M0003 A1 and engineering policy for selective execution.
+
+## Additional independently derived values (M0003)
+
+Hand-derived while writing the host oracles (not produced by the implementation): standalone posed child pivot (0,5,3), socket (2,5,4), posed basis X->(0,0,1), Y->(-1,0,0), Z->(0,-1,0), standalone sibling (2,0,2), unposed plate low corner (-0.75,4.25,5.5). Source note: the point declaration syntax is `point a at 0 0 0`. No mistakes were found in the supplied seeds or expected tables; the real host agreed with every README value (IK end error about 6e-5 physical units).

@@ -50,15 +50,19 @@ These are conceptual boundaries, not mandated packages, classes or a service arc
 
 M0001 tested Blockbench Desktop 5.2.4, renderer JS IIFE lifecycle and real editor access; see [platform findings](research/blockbench-platform.md) for evidence, not implementation authority. Host types can lag runtime. No production geometry, IK or rendering hook was validated by the initialization fixture.
 
-| Domain | Intended host realization | Unverified details |
+| Domain | Host realization (verified on Blockbench Desktop 5.2.4, M0003) | Still unverified |
 |---|---|---|
-| Geometry and materials | Deterministic material-preserving merged cuboids, native color textures/UV mapping | Greedy decomposition, precision, texture layout, actual native object count; surface meshes deferred |
-| Rig and parts | Generic Model instance and bone hierarchy, named parts, source IDs in adapter mapping | Exact host pivot and rest-transform mapping, native round trip |
-| Anchors | Named local transforms; host null/helper objects where useful | Editor representation and visibility |
-| FK and poses | Host transforms/animation channels | Rotation conversion, interpolation and random-access evaluation |
-| IK | Prefer native controllers and solver; adapter updates targets/poles and orders dependencies | API exposure, solver tolerance/reachability, repeatability, constraints across instances |
-| Composition | One generated project with multiple asset roots, static placements/poses and alignment; later synchronized motion | Lifecycle, host project isolation, dependency ordering |
-| Color/depth | Host rendering context, orthographic camera, per-partition visibility and matching color/data passes | Material overrides, depth units/readback, alpha and export hooks |
+| Geometry and materials | Greedy merged cuboids per material (x, then y, then z growth; ids never merge). One 16x16 solid opaque texture per material identity (`mat:<id>`, identical RGB keeps distinct identities), face uv 0,0,16,16. Scale: 16 Blockbench units per physical unit | Surface meshes; textures beyond solid colour |
+| Rig and parts | Generic Model (free format). Bone = group; origin, cube `from/to/origin`, locator and null positions are *unrotated global* coordinates (parent origin plus local offset); rotation is degrees, euler order ZYX, equal to the DSL Rz*Ry*Rx with no sign flips; rotation is applied about each node's own origin. Part rotation is a cube rotation about the part origin. Names encode source identity (`inst/bone`, `inst/@anchor`, `inst/<partition>:<part>#k`) | Other formats |
+| Anchors | Locators with rotation, named `inst/@anchor` | Visibility toggles |
+| FK and poses | Static pose is baked into native group/cube coordinates; switching pose rewrites every coordinate from the rest plan | Animation channels / playback (out of scope) |
+| IK | Native NullObjects: controller (`ik_target` end, `ik_source` chain root, `ik_pole`); controller is a child of the chain root's parent, pole a child of the instance frame. Static solve: a temporary zero-length animation with one zero keyframe, `displayIK()` (FABRIK), the resulting group quaternion converted to ZYX degrees and baked, animation removed. Measured end error about 6e-5 physical units (accepted tolerance 1e-3); bend toward the pole confirmed; the host nudges the pole by 0.0017 native units. Unreachable targets return `ok` with warning `realize.ik-unsatisfied` and the residual error | End-bone orientation is not constrained; `lock_ik_target_rotation` unused; solving across instances |
+| Composition | One project per target, one frame group per instance, alignment `P = targetAnchorFrame * inverse(ownAnchorFrame)`; clips/constraints are preserved in the result as unevaluated and refused unless static inspection is requested | Synchronized motion (later milestone) |
+| Appearance | Native Collections named `inst:<partition>@<priority>`, membership exact and independent of bones | Collection visibility semantics for rendering |
+| Persistence | `Codecs.project.compile()` then `Blockbench.writeFile`; `.bbmodel` embeds PNG data URLs; collections, IK links and uuids survive reopen via `Blockbench.read` + `loadModelFile` | Large-model save time |
+| Color/depth | Not implemented | All: later milestone |
+
+Ownership: a registry keyed by target (kind plus qualified id) maps to the generated project. Replacement needs explicit `replace`; the new project is built first and the old one is closed only on success, otherwise the candidate is discarded and the previous selection restored. Unloading the plugin clears the registry but never closes projects. Save needs a `.bbmodel` path and explicit `overwrite`.
 
 The adapter translates DSL conventions rather than leaking Blockbench units, UUIDs or native file schemas into the public language. Use the actual installed host to verify native behavior while delivering corresponding capabilities. Native IK is preferred; a small orchestration/compatibility layer is acceptable, not a commitment to implement a general solver. Do not silently downgrade IK or depth output to screenshots if host constraints arise.
 

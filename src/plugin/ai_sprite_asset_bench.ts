@@ -8,6 +8,7 @@
  * adds one minimal editor action. It never closes or edits projects on unload.
  */
 
+import { type PickedFile, snapshotFromFiles } from "../realize/files";
 import {
   clearOwnership,
   describe,
@@ -35,6 +36,8 @@ export interface ProductApi {
   ownedKeys: typeof ownedKeys;
   /** Form-level entry the editor dialog uses: one source text, one target. */
   realizeFromForm(form: FormInput): Promise<RealizeResult>;
+  /** The dialog the editor action shows once a workspace was picked. */
+  showDialog(snapshot: Readonly<Record<string, string>>): void;
 }
 
 export interface FormInput {
@@ -102,6 +105,7 @@ const api: ProductApi = {
   release,
   describe,
   ownedKeys,
+  showDialog: showRealizeDialog,
   async realizeFromForm(form) {
     const r = await realize(toRequest(form));
     report(r);
@@ -111,7 +115,63 @@ const api: ProductApi = {
 
 let action: Action | undefined;
 
-/** Pick the workspace's .voxel files, then ask for the entry document and target. */
+/** Ask for the entry document and target of an already assembled workspace snapshot. */
+function showRealizeDialog(snapshot: Readonly<Record<string, string>>): void {
+  const docs = Object.keys(snapshot);
+  const dialog = new Dialog({
+    id: `${ACTION_ID}_dialog`,
+    title: "Realize voxel DSL target",
+    form: {
+      entry: {
+        label: "Entry document",
+        type: "select",
+        options: Object.fromEntries(docs.map((d) => [d, d])),
+        value: docs[0],
+      },
+      kind: {
+        label: "Target kind",
+        type: "select",
+        options: { asset: "asset", composition: "composition" },
+        value: "asset",
+      },
+      target: { label: "Target name or qualified id", type: "text", value: "" },
+      pose: {
+        label: "Named pose (asset only, optional)",
+        type: "text",
+        value: "",
+      },
+      staticInspection: {
+        label:
+          "Static inspection (rest/instance pose only; no motion evaluation)",
+        type: "checkbox",
+        value: false,
+      },
+      replace: {
+        label: "Replace the project this target already generated",
+        type: "checkbox",
+        value: false,
+      },
+    },
+    async onConfirm(form: Record<string, unknown>) {
+      report(
+        await realize(
+          toRequest({
+            files: snapshot,
+            entry: String(form.entry),
+            kind: form.kind as "asset" | "composition",
+            target: String(form.target),
+            pose: String(form.pose ?? ""),
+            staticInspection: Boolean(form.staticInspection),
+            replace: Boolean(form.replace),
+          }),
+        ),
+      );
+    },
+  } as never);
+  dialog.show();
+}
+
+/** Pick the workspace's .voxel files with the native file picker, then show the dialog. */
 function startDialog(): void {
   Blockbench.import(
     {
@@ -122,82 +182,8 @@ function startDialog(): void {
       readtype: "text",
     },
     (files: unknown) => {
-      const picked = files as {
-        name: string;
-        path?: string;
-        content: unknown;
-      }[];
-      if (picked.length === 0) return;
-      // Keys are paths relative to the shared folder, so explicit relative imports resolve.
-      const paths = picked.map((f) => (f.path ?? f.name).replace(/\\/g, "/"));
-      const dirs = paths.map((p) => p.slice(0, p.lastIndexOf("/") + 1));
-      let common = dirs[0] ?? "";
-      for (const d of dirs)
-        while (common && !d.startsWith(common))
-          common = common.slice(
-            0,
-            common.lastIndexOf("/", common.length - 2) + 1,
-          );
-      const snapshot: Record<string, string> = {};
-      picked.forEach((f, i) => {
-        snapshot[(paths[i] as string).slice(common.length)] = String(f.content);
-      });
-      const docs = Object.keys(snapshot);
-      const dialog = new Dialog({
-        id: `${ACTION_ID}_dialog`,
-        title: "Realize voxel DSL target",
-        form: {
-          entry: {
-            label: "Entry document",
-            type: "select",
-            options: Object.fromEntries(docs.map((d) => [d, d])),
-            value: docs[0],
-          },
-          kind: {
-            label: "Target kind",
-            type: "select",
-            options: { asset: "asset", composition: "composition" },
-            value: "asset",
-          },
-          target: {
-            label: "Target name or qualified id",
-            type: "text",
-            value: "",
-          },
-          pose: {
-            label: "Named pose (asset only, optional)",
-            type: "text",
-            value: "",
-          },
-          staticInspection: {
-            label:
-              "Static inspection (rest/instance pose only; no motion evaluation)",
-            type: "checkbox",
-            value: false,
-          },
-          replace: {
-            label: "Replace the project this target already generated",
-            type: "checkbox",
-            value: false,
-          },
-        },
-        async onConfirm(form: Record<string, unknown>) {
-          report(
-            await realize(
-              toRequest({
-                files: snapshot,
-                entry: String(form.entry),
-                kind: form.kind as "asset" | "composition",
-                target: String(form.target),
-                pose: String(form.pose ?? ""),
-                staticInspection: Boolean(form.staticInspection),
-                replace: Boolean(form.replace),
-              }),
-            ),
-          );
-        },
-      } as never);
-      dialog.show();
+      const picked = files as PickedFile[];
+      if (picked.length > 0) showRealizeDialog(snapshotFromFiles(picked));
     },
   );
 }

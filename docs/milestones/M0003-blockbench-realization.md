@@ -1,7 +1,7 @@
 # Milestone — DSL integration and native Blockbench asset realization
 
 **ID:** M0003  
-**State:** ready  
+**State:** done  
 **Type:** feature
 
 ## Implementation responsibility
@@ -125,4 +125,12 @@ Document actual product plugin build/load and minimal editor use, source selecti
 
 ## Completion note (filled after implementation)
 
-Pending implementation.
+Completed 2026-12-14 on branch `planning/M0003-blockbench-realization` (PR 3, not merged). Host: Blockbench Desktop 5.2.4 (Electron 43.4), Windows 11, Bun 1.4.5.
+
+**Delivered.** Host-independent `src/realize` (greedy cuboids, frames, plan, layout, names, workspace snapshot) and product plugin `ai_sprite_asset_bench` with operations realize / setPose / save / open / release / describe and the editor action *Realize voxel DSL target...*; native merged cuboids with one texture per material, articulated bone groups, anchors, native IK nulls with a baked static solve, appearance collections, static poses, compositions with alignment, replacement lifecycle and `.bbmodel` save/reopen. MCP, dynamic playback and sprite production remain out of scope.
+
+**Decisions and findings.** See the host mapping table in ARCHITECTURE. Main points: scale 16, unrotated-global origins, ZYX euler equals DSL order, pose baked (no animation retained), IK solved through a temporary keyframed animation and `displayIK`, measured end error 5.6e-5 physical units, pole nudged by the host, unreachable IK reported as a warning with residual. Deviations: part rotation is a cube rotation (no per-part groups); compositions with motion require explicit static inspection; no fixture mistakes were found.
+
+**Validation.** `check:static` pass (168 unit tests; realization 23). All eight host groups in one launch: 1 pass, 472 expectations, about 16 s, cleanup failures 0, no leftover `.tmp/cdp-*`. Selector validation: unknown group exits 2 without launching. Mutation checks (zeroed part rotation, removed pole link) were caught by the rig and pose groups. `prove:integration-failure` pass (92 s and 2.4 s). Infrastructure tests were not re-run: that category's behavior is unchanged.
+
+**Limitations.** The native file-picker/dialog is tested up to the form entry but the OS picker is not driven; IK end orientation unconstrained; alignment depending on clips not evaluated; Windows 11 / 5.2.4 only; file existence is checked via `Blockbench.read`.
