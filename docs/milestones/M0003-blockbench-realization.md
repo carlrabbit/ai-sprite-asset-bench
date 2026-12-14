@@ -167,6 +167,38 @@ Correct the stale README statement that no editor functionality exists. Document
 
 Reconcile reopened obligations, repair F1–F4 and the documentation discrepancies, use the existing named lifecycle/pose/composition/persistence groups for affected-tests-first feedback. Reuse A1 seeds and extend narrowly for the contrasting cases; no new test orchestration, large fixtures or routine full-suite runs per fix. At completion run `bun run check:static` once and all eight Blockbench groups once in the established one-owned-host run. Only rerun infrastructure integration if its behavior is affected; do not repeat expensive failure propagation probes unless affected. Preserve all unaffected tests/evidence and record actual focused/final results, consequential choices and remaining limitations in a new A2 completion note. Return corrected PR for review without merging. No new obligation IDs, unrelated cleanup, product scope changes, arbitrary limits, custom solver, animation playback, sprite production or MCP.
 
+## Amendment A3 — Final native lifecycle and alignment outcome corrections (2026-12-14)
+
+**Reviewed implementation:** `a4092399867c5ee5b1e1603684e478c7947b4d18` (PR #3). Owner requested this amendment after review of A2. A2's architectural approach, native IK and evaluated-anchor alignment, promise-chain serialization, native persistence, selective testing, and documented scope boundaries are accepted. Repair only F5–F7 below. These are defects within the existing contract, not new product capabilities; retain all obligation IDs and unaffected evidence.
+
+### F5 — Preserve saved state on failed closure (AC-09)
+
+In `src/plugin/realizer.ts` (`closeProject`, reviewed line 174), assigning `project.saved = true` before attempting close changes a still-open project's saved state when closure is refused or rejected. The native [ModelProject.close(true) implementation in Blockbench 5.2.4](https://github.com/JannisX11/blockbench/blob/v5.2.4/js/io/project.ts) already bypasses the save warning when force is true.
+
+Remove the unnecessary assignment or otherwise preserve the original saved state if the project remains open after failure. Keep verified asynchronous closure, ownership retention on failed replacement/release, and structured cleanup failures from A2. Do not mark unrelated projects saved.
+
+**Focused verification:** extend the existing lifecycle close-refusal/rejection scenario. Explicitly establish an unsaved owned project and assert its saved state remains unchanged after failed release and failed replacement, in addition to the existing ownership and unrelated-project checks. Ordinary successful close must still work without prompting.
+
+### F6 — Evaluate final alignment convergence and residual (AC-08)
+
+In `src/plugin/realizer.ts` (`settleStatic`, reviewed lines 580–616), each bounded iteration measures the anchor-frame delta before applying the next plan. After the last permitted replan/solve the code returns an unconverged warning using the previous measurement, without checking the final native result. A composition that settles on the last pass can therefore be incorrectly reported as unconverged, and the reported residual may not describe the returned native state.
+
+Keep the bounded iteration safeguard, native solver and existing static-pose semantics. Evaluate the final used/evaluated anchor frames after the final permitted application before deciding the outcome. A settled final state must not carry a spurious unconverged warning. If it is not settled, report a diagnostic based on the actual final measured discrepancy; reaching an iteration limit is not proof of mathematical inconsistency or of a particular causal dependency. Do not claim satisfied alignment where the final frames disagree. The owner accepts explicit unsatisfied diagnostics for conflicting static placement/composition-space IK targets; do not add a generalized constraint solver or extend motion semantics. No new product-level tolerance or iteration setting is required.
+
+**Focused verification:** add a small regression for convergence reached exactly at the iteration boundary and for a nonconvergent final residual, using a deterministic narrow seam or a small pure helper if that is the simplest reliable approach. The test should fail under the reviewed pre-fix control flow. Keep the existing actual-host composition cases (evaluated position and all basis axes, converse case and coupled warning) and exercise the composition group. Avoid a new test harness or artificial host stress test.
+
+### F7 — Truthful final project activation/ownership result (AC-01, AC-09)
+
+In `src/plugin/operations.ts` (`realizeNow`, reviewed lines 281–282), the final `activate(built.owned.project, ...)` failure is swallowed and the operation returns success. In particular, closing the previous project asynchronously during replacement yields to the editor; the candidate can cease to exist before the operation publishes success.
+
+Verify the candidate still exists at the relevant replacement boundaries and before returning success/publishing ownership. If the candidate disappears before disposing of the previous project, do not unnecessarily dispose of that still-valid previous project. If it disappears during or after the awaited close, report the actual failure and reconcile ownership to the projects that really remain open; do not promise recovery of a previously closed project. Do not return an unavailable native UUID as a successful realization or retain a stale association. Distinguish an open candidate that cannot be selected from a closed/unavailable one. If it remains open but selection fails, preserve recoverable ownership and communicate the actual selection failure (structured failure or explicit warning consistent with the operation contract), rather than silently claiming the generated tab is active. Preserve unrelated project state and A2's existing cleanup/error reporting. Ordinary successful realization/replacement continues to activate the generated project. Use local checks, not new synchronization infrastructure.
+
+**Focused verification:** extend the existing lifecycle scenarios with a controlled interruption during the awaited replacement close: close the new disposable candidate before the previous close completes and assert no false success, stale ownership or unrelated-project mutation. Also exercise an open candidate whose final selection is refused, distinguishing it from a disappeared candidate and checking the recoverable outcome. Reuse existing controlled host seams and disposable projects; do not automate the OS picker.
+
+### A3 completion
+
+Use affected-tests-first feedback with the existing lifecycle and composition groups and any relevant pure tests. Reuse A2 evidence for unaffected behavior; perform one final `check:static` and a single full host run after the localized fixes, since realization and closure are shared by all groups. Do not repeat full runs per correction, infrastructure checks or failure-propagation probes unless affected. Reconcile all twelve effective obligations, update only affected direct documentation/guarantees and record actual results in the A3 completion note. Preserve prior completion notes as history. Return corrected PR for review without merging. No new acceptance IDs, new milestone, broader refactoring, MCP, custom solver, animation playback, sprite production, OS-level automation or additional test infrastructure.
+
 ## Completion note (filled after implementation)
 
 Completed 2026-12-14 on branch `planning/M0003-blockbench-realization` (PR 3, not merged). Host: Blockbench Desktop 5.2.4 (Electron 43.4), Windows 11, Bun 1.4.5.
@@ -195,3 +227,7 @@ Completed 2026-12-14 against amended baseline `3c6b21f` (PR 3, not merged). The 
 **Verification.** Focused (affected-first): `composition` (new: evaluated-IK alignment with tool at a posed hand, converse case, composition-space target and a diagnosed coupled case), `persistence` (embedding with the setting off, truthful open for three kinds of invalid content, already-open reselect, failed write), `lifecycle` (pose on a nonselected project with unrelated project unchanged, locked-selection refusal, tab switch while textures load, failed candidate creation, refused/rejected close for release and replacement with recovery), one unit test for evaluated anchors. Mutation checks: disabling re-placement fails the alignment test with the expected 1-unit error; removing the per-texture activation fails the tab-switch test. Final: `check:static` pass (169 unit tests); all eight groups in one launch: 1 pass, 596 expectations, about 20.5 s, cleanup failures 0, no leftover `.tmp/cdp-*`. Infrastructure tests and `prove:integration-failure` not rerun: neither behavior changed.
 
 **Remaining limitations.** Coupled alignment is diagnosed, not solved. End orientation of IK chains is intentionally unconstrained. The native picker and dialog click path are unverified. Clip-dependent alignment remains unevaluated. Windows 11 / Blockbench 5.2.4 only.
+
+## A3 completion note (filled after correction)
+
+Pending correction and review.
