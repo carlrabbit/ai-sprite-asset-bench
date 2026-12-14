@@ -1,7 +1,7 @@
 # Milestone — Animation and composition evaluation
 
 **ID:** M0005  
-**State:** draft (Step 1 ready; Step 2 awaits decision and ready amendment)  
+**State:** draft (Step 1 investigation complete, awaiting owner decision; Step 2 awaits ready amendment)  
 **Type:** feature, with an investigation-first checkpoint
 
 ## Implementation responsibility
@@ -108,7 +108,13 @@ Step 2 validation details will be refined at the decision checkpoint using the m
 
 ### Step 1 — Investigation checkpoint
 
-Pending investigation. Record evidence/report revision, recommendation, completed INV rows, remaining owner decision questions and any actual blockers. Step 2 remains draft until an accepted ready amendment.
+Investigation complete 2026-12-14 on planning baseline `790185e`; evidence in [animation-evaluation.md](../research/animation-evaluation.md) and [animation-probes](../research/animation-probes/README.md) (real Blockbench 5.2.4 host, 12 experiments, no product changes).
+
+- **Recommendation:** hybrid C. Authoritative explicit DSL-time sampler; native transforms/IK only as solver per instant; PNG contact sheets by timestamp as the visual route; native timeline at most a derived inspection-only artefact.
+- **INV-01..04:** done (see ledger).
+- **Owner decisions:** see the report's "Material owner decisions" (authority, derived native playback, animated format, snap tolerance, consistency policy, plant baseline).
+- **Blockers:** none. Not verified items are listed in the report.
+- State: awaiting owner review. Step 2 remains draft and not started; M0005 is not complete.
 
 ### Step 2 — Final completion
 
