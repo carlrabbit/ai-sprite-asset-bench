@@ -187,7 +187,7 @@ export const TOPIC_SUMMARIES: Record<
   motion: {
     title: "Poses and animation",
     summary:
-      "Static poses, IK targets, animations and events (motion is not evaluated by preview).",
+      "Static poses, IK targets, animations and events; clips and constraints are evaluated at exact times (evaluate, set_time, preview times).",
   },
   composition: {
     title: "Compositions",

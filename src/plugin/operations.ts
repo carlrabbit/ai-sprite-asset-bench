@@ -2,6 +2,17 @@
 // no UI, no MCP. The plugin exposes them through `AiSpriteAssetBench` and the editor action.
 
 import {
+  BudgetError,
+  ByteBudget,
+  fitCount,
+  RAW_IMAGE_BUDGET,
+  RESPONSE_BUDGET,
+  rgbaBytes,
+  sheetFits,
+  utf8Bytes,
+} from "../bridge/budget";
+import { MAX_FRAME_BYTES } from "../bridge/protocol";
+import {
   compile,
   type Diagnostic,
   formatDiagnostic,
@@ -14,8 +25,10 @@ import {
   type ViewSpec,
 } from "../preview/camera";
 import type { SheetView } from "../preview/sheet";
+import { MotionRangeError, timeProblem } from "../realize/motion";
 import {
   type EvaluatedAnchors,
+  type MotionRequest,
   planRealization,
   type RealizationPlan,
   type RealizeDiagnostic,
@@ -23,6 +36,15 @@ import {
   type RealizeTarget,
   resolveDeclarationId,
 } from "../realize/plan";
+import {
+  type Evaluation,
+  evaluateAt,
+  eventsFor,
+  freezePlacements,
+  type MotionSession,
+  readSample,
+  type SceneSample,
+} from "./motion";
 import { hostApi } from "./native";
 import {
   captureViewports,
@@ -31,6 +53,7 @@ import {
   FLAT_LIGHTING,
   gatherScene,
   type Lighting,
+  layoutSheet,
   lightingOf,
   PreviewError,
   renderView,
@@ -49,6 +72,7 @@ import {
   repose,
   restoreSelection,
 } from "./realizer";
+import { MotionError } from "./solve";
 
 export type FailurePhase =
   | "source"
@@ -57,7 +81,8 @@ export type FailurePhase =
   | "lifecycle"
   | "host"
   | "persistence"
-  | "preview";
+  | "preview"
+  | "motion";
 
 export interface Failure {
   readonly phase: FailurePhase;
@@ -86,10 +111,33 @@ export interface RealizeRequest {
   readonly key?: string;
 }
 
+/** What time-based state the generated project actually represents. */
+export interface MotionState {
+  /** false: rest, a named static pose or static inspection (no time axis). */
+  readonly evaluated: boolean;
+  /** false: a failed transition could not be undone; the native model is not a reliable sample. */
+  readonly valid: boolean;
+  /** Why the state is unreliable (both the original and the restoration error), or null. */
+  readonly invalid: string | null;
+  readonly mode: "static" | "clip" | "composition";
+  readonly animation: string | null;
+  /** The time the editor model currently represents (the playhead). */
+  readonly time: number | null;
+  /** Clip duration (standalone) or composition duration. */
+  readonly duration: number | null;
+  /** Standalone clip only. */
+  readonly loop: boolean | null;
+  /** Composition times are 0..duration; a standalone clip accepts any finite time >= 0. */
+  readonly timeDomain: "bounded" | "unbounded" | null;
+  readonly clips: RealizationPlan["motion"]["clips"];
+  readonly playing: boolean;
+}
+
 export interface Summary {
   readonly key: string;
   readonly projectUuid: string;
   readonly target: RealizationPlan["target"];
+  readonly motion: MotionState;
   readonly instances: readonly string[];
   readonly counts: {
     readonly groups: number;
@@ -108,14 +156,31 @@ export type RealizeResult = Outcome<{
   readonly warnings: readonly RealizeDiagnostic[];
   readonly ik: readonly IkOutcome[];
   readonly motion: RealizationPlan["motion"];
+  /** Present for an animated target: the evaluated state at the realized time. */
+  readonly sample?: SceneSample;
 }>;
 
 interface Record_ {
   readonly owned: Owned;
   readonly model: ResolvedModel;
-  readonly target: RealizeTarget;
+  /** Static pose mode may replace the target (an animation ends when a named pose is set). */
+  target: RealizeTarget;
   readonly options: RealizeOptions;
+  /** Motion state; null for a static (rest, named pose or static inspection) project. */
+  session: MotionSession | null;
 }
+
+/**
+ * Narrow seam to the interactive playback module (which depends on this one): lets operations
+ * report playback state and stop playback before a deliberate seek or a static pose.
+ */
+export const playbackHooks: {
+  playing(key: string): boolean;
+  stop(key: string, reason: string): void;
+} = {
+  playing: () => false,
+  stop: () => {},
+};
 
 const registry = new Map<string, Record_>();
 
@@ -137,7 +202,55 @@ let tail: Promise<unknown> = Promise.resolve();
 function exclusive<T>(fn: () => Promise<T> | T): Promise<T> {
   const run = tail.then(fn, fn);
   tail = run.catch(() => {});
+  // Whatever an operation did (or failed to do), observers of the current state refresh.
+  void run.then(emitChange, emitChange);
   return run;
+}
+
+const changeListeners = new Set<() => void>();
+function emitChange(): void {
+  for (const l of [...changeListeners]) {
+    try {
+      l();
+    } catch {}
+  }
+}
+/** Observe operation outcomes (the editor panel). Returns the unsubscribe function. */
+export function onOperationsChange(fn: () => void): () => void {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
+}
+
+export interface SelectedMotion {
+  readonly key: string;
+  readonly time: number | null;
+  readonly duration: number;
+  readonly loop: boolean;
+  readonly valid: boolean;
+  readonly invalid: string | null;
+}
+
+/**
+ * The generated animated project that is currently selected in the editor, or null (an unrelated
+ * tab, a static generated project, nothing open). Reads only; never selects anything.
+ */
+export function selectedMotion(): SelectedMotion | null {
+  const uuid = hostApi().getProject()?.uuid;
+  if (!uuid) return null;
+  for (const [key, r] of registry) {
+    if (!r.session || r.owned.project.uuid !== uuid || !isOpen(r.owned.project))
+      continue;
+    const m = motionState(r.owned, r.session);
+    return {
+      key,
+      time: m.time,
+      duration: r.owned.plan.motion.duration as number,
+      loop: m.loop === true,
+      valid: m.valid,
+      invalid: m.invalid,
+    };
+  }
+  return null;
 }
 
 const contextFailure = (
@@ -163,7 +276,46 @@ function record(key: string): Record_ | undefined {
   return r;
 }
 
-function summarize(owned: Owned): Summary {
+/**
+ * Projects whose native geometry is not known to represent their recorded state: a transition
+ * or evaluation failed and its restoration failed too. Cleared by the next successful evaluation
+ * or pose of the project (which rewrites the native state), never by time passing.
+ */
+const unreliable = new WeakMap<Owned, string>();
+
+class RestoreFailure extends Error {
+  constructor(
+    readonly original: unknown,
+    readonly restore: unknown,
+  ) {
+    super(
+      `${errorMessage(original)}; and putting the previous state back failed: ${errorMessage(restore)}`,
+    );
+  }
+}
+
+function motionState(owned: Owned, session: MotionSession | null): MotionState {
+  const m = owned.plan.motion;
+  const invalid = unreliable.get(owned) ?? null;
+  return {
+    evaluated: m.evaluated,
+    valid: invalid === null,
+    invalid,
+    mode: m.mode,
+    animation: owned.plan.target.animation,
+    time: session && invalid === null ? session.time : null,
+    duration: m.evaluated ? m.duration : null,
+    loop:
+      m.mode === "clip"
+        ? ((m.clips[0] as { loop: boolean }).loop ?? null)
+        : null,
+    timeDomain: m.domain ? (m.domain.bounded ? "bounded" : "unbounded") : null,
+    clips: m.clips,
+    playing: playbackHooks.playing(owned.key),
+  };
+}
+
+function summarize(owned: Owned, session: MotionSession | null): Summary {
   const H = hostApi();
   let groups = 0;
   let cubes = 0;
@@ -180,6 +332,7 @@ function summarize(owned: Owned): Summary {
     key: owned.key,
     projectUuid: owned.project.uuid,
     target: owned.plan.target,
+    motion: motionState(owned, session),
     instances: owned.plan.instances.map((i) => i.name),
     counts: {
       groups,
@@ -227,7 +380,25 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
     );
   }
   const options = req.options ?? {};
-  const planned = planRealization(compiled.model, req.target, options);
+  let planned = planRealization(compiled.model, req.target, options);
+  // Motion: the project is built from the time-zero baseline (no follow/plant), so initial
+  // placement is computed from full evaluated anchors; the requested time is evaluated after
+  // placement is frozen (see `finalize`).
+  let baseline: MotionRequest | undefined;
+  const wantedTime = planned.ok ? planned.plan.motion.time : null;
+  if (planned.ok && planned.plan.motion.evaluated) {
+    baseline = {
+      time: 0,
+      skip: new Set(planned.plan.motion.constraints.map((_, i) => i)),
+    };
+    planned = planRealization(
+      compiled.model,
+      req.target,
+      options,
+      undefined,
+      baseline,
+    );
+  }
   if (!planned.ok) {
     const first = planned.diagnostics[0];
     const targeting =
@@ -259,15 +430,48 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
       req.target,
       options,
       evaluated,
+      baseline,
     );
     return again.ok ? again.plan : null;
   };
+  let session: MotionSession | null = null;
+  const sessionTarget: RealizeTarget = {
+    kind: plan.target.kind,
+    id: plan.target.id,
+    ...(plan.target.pose ? { pose: plan.target.pose } : {}),
+    ...(plan.target.animation ? { animation: plan.target.animation } : {}),
+  };
+  let evaluation: Evaluation | undefined;
   let built: Awaited<ReturnType<typeof buildProject>>;
   try {
-    built = await buildProject(key, plan, key, replan);
+    built = await buildProject(key, plan, key, replan, {
+      ...(plan.motion.evaluated
+        ? {
+            finalize: (owned: Owned) => {
+              const s: MotionSession = {
+                model: compiled.model,
+                target: sessionTarget,
+                options,
+                placements: freezePlacements(owned.plan),
+                plants: new Map(),
+                time: 0,
+                last: null,
+              };
+              evaluation = evaluateAt(owned, s, wantedTime ?? 0);
+              session = s;
+              return {
+                ik: evaluation.ik,
+                warnings: [...evaluation.plan.warnings],
+              };
+            },
+          }
+        : {}),
+    });
   } catch (e) {
     // The builder disposed of the candidate (or reported what it could not); put the selection back.
     restoreSelection(selectedBefore);
+    if (e instanceof MotionError)
+      return fail("motion", e.code, e.message, { key });
     if (e instanceof ProjectContextError)
       return contextFailure(e, "host.build-failed", "host", key);
     return fail(
@@ -291,6 +495,7 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
     return lost("before the previous project was replaced", false);
   }
   if (previous) {
+    playbackHooks.stop(key, "the project is being replaced");
     const problem = await closeProject(previous.owned.project);
     if (problem) {
       // The previous project is still open and stays owned; dispose only the abandoned candidate.
@@ -315,8 +520,9 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
   registry.set(key, {
     owned: built.owned,
     model: compiled.model,
-    target: req.target,
+    target: sessionTarget,
     options,
+    session,
   });
   // The new generated project is the selected one (closing the old one restores the selection it had).
   const warnings: RealizeDiagnostic[] = [...plan.warnings, ...built.warnings];
@@ -339,23 +545,49 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
   }
   for (const o of built.ik)
     if (o.status === "unsatisfied") warnings.push(ikWarning(o));
+  let sample: SceneSample | undefined;
+  if (session && evaluation) {
+    try {
+      sample = inProject(built.owned.project, `reading '${key}'`, () =>
+        readSample(
+          built.owned,
+          session as MotionSession,
+          evaluation as Evaluation,
+        ),
+      );
+    } catch (e) {
+      warnings.push({
+        severity: "warning",
+        code: "motion.sample-unavailable",
+        message: `the evaluated state could not be read back: ${errorMessage(e)}`,
+        member: key,
+      });
+    }
+  }
   return {
     ok: true,
-    summary: summarize(built.owned),
+    summary: summarize(built.owned, session),
     warnings,
     ik: built.ik,
     motion: built.owned.plan.motion,
+    ...(sample ? { sample } : {}),
   };
 }
 
-function ikWarning(o: IkOutcome): RealizeDiagnostic {
+function ikWarning(o: IkOutcome, time?: number | null): RealizeDiagnostic {
+  const when = time === undefined || time === null ? "" : ` at time ${time}`;
+  const by =
+    o.driver === "follow" || o.driver === "plant" ? ` (${o.driver})` : "";
   return {
     severity: "warning",
     code: "realize.ik-unsatisfied",
-    message: `IK chain '${o.instance}.${o.chain}' did not reach its target: ${o.error.toFixed(4)} units short (target is ${o.distanceFromRoot.toFixed(4)} from the chain root, chain reach ${o.reach.toFixed(4)}, native tolerance ${IK_TOLERANCE})`,
+    message: `IK chain '${o.instance}.${o.chain}'${by}${when} did not reach its target: ${o.error.toFixed(4)} units short (target is ${o.distanceFromRoot.toFixed(4)} from the chain root, chain reach ${o.reach.toFixed(4)}, native tolerance ${IK_TOLERANCE}); expected ${fmt3(o.target)}, achieved ${fmt3(o.end)}`,
     member: `${o.instance}.${o.chain}`,
   };
 }
+
+const fmt3 = (v: readonly number[]): string =>
+  `(${v.map((x) => x.toFixed(4)).join(", ")})`;
 
 /** Re-evaluate a named static pose (or rest) on an owned asset project, always starting from rest. */
 export function setPose(
@@ -384,6 +616,7 @@ export function setPose(
         "named poses apply to asset targets; compositions take instance poses from their source",
         { key },
       );
+    // A named pose (or rest) is static inspection: it ends any clip evaluation of this project.
     const next: RealizeTarget =
       pose === null
         ? { kind: "asset", id: r.target.id }
@@ -398,18 +631,435 @@ export function setPose(
         { key, diagnostics: planned.diagnostics },
       );
     }
+    const prior = { plan: r.owned.plan, time: r.session?.time ?? null };
     try {
-      const ik = inProject(r.owned.project, `posing '${key}'`, () =>
-        repose(r.owned, planned.plan),
-      );
+      playbackHooks.stop(key, "a static pose was set");
+      const ik = inProject(r.owned.project, `posing '${key}'`, () => {
+        try {
+          return repose(r.owned, planned.plan);
+        } catch (e) {
+          // The layout may be half-written: put the previous state back before reporting.
+          try {
+            if (r.session) evaluateAt(r.owned, r.session, prior.time as number);
+            else repose(r.owned, prior.plan);
+          } catch (re) {
+            throw new RestoreFailure(e, re);
+          }
+          throw e;
+        }
+      });
+      unreliable.delete(r.owned);
+      r.target = next;
+      r.session = null;
       const warnings: RealizeDiagnostic[] = [...planned.plan.warnings];
       for (const o of ik)
         if (o.status === "unsatisfied") warnings.push(ikWarning(o));
-      return { ok: true as const, ik, warnings, summary: summarize(r.owned) };
+      return {
+        ok: true as const,
+        ik,
+        warnings,
+        summary: summarize(r.owned, r.session),
+      };
     } catch (e) {
-      return contextFailure(e, "host.pose-failed", "host", key);
+      if (e instanceof RestoreFailure) {
+        unreliable.set(r.owned, e.message);
+        return fail(
+          "motion",
+          "motion.restore-failed",
+          `setting the pose failed and the previous state could not be restored; '${key}' is marked unreliable until it is evaluated or posed again: ${e.message}`,
+          { key },
+        );
+      }
+      if (e instanceof MotionError)
+        return fail(
+          "motion",
+          e.code,
+          `${e.message} (the previous state was restored)`,
+          { key },
+        );
+      if (e instanceof ProjectContextError)
+        return contextFailure(e, "host.pose-failed", "host", key);
+      return fail(
+        "host",
+        "host.pose-failed",
+        `${errorMessage(e)} (the previous state was restored)`,
+        { key },
+      );
     }
   });
+}
+
+// ---- motion: evaluate / set_time ---------------------------------------------------------------------
+
+/** Run a unit of native work in the exclusive operation lane (used by interactive playback). */
+export const runExclusive = <T>(fn: () => Promise<T> | T): Promise<T> =>
+  exclusive(fn);
+
+/** Identity and time axis of an owned animated project, or undefined (not open / not animated). */
+export function motionInfo(key: string):
+  | {
+      readonly uuid: string;
+      /** The evaluated time the native model shows; null while the state is unreliable. */
+      readonly time: number | null;
+      /** The last time recorded internally: the recovery value, never an evaluated time. */
+      readonly recorded: number;
+      /** Why the native state is unreliable, or null when valid. */
+      readonly invalid: string | null;
+      readonly duration: number;
+      readonly loop: boolean;
+    }
+  | undefined {
+  const r = record(key);
+  if (!r?.session) return undefined;
+  const m = r.owned.plan.motion;
+  const invalid = unreliable.get(r.owned) ?? null;
+  return {
+    uuid: r.owned.project.uuid,
+    time: invalid === null ? r.session.time : null,
+    recorded: r.session.time,
+    invalid,
+    duration: m.duration,
+    loop: m.mode === "clip" ? Boolean(m.clips[0]?.loop) : false,
+  };
+}
+
+/**
+ * There is no product limit on how many times one request may name. The only bound is physical:
+ * the whole response must fit the bridge frame (the same limit the transport enforces). A request
+ * that would not fit is refused with the largest count that did, so the caller can split it.
+ */
+/** Active budgets; only tests narrow them (see `setBudgetsForTest`). */
+const budgets = { response: RESPONSE_BUDGET, raw: RAW_IMAGE_BUDGET };
+export function setBudgetsForTest(
+  limits: { response?: number; raw?: number } | null,
+): void {
+  budgets.response = limits?.response ?? RESPONSE_BUDGET;
+  budgets.raw = limits?.raw ?? RAW_IMAGE_BUDGET;
+}
+
+/** The refusal for an accumulation that passed its budget; names the count that would fit. */
+function overBudget(
+  code: string,
+  used: number,
+  done: number,
+  total: number,
+  what: string,
+): BudgetError {
+  const fits = fitCount(used, done, budgets.response);
+  return new BudgetError(
+    code,
+    `the response for ${total} ${what} is larger than one bridge response can carry (${Math.round(budgets.response / 1048576)} MiB of UTF-8 after ${done} ${what}, about ${Math.round(used / 1048576)} MiB so far); split the request into calls of about ${fits} or fewer ${what}`,
+  );
+}
+
+export interface SampleWarnings {
+  readonly warnings: readonly RealizeDiagnostic[];
+}
+export type SampledScene = SceneSample & SampleWarnings;
+
+function sampleWarnings(s: SceneSample): RealizeDiagnostic[] {
+  return s.ik
+    .filter((o) => o.status === "unsatisfied")
+    .map((o) => ikWarning(o, s.time));
+}
+
+type Sampling =
+  | {
+      readonly ok: true;
+      readonly scenes: SampledScene[];
+    }
+  | { readonly ok: false; readonly failure: Failure };
+
+/**
+ * Evaluate several times of an animated project inside one selected-project section. The prior
+ * evaluated time is always put back (`restore`), also after a failed time; an unrecoverable
+ * restoration is reported with its own code instead of being swallowed. `body` runs after each
+ * evaluation while that state is live (rendering reads the native scene there).
+ */
+function sampleSection(
+  r: Record_,
+  key: string,
+  times: readonly number[],
+  restore: boolean,
+  body?: (ev: Evaluation, index: number) => void,
+  budget?: ByteBudget,
+): Sampling {
+  const session = r.session as MotionSession;
+  const prior = session.time;
+  const restoreViewports = captureViewports();
+  const scenes: SampledScene[] = [];
+  let error: unknown;
+  let restoreError: unknown;
+  let wrote = false;
+  try {
+    inProject(r.owned.project, `evaluating '${key}'`, () => {
+      wrote = true;
+      try {
+        times.forEach((t, i) => {
+          const ev = evaluateAt(r.owned, session, t);
+          const sample = readSample(r.owned, session, ev);
+          const scene = { ...sample, warnings: sampleWarnings(sample) };
+          // Account the sample's real UTF-8 size now; a refusal restores the prior state below.
+          if (budget && !budget.addJson(scene))
+            throw overBudget(
+              "motion.response-too-large",
+              budget.used,
+              i + 1,
+              times.length,
+              "times",
+            );
+          scenes.push(scene);
+          body?.(ev, i);
+        });
+      } catch (e) {
+        error = e;
+      }
+      if (restore || error !== undefined) {
+        try {
+          evaluateAt(r.owned, session, prior);
+        } catch (e) {
+          restoreError = e;
+        }
+      }
+    });
+  } catch (e) {
+    error ??= e;
+  }
+  restoreViewports();
+  if (restoreError !== undefined) {
+    playbackHooks.stop(key, "the native state is unreliable");
+    const why = `the previous time ${prior} of '${key}' could not be put back: ${errorMessage(restoreError)}${error === undefined ? "" : ` (the evaluation had failed first: ${errorMessage(error)})`}`;
+    unreliable.set(r.owned, why);
+    return {
+      ok: false,
+      failure: {
+        phase: "motion",
+        code: "motion.restore-failed",
+        message: `${why}; the editor model does not reliably represent any time until it is evaluated again (set_time or evaluate)`,
+        key,
+      },
+    };
+  }
+  // The last evaluation that ran wrote a known time to the native model.
+  if (wrote) unreliable.delete(r.owned);
+  if (error !== undefined) {
+    if (error instanceof MotionError || error instanceof BudgetError)
+      return {
+        ok: false,
+        failure: {
+          phase: "motion",
+          code: error.code,
+          message: error.message,
+          key,
+        },
+      };
+    if (error instanceof ProjectContextError)
+      return contextFailure(error, "motion.failed", "motion", key);
+    return {
+      ok: false,
+      failure: {
+        phase: "motion",
+        code: "motion.evaluation-failed",
+        message: `evaluation failed: ${errorMessage(error)}; the previous state at time ${prior} was restored`,
+        key,
+      },
+    };
+  }
+  return { ok: true, scenes };
+}
+
+function animatedRecord(
+  key: string,
+):
+  | { ok: true; r: Record_ & { session: MotionSession } }
+  | { ok: false; failure: Failure } {
+  const r = record(key);
+  if (!r)
+    return fail(
+      "lifecycle",
+      "lifecycle.unknown-key",
+      `no open generated project for '${key}'`,
+      { key },
+    );
+  if (!r.session)
+    return fail(
+      "motion",
+      "motion.not-animated",
+      `'${key}' is not an animated project (it is a static rest/pose/inspection realization); realize an asset with an animation, or a composition without staticInspection`,
+      { key },
+    );
+  return { ok: true, r: r as Record_ & { session: MotionSession } };
+}
+
+function checkTimes(
+  r: Record_ & { session: MotionSession },
+  key: string,
+  times: readonly unknown[],
+): { ok: true; times: number[] } | { ok: false; failure: Failure } {
+  const domain = r.owned.plan.motion.domain;
+  if (!Array.isArray(times) || times.length === 0)
+    return fail(
+      "motion",
+      "motion.bad-request",
+      "times must be a non-empty list of seconds",
+      { key },
+    );
+  for (const t of times) {
+    const problem = domain ? timeProblem(domain, t) : "no time axis";
+    if (problem) return fail("motion", "motion.time-invalid", problem, { key });
+  }
+  return { ok: true, times: [...times] as number[] };
+}
+
+export interface EvaluateRequest {
+  readonly key: string;
+  /** Exact times in seconds, evaluated in the order given. */
+  readonly times: readonly number[];
+  /** Also list event occurrences in this closed interval of seconds. */
+  readonly events?: { readonly from: number; readonly to: number };
+}
+
+export type EvaluateResult = Outcome<{
+  readonly key: string;
+  readonly motion: MotionState;
+  /** One entry per requested time, in request order. */
+  readonly samples: readonly SampledScene[];
+  readonly events?: {
+    readonly from: number;
+    readonly to: number;
+    readonly occurrences: ReturnType<typeof eventsFor>;
+  };
+}>;
+
+/**
+ * Observational sampling: evaluate exact times of an owned animated project and report the
+ * scene (roots, anchors, clip clocks, IK and constraint outcomes) without changing the editor:
+ * the evaluated time, selection, camera and saved state are as before.
+ */
+export function evaluate(req: EvaluateRequest): Promise<EvaluateResult> {
+  return exclusive(() => evaluateNow(req));
+}
+
+function evaluateNow(req: EvaluateRequest): EvaluateResult {
+  const a = animatedRecord(req.key);
+  if (!a.ok) return a;
+  const { r } = a;
+  const checked = checkTimes(r, req.key, req.times);
+  if (!checked.ok) return checked;
+  let range: { from: number; to: number } | undefined;
+  if (req.events) {
+    const { from, to } = req.events;
+    const domain = r.owned.plan.motion.domain;
+    const bad = [from, to]
+      .map((v) => (domain ? timeProblem(domain, v) : null))
+      .find(Boolean);
+    if (bad)
+      return fail("motion", "motion.time-invalid", `events interval: ${bad}`, {
+        key: req.key,
+      });
+    if (from > to)
+      return fail(
+        "motion",
+        "motion.time-invalid",
+        `events interval is reversed (from ${from} > to ${to})`,
+        { key: req.key },
+      );
+    range = { from, to };
+  }
+  // Events are pure: enumerate (and validate the range) before any native state is touched. The
+  // response budget is shared: the events take their (estimated, then actual) bytes first.
+  const budget = new ByteBudget(budgets.response);
+  let events: ReturnType<typeof eventsFor> | undefined;
+  if (range) {
+    try {
+      events = eventsFor(
+        r.session,
+        r.owned.plan,
+        range.from,
+        range.to,
+        budget.limit,
+      );
+      if (!budget.addJson(events))
+        return fail(
+          "motion",
+          "motion.events-too-many",
+          `the ${events.length} event occurrences alone serialize to more than one response can carry (${Math.round(budget.limit / 1048576)} MiB); request a narrower interval`,
+          { key: req.key },
+        );
+    } catch (e) {
+      if (e instanceof MotionRangeError)
+        return fail("motion", e.code, e.message, { key: req.key });
+      throw e;
+    }
+  }
+  const sampling = sampleSection(
+    r,
+    req.key,
+    checked.times,
+    true,
+    undefined,
+    budget,
+  );
+  if (!sampling.ok) return sampling;
+  const result = {
+    ok: true as const,
+    key: req.key,
+    motion: motionState(r.owned, r.session),
+    samples: sampling.scenes,
+    ...(range && events ? { events: { ...range, occurrences: events } } : {}),
+  };
+  // Final verification of the accumulated total against the real serialized bytes.
+  const total = utf8Bytes(JSON.stringify(result));
+  if (total > MAX_FRAME_BYTES)
+    return fail(
+      "motion",
+      "motion.response-too-large",
+      `the serialized response is ${Math.round(total / 1048576)} MiB, more than one bridge response (${Math.round(MAX_FRAME_BYTES / 1048576)} MiB); split the request`,
+      { key: req.key },
+    );
+  return result;
+}
+
+export interface SetTimeRequest {
+  readonly key: string;
+  readonly time: number;
+}
+
+export type SetTimeResult = Outcome<{
+  readonly key: string;
+  readonly motion: MotionState;
+  readonly sample: SampledScene;
+}>;
+
+/**
+ * Deliberate editor mutation: put an owned animated project at an exact time (the playhead).
+ * Stops active interactive playback. A failed evaluation restores the previous time.
+ */
+export function setTime(req: SetTimeRequest): Promise<SetTimeResult> {
+  return exclusive(() => seekNow(req.key, req.time, { stopPlayback: true }));
+}
+
+/** Lane-internal seek (also used by interactive playback ticks, which keep playing). */
+export function seekNow(
+  key: string,
+  time: number,
+  options: { stopPlayback: boolean },
+): SetTimeResult {
+  const a = animatedRecord(key);
+  if (!a.ok) return a;
+  const { r } = a;
+  const checked = checkTimes(r, key, [time]);
+  if (!checked.ok) return checked;
+  if (options.stopPlayback)
+    playbackHooks.stop(key, "the time was set explicitly");
+  const sampling = sampleSection(r, key, checked.times, false);
+  if (!sampling.ok) return sampling;
+  return {
+    ok: true,
+    key,
+    motion: motionState(r.owned, r.session),
+    sample: sampling.scenes[0] as SampledScene,
+  };
 }
 
 /**
@@ -599,6 +1249,7 @@ export function release(key: string): Promise<Outcome<object>> {
         `no open generated project for '${key}'`,
         { key },
       );
+    playbackHooks.stop(key, "the project was released");
     const problem = await closeProject(r.owned.project);
     if (problem)
       return fail(
@@ -656,7 +1307,7 @@ export function describe(
   return {
     ok: true,
     description: {
-      summary: summarize(r.owned),
+      summary: summarize(r.owned, r.session),
       identities: ids,
       collections: [...r.owned.collections.values()].map((c) => ({
         name: c.name,
@@ -767,6 +1418,9 @@ export interface ProjectInfo {
   readonly key: string | null;
   readonly target: { readonly kind: string; readonly id: string } | null;
   readonly pose: string | null;
+  readonly animation: string | null;
+  /** Time-based state of a generated project (null for projects this plugin did not generate). */
+  readonly motion: MotionState | null;
   readonly saved: boolean;
   readonly savePath: string;
 }
@@ -799,6 +1453,8 @@ export function listProjects(): {
             }
           : null,
         pose: own?.[1].owned.plan.target.pose ?? null,
+        animation: own?.[1].owned.plan.target.animation ?? null,
+        motion: own ? motionState(own[1].owned, own[1].session) : null,
         saved: p.saved,
         savePath: p.save_path,
       };
@@ -827,9 +1483,20 @@ export interface PreviewRequest {
   readonly sheetScale?: number;
   /** Return each view's own PNG (default true). */
   readonly includeViews?: boolean;
+  /**
+   * Animated projects: render exactly this time (seconds) instead of the editor's current state.
+   * Nonmutating: the editor is left at the time it was at.
+   */
+  readonly time?: number;
+  /** Animated projects: render these exact times in the order given (a temporal contact sheet). */
+  readonly times?: readonly number[];
 }
 
 export interface PreviewView {
+  /** Index of the requested time in `times` (0 for a single state). */
+  readonly timeIndex: number;
+  /** Evaluated time in seconds; null for a static project. */
+  readonly time: number | null;
   readonly index: number;
   readonly name: string;
   readonly azimuth: number;
@@ -854,10 +1521,16 @@ export interface PreviewData {
   readonly rest: boolean;
   readonly staticInspection: boolean;
   readonly motion: {
-    readonly evaluated: false;
+    readonly evaluated: boolean;
     readonly clips: number;
     readonly constraints: number;
+    readonly mode?: "clip" | "composition";
+    readonly animation?: string | null;
   };
+  /** Animated projects: the times rendered, in order (view entries and sheet cells are time-major). */
+  readonly times?: readonly number[];
+  /** Animated projects: the evaluated scene of each rendered time (roots, anchors, clocks, IK). */
+  readonly samples?: readonly (SampledScene & { readonly timeIndex: number })[];
   readonly colorOnly: true;
   readonly profile?: {
     readonly id: string;
@@ -881,6 +1554,7 @@ export interface PreviewData {
     readonly sheetScale: number;
     readonly columns: number;
     readonly cells: readonly {
+      readonly timeIndex: number;
       readonly view: number;
       readonly label: string;
       readonly cell: { x: number; y: number; width: number; height: number };
@@ -1014,19 +1688,61 @@ function previewNow(req: PreviewRequest): PreviewResult {
 
   if (
     (req.includeViews ?? true) === false &&
-    !(req.sheet ?? selected.length > 1)
+    !(req.sheet ?? selected.length * (req.times?.length ?? 1) > 1)
   )
     return bad(
       "preview.no-output",
       "this request would return no image: includeViews is false and no contact sheet is produced (a single view has no sheet unless sheet is true). Enable includeViews or request a sheet",
     );
 
+  const session = r.session;
+  const reason = unreliable.get(r.owned);
+  if (
+    reason &&
+    !(session && req.times !== undefined) &&
+    !(session && req.time !== undefined)
+  )
+    return bad(
+      "preview.state-unreliable",
+      `the native model of '${req.key}' is not a reliable evaluated state (${reason}); evaluate or set a time (or pose) first, or request explicit time/times`,
+    );
+  const timeList: readonly number[] | undefined =
+    req.times ?? (req.time !== undefined ? [req.time] : undefined);
+  if (req.times !== undefined && req.time !== undefined)
+    return bad("preview.bad-request", "give either time or times, not both");
+  if (timeList) {
+    if (!session)
+      return bad(
+        "preview.not-animated",
+        `'${req.key}' is not an animated project (static rest/pose/inspection), so it has no times to render; omit time/times, or realize an asset with an animation or a composition without staticInspection`,
+      );
+    if (mode === "orientation")
+      return bad(
+        "preview.bad-request",
+        "the standard orientation preview is the canonical rest pose of a standalone asset and takes no time; use a profile preview with time/times",
+      );
+    if (timeList.length === 0)
+      return bad("preview.bad-request", "times must list at least one time");
+    const domain = r.owned.plan.motion.domain;
+    for (const t of timeList) {
+      const problem = domain ? timeProblem(domain, t) : "no time axis";
+      if (problem) return bad("preview.time-invalid", problem);
+    }
+    if (new Set(timeList).size !== timeList.length)
+      return bad(
+        "preview.duplicate-time",
+        "times must be distinct (each requested time is one image identity)",
+      );
+  }
+
   const plan0 = r.owned.plan;
-  const needRest = mode === "orientation" && plan0.target.pose !== null;
+  // The orientation preview of a posed/animated project is the canonical rest pose.
+  const needRest =
+    mode === "orientation" && (plan0.target.pose !== null || session !== null);
   const kind = plan0.target.kind;
   const renderState = {
     pose: plan0.target.pose,
-    rest: kind === "asset" && plan0.target.pose === null,
+    rest: kind === "asset" && plan0.target.pose === null && session === null,
   };
   let restPlan: RealizationPlan | undefined;
   if (needRest) {
@@ -1048,52 +1764,104 @@ function previewNow(req: PreviewRequest): PreviewResult {
   }
   if (mode === "orientation") renderState.rest = true;
 
-  let rendered: { job: ViewSpec; view: ReturnType<typeof renderView> }[];
+  interface Rendered {
+    job: ViewSpec;
+    view: ReturnType<typeof renderView>;
+    timeIndex: number;
+    time: number | null;
+  }
+  let rendered: Rendered[];
+  const samples: (SampledScene & { timeIndex: number })[] = [];
+  const respBudget = new ByteBudget(budgets.response);
+  let rawUsed = 0;
+  const priorTime = session?.time ?? null;
   const restoreViewports = captureViewports();
   try {
     // Native mesh geometry exists only for the selected project, so the owned project is selected for
     // the duration of this synchronous section and the previous selection is given back afterwards
     // (the same context rule every other native operation follows).
     rendered = inProject(r.owned.project, `rendering '${req.key}'`, () => {
-      let rendered:
-        | {
-            job: (typeof selected)[number];
-            view: ReturnType<typeof renderView>;
-          }[]
-        | undefined;
+      const out: Rendered[] = [];
       let renderError: unknown;
-      try {
-        // The temporary rest transition is part of the protected section: it can fail after
-        // mutating native state, and the restoration below must then still run.
-        if (restPlan) repose(r.owned, restPlan);
+      const renderAll = (timeIndex: number, time: number | null): void => {
         const scene = gatherScene(r.owned);
         if (scene.length === 0)
           throw new PreviewError(
             "preview.no-geometry",
             "the realized project contains no cuboids to render",
           );
-        rendered = selected.map((job) => ({
-          job,
-          view: renderView(
+        for (const job of selected) {
+          const view = renderView(
             r.owned,
             scene,
             { azimuth: job.azimuth, elevation },
             ppu,
             lighting,
             padding,
-          ),
-        }));
+            budgets.raw - rawUsed,
+          );
+          // Raw buffers are retained until the sheet is composed: account them as they accumulate.
+          rawUsed += rgbaBytes(view.width, view.height);
+          out.push({ job, timeIndex, time, view });
+          if (rawUsed > budgets.raw)
+            throw new BudgetError(
+              "preview.response-too-large",
+              `the ${out.length} rendered views already hold ${Math.round(rawUsed / 1048576)} MiB of raw RGBA, more than the ${Math.round(budgets.raw / 1048576)} MiB of raw image memory one request may use; request fewer views or times per call`,
+            );
+        }
+      };
+      try {
+        // The temporary rest/time transitions are part of the protected section: they can fail
+        // after mutating native state, and the restoration below must then still run.
+        if (restPlan) repose(r.owned, restPlan);
+        if (timeList && session) {
+          timeList.forEach((t, timeIndex) => {
+            const ev = evaluateAt(r.owned, session, t);
+            const sample = readSample(r.owned, session, ev);
+            const kept = {
+              ...sample,
+              warnings: sampleWarnings(sample),
+              timeIndex,
+            };
+            if (!respBudget.addJson(kept))
+              throw overBudget(
+                "preview.response-too-large",
+                respBudget.used,
+                timeIndex + 1,
+                timeList.length,
+                "times",
+              );
+            samples.push(kept);
+            renderAll(timeIndex, t);
+          });
+        } else {
+          if (session?.last && !restPlan) {
+            const sample = readSample(r.owned, session, session.last);
+            samples.push({
+              ...sample,
+              warnings: sampleWarnings(sample),
+              timeIndex: 0,
+            });
+          }
+          renderAll(0, session && !restPlan ? session.time : null);
+        }
       } catch (e) {
         renderError = e;
       }
-      // Always put the previous pose back; a failed restoration is surfaced, never swallowed.
-      if (restPlan) {
+      // Always put the previous state back; a failed restoration is surfaced, never swallowed.
+      if (restPlan || timeList) {
         try {
-          repose(r.owned, plan0);
+          if (session) evaluateAt(r.owned, session, priorTime as number);
+          else repose(r.owned, plan0);
         } catch (e) {
+          playbackHooks.stop(req.key, "the native state is unreliable");
+          unreliable.set(
+            r.owned,
+            `a preview could not put the previous state back: ${errorMessage(e)}`,
+          );
           throw new PreviewError(
             "preview.restore-failed",
-            `the previous pose of '${req.key}' could not be put back: ${errorMessage(e)}${
+            `the previous state of '${req.key}' could not be put back: ${errorMessage(e)}${
               renderError === undefined
                 ? ""
                 : ` (the preview itself had failed first: ${errorMessage(renderError)})`
@@ -1101,12 +1869,16 @@ function previewNow(req: PreviewRequest): PreviewResult {
           );
         }
       }
+      if (restPlan || timeList) unreliable.delete(r.owned);
       if (renderError !== undefined) throw renderError;
-      return rendered ?? [];
+      return out;
     });
   } catch (e) {
     restoreViewports();
-    if (e instanceof PreviewError) return bad(e.code, e.message);
+    if (e instanceof PreviewError || e instanceof BudgetError)
+      return bad(e.code, e.message);
+    if (e instanceof MotionError)
+      return fail("motion", e.code, e.message, { key: req.key });
     if (e instanceof ProjectContextError)
       return contextFailure(e, "preview.failed", "preview", req.key);
     return bad("preview.failed", `preview failed: ${errorMessage(e)}`);
@@ -1115,35 +1887,64 @@ function previewNow(req: PreviewRequest): PreviewResult {
 
   try {
     const includeViews = req.includeViews ?? true;
-    const views: PreviewView[] = rendered.map(({ job, view }) => ({
-      index: job.index,
-      name: job.name,
-      azimuth: job.azimuth,
-      elevation,
-      pixelsPerUnit: ppu,
-      width: view.width,
-      height: view.height,
-      offset: view.offset,
-      coveredPixels: view.covered,
-      ...(includeViews
-        ? {
-            png: encodePng({
-              width: view.width,
-              height: view.height,
-              data: view.rgba,
-            }),
-          }
-        : {}),
-    }));
+    const timed = session !== null && !restPlan;
+    const refuse = (what: string): PreviewResult =>
+      bad(
+        "preview.response-too-large",
+        `the encoded response (${what}) would be larger than one bridge response can carry (${Math.round(budgets.response / 1048576)} MiB, ${Math.round(respBudget.used / 1048576)} MiB so far); request fewer views or times per call, a smaller pixels_per_unit, or no per-view images`,
+      );
+    const views: PreviewView[] = [];
+    for (const { job, view, timeIndex, time } of rendered) {
+      const item: PreviewView = {
+        timeIndex,
+        time,
+        index: job.index,
+        name: job.name,
+        azimuth: job.azimuth,
+        elevation,
+        pixelsPerUnit: ppu,
+        width: view.width,
+        height: view.height,
+        offset: view.offset,
+        coveredPixels: view.covered,
+        ...(includeViews
+          ? {
+              png: encodePng({
+                width: view.width,
+                height: view.height,
+                data: view.rgba,
+              }),
+            }
+          : {}),
+      };
+      // Account the view's real bytes (image text + metadata) before encoding the next one.
+      if (!respBudget.addJson(item)) return refuse(`${views.length + 1} views`);
+      views.push(item);
+    }
     const wantSheet = req.sheet ?? rendered.length > 1;
     let sheet: PreviewData["sheet"];
     if (wantSheet) {
-      const sheetViews: SheetView[] = rendered.map(({ job, view }) => ({
-        label: `${job.name} ${job.azimuth}`.toUpperCase(),
+      const sheetViews: SheetView[] = rendered.map(({ job, view, time }) => ({
+        label:
+          `${timed && time !== null ? `T=${time} ` : ""}${job.name} ${job.azimuth}`.toUpperCase(),
         image: { width: view.width, height: view.height, data: view.rgba },
         offset: view.offset,
       }));
-      const composed = composeSheet(sheetViews, { sheetScale });
+      // Time-major cells: one row per time when several views are shown.
+      const columns =
+        timeList && timeList.length > 1 && selected.length > 1
+          ? Math.min(selected.length, 8)
+          : undefined;
+      const sheetOptions = { sheetScale, ...(columns ? { columns } : {}) };
+      // Preflight from the layout alone: the raw sheet and the encoder's copy must fit before the
+      // pixel buffer is allocated (dimension arithmetic only, nothing is created).
+      const planned = layoutSheet(sheetViews, sheetOptions);
+      if (!sheetFits(rawUsed, planned.width, planned.height, budgets.raw))
+        return bad(
+          "preview.response-too-large",
+          `the contact sheet would be ${planned.width}x${planned.height} pixels (${Math.round(rgbaBytes(planned.width, planned.height) / 1048576)} MiB raw RGBA, plus ${Math.round(rawUsed / 1048576)} MiB of retained views), more than the ${Math.round(budgets.raw / 1048576)} MiB of raw image memory one request may use; request fewer views or times, a smaller sheet_scale or pixels_per_unit`,
+        );
+      const composed = composeSheet(sheetViews, sheetOptions);
       sheet = {
         png: encodePng(composed.image),
         width: composed.image.width,
@@ -1151,7 +1952,8 @@ function previewNow(req: PreviewRequest): PreviewResult {
         sheetScale: composed.layout.sheetScale,
         columns: composed.layout.columns,
         cells: composed.layout.cells.map((c) => ({
-          view: (rendered[c.index] as { job: ViewSpec }).job.index,
+          timeIndex: (rendered[c.index] as Rendered).timeIndex,
+          view: (rendered[c.index] as Rendered).job.index,
           label: c.label,
           cell: c.cell,
           image: c.image,
@@ -1159,6 +1961,8 @@ function previewNow(req: PreviewRequest): PreviewResult {
         })),
       };
     }
+    if (sheet && !respBudget.add(sheet.png.length + 2048))
+      return refuse("the contact sheet");
     const motion = plan0.motion;
     const staticInspection = Boolean(r.options.staticInspection);
     if (
@@ -1173,7 +1977,8 @@ function previewNow(req: PreviewRequest): PreviewResult {
         target: req.key,
       });
     warnings.push(...plan0.warnings);
-    return {
+    for (const s of samples) warnings.push(...s.warnings);
+    const result: PreviewResult = {
       ok: true,
       preview: {
         key: req.key,
@@ -1183,10 +1988,26 @@ function previewNow(req: PreviewRequest): PreviewResult {
         rest: renderState.rest,
         staticInspection,
         motion: {
-          evaluated: false,
+          evaluated: motion.evaluated && !restPlan,
           clips: motion.clips.length,
           constraints: motion.constraints.length,
+          ...(session && !restPlan
+            ? {
+                mode: motion.mode === "clip" ? "clip" : "composition",
+                animation: plan0.target.animation,
+              }
+            : {}),
         },
+        ...(timed
+          ? {
+              times: [...new Set(rendered.map((x) => x.timeIndex))].map(
+                (i) =>
+                  (rendered.find((x) => x.timeIndex === i) as Rendered)
+                    .time as number,
+              ),
+              samples,
+            }
+          : {}),
         colorOnly: true,
         ...(profileInfo ? { profile: profileInfo } : {}),
         origin: [0, 0, 0],
@@ -1196,6 +2017,14 @@ function previewNow(req: PreviewRequest): PreviewResult {
         warnings,
       },
     };
+    // Final verification of the accumulated estimate against the real serialized bytes.
+    const total = utf8Bytes(JSON.stringify(result));
+    if (total > MAX_FRAME_BYTES)
+      return bad(
+        "preview.response-too-large",
+        `the serialized response is ${Math.round(total / 1048576)} MiB, more than one bridge response (${Math.round(MAX_FRAME_BYTES / 1048576)} MiB); request fewer views or times per call`,
+      );
+    return result;
   } catch (e) {
     if (e instanceof PreviewError) return bad(e.code, e.message);
     return bad("preview.failed", `preview failed: ${errorMessage(e)}`);

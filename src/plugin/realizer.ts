@@ -3,13 +3,7 @@
 // decisions come from the pure plan/layout; this file only talks to the host.
 
 import type { Vec3 } from "../dsl/math";
-import {
-  apply,
-  compose,
-  distance,
-  type Frame,
-  invert,
-} from "../realize/frames";
+import { compose, type Frame, invert } from "../realize/frames";
 import { layoutInstance, type NativeInstanceLayout } from "../realize/layout";
 import { names } from "../realize/names";
 import {
@@ -23,7 +17,6 @@ import { settleLoop } from "../realize/settle";
 import {
   type HostApi,
   hostApi,
-  type NativeAnimation,
   type NativeCollection,
   type NativeCube,
   type NativeGroup,
@@ -33,8 +26,15 @@ import {
   type NativeTexture,
 } from "./native";
 
-/** One internal conversion: Blockbench units per physical (DSL) world unit. Not a DSL unit. */
-export const HOST_SCALE = 16;
+import {
+  HOST_SCALE,
+  type IkOutcome,
+  type SolveOptions,
+  solveChains,
+} from "./solve";
+
+export { HOST_SCALE, IK_TOLERANCE, type IkOutcome } from "./solve";
+
 /** Edge length in pixels of each generated solid-color material texture. */
 export const TEXTURE_SIZE = 16;
 
@@ -57,21 +57,6 @@ export interface Owned {
   readonly textures: Map<string, NativeTexture>;
   readonly collections: Map<string, NativeCollection>;
 }
-
-export interface IkOutcome {
-  readonly instance: string;
-  readonly chain: string;
-  readonly status: "satisfied" | "unsatisfied";
-  /** Distance between the solved end pivot and the target, physical units, composition space. */
-  readonly error: number;
-  readonly reach: number;
-  readonly distanceFromRoot: number;
-  readonly target: Vec3;
-  readonly end: Vec3;
-}
-
-/** Operational tolerance for "target reached", measured against the host (see docs). Physical units. */
-export const IK_TOLERANCE = 1e-3;
 
 const scaled = (base: Vec3, v: Vec3): [number, number, number] => [
   (base[0] + v[0]) * HOST_SCALE,
@@ -185,6 +170,14 @@ export async function closeProject(
 export interface BuildHooks {
   /** Test seam: called after each construction stage so a host failure can be injected. */
   readonly stage?: (name: string) => void;
+  /**
+   * Runs inside the protected build once placement has settled (a failure disposes the candidate):
+   * the motion evaluator freezes the placement and evaluates the requested time here.
+   */
+  readonly finalize?: (owned: Owned) => {
+    readonly ik: IkOutcome[];
+    readonly warnings: RealizeDiagnostic[];
+  };
 }
 
 export interface Settled {
@@ -255,7 +248,13 @@ export async function buildProject(
     const settled = settleStatic(H, owned, replan);
     stage("layout");
     stage("ik");
-    return { owned, ik: settled.ik, warnings: settled.warnings };
+    const fin = hooks.finalize?.(owned);
+    if (fin) stage("motion");
+    return {
+      owned,
+      ik: fin?.ik ?? settled.ik,
+      warnings: [...settled.warnings, ...(fin?.warnings ?? [])],
+    };
   } catch (e) {
     const leftover = await closeProject(project);
     if (leftover) {
@@ -400,106 +399,12 @@ export function applyLayout(H: HostApi, owned: Owned): void {
   H.Canvas.scene.updateMatrixWorld(true);
 }
 
-const worldPos = (
-  H: HostApi,
-  g: { mesh: { getWorldPosition(t: never): unknown } },
-): Vec3 => {
-  const v = g.mesh.getWorldPosition(new H.THREE.Vector3() as never) as {
-    x: number;
-    y: number;
-    z: number;
-  };
-  return [v.x / HOST_SCALE, v.y / HOST_SCALE, v.z / HOST_SCALE];
-};
-
-/**
- * One temporary one-key setup per targeted controller inside the editor, one native solve
- * (`NullObjectAnimator#displayIK`, FABRIK), then the solved chain rotations are kept as the
- * static pose and the temporary animation is removed. Chains without a target are never keyed
- * and therefore never activate.
- */
-export function solveStaticIk(H: HostApi, owned: Owned): IkOutcome[] {
-  const jobs: { inst: InstanceNatives; chain: string; ctl: NativeNull }[] = [];
-  for (const inst of owned.plan.instances) {
-    const nat = owned.instances.get(inst.name) as InstanceNatives;
-    for (const c of inst.chains)
-      if (c.target)
-        jobs.push({
-          inst: nat,
-          chain: c.name,
-          ctl: nat.controllers.get(c.name) as NativeNull,
-        });
-  }
-  if (jobs.length === 0) return [];
-  const anim: NativeAnimation = new H.Animation({
-    name: "ai-sprite-asset-bench-static-solve",
-    length: 0,
-  }).add(false);
-  try {
-    for (const j of jobs) {
-      const animator = new H.NullObjectAnimator(j.ctl.uuid, anim, j.ctl.name);
-      anim.animators[j.ctl.uuid] = animator;
-      animator.addKeyframe({
-        time: 0,
-        channel: "position",
-        data_points: [{ x: 0, y: 0, z: 0 }],
-      });
-    }
-    H.Canvas.updateAllBones();
-    H.Canvas.scene.updateMatrixWorld(true);
-    for (const n of H.NullObjectAnimator.sortByIKDependencies(
-      jobs.map((j) => j.ctl),
-    ))
-      anim.getBoneAnimator(n)?.displayIK();
-    // Keep the solved rotations as the static pose (all chain bones except the end bone).
-    for (const j of jobs) {
-      const chain = j.inst.plan.chains.find((c) => c.name === j.chain);
-      for (const bone of (chain?.bones ?? []).slice(0, -1)) {
-        const g = j.inst.bones.get(bone) as NativeGroup;
-        const e = new H.THREE.Euler().setFromQuaternion(
-          g.mesh.quaternion,
-          "ZYX",
-        );
-        g.rotation = [e.x, e.y, e.z].map((r) => (r * 180) / Math.PI) as [
-          number,
-          number,
-          number,
-        ];
-      }
-    }
-  } finally {
-    anim.remove(false);
-  }
-  H.Canvas.updateAll();
-  H.Canvas.scene.updateMatrixWorld(true);
-
-  const outcomes: IkOutcome[] = [];
-  for (const j of jobs) {
-    const chain = j.inst.plan.chains.find((c) => c.name === j.chain);
-    if (!chain?.target) continue;
-    const end = worldPos(H, j.inst.bones.get(chain.end) as NativeGroup);
-    const target = apply(j.inst.plan.placementFrame, chain.target.asset);
-    const error = distance(end, target);
-    outcomes.push({
-      instance: j.inst.plan.name,
-      chain: chain.name,
-      status: error <= IK_TOLERANCE ? "satisfied" : "unsatisfied",
-      error,
-      reach: chain.reach,
-      distanceFromRoot: chain.target.distanceFromRoot,
-      target,
-      end,
-    });
-  }
-  return outcomes;
-}
-
-/** Lay out a plan (rest or static pose) and run the native IK solves for it. */
-function applyPlan(
+/** Make `plan` (same structure as the project's) the owned project's plan and write its layout. */
+export function layoutPlan(
   H: HostApi,
   owned: Owned,
   plan: RealizationPlan,
-): IkOutcome[] {
+): void {
   for (const inst of plan.instances) {
     const have = owned.instances.get(inst.name);
     if (!have)
@@ -508,7 +413,17 @@ function applyPlan(
   }
   owned.plan = plan;
   applyLayout(H, owned);
-  return solveStaticIk(H, owned);
+}
+
+/** Lay out a plan (rest, static pose or one evaluated time) and run the native IK solves for it. */
+export function applyPlan(
+  H: HostApi,
+  owned: Owned,
+  plan: RealizationPlan,
+  options?: SolveOptions,
+): IkOutcome[] {
+  layoutPlan(H, owned, plan);
+  return solveChains(H, owned, options);
 }
 
 const MAX_ALIGNMENT_PASSES = 4;

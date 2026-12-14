@@ -9,7 +9,8 @@ Concise guidance served by the MCP server (`get_reference` topic `guide`, resour
 3. **Validate.** `validate` with `workspace: { root, files }` and `entries` (or an in-memory `snapshot`). It compiles with the same compiler `realize` uses and changes nothing in the editor. Fix diagnostics (they carry document, line and column) and repeat.
 4. **Realize.** `realize` a selected `asset` (optionally a named `pose`) or a `composition`. The result `key` names the generated Blockbench project; pass `replace: true` to regenerate a target that already owns a project.
 5. **Look.** `preview` the key: `mode: "orientation"` for the standard front/left/back/right rest-pose sheet, or `profile: "<production>"` for the views of a production profile you authored. Images come back as real PNG content plus metadata.
-6. **Refine.** Edit the sources, `validate`, `realize` with `replace`, `preview`. Optionally `save` a `.bbmodel` for inspection.
+6. **Animate.** Realize an asset with `target.animation` (and optional `target.time`) or a composition; `evaluate {key, times[], events?}` returns exact scene samples (nonmutating), `set_time {key, time}` moves the editor playhead and `preview` with `time`/`times` renders a temporal contact sheet (one row per time, one column per view; images are named `time-<n>-view-<i>-<name>.png`). `set_pose` on an animated asset ends clip inspection.
+7. **Refine.** Edit the sources, `validate`, `realize` with `replace`, `preview`. Optionally `save` a `.bbmodel` for inspection.
 
 ## Source and import rules
 
@@ -36,7 +37,7 @@ Concise guidance served by the MCP server (`get_reference` topic `guide`, resour
 
 ## Limits
 
-No animation playback or sampling: a composition with clips or constraints must be realized with `staticInspection: true` and is shown at its instance poses. IK is position-only and evaluated statically; unreachable targets and unsatisfied alignment come back as warnings, not failures. Depth output, atlases and manifests are not produced.
+Animations are evaluated at exact times, never played back by the tools: there is no GIF/animated image, no depth output, atlas or manifest. IK is position-only; unreachable targets, unsatisfied alignment and unsatisfied follow/plant constraints come back as warnings (with the time and the shortfall), not failures. A composition with clips or constraints is evaluated at time 0 by default; `staticInspection: true` restores the structure-only realization (rest/instance poses, no clips or constraints). Standalone clip times are any finite time ≥ 0 (a loop wraps, a non-loop holds its last pose); composition times are 0..duration. Event occurrences are reported as metadata only and are never executed.
 
 ## Tool conventions
 
