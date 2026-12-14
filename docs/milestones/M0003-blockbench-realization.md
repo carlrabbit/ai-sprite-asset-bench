@@ -1,7 +1,7 @@
 # Milestone — DSL integration and native Blockbench asset realization
 
 **ID:** M0003  
-**State:** implementing  
+**State:** done  
 **Type:** feature
 
 ## Implementation responsibility
@@ -242,3 +242,7 @@ Completed 2026-12-14 against amended baseline `be32f28` (PR 3, not merged). Earl
 **Decision.** For the unselectable-but-open candidate a warning (not a failure) was chosen: the realization is complete and recoverable and the contract already carries warnings.
 
 **Remaining limitations.** Unchanged from A2 (coupled alignment diagnosed not solved, unconstrained IK end orientation, picker/dialog click path unverified, clip-dependent alignment unevaluated, Windows 11 / Blockbench 5.2.4 only).
+
+## Final acceptance (2026-12-14)
+
+Accepted by the owner following review of implementation head `24aee401a591c720eff75cb57b70d7c3b58f7cae` in PR #3. All twelve effective execution obligations are complete; A1–A3 and their completion notes remain part of the milestone history. Final implementer-reported verification: `check:static` passed (173 unit tests); all eight Blockbench scenario groups passed in one owned launch (618 expectations, approximately 22 seconds, zero cleanup failures). The reviewer inspected the A3 source diff, regression tests and completion records; no independent Windows host execution was performed. Unaffected infrastructure and failure-propagation evidence is retained. The documented A2/A3 limitations are accepted; no further corrections are required. Owner authorized marking the milestone done and merging PR #3. MCP, dynamic motion evaluation and sprite production remain outside this milestone.
