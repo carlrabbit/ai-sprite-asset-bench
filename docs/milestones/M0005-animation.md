@@ -1,7 +1,7 @@
 # Milestone — Animation and composition evaluation
 
 **ID:** M0005  
-**State:** delivered (Step 1 accepted; Step 2 corrected under A2; awaiting owner review)  
+**State:** implementing (Step 1 accepted; localized A3 corrections)  
 **Type:** feature, with an investigation-first checkpoint
 
 ## Implementation responsibility
@@ -185,6 +185,44 @@ Affected-tests-first: pure motion/event/scheduling tests, the real-host `motion`
 
 No new acceptance IDs, architecture change, additional product features, baked native timelines, GIF, publication/export, arbitrary compatibility qualification, performance targets or new testing infrastructure. Existing Step 1 findings, prior valid Step 2 evidence, renderer, native IK and ownership model remain accepted. Technical realization and verification equivalences remain the implementer's responsibility.
 
+## Amendment A3 — Localized final corrections (2026-12-14)
+
+**Reviewed implementation:** `6e8389a24706146b77216504830658ae09c91be2` (PR #5). The owner requested this amendment after the A2 review. Accept F3, F5 and F6, the substantive F1/F2/F4 repairs, the shared native FK/IK scheduler, interacting plant and dependent-chain results, actual panel interaction, playback lifecycle and all unaffected verification. Finish the following four localized findings. A3 supersedes the earlier numerical tolerance and capacity guidance only where necessary to correct these defects; no product expansion or new acceptance IDs.
+
+### F7 — Exact boundaries must take precedence over approximate arithmetic (AC-01, AC-03, AC-05)
+
+A2 removed the fixed absolute epsilon, but `src/realize/motion.ts` still computes slack as 8 * Number.EPSILON * operand magnitude, then uses it as a comparison window for clip end, loop seams, track keys and event occurrence times. The window can cover the entire local interval or even exceed a loop period. Independent arithmetic checks in review demonstrate:
+
+- Nonloop duration 1e-9 s, start = requested time = 1e6 s: local time must be zero and holding false. Current slack is about 1.776e-9 s; the code returns the terminal state instead.
+- Loop duration 1 s, start 0, requested time 1e15 s (below the current 2^50 iteration ceiling): the exact quotient and remainder are 1e15 and 0, but the seam branch increments the iteration to 1e15 + 1 because the slack exceeds the period.
+- A nonloop event at 0.5 s with start 0 and zero-width query [0.49999999999999994, 0.49999999999999994] must not be included. Current event slack includes it.
+
+Correct boundary recognition rather than selecting another global epsilon or numerical quota. Preserve exact representable start, end, zero remainder, keys and interval comparisons; do not let an approximate check override an exact result or collapse distinct representable times (including small keys after a large delay). Use exact comparisons where no arithmetic error was introduced; account only for actual rounding in computed boundaries. One possible simple route is to compare requested scene time against representable reconstructed boundaries for delayed keys/seams rather than apply a blanket tolerance to local time. If genuinely distinct boundaries or a loop phase cannot be represented/resolved, give a truthful structured diagnostic rather than an incorrect sample. The exact numerical technique is delegated; explain the unavoidable ambiguity of computed floating-point values, keep existing ordinary decimal seam behavior (0.2 + k*0.1), and do not implement a general arbitrary-precision time system. Use a consistent convention for clip clocks, step/linear key selection, and closed event intervals. Keep direct constraint interval comparisons exact. Preserve event endpoint pairing, ordering, payloads, and safe bounded iteration from A2.
+
+**Focused verification:** add the three concrete counterexamples above as pure regressions, with exact expectations (or documented representability refusal only when the requested phase really is unresolvable). Include a nearby distinct representable sample/key and the existing decimal seam, short-duration and normal clock/event tests; exercise actual sampler use of the clock rather than only calling a track helper with zero slack. A small set of arithmetic tests suffices. Update current time policy and diagnostics in documentation; A1/A2 completion notes remain historical.
+
+### F8 — Bound response accumulation before excessive allocation (AC-04, AC-05)
+
+A2 appropriately removed arbitrary request-count caps and reused the actual 128 MiB bridge frame capacity. However, `src/plugin/operations.ts` currently retains all evaluations/plans and scene samples before JSON-size inspection, and retains every raw rendered image and allocates/encodes the full contact sheet before inspecting image character count. UTF-16 string length is not UTF-8 byte length; preview checks also omit metadata/envelope. A response too large to deliver can therefore exhaust memory before the check, or escape the check and fail transport encoding. The event-count bound alone does not bound authored payload bytes.
+
+Use the existing response/renderer capacity as the technical basis and enforce it early enough to avoid unbounded retained allocations. Incrementally account for actual UTF-8 serialized response contributions (including event payloads, samples and image metadata, with reasonable envelope allowance and final byte verification). Do not retain unused intermediate realization plans or other large transient data across samples. Bound retained decoded/raw render buffers as they are accumulated; check sheet dimensions, multiplication and estimated raw allocation against a justified resource budget before allocating the full contact sheet, including single images and combined requested output. Reuse existing renderer constraints and sheet layout math; fail promptly and structurally with advice to split or reduce the request, restoring the prior evaluated state and ownership on refusal. A practical local budget helper and conservative byte estimates followed by actual byte accounting are sufficient. Keep ordinary batching including the previously verified 300 samples and 70 small preview times, and shared direct/MCP behavior. No arbitrary semantic count cap, paging, streaming, new resource subsystem, stress benchmark or protocol redesign. Technical allocation limits need a concrete basis and documentation; a compressed image's eventual small wire size is not a reason to allow unbounded raw allocation.
+
+**Focused verification:** pure checks of UTF-8 accounting (non-ASCII payloads and metadata), cumulative refusal and sheet allocation preflight using small/injected budgets or computed dimensions, not enormous real buffers. Use the existing motion/preview path with a narrow deterministic limit/test seam if useful to verify refusal occurs during accumulation or before sheet allocation, the previous state is restored, and a subsequent small request succeeds. Exercise actual MCP response behavior with ordinary batches and a representative capacity refusal where economical. Do not generate huge images or requests just to exhaust the host. A2's larger-than-old-count tests remain valid.
+
+### F9 — Playback status must respect unreliable native state (AC-04, AC-05)
+
+A2's `unreliable` marker, status/describe/list and current-state preview refusal are accepted. `src/plugin/operations.ts:motionInfo` still returns the session's last recorded time unconditionally, which `src/plugin/playback.ts:status` exposes even when native restoration failed. Extend the existing validity information through playback status (no valid time when state is unreliable; communicate the reason consistently). If playback or explicit recovery needs the internally recorded time, distinguish that internal recovery value from the actual evaluated time. Preserve successful explicit seek/regeneration recovery, existing selected-project controls and stop-on-invalid behavior. No new state framework.
+
+**Focused verification:** extend the existing persistent failure injection scenario to inspect public playback status when invalid, confirm no stale valid timestamp, then recover with successful explicit seek and verify truthful status. Reuse the already accepted panel and lifecycle tests; no new UI infrastructure.
+
+### F10 — Permanent verification must not import disposable research experiments (AC-06)
+
+`integration/groups/motion-chains.ts` imports `hingeOracle` directly from `docs/research/animation-probes/experiments.ts`, which is explicitly disposable research code (including filesystem/host experiment dependencies and ts-nocheck). A1 permits adapting the useful oracle but not a permanent integration dependency on research. Move or copy the small independent mathematical oracle into the existing shared test fixture/helper location and use it in the active integration suite. Keep the historical research experiment reproducible and unchanged where practical; do not rewrite the research package or alter mathematical expectations to make the test pass. Verify the same native hinge comparison in the existing motion group and absence of active test imports from disposable research.
+
+### A3 verification and closeout
+
+Use affected-tests-first. At completion run `bun run check:static` and `bun run test:integration:blockbench motion preview mcp` together in one owned editor launch (or the equivalent existing named-group invocation). Reuse accepted A2 full eleven-group evidence (5945 assertions, zero cleanup failures) for unaffected groups and Step 2 24/24 infrastructure evidence. No repeat full host/infrastructure suite unless actual changes affect additional groups/category; in that case run just the additionally affected checks. No independent new installation or benchmark. Keep the corrections local and avoid speculative scope. Record actual focused results, counts/durations, cleanup, numerical/resource decisions and verified limits, reconcile current docs/embedded references and all eleven effective obligations, complete the A3 note, commit and push to PR #5 without merging. The prior investigation and A2 evidence remain intact.
+
 ## Acceptance and material obligations
 
 ### Step 1 (done, accepted)
@@ -194,7 +232,7 @@ No new acceptance IDs, architecture change, additional product features, baked n
 - **INV-03:** Investigate synchronized compositions, initial alignment, dynamic follow/plant, random-access evaluation, solver dependencies and the native editor playback/visual preview/production-sampling integration boundary; provide concrete evidence for consequential choices.
 - **INV-04:** Deliver a durable investigation report, reproducible focused probe material and a recommended architecture with alternatives, limitations, open owner decisions and a proposed Step 2 implementation/validation design; stop at the owner decision checkpoint.
 
-### Step 2 (A1 delivery; A2 corrections)
+### Step 2 (A1 delivery; A2 and A3 corrections)
 
 - **AC-01:** Deliver deterministic continuous-time clip evaluation with compatible rigs, channel precedence, key interpolation, loop/clamp and root motion according to the existing DSL contract.
 - **AC-02:** Realize actual native evaluated FK/IK for arbitrary timestamps and dependency-ordered chains with correct target spaces, pole handling and actionable unsatisfied/conflicting-constraint diagnostics.
@@ -204,7 +242,7 @@ No new acceptance IDs, architecture change, additional product features, baked n
 - **AC-06:** Verify motion semantics and real native host behavior with focused reusable fixtures, selectable integration checks and existing ownership/isolation guarantees.
 - **DOC-01:** Document delivered motion workflow, APIs and limitations, reconcile project authority and execution records, and capture consequential decisions and actual evidence.
 
-**Ledger:** `.execution/M0005-animation.md`. The investigation IDs are complete and accepted; reconcile the seven Step 2 outcomes under A1 and A2. Whole milestone is not done until all eleven effective outcomes are delivered.
+**Ledger:** `.execution/M0005-animation.md`. The investigation IDs are complete and accepted; reconcile the seven Step 2 outcomes under A1, A2 and A3. Whole milestone is not done until all eleven effective outcomes are delivered.
 
 ## Original investigation validation and feasibility (historical)
 
@@ -278,3 +316,7 @@ Implemented 2026-12-14 on accepted baseline `d16f125`; evidence below is from th
 **Verification.** `bun run check:static` passed (253 unit tests). The full `bun run test:integration:blockbench` passed once in a single owned launch: 11 groups (geometry 754 ms, rig 307, pose 1436, appearance 316, composition 2088, persistence 1859, lifecycle 5519, example 1112, preview 4881, mcp 16828, motion 13833), 5945 expects, graceful shutdown 4.9 s, cleanup failures 0. Infrastructure tests were not rerun (the protocol and harness are unchanged).
 
 **Limitations.** Runtime ambiguous-write detection is exercised through an overlapping-chain clip; cycles and constraint overlaps expressible in compositions are refused at compile time (`composition.follow-cycle`, `composition.constraint-conflict`), so no runtime cycle reaches the scheduler from authored compositions (covered at the schedule unit level). Evaluation cost is still one `Canvas.updateAll()` per job. Persistent installation was not done.
+
+### Amendment A3 — Completion note
+
+Pending correction and review. Prior Step 2 and A2 evidence remains historical and accepted where unaffected.
