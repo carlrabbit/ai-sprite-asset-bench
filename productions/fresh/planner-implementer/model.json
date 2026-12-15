@@ -1,0 +1,518 @@
+{
+  "intent": {
+    "purpose": "FRESH neighborhood grocery: compact, commercially maintained store with contemporary refurbishment",
+    "orientation": "Storefront +Z; building centered on XZ; finished floor Y=0",
+    "design_status": "Structural baseline only; furnishing, openings infill, detailed facade and equipment to follow."
+  },
+  "partitions": [
+    {
+      "name": "site",
+      "priority": 0
+    },
+    {
+      "name": "floor",
+      "priority": 1
+    },
+    {
+      "name": "shell",
+      "priority": 2
+    },
+    {
+      "name": "roof",
+      "priority": 5
+    }
+  ],
+  "regions": [
+    {
+      "id": "ground_registration",
+      "kind": "frame",
+      "role": "registration_frame",
+      "position_cm": [0,0,0]
+    },
+    {
+      "id": "stockroom",
+      "kind": "box",
+      "role": "envelope",
+      "position_cm": [-480,0,-380],
+      "size_cm": [320,330,240]
+    },
+    {
+      "id": "gondola_west",
+      "kind": "box",
+      "role": "display_volume",
+      "position_cm": [-300,0,150],
+      "size_cm": [110,180,180],
+      "quarter_turns": [3,0,0],
+      "support": true
+    },
+    {
+      "id": "gondola_east",
+      "kind": "box",
+      "role": "display_volume",
+      "position_cm": [90,0,150],
+      "size_cm": [110,180,180],
+      "quarter_turns": [3,0,0],
+      "support": true
+    },
+    {
+      "id": "west_wall_bays",
+      "kind": "box",
+      "role": "display_volume",
+      "position_cm": [-480,0,210],
+      "size_cm": [50,310,220],
+      "quarter_turns": [3,0,0],
+      "support": true
+    },
+    {
+      "id": "east_wall_bays",
+      "kind": "box",
+      "role": "display_volume",
+      "position_cm": [430,0,180],
+      "size_cm": [50,450,220],
+      "quarter_turns": [3,0,0],
+      "support": true
+    },
+    {
+      "id": "rear_refrigeration",
+      "kind": "box",
+      "role": "installation_volume",
+      "position_cm": [-100,0,-300],
+      "size_cm": [550,80,240],
+      "quarter_turns": [3,0,0],
+      "support": true
+    },
+    {
+      "id": "produce",
+      "kind": "box",
+      "role": "display_volume",
+      "position_cm": [-460,0,330],
+      "size_cm": [130,80,130],
+      "quarter_turns": [3,0,0],
+      "support": true
+    },
+    {
+      "id": "checkout",
+      "kind": "box",
+      "role": "installation_volume",
+      "position_cm": [270,0,300],
+      "size_cm": [180,50,130],
+      "quarter_turns": [3,0,0],
+      "support": true
+    },
+    {
+      "id": "stockroom_west_rack",
+      "kind": "box",
+      "role": "storage_volume",
+      "position_cm": [-480,0,-160],
+      "size_cm": [50,190,230],
+      "quarter_turns": [3,0,0],
+      "support": true
+    },
+    {
+      "id": "stockroom_rear_rack",
+      "kind": "box",
+      "role": "storage_volume",
+      "position_cm": [-240,0,-330],
+      "size_cm": [70,50,230],
+      "quarter_turns": [3,0,0],
+      "support": true
+    },
+    {
+      "id": "central_aisle",
+      "kind": "box",
+      "role": "aisle_volume",
+      "position_cm": [-190,0,-300],
+      "size_cm": [280,230,680]
+    },
+    {
+      "id": "west_aisle",
+      "kind": "box",
+      "role": "aisle_volume",
+      "position_cm": [-430,0,-30],
+      "size_cm": [130,230,180]
+    },
+    {
+      "id": "east_aisle",
+      "kind": "box",
+      "role": "aisle_volume",
+      "position_cm": [200,0,-270],
+      "size_cm": [230,230,420]
+    },
+    {
+      "id": "rear_cross_aisle",
+      "kind": "box",
+      "role": "aisle_volume",
+      "position_cm": [-430,0,-130],
+      "size_cm": [860,230,100]
+    },
+    {
+      "id": "front_cross_aisle",
+      "kind": "box",
+      "role": "aisle_volume",
+      "position_cm": [-430,0,150],
+      "size_cm": [860,230,100]
+    },
+    {
+      "id": "entrance_approach",
+      "kind": "box",
+      "role": "access_volume",
+      "position_cm": [-120,0,250],
+      "size_cm": [240,230,350]
+    },
+    {
+      "id": "checkout_staff",
+      "kind": "box",
+      "role": "access_volume",
+      "position_cm": [270,0,300],
+      "size_cm": [180,210,80]
+    },
+    {
+      "id": "checkout_queue",
+      "kind": "box",
+      "role": "access_volume",
+      "position_cm": [270,0,180],
+      "size_cm": [160,210,70]
+    },
+    {
+      "id": "stockroom_through_route",
+      "kind": "box",
+      "role": "access_volume",
+      "position_cm": [-400,0,-380],
+      "size_cm": [230,230,240]
+    },
+    {
+      "id": "delivery_approach",
+      "kind": "box",
+      "role": "access_volume",
+      "position_cm": [-400,0,-550],
+      "size_cm": [140,240,170]
+    },
+    {
+      "id": "pavement_west",
+      "kind": "box",
+      "role": "placement_volume",
+      "position_cm": [-480,0,570],
+      "size_cm": [300,140,130],
+      "quarter_turns": [3,0,0],
+      "support": true
+    },
+    {
+      "id": "pavement_east",
+      "kind": "box",
+      "role": "placement_volume",
+      "position_cm": [180,0,570],
+      "size_cm": [300,140,130],
+      "quarter_turns": [3,0,0],
+      "support": true
+    },
+    {
+      "id": "roof_equipment",
+      "kind": "box",
+      "role": "installation_volume",
+      "position_cm": [120,360,120],
+      "size_cm": [300,380,100],
+      "quarter_turns": [3,0,0],
+      "support": true
+    }
+  ],
+  "children": [
+    {
+      "key": "site",
+      "partition": "site",
+      "inline": {
+        "intent": {
+          "purpose": "Flush front pavement and rear delivery apron; no street scene."
+        },
+        "children": [
+          {
+            "key": "front_pavement",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [1000,20,200],
+              "material": "#B6B3A9",
+              "cell_cm": 10
+            },
+            "position_cm": [-500,-20,400]
+          },
+          {
+            "key": "delivery_apron",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [360,20,150],
+              "material": "#B6B3A9",
+              "cell_cm": 10
+            },
+            "position_cm": [-500,-20,-550]
+          }
+        ]
+      }
+    },
+    {
+      "key": "foundation",
+      "partition": "floor",
+      "inline": {
+        "intent": {
+          "purpose": "Foundation and finished floor, continuous ground registration."
+        },
+        "children": [
+          {
+            "key": "floor_slab",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [1000,20,800],
+              "material": "#C2BDB1",
+              "cell_cm": 10
+            },
+            "position_cm": [-500,-20,-400]
+          }
+        ]
+      }
+    },
+    {
+      "key": "exterior_walls",
+      "partition": "shell",
+      "inline": {
+        "intent": {
+          "purpose": "20 cm walls with real full-thickness openings; local +Z is the outside surface of each wall."
+        },
+        "children": [
+          {
+            "key": "front",
+            "use": "construction.wall",
+            "parameters": {
+              "width_cm": 1000,
+              "height_cm": 330,
+              "thickness_cm": 20,
+              "material": "#D8CFB9",
+              "cell_cm": 10,
+              "openings": [
+                {
+                  "id": "west_window",
+                  "min_cm": [50,70],
+                  "size_cm": [300,180],
+                  "role": "window_opening"
+                },
+                {
+                  "id": "entry",
+                  "min_cm": [400,0],
+                  "size_cm": [200,250],
+                  "role": "door_opening"
+                },
+                {
+                  "id": "east_window",
+                  "min_cm": [650,70],
+                  "size_cm": [300,180],
+                  "role": "window_opening"
+                }
+              ]
+            },
+            "position_cm": [-500,0,380]
+          },
+          {
+            "key": "rear",
+            "use": "construction.wall",
+            "parameters": {
+              "width_cm": 1000,
+              "height_cm": 330,
+              "thickness_cm": 20,
+              "material": "#D8CFB9",
+              "cell_cm": 10,
+              "openings": [
+                {
+                  "id": "delivery",
+                  "min_cm": [760,0],
+                  "size_cm": [140,240],
+                  "role": "door_opening"
+                },
+                {
+                  "id": "vent_east",
+                  "min_cm": [150,260],
+                  "size_cm": [100,40],
+                  "role": "ventilation_opening"
+                },
+                {
+                  "id": "vent_center",
+                  "min_cm": [400,260],
+                  "size_cm": [100,40],
+                  "role": "ventilation_opening"
+                }
+              ]
+            },
+            "position_cm": [500,0,-380],
+            "quarter_turns": [0,2,0]
+          },
+          {
+            "key": "west",
+            "use": "construction.wall",
+            "parameters": {
+              "width_cm": 760,
+              "height_cm": 330,
+              "thickness_cm": 20,
+              "material": "#D8CFB9",
+              "cell_cm": 10,
+              "openings": [
+                {
+                  "id": "stockroom_vent",
+                  "min_cm": [80,260],
+                  "size_cm": [80,40],
+                  "role": "ventilation_opening"
+                },
+                {
+                  "id": "clerestory",
+                  "min_cm": [430,240],
+                  "size_cm": [200,60],
+                  "role": "window_opening"
+                }
+              ]
+            },
+            "position_cm": [-480,0,-380],
+            "quarter_turns": [0,3,0]
+          },
+          {
+            "key": "east",
+            "use": "construction.wall",
+            "parameters": {
+              "width_cm": 760,
+              "height_cm": 330,
+              "thickness_cm": 20,
+              "material": "#D8CFB9",
+              "cell_cm": 10,
+              "openings": [
+                {
+                  "id": "clerestory_front",
+                  "min_cm": [80,240],
+                  "size_cm": [180,60],
+                  "role": "window_opening"
+                },
+                {
+                  "id": "clerestory_rear",
+                  "min_cm": [380,240],
+                  "size_cm": [200,60],
+                  "role": "window_opening"
+                }
+              ]
+            },
+            "position_cm": [480,0,380],
+            "quarter_turns": [0,1,0]
+          }
+        ]
+      }
+    },
+    {
+      "key": "stockroom_walls",
+      "partition": "shell",
+      "inline": {
+        "intent": {
+          "purpose": "Stockroom separated by 10 cm internal partitions, with direct delivery and sales-floor access."
+        },
+        "children": [
+          {
+            "key": "front",
+            "use": "construction.wall",
+            "parameters": {
+              "width_cm": 330,
+              "height_cm": 330,
+              "thickness_cm": 10,
+              "material": "#D4CFC3",
+              "cell_cm": 10,
+              "openings": [
+                {
+                  "id": "access",
+                  "min_cm": [200,0],
+                  "size_cm": [110,230],
+                  "role": "door_opening"
+                }
+              ]
+            },
+            "position_cm": [-480,0,-140]
+          },
+          {
+            "key": "east",
+            "use": "construction.wall",
+            "parameters": {
+              "width_cm": 240,
+              "height_cm": 330,
+              "thickness_cm": 10,
+              "material": "#D4CFC3",
+              "cell_cm": 10
+            },
+            "position_cm": [-160,0,-140],
+            "quarter_turns": [0,1,0]
+          }
+        ]
+      }
+    },
+    {
+      "key": "roof_structure",
+      "partition": "roof",
+      "inline": {
+        "intent": {
+          "purpose": "Removable 30 cm roof deck with real skylight opening; parapets rise to 4 m. Skylight infill and equipment not yet authored."
+        },
+        "children": [
+          {
+            "key": "deck",
+            "use": "construction.wall",
+            "parameters": {
+              "width_cm": 1000,
+              "height_cm": 800,
+              "thickness_cm": 30,
+              "material": "#777C75",
+              "cell_cm": 10,
+              "openings": [
+                {
+                  "id": "skylight",
+                  "min_cm": [420,280],
+                  "size_cm": [160,200],
+                  "role": "window_opening"
+                }
+              ]
+            },
+            "position_cm": [-500,330,400],
+            "quarter_turns": [3,0,0]
+          },
+          {
+            "key": "parapet_front",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [1000,40,20],
+              "material": "#D8CFB9",
+              "cell_cm": 10
+            },
+            "position_cm": [-500,360,380]
+          },
+          {
+            "key": "parapet_rear",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [1000,40,20],
+              "material": "#D8CFB9",
+              "cell_cm": 10
+            },
+            "position_cm": [-500,360,-400]
+          },
+          {
+            "key": "parapet_west",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [20,40,760],
+              "material": "#D8CFB9",
+              "cell_cm": 10
+            },
+            "position_cm": [-500,360,-380]
+          },
+          {
+            "key": "parapet_east",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [20,40,760],
+              "material": "#D8CFB9",
+              "cell_cm": 10
+            },
+            "position_cm": [480,360,-380]
+          }
+        ]
+      }
+    }
+  ]
+}
