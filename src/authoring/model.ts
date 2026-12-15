@@ -36,6 +36,7 @@ import {
   type Json,
   type Piece,
   type RegionSpec,
+  type SourceRef,
   type VoxelGeo,
 } from "./types";
 import type { Vocabulary } from "./vocab";
@@ -52,10 +53,13 @@ export interface Registry {
   /** Parsed source JSON of an assembly/model manifest. */
   source(id: string): Json | undefined;
   implementation(id: string): Implementation | undefined;
-  /** Library-relative directory of a reusable's manifest (base of its relative references). */
-  modelDir(id: string): string;
-  /** A concrete voxel geometry declared in a source document (path relative to `dir`). */
-  voxel(dir: string, key: string, ref: string): VoxelGeo;
+  /**
+   * Library-relative directory of the reusable's selected source document (base of the source's
+   * relative references such as voxel geometry); "" when it has no source.
+   */
+  sourceDir(id: string): string;
+  /** A concrete voxel geometry declared in a source document (path relative to `at.dir`). */
+  voxel(at: SourceRef, key: string, ref: string): VoxelGeo;
   /**
    * The implementation selected by a canonical operation id of an operation kind, with its
    * manifest. Throws an actionable diagnostic for unknown ids, wrong kinds or missing implementations.
@@ -78,6 +82,11 @@ export interface Resolved {
     readonly node: Resolved;
     readonly partition?: string;
     readonly partitionMap?: Readonly<Record<string, string>>;
+    /**
+     * Intent authored on this invocation (a whole local record, possibly empty). It replaces the
+     * reusable's own local intent for this instance only; it never reaches descendants.
+     */
+    readonly intent?: Record<string, Json>;
   }[];
   readonly effects: readonly {
     readonly region: string;
@@ -113,8 +122,8 @@ export interface Context {
   readonly registry: Registry;
   readonly diagnostics: Diagnostic[];
   readonly stack: readonly string[];
-  /** Library-relative directory that relative source references (voxel geometry) resolve against. */
-  readonly dir?: string;
+  /** The source document that relative references (voxel geometry) of the current spec resolve against. */
+  readonly source?: SourceRef;
 }
 
 const emptyResolved = (): Resolved => ({
@@ -186,7 +195,7 @@ export function resolveUse(
   const inner: Context = {
     ...ctx,
     stack: [...ctx.stack, id],
-    dir: ctx.registry.modelDir(id),
+    source: { root: "library", dir: ctx.registry.sourceDir(id) },
   };
   const src = ctx.registry.source(id);
   let variants: Record<string, Record<string, Json>> = {};
@@ -424,6 +433,15 @@ function resolvePlace(
       `region '${p.region}' is a ${region.kind}; placement needs a box region`,
       at,
     );
+  if (
+    !region.support &&
+    placement.manifest.context?.some((x) => x.requires === "support")
+  )
+    throw new AuthoringError(
+      "place.no-support",
+      `${op} places items on a designated support face, but region '${p.region}' has none; author \`"support": true\` on the region (support face = local Z = 0), or use an operation that does not require support`,
+      at,
+    );
   if (!Array.isArray(p.candidates) || p.candidates.length === 0)
     throw new AuthoringError(
       "place.no-candidates",
@@ -529,6 +547,7 @@ function resolvePlace(
     frame: compose(region.frame, pl.frame),
     node: (cands[pl.candidate] as { node: Resolved }).node,
     ...(typeof p.partition === "string" ? { partition: p.partition } : {}),
+    ...(c.intent ? { intent: c.intent as Record<string, Json> } : {}),
   }));
   return {
     children: out,
@@ -612,6 +631,7 @@ export function resolveSpec(
       node,
       ...(c.partition ? { partition: c.partition } : {}),
       ...(c.partitionMap ? { partitionMap: c.partitionMap } : {}),
+      ...(c.intent ? { intent: c.intent as Record<string, Json> } : {}),
     };
     kids.push(kid);
     kidMap.set(c.key, kid);
@@ -634,8 +654,8 @@ export function resolveSpec(
       own.set(e.as, ex);
     }
   }
-  const dir = ctx.dir ?? "";
-  const voxels = s.voxels.map((v) => ctx.registry.voxel(dir, v.key, v.ref));
+  const where = ctx.source ?? { root: "library", dir: "" };
+  const voxels = s.voxels.map((v) => ctx.registry.voxel(where, v.key, v.ref));
   const bounds = boundsOf(s.pieces, kids, voxels);
   return {
     pieces: s.pieces,
@@ -737,6 +757,7 @@ export function flatten(root: Resolved, rootName: string): FlatAsset {
     frame: Frame,
     inherit: string | undefined,
     map: (p: string) => string,
+    invoked?: Record<string, Json>,
   ): void => {
     if (seen.has(path))
       throw new AuthoringError(
@@ -793,7 +814,7 @@ export function flatten(root: Resolved, rootName: string): FlatAsset {
       ...(node.use ? { use: node.use } : {}),
       frame,
       bounds: node.bounds ? transformBox(frame, node.bounds) : null,
-      ...(node.intent ? { intent: node.intent } : {}),
+      ...((invoked ?? node.intent) ? { intent: invoked ?? node.intent } : {}),
       properties: node.properties,
       parameters: node.parameters,
       placements: node.placements,
@@ -807,6 +828,7 @@ export function flatten(root: Resolved, rootName: string): FlatAsset {
         compose(frame, c.frame),
         node.partition ?? inherit,
         c.partition ? () => map(c.partition as string) : cm,
+        c.intent,
       );
     }
   };

@@ -38,7 +38,8 @@
   "context": [
     {
       "name": "region",
-      "description": "The placement region (box region; support face at W = 0). Named by the invoking source's `region`."
+      "description": "The placement region: a box region with an authored support face (local Z = 0; items rest on it and extend toward +Z). A region without `support` is refused. Named by the invoking source's `region`.",
+      "requires": "support"
     },
     {
       "name": "candidates",

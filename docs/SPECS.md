@@ -19,7 +19,7 @@
 
 | Contract | Responsibility |
 |---|---|
-| [Physical asset authoring](specs/physical-authoring.md) | Metric recursive modeling, reusable library/discovery, construction/placement/detailing, integration with existing production (M0008 under correction) |
+| [Physical asset authoring](specs/physical-authoring.md) | Metric recursive modeling, reusable library/discovery, construction/placement/detailing, integration with existing production (M0008 implemented through A3) |
 | [DSL grammar](specs/dsl-grammar.md) | Lexical and structural grammar, declarations, imports |
 | [DSL semantics](specs/dsl-semantics.md) | Resolution, units, volumes, rigs, variants, animation and compositions |
 | [Sprite production](specs/sprite-production.md) | Sampling, layer compatibility, color/depth, registration and metadata |

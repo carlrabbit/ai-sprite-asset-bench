@@ -25,8 +25,8 @@ const model = (
 describe("fixture G: general voxel geometry as a component", () => {
   test("measures the real volume from occupied cells", () => {
     const g = loadVoxel(
-      new MemorySource({ [G]: FIXTURE_G }),
-      "",
+      { library: new MemorySource({ [G]: FIXTURE_G }) },
+      { root: "library", dir: "" },
       "g",
       `${G}#lshape`,
       new Map(),

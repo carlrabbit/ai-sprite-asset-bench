@@ -3,8 +3,13 @@
 // commands talk to the authenticated editor bridge directly; they never print the token.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { type Authored, type AuthorRequest, author } from "../authoring/asset";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import {
+  type Authored,
+  type AuthorRequest,
+  type AuthorWorkspace,
+  author,
+} from "../authoring/asset";
 import {
   CATALOG_PATH,
   checkCatalog,
@@ -19,11 +24,16 @@ import {
   type Requirement,
   type ResolvedFacts,
 } from "../authoring/discover";
-import { projectPoint, selectFrames } from "../authoring/inspect";
+import {
+  projectPoint,
+  projectSelection,
+  selectFrames,
+} from "../authoring/inspect";
 import { formatJson } from "../authoring/json";
 import { type LoadedRegistry, loadRegistry } from "../authoring/registry";
 import { sizeOf } from "../authoring/spatial";
 import { AuthoringError, type Json, type Scalar } from "../authoring/types";
+import { readClosure, workspaceKey } from "../authoring/voxels";
 import {
   BridgeClient,
   BridgeUnavailable,
@@ -50,10 +60,16 @@ Discovery (pure, no editor needed)
 Resolution (pure)
   resolve  --use <id> [--param k=v ...] [--variant v] [--name n] [--detail] [--dsl-out file]
   resolve  --spec <model.json>          inline component JSON instead of a reusable
-  inspect  [model options] [--component path ...] [--region ref ...] [--corners]   only the selected frames
-           [--project x,y,z --profile id]   asset-frame cm point -> origin-relative pixels and depth per view
-  Model options also take --profile-source <file.voxel> (repeatable): source-owned production documents
-           compiled with the model; select one with --profile on preview/produce/inspect.
+  inspect  [model options] [--component path ...] [--region ref ...]   only the selected interfaces: frames, intent and region
+           geometry (box: 8 corners, planar/face: 4 corners + normal, frame: origin/axes; designated support face)
+           [--profile id]   with a selection: project its origin, corners and frame-axis tips through the profile
+           [--project x,y,z [--profile id]]   asset-frame cm point -> origin-relative pixels and depth per view
+  Model options: --workspace <dir> bounds the current production's own files (default: the --spec file's directory,
+           else the current directory); relative voxel references in --spec resolve from the --spec file's directory,
+           inside the workspace. --profile-source <file.voxel> (repeatable, inside the workspace) adds source-owned
+           production documents with their import closure under the key workspace/<workspace-relative path>;
+           select a profile by unique name or qualified id (workspace/profiles/a.voxel#name) on preview/produce/inspect.
+           --library <dir> is the separate reusable library root.
 Catalog
   catalog generate | check | format
 Native (needs the editor bridge: AI_SPRITE_BRIDGE_PORT / AI_SPRITE_BRIDGE_TOKEN)
@@ -117,22 +133,47 @@ function modelRequest(io: Io, p: Parsed): AuthorRequest {
   const spec = one(p, "spec");
   const name = one(p, "name");
   const variant = one(p, "variant");
-  const docs: Record<string, string> = {};
-  for (const f of many(p, "profile-source")) {
-    const abs = resolve(io.cwd, f);
-    docs[`profiles/${basename(abs)}`] = readFileSync(abs, "utf8");
-  }
+  // The workspace: the bounded root of the current production's own files (model JSON, geometry and
+  // profile documents), separate from the reusable library. Default: the selected model's directory,
+  // else the current directory.
+  const specAbs = spec ? resolve(io.cwd, spec) : undefined;
+  const wsRoot = resolve(
+    io.cwd,
+    one(p, "workspace") ?? (specAbs ? dirname(specAbs) : io.cwd),
+  );
+  const inWorkspace = (abs: string, what: string): string => {
+    const rel = relative(wsRoot, abs);
+    if (rel === "" || rel.startsWith("..") || isAbsolute(rel))
+      throw new UsageError(
+        `${what} '${abs}' is outside the workspace '${wsRoot}'; choose a workspace that contains it (--workspace <dir>)`,
+      );
+    return rel.split(sep).join("/");
+  };
+  const files = new DiskSource(wsRoot);
+  const profileKeys = many(p, "profile-source").map((f) =>
+    workspaceKey(inWorkspace(resolve(io.cwd, f), "profile source")),
+  );
+  const docs = profileKeys.length
+    ? readClosure({ workspace: files }, profileKeys)
+    : {};
   const production =
-    one(p, "ppu") || Object.keys(docs).length
+    one(p, "ppu") || profileKeys.length
       ? {
           ...(one(p, "ppu") ? { pixelsPerUnit: Number(one(p, "ppu")) } : {}),
-          ...(Object.keys(docs).length ? { documents: docs } : {}),
+          ...(profileKeys.length
+            ? { documents: docs, profiles: [...new Set(profileKeys)] }
+            : {}),
         }
       : undefined;
-  if (spec) {
-    const abs = resolve(io.cwd, spec);
+  if (specAbs) {
+    const dir = inWorkspace(specAbs, "model source")
+      .split("/")
+      .slice(0, -1)
+      .join("/");
+    const workspace: AuthorWorkspace = { files, dir };
     return {
-      inline: JSON.parse(readFileSync(abs, "utf8")) as Json,
+      inline: JSON.parse(readFileSync(specAbs, "utf8")) as Json,
+      workspace,
       ...(name ? { name } : {}),
       ...(production ? { production } : {}),
     };
@@ -476,27 +517,27 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         const dsl = one(p, "dsl-out");
         if (dsl) {
           mkdirSync(dirname(resolve(io.cwd, dsl)), { recursive: true });
-          writeFileSync(
-            resolve(io.cwd, dsl),
-            Object.values(a.lowered.snapshot)[0] as string,
-          );
+          writeFileSync(resolve(io.cwd, dsl), a.lowered.modelText);
         }
         if (cmd === "inspect") {
           const comps = many(p, "component");
           const regs = many(p, "region");
           const point = one(p, "project");
+          const selected =
+            comps.length || regs.length
+              ? selectFrames(a.flat, { components: comps, regions: regs })
+              : null;
           const body: Record<string, unknown> = {
             asset: a.lowered.assetId,
-            ...(comps.length || regs.length
-              ? {
-                  selection: selectFrames(a.flat, {
-                    components: comps,
-                    regions: regs,
-                    corners: has(p, "corners"),
-                  }),
-                }
-              : {}),
+            ...(selected ? { selection: selected } : {}),
           };
+          // Selected geometry (corners, origins, frame axes) is projected when a profile is named.
+          if (selected && one(p, "profile"))
+            body.selection_projection = projectSelection(
+              a.lowered.model,
+              one(p, "profile") as string,
+              selected,
+            );
           if (point) {
             const xyz = point.split(",").map(Number);
             if (xyz.length !== 3 || xyz.some((x) => !Number.isFinite(x)))

@@ -66,6 +66,11 @@ export interface ProductionOptions {
    * generated default remains available.
    */
   readonly documents?: Readonly<Record<string, string>>;
+  /**
+   * The keys of `documents` that are profile documents (compiled as entries). Other documents
+   * are only their import dependencies. Default: every document.
+   */
+  readonly profiles?: readonly string[];
 }
 
 export interface PartInfo {
@@ -83,6 +88,8 @@ export interface Lowered {
   /** The compiled generated workspace (immutable). */
   readonly model: ResolvedModel;
   readonly snapshot: Record<string, string>;
+  /** Text of the generated model document (derived debug output; its geometry imports live in the snapshot). */
+  readonly modelText: string;
   readonly entries: readonly string[];
   readonly assetName: string;
   /** Declaration id of the asset (the realize target id). */
@@ -212,12 +219,24 @@ export function lower(
   lines.push(
     `production ${assetName}_production\n    projection orthographic\n    elevation ${elev}\n    views\n        front 0\n        left 90\n        back 180\n        right 270\n    pixels_per_unit ${ppu}\n    fps 10\n    depth_range -16 16\n    lighting_space world\n    ambient 1\n    channels\n        color\n        depth\n`,
   );
+  const modelText = lines.join("\n");
   const snapshot: Record<string, string> = {
     ...docs,
-    [MODEL_DOC]: lines.join("\n"),
+    [MODEL_DOC]: modelText,
   };
-  const extra = Object.keys(production.documents ?? {});
+  const extra = production.profiles ?? Object.keys(production.documents ?? {});
+  for (const k of extra)
+    if (production.documents?.[k] === undefined)
+      throw new AuthoringError(
+        "lower.profile-source",
+        `profile document '${k}' is not among the supplied documents`,
+      );
   for (const [k, text] of Object.entries(production.documents ?? {})) {
+    if (k === MODEL_DOC || k.startsWith("__authoring/"))
+      throw new AuthoringError(
+        "lower.reserved-key",
+        `document key '${k}' is reserved for the generated model`,
+      );
     if (snapshot[k] !== undefined && snapshot[k] !== text)
       throw new AuthoringError(
         "lower.doc-conflict",
@@ -248,6 +267,7 @@ export function lower(
   return {
     model: r.model,
     snapshot,
+    modelText,
     entries,
     assetName,
     assetId: asset?.id ?? assetName,

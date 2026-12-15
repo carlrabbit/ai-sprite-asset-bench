@@ -6,6 +6,7 @@ import { type Appearance, prepareAppearance } from "./appearance";
 import type { RGB } from "./effects";
 import { type Lowered, lower, type ProductionOptions } from "./lower";
 import {
+  type Context,
   type FlatAsset,
   flatten,
   type Resolved,
@@ -13,14 +14,32 @@ import {
   resolveUse,
 } from "./model";
 import type { LoadedRegistry } from "./registry";
+import type { FileSource } from "./source";
 import { parseComponent } from "./spec";
 import { AuthoringError, type Diagnostic, type Json } from "./types";
+import { createVoxelLoader } from "./voxels";
 import { type AuthoringWire, toWire } from "./wire";
+
+/**
+ * A bounded authoring workspace: the current production's own files (model JSON, geometry and
+ * profile documents), distinct from the reusable library. Only the selected import closure is read.
+ */
+export interface AuthorWorkspace {
+  readonly files: FileSource;
+  /** Workspace-relative directory of the selected inline model document ("" = the workspace root). */
+  readonly dir: string;
+}
 
 export interface AuthorRequest {
   /** A reusable model id; or `inline` component JSON. */
   readonly use?: string;
   readonly inline?: Json;
+  /**
+   * The workspace that holds the inline model's source files. Relative voxel references of the inline
+   * model (and of components nested inline in it) resolve from `workspace.dir`; reusables invoked from it
+   * resolve from their own library source. Without a workspace an inline model resolves from the library root.
+   */
+  readonly workspace?: AuthorWorkspace;
   readonly parameters?: Record<string, Json>;
   readonly variant?: string;
   /** DSL asset identifier (default derived from the reusable id). */
@@ -44,7 +63,23 @@ export const defaultName = (use: string | undefined): string =>
 
 export function author(reg: LoadedRegistry, req: AuthorRequest): Authored {
   const diagnostics: Diagnostic[] = [];
-  const ctx = { registry: reg, diagnostics, stack: [] as string[] };
+  const registry: LoadedRegistry = req.workspace
+    ? {
+        ...reg,
+        voxel: createVoxelLoader({
+          library: reg.librarySource,
+          workspace: req.workspace.files,
+        }),
+      }
+    : reg;
+  const ctx: Context = {
+    registry,
+    diagnostics,
+    stack: [],
+    ...(req.workspace && req.inline !== undefined
+      ? { source: { root: "workspace", dir: req.workspace.dir } }
+      : {}),
+  };
   const name = req.name ?? defaultName(req.use);
   let resolved: Resolved;
   if ((req.use === undefined) === (req.inline === undefined))

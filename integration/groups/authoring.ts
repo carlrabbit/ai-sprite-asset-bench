@@ -1418,7 +1418,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
   // -------------------------------------------------------------------------------------------------
   await ctx.scenario(
     "authoring",
-    "A2 source-authored profile through the CLI source flow; color-only selection",
+    "A3 production-local voxel model and source-authored profiles through the CLI source flow (qualified selection; color-only profile)",
     async () => {
       const token = "authoring-test-token-0123456789abcdef";
       const port = await startBridge(ctx, token, 0);
@@ -1440,8 +1440,23 @@ export async function authoring(ctx: GroupContext): Promise<void> {
     channels
         color
 ${withDepth ? "        depth\n" : ""}`;
-      await Bun.write(join(dir, "lit.voxel"), profile("lit_sides", true));
-      await Bun.write(join(dir, "plain.voxel"), profile("plain_color", false));
+      await Bun.write(
+        join(dir, "profiles", "lit.voxel"),
+        profile("lit_sides", true),
+      );
+      await Bun.write(
+        join(dir, "profiles", "plain.voxel"),
+        profile("plain_color", false),
+      );
+      // Production-local geometry: an L of four cells whose material is imported from an adjacent document.
+      await Bun.write(
+        join(dir, "geometry", "mat.voxel"),
+        "material paint\n    color #AA2222\n",
+      );
+      await Bun.write(
+        join(dir, "geometry", "door.voxel"),
+        'import "./mat.voxel" as m\n\ngeometry door\n    size 3 2 1\n    density 10\n    fill m.paint from 0 0 0 to 2 0 0\n    fill m.paint from 0 1 0 to 0 1 0\n',
+      );
       await Bun.write(
         join(dir, "m.json"),
         JSON.stringify({
@@ -1461,6 +1476,14 @@ ${withDepth ? "        depth\n" : ""}`;
               key: "b",
               use: "model.block",
               parameters: { size_cm: [10, 10, 10], material: "#808080" },
+            },
+            {
+              key: "door",
+              position_cm: [30, 0, 0],
+              inline: {
+                voxels: [{ key: "d", ref: "geometry/door.voxel#door" }],
+                regions: [],
+              },
             },
           ],
           effects: [
@@ -1501,9 +1524,9 @@ ${withDepth ? "        depth\n" : ""}`;
           "--name",
           "blk",
           "--profile-source",
-          join(dir, "lit.voxel"),
+          join(dir, "profiles", "lit.voxel"),
           "--profile-source",
-          join(dir, "plain.voxel"),
+          join(dir, "profiles", "plain.voxel"),
         ];
         const realized = await run("realize", ...common, "--key", "prof");
         expect(realized.code).toBe(0);
@@ -1539,6 +1562,17 @@ ${withDepth ? "        depth\n" : ""}`;
                 linearToSrgb(0.75 * srgbToLinear(base[k] as number)),
             ),
           ).toBeLessThanOrEqual(1);
+        // The production-local L (x 30..60 cm) is realized with its own imported material.
+        expect(s0.width).toBeGreaterThan(10);
+        const door = pixelAt(color, 45, s0.height - 1 - 5);
+        const doorBase = rgb("#AA2222");
+        for (let k = 0; k < 3; k++)
+          expect(
+            Math.abs(
+              (door[k] as number) -
+                linearToSrgb(0.75 * srgbToLinear(doorBase[k] as number)),
+            ),
+          ).toBeLessThanOrEqual(1);
         const dp = pixelAt(depth, 5, s0.height - 1 - 5);
         expect((dp[0] as number) * 256 + (dp[1] as number)).toBe(34406);
 
@@ -1549,7 +1583,7 @@ ${withDepth ? "        depth\n" : ""}`;
           "--key",
           "prof",
           "--profile",
-          "plain_color",
+          "workspace/profiles/plain.voxel#plain_color",
           "--out",
           out2,
         );

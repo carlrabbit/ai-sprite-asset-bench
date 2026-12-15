@@ -1,68 +1,145 @@
 // Concrete voxel geometry as a first-class physical component: an explicitly selected declaration
 // in a current `.voxel` source document is evaluated by the real compiler/volume evaluator, so
 // per-cell occupancy and materials are the actual ones (never reduced to a bounding box).
+//
+// Documents live in two bounded roots with distinct snapshot namespaces: library documents keep
+// their library-relative key; documents of the current authoring workspace are keyed
+// `workspace/<workspace-relative path>`. Only the selected import closure is ever read.
 
 import { compile, resolveImportPath } from "../dsl";
 import { joinConfined } from "./registry-paths";
 import type { FileSource } from "./source";
 import type { Box, V3 } from "./spatial";
-import { AuthoringError, type CellCm, type VoxelGeo } from "./types";
+import {
+  AuthoringError,
+  type CellCm,
+  type SourceRef,
+  type VoxelGeo,
+} from "./types";
 
 const IMPORT = /^\s*import\s+"([^"]+)"/gm;
 const MAX_DOCS = 64;
 const MAX_BYTES = 8 * 1024 * 1024;
 
-/** The import closure of a document, read from the source relative to the library/workspace root. */
-function closure(src: FileSource, first: string): Record<string, string> {
-  const docs: Record<string, string> = {};
-  const todo = [first];
-  let bytes = 0;
-  while (todo.length > 0) {
-    const key = todo.shift() as string;
-    if (key in docs) continue;
-    const text = src.read(key);
-    if (text === null)
+/** Snapshot-key namespace of workspace documents (reserved: library documents may not use it). */
+export const WORKSPACE_NS = "workspace/";
+
+export interface SourceRoots {
+  readonly library?: FileSource;
+  /** The bounded authoring workspace, when the request has one. */
+  readonly workspace?: FileSource;
+}
+
+/** The qualified snapshot key of workspace-relative path `rel`. */
+export const workspaceKey = (rel: string): string => `${WORKSPACE_NS}${rel}`;
+const isWorkspaceKey = (key: string): boolean => key.startsWith(WORKSPACE_NS);
+
+/** The qualified document key of `rel`, resolved against the directory of `at` and confined to its root. */
+export function documentKey(at: SourceRef, rel: string): string {
+  if (at.root === "workspace") {
+    const inside = joinConfined(at.dir, rel, "workspace root");
+    return workspaceKey(inside);
+  }
+  const inside = joinConfined(at.dir, rel, "library root");
+  if (isWorkspaceKey(inside))
+    throw new AuthoringError(
+      "voxels.reserved-key",
+      `library path '${inside}' uses the reserved '${WORKSPACE_NS}' namespace`,
+    );
+  return inside;
+}
+
+function readDoc(roots: SourceRoots, key: string, from: string): string {
+  let text: string | null;
+  if (isWorkspaceKey(key)) {
+    if (!roots.workspace)
       throw new AuthoringError(
-        "voxels.missing-source",
-        `source document '${key}' was not found`,
+        "voxels.no-workspace",
+        `'${from}' needs workspace document '${key.slice(WORKSPACE_NS.length)}', but this request has no workspace (pass a workspace root)`,
       );
+    text = roots.workspace.read(key.slice(WORKSPACE_NS.length));
+  } else if (roots.library) text = roots.library.read(key);
+  else
+    throw new AuthoringError(
+      "voxels.no-library",
+      `'${from}' needs library document '${key}', but this request has no library`,
+    );
+  if (text === null)
+    throw new AuthoringError(
+      "voxels.missing-source",
+      `${isWorkspaceKey(key) ? "workspace" : "library"} source document '${isWorkspaceKey(key) ? key.slice(WORKSPACE_NS.length) : key}' was not found (needed by '${from}')`,
+    );
+  return text;
+}
+
+/**
+ * The import closure of the given documents (qualified key -> text). Imports are relative to the
+ * importing document and must stay inside that document's own root.
+ */
+export function readClosure(
+  roots: SourceRoots,
+  first: readonly string[],
+): Record<string, string> {
+  const docs: Record<string, string> = {};
+  const todo = first.map((key) => ({ key, from: key }));
+  let bytes = 0;
+  for (let item = todo.shift(); item; item = todo.shift()) {
+    const { key, from } = item;
+    if (key in docs) continue;
+    const text = readDoc(roots, key, from);
     bytes += text.length;
     if (Object.keys(docs).length >= MAX_DOCS || bytes > MAX_BYTES)
       throw new AuthoringError(
         "voxels.too-large",
-        `the source closure of '${first}' exceeds ${MAX_DOCS} documents or ${MAX_BYTES} bytes`,
+        `the source closure of '${first.join("', '")}' exceeds ${MAX_DOCS} documents or ${MAX_BYTES} bytes`,
       );
     docs[key] = text;
     for (const m of text.matchAll(IMPORT)) {
       const next = resolveImportPath(key, m[1] as string);
-      if (next === null)
+      if (
+        next === null ||
+        (isWorkspaceKey(key) && !isWorkspaceKey(next)) ||
+        (!isWorkspaceKey(key) && isWorkspaceKey(next))
+      )
         throw new AuthoringError(
           "voxels.invalid",
-          `'${key}' imports '${m[1]}', which is not a relative path inside the workspace`,
+          `'${key}' imports '${m[1]}', which is not a relative path inside its own ${isWorkspaceKey(key) ? "workspace" : "library"} root`,
         );
-      todo.push(next);
+      todo.push({ key: next, from: key });
     }
   }
   return docs;
 }
 
 export type VoxelCache = Map<string, VoxelGeo>;
+export type VoxelLoader = (at: SourceRef, key: string, ref: string) => VoxelGeo;
+
+/** A loader over the given roots with its own geometry cache (keyed by the qualified declaration id). */
+export function createVoxelLoader(roots: SourceRoots): VoxelLoader {
+  const cache: VoxelCache = new Map();
+  return (at, key, ref) => loadVoxel(roots, at, key, ref, cache);
+}
 
 export function loadVoxel(
-  src: FileSource,
-  dir: string,
+  roots: SourceRoots,
+  at: SourceRef,
   key: string,
   ref: string,
   cache: VoxelCache,
 ): VoxelGeo {
   const hash = ref.lastIndexOf("#");
+  if (hash < 1 || hash === ref.length - 1)
+    throw new AuthoringError(
+      "voxels.bad-ref",
+      `voxel reference '${ref}' must be 'path/to.voxel#geometry'`,
+    );
   const path = ref.slice(0, hash);
   const name = ref.slice(hash + 1);
-  const doc = joinConfined(dir, path);
+  const doc = documentKey(at, path);
   const id = `${doc}#${name}`;
   const hit = cache.get(id);
   if (hit) return { ...hit, key };
-  const docs = closure(src, doc);
+  const docs = readClosure(roots, [doc]);
   const r = compile(docs, { entries: [doc] });
   if (!r.ok)
     throw new AuthoringError(

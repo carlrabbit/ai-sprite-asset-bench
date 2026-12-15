@@ -247,6 +247,8 @@ describe("source-owned profiles and projected inspection", () => {
       "material=#808080",
       "--name",
       "blk",
+      "--workspace",
+      dir,
       "--profile-source",
       f,
       "--profile-source",
@@ -293,11 +295,10 @@ describe("source-owned profiles and projected inspection", () => {
       f,
       "--region",
       "blk:front",
-      "--corners",
       "--project",
       "20,10,10",
       "--profile",
-      "profiles/lit.voxel#lit_sides",
+      "workspace/lit.voxel#lit_sides",
     ]);
     expect(r.code).toBe(0);
     expect(list(at(r.json, "selection", "regions")).length).toBe(1);

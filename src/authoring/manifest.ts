@@ -45,6 +45,11 @@ export interface Manifest {
   readonly context?: readonly {
     readonly name: string;
     readonly description: string;
+    /**
+     * A requirement this operation places on that context entry. `support`: the supplied region must
+     * carry an authored support face (box region local Z = 0); otherwise the invocation is refused.
+     */
+    readonly requires?: "support";
   }[];
   readonly provides?: readonly string[];
   /** Explicit same-revision dependencies (reusable ids). */
@@ -368,12 +373,14 @@ export function validateManifest(
           typeof c === "object" &&
           c !== null &&
           typeof (c as { name?: unknown }).name === "string" &&
-          typeof (c as { description?: unknown }).description === "string",
+          typeof (c as { description?: unknown }).description === "string" &&
+          ((c as { requires?: unknown }).requires === undefined ||
+            (c as { requires?: unknown }).requires === "support"),
       );
     if (!okCtx)
       err(
         "manifest.bad-context",
-        "context must be a list of {name, description}",
+        "context must be a list of {name, description, requires?: 'support'}",
       );
     else if (isModel || ["material", "palette"].includes(m.kind as string))
       err("manifest.context-on-resource", "only operations declare context");

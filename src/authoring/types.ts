@@ -22,10 +22,20 @@ export interface Piece {
   readonly cellCm?: CellCm;
 }
 
+/**
+ * Where a source reference is read from: the reusable library root or a bounded authoring workspace
+ * (the current production's own files), plus the directory of the selected source document.
+ */
+export interface SourceRef {
+  readonly root: "library" | "workspace";
+  /** Directory of the selected document, relative to its root ("" = the root). */
+  readonly dir: string;
+}
+
 /** A reference to a concrete voxel geometry declared in a current `.voxel` source document. */
 export interface VoxelRef {
   readonly key: string;
-  /** `path.voxel#name`: the path is relative to the owning model's source directory. */
+  /** `path.voxel#name`: the path is relative to the directory of the model source document that declares it. */
   readonly ref: string;
 }
 

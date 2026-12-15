@@ -3,6 +3,7 @@
 
 import type { ResolvedModel } from "../dsl";
 import { cameraBasis, dot, project } from "../preview/camera";
+import { resolveDeclarationId } from "../realize/plan";
 import type { FlatAsset } from "./model";
 import { rotVec, type V3 } from "./spatial";
 import { AuthoringError } from "./types";
@@ -22,7 +23,33 @@ const axesOf = (r: Parameters<typeof rotVec>[0]): FrameReport["axes"] => ({
 export interface Selection {
   readonly components?: readonly string[];
   readonly regions?: readonly string[];
-  readonly corners?: boolean;
+}
+
+const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+/** Support designation of a box region: its local W = 0 face and the direction items rest toward. */
+export interface SupportReport {
+  readonly corners_cm: readonly V3[];
+  /** Region +Z (into the volume): the direction items are placed along, away from the support face. */
+  readonly normal: V3;
+}
+
+export interface RegionReport {
+  readonly ref: string;
+  readonly kind: string;
+  readonly role: string;
+  readonly size_cm: V3;
+  readonly frame: FrameReport;
+  /**
+   * Actual geometry in the asset frame (integer cm): a box region's eight corners, a planar/face
+   * region's four corners; absent for a frame. Corner order is documented in docs/PHYSICAL-AUTHORING.md.
+   */
+  readonly corners_cm?: readonly V3[];
+  /** Planar/face regions: the outward surface normal (region +Z). */
+  readonly normal?: V3;
+  /** Box regions with an authored support face. */
+  readonly support?: SupportReport;
 }
 
 /** Only the requested components/regions; unknown selections are errors that name the available ones. */
@@ -37,11 +64,12 @@ export function selectFrames(flat: FlatAsset, sel: Selection) {
     return {
       path: c.path,
       ...(c.use ? { use: c.use } : {}),
+      ...(c.intent ? { intent: c.intent } : {}),
       bounds: c.bounds ? { min: c.bounds.min, max: c.bounds.max } : null,
       frame: { origin_cm: c.frame.t as V3, axes: axesOf(c.frame.r) },
     };
   });
-  const regs = (sel.regions ?? []).map((ref) => {
+  const regs = (sel.regions ?? []).map((ref): RegionReport => {
     const r = flat.regions.find((x) => x.ref === ref);
     if (!r)
       throw new AuthoringError(
@@ -49,22 +77,55 @@ export function selectFrames(flat: FlatAsset, sel: Selection) {
         `no region '${ref}'; known: ${flat.regions.map((x) => x.ref).join(", ")}`,
       );
     const axes = axesOf(r.frame.r);
-    const [w, h] = r.spec.size;
-    const at = (a: number, b: number): V3 => [
-      r.frame.t[0] + axes.u[0] * a + axes.v[0] * b,
-      r.frame.t[1] + axes.u[1] * a + axes.v[1] * b,
-      r.frame.t[2] + axes.u[2] * a + axes.v[2] * b,
-    ];
-    return {
+    const [w, h, d] = r.spec.size;
+    // Region-local point -> asset frame.
+    const at = (x: number, y: number, z: number): V3 =>
+      add(r.frame.t, add(mul(axes.u, x), add(mul(axes.v, y), mul(axes.n, z))));
+    const base = {
       ref: r.ref,
       kind: r.spec.kind,
       role: r.spec.role,
       size_cm: r.spec.size,
       frame: { origin_cm: r.frame.t as V3, axes },
-      ...(sel.corners
-        ? { corners_cm: [at(0, 0), at(w, 0), at(w, h), at(0, h)] }
-        : {}),
     };
+    switch (r.spec.kind) {
+      case "box":
+        return {
+          ...base,
+          corners_cm: [
+            at(0, 0, 0),
+            at(w, 0, 0),
+            at(w, h, 0),
+            at(0, h, 0),
+            at(0, 0, d),
+            at(w, 0, d),
+            at(w, h, d),
+            at(0, h, d),
+          ],
+          ...(r.spec.support
+            ? {
+                support: {
+                  corners_cm: [
+                    at(0, 0, 0),
+                    at(w, 0, 0),
+                    at(w, h, 0),
+                    at(0, h, 0),
+                  ],
+                  normal: axes.n,
+                },
+              }
+            : {}),
+        };
+      case "planar_region":
+      case "face":
+        return {
+          ...base,
+          corners_cm: [at(0, 0, 0), at(w, 0, 0), at(w, h, 0), at(0, h, 0)],
+          normal: axes.n,
+        };
+      default:
+        return base;
+    }
   });
   return { components: comps, regions: regs };
 }
@@ -78,32 +139,92 @@ export interface ProfileView {
   readonly depth_m: number;
 }
 
+/** The production selected by name or qualified id, through the same resolver as preview and produce. */
+function productionOf(model: ResolvedModel, profile: string) {
+  const id = resolveDeclarationId(model, "production", profile);
+  const prod = id.ok ? model.find("production", id.id) : undefined;
+  if (!id.ok || !prod)
+    throw new AuthoringError(
+      id.ok
+        ? "inspect.unknown-target"
+        : id.diagnostic.code.replace("realize.", "inspect."),
+      id.ok ? `no production '${profile}'` : id.diagnostic.message,
+    );
+  return prod;
+}
+
+type Pixel = Pick<ProfileView, "x" | "y" | "depth_m">;
+
+/** A point projector per view of the selected production (the camera used by previews and production). */
+function projector(model: ResolvedModel, profile: string) {
+  const prod = productionOf(model, profile);
+  const views = prod.views.map((v) => ({
+    view: v.name,
+    azimuth: v.azimuth,
+    basis: cameraBasis(v.azimuth, prod.elevation),
+  }));
+  const at = (basis: (typeof views)[number]["basis"], pointCm: V3): Pixel => {
+    const m: V3 = [pointCm[0] / 100, pointCm[1] / 100, pointCm[2] / 100];
+    const q = project(m, [0, 0, 0], basis, prod.pixelsPerUnit);
+    return { x: q.x, y: q.y, depth_m: dot(m, basis.C) };
+  };
+  return { prod, views, at };
+}
+
 /** Project an asset-frame point (cm) through every view of the production with this name or id. */
 export function projectPoint(
   model: ResolvedModel,
   profile: string,
   pointCm: V3,
 ): { profile: string; pixels_per_unit: number; views: ProfileView[] } {
-  const prods = model.ofKind("production");
-  const prod =
-    prods.find((p) => p.id === profile) ??
-    prods.find((p) => p.name === profile);
-  if (!prod)
-    throw new AuthoringError(
-      "inspect.unknown-profile",
-      `no production '${profile}'; available: ${prods.map((p) => p.id).join(", ")}`,
-    );
-  const m: V3 = [pointCm[0] / 100, pointCm[1] / 100, pointCm[2] / 100];
-  const views = prod.views.map((v) => {
-    const basis = cameraBasis(v.azimuth, prod.elevation);
-    const q = project(m, [0, 0, 0], basis, prod.pixelsPerUnit);
-    return {
-      view: v.name,
+  const p = projector(model, profile);
+  return {
+    profile: p.prod.id,
+    pixels_per_unit: p.prod.pixelsPerUnit,
+    views: p.views.map((v) => ({
+      view: v.view,
       azimuth: v.azimuth,
-      x: q.x,
-      y: q.y,
-      depth_m: dot(m, basis.C),
-    };
-  });
-  return { profile: prod.id, pixels_per_unit: prod.pixelsPerUnit, views };
+      ...p.at(v.basis, pointCm),
+    })),
+  };
+}
+
+/** Length (cm) of the axis vectors whose tips are projected for frames. */
+export const AXIS_TIP_CM = 10;
+
+/**
+ * Project the geometry of the selected components and regions through the profile with the same
+ * camera: every origin, every region corner, and the tips of the frame axes (origin + 10 cm along
+ * each axis). Pixels are origin-relative; depth is the physical distance along the camera axis.
+ */
+export function projectSelection(
+  model: ResolvedModel,
+  profile: string,
+  sel: ReturnType<typeof selectFrames>,
+) {
+  const p = projector(model, profile);
+  const frames = (f: FrameReport, corners?: readonly V3[]) =>
+    p.views.map((v) => ({
+      view: v.view,
+      origin: p.at(v.basis, f.origin_cm),
+      ...(corners ? { corners: corners.map((c) => p.at(v.basis, c)) } : {}),
+      axes: {
+        u: p.at(v.basis, add(f.origin_cm, mul(f.axes.u, AXIS_TIP_CM))),
+        v: p.at(v.basis, add(f.origin_cm, mul(f.axes.v, AXIS_TIP_CM))),
+        n: p.at(v.basis, add(f.origin_cm, mul(f.axes.n, AXIS_TIP_CM))),
+      },
+    }));
+  return {
+    profile: p.prod.id,
+    pixels_per_unit: p.prod.pixelsPerUnit,
+    axis_tip_cm: AXIS_TIP_CM,
+    components: sel.components.map((c) => ({
+      path: c.path,
+      views: frames(c.frame),
+    })),
+    regions: sel.regions.map((r) => ({
+      ref: r.ref,
+      views: frames(r.frame, r.corners_cm),
+    })),
+  };
 }

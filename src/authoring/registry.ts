@@ -7,13 +7,8 @@ import type { Manifest } from "./manifest";
 import type { Implementation, Registry } from "./model";
 import { joinConfined } from "./registry-paths";
 import type { FileSource } from "./source";
-import {
-  AuthoringError,
-  type Diagnostic,
-  type Json,
-  type VoxelGeo,
-} from "./types";
-import { loadVoxel, type VoxelCache } from "./voxels";
+import { AuthoringError, type Diagnostic, type Json } from "./types";
+import { createVoxelLoader } from "./voxels";
 
 /** Import `exportName` of the module at library-relative `relPath` (synchronous: Bun `require`). */
 export type Importer = (
@@ -25,6 +20,8 @@ export type Importer = (
 export interface LoadedRegistry extends Registry {
   readonly library: Library;
   readonly diagnostics: readonly Diagnostic[];
+  /** The library root's file source (used to bind a request-specific workspace). */
+  readonly librarySource: FileSource;
   /** `#RRGGBB` for a color literal, a `material.*` id or a `palette.*:entry` reference. */
   colorOf(material: string): string;
   has(id: string): boolean;
@@ -40,7 +37,6 @@ export function loadRegistry(
   const diagnostics: Diagnostic[] = [...library.diagnostics];
   const sources = new Map<string, Json>();
   const impls = new Map<string, Implementation>();
-  const voxels: VoxelCache = new Map();
   const entry = (id: string) => library.byId.get(id);
 
   const source = (id: string): Json | undefined => {
@@ -146,10 +142,14 @@ export function loadRegistry(
     manifest: (id) => entry(id)?.manifest,
     source,
     implementation,
-    modelDir: (id) =>
-      entry(id) ? dirOf((entry(id) as { path: string }).path) : "",
-    voxel: (dir: string, key: string, ref: string): VoxelGeo =>
-      loadVoxel(src, dir, key, ref, voxels),
+    librarySource: src,
+    sourceDir: (id) => {
+      const e = entry(id);
+      return e?.manifest.source === undefined
+        ? ""
+        : dirOf(joinConfined(dirOf(e.path), e.manifest.source));
+    },
+    voxel: createVoxelLoader({ library: src }),
     operation: (kind, id) => {
       const e = entry(id);
       if (!e || e.manifest.kind !== kind) {
