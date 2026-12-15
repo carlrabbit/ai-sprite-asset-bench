@@ -1,0 +1,21 @@
+{
+  "id": "model.light.exterior_wall",
+  "kind": "fixed_model",
+  "summary": "Compact rectangular weatherproof exterior wall light.",
+  "category": "fixtures.lighting.lamp",
+  "intrinsic": {
+    "material": [
+      "aluminum",
+      "plastic"
+    ]
+  },
+  "properties": {
+    "width_cm": 30,
+    "height_cm": 25,
+    "depth_cm": 20
+  },
+  "provides": [
+    "mounting_frame"
+  ],
+  "implementation": "../../impl/fresh.ts#wallLight"
+}

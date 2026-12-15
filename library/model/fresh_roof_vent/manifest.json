@@ -1,0 +1,20 @@
+{
+  "id": "model.hvac.roof_vent",
+  "kind": "fixed_model",
+  "summary": "Low capped commercial roof ventilation unit.",
+  "category": "appliances.climate_control.ventilation_unit",
+  "intrinsic": {
+    "material": [
+      "steel"
+    ]
+  },
+  "properties": {
+    "width_cm": 60,
+    "height_cm": 70,
+    "depth_cm": 60
+  },
+  "provides": [
+    "mounting_frame"
+  ],
+  "implementation": "../../impl/fresh.ts#roofVent"
+}

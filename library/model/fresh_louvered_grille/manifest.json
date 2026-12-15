@@ -1,0 +1,50 @@
+{
+  "id": "model.vent.louvered_grille",
+  "kind": "parametric_model",
+  "category": "architecture.architectural_finish.vent_grille",
+  "summary": "Inset rectangular metal ventilation grille with horizontal slats and dark recess.",
+  "intrinsic": {
+    "material": [
+      "aluminum"
+    ],
+    "style": [
+      "plain"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "width_cm",
+      "type": "integer",
+      "required": true,
+      "min": 40,
+      "max": 160,
+      "description": "Exact opening width."
+    },
+    {
+      "name": "height_cm",
+      "type": "integer",
+      "required": true,
+      "min": 20,
+      "max": 80,
+      "description": "Exact opening height."
+    },
+    {
+      "name": "depth_cm",
+      "type": "integer",
+      "required": true,
+      "min": 10,
+      "max": 30,
+      "description": "Exact opening depth."
+    },
+    {
+      "name": "frame_material",
+      "type": "string",
+      "default": "#737D77",
+      "description": "sRGB #RRGGBB or material reference."
+    }
+  ],
+  "provides": [
+    "mounting_frame"
+  ],
+  "implementation": "../../impl/fresh.ts#louveredGrille"
+}

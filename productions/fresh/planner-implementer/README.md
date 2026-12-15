@@ -1,6 +1,6 @@
 # FRESH — planner–implementer design
 
-**Status:** ready for M0010 implementation. See [ready milestone](../../../docs/milestones/M0010-fresh-planner-implementer.md) and the execution ledger.
+**Status:** implemented for M0010, awaiting ordinary PR review. See [ready milestone](../../../docs/milestones/M0010-fresh-planner-implementer.md) and the execution ledger.
 **Framework/library baseline:** `134988a788215febf5c835c2ab1ce75ae393825d` (M0008). Independent of M0009 implementation and results.
 
 ## Agreed architectural direction
@@ -17,12 +17,41 @@ Roof deck 330–360 cm, parapets 360–400 cm, actual 160 × 200 cm skylight ope
 
 The source-owned [common profile](../profiles/fresh.voxel) is fixed: 45° orthographic elevation, 32 px/m, four cardinal views, shared world lighting, depth −30..30 m, color and depth.
 
-## Native execution prerequisite for eventual implementation
+## Source organization
 
-Use the [authorized owned Blockbench startup seed](../../../docs/milestones/seeds/fresh-owned-host-startup.md) from the accepted M0008 framework. The ready milestone explicitly permits the existing isolated programmatic host lifecycle, scoped permissions within a fresh disposable profile, ephemeral authenticated bridge, direct authoring CLI and owned cleanup. No dependency on a running interactive bridge or owner-provided token; no MCP, screenshots, GUI modeling or computer use. This execution clarification is independent of store design and changes no modeling assignments. Perform a routine early host preflight when implementation begins. Implementation is authorized on this assigned branch by the ready milestone.
+The authoritative [model.json](model.json) contains the metric assembly, placement requests and appearance operations. The shared [profile](../profiles/fresh.voxel) supplies the fixed camera and depth settings. The contract directories remain immutable planning provenance. The active manifests live under `library/model/fresh_*` and reference the model-specific implementations in [fresh.ts](../../../library/impl/fresh.ts). The generated catalog is authoritative for discovery.
 
-## Current verification and next steps
+The 38 additions cover the 11 architecture and services contracts, five fixtures, five exterior props and 17 merchandise families. The existing `construction.shelving`, `model.shelf.standard` and `model.goods.crate` remain in use. The manifests preserve the planned IDs, categories, parameter contracts and mounting or support interfaces. Merchandise colors are independently configurable. Geometry is empty of stock until the authored population pass.
 
-The planner checked JSON syntax, construction dimensions and opening ranges on the 10 cm lattice, quarter-turn conventions against repository code, and non-intersection of reserved floor fixture footprints with circulation/access reservations (excluding the separately elevated roof equipment). No repository resolve/compile or native realization has been run; this is a complete source-authored design awaiting model implementation and validation, not a complete store or accepted production artifact.
+The seven partitions are site (0), floor (1), shell (2), fixtures (3), stock (4), roof (5) and roof_equipment (6). Roof removal omits roof and roof_equipment together. Stock can be omitted independently.
 
-Architectural infill, facade, roof and services now have actual mounting frames, exact assembly invocations, and [architectural reusable manifest seeds](contracts/architecture/README.md). These seeds are not installed in the active library and the assembly intentionally cannot fully resolve until missing models are implemented. The sign and canopy are directly authored; no new general operations. The [empty interior fixture contracts](contracts/interior/README.md) add five missing reusable model seeds. Actual fixture rows, exact counts, facing, and support allocations are authored in model.json. Existing construction.shelving and model.shelf.standard are reused for perimeter and back-room shelving. The [merchandise contracts](contracts/merchandise/README.md) define product geometry/appearance and classification; concrete stock populations, candidate colors, seeds and explicit supported placements are authored in model.json. The stock partition is independent of fixtures. The [exterior contracts](contracts/exterior/README.md) and [appearance intent](APPEARANCE.md) complete the planned environment. Actual prop attachments, supported populations and seeded effects are in model.json. The ready milestone supplies the exact acceptance obligations, authorized native setup and verification route. Implement the remaining reusable geometry and integration on this branch; preserve the designed assembly and report evidence-based corrections. No M0009 implementation or results may be consulted.
+## Reproduction
+
+From the repository root, with the documented Bun and installed Blockbench prerequisites
+
+```powershell
+bun install --frozen-lockfile
+bun run asset -- catalog generate
+bun run asset -- catalog check
+bun run asset -- resolve --workspace productions/fresh --spec productions/fresh/planner-implementer/model.json --name fresh --profile-source productions/fresh/profiles/fresh.voxel
+bun run asset -- inspect --workspace productions/fresh --spec productions/fresh/planner-implementer/model.json --name fresh --profile-source productions/fresh/profiles/fresh.voxel --region fresh/gondola_west_row.0:front_0 --profile workspace/profiles/fresh.voxel#fresh_game
+bun run build
+```
+
+For native publication follow the [owned startup seed](../../../docs/milestones/seeds/fresh-owned-host-startup.md). Copy its disposable wrapper to `.tmp/fresh-owned-host.test.ts`, set `$env:FRESH_VARIANT='planner-implementer'` and run `bun test ./.tmp/fresh-owned-host.test.ts`. The wrapper uses the isolated profile, narrow permission, authenticated ephemeral bridge and direct CLI. It realizes, produces with the qualified `workspace/profiles/fresh.voxel#fresh_game` profile, copies the package to a unique ignored folder, releases its own key and shuts down the owned host. No MCP or GUI modeling is involved. Delete the disposable wrapper after use.
+
+## Verification and review
+
+Codex, GPT-6, implemented this production. The final native package was retained locally at `.tmp/fresh-package-h9sIYo/package`. Its manifest SHA-256 is `2F0919EC066E09A75C6094CA42D41C4186CFBF9F5C5B24E7A8C60E1651020F17`. Package folders are ignored and may be regenerated with the procedure above.
+
+Catalog generation and check passed with 70 records. Full detailed resolution passed with 6,507 pieces, 19 fixtures, 616 stock instances including the three delivery cartons, seven partitions and zero diagnostics. The 93 interior compartments retain 86 stocked and seven empty domains. Actual threshold checks found zero occupied intersections at the entry, delivery and stockroom clear openings. All 616 stock bounds were checked against fixture pieces with zero positive-volume intersections. Representative opposite gondola faces have products at Y=12, with the rear facing reversed. The independently resolved 230 × 210 × 20 cm window and 90 × 160 × 110 cm gondola matched their bounds. Two bottle color configurations retained 8 × 27 × 8 cm bounds and changed the body material. The model-specific TypeScript passed strict checking. The repository Biome configuration excludes library files, so a temporary included copy was formatted and linted separately. Focused lint returned six warnings and ten informational suggestions, chiefly assertions and template literals.
+
+The actual appearance report has 47 patches. The fascia wordmark and emblem use a 1 cm face with 6,118 marked cells of 54,000. Roof membrane uses 10 cm patches. The localized pavement pieces use 1 cm patches of 16,800 and 14,400 cells. Coarse wall and plinth effects use 10 cm steps. No appearance diagnostics were reported. M0008 framework evidence was reused without running the whole suite.
+
+Native realization, production and release passed. Owned shutdown was graceful with zero cleanup failures. The package contains one static frame, four cardinal directions and 28 nonempty color/depth pairs. All pairs passed dimension, binary-alpha, matching coverage, RG16 depth and uncovered-zero checks. The profile uses 45° elevation, 32 px/m and depth −30..30 m. The [roof-on](previews/roof-on.png) and [roof-off](previews/roof-off.png) images come from the front view of that package. Both use the same origin-relative crop [−160, −182, 320, 323]. Recomposition used the manifest offsets, maximum RG16 depth, layer priority and layer ID for ties. Omitting exactly roof and roof_equipment revealed 34,083 changed interior pixels. All pixels outside the winning roof coverage remained unchanged.
+
+## Technical decisions and limitations
+
+The planter support frame uses 70 × 40 × 65 cm in region coordinates, with 40 cm horizontal depth and 65 cm vertical clearance. The initial 40 cm vertical clearance rejected the 55 cm shrubs. The corrected domain keeps the soil footprint inside the walls. Geometry keys are renumbered after face subdivision because deleting and replacing label pieces initially produced duplicate keys rejected by the generated DSL. Window transoms are placed in front of the glass, and produce dividers stay outside the supported footprints. The condenser has recessed grilles and top fan slats within its envelope.
+
+Glazing is opaque and refrigerated cases are open as designed. Fine appearance patches cover their whole touching physical faces at the finest step, including the split paving pieces. No framework change was needed. No material product redesign was made. Visual acceptance remains with the planner and owner through ordinary PR review.

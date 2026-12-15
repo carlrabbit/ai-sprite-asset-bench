@@ -1,0 +1,25 @@
+{
+  "id": "model.display.produce_stepped_130",
+  "kind": "fixed_model",
+  "summary": "Stepped produce display with four horizontal supported bins.",
+  "category": "furniture.service_furniture.counter",
+  "intrinsic": {
+    "material": [
+      "steel",
+      "wood"
+    ],
+    "style": [
+      "plain"
+    ]
+  },
+  "properties": {
+    "width_cm": 130,
+    "height_cm": 110,
+    "depth_cm": 80
+  },
+  "provides": [
+    "display_volume",
+    "shelf_support"
+  ],
+  "implementation": "../../impl/fresh.ts#produceStand"
+}

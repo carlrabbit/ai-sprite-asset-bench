@@ -1,0 +1,22 @@
+{
+  "id": "model.door.telescopic_open",
+  "kind": "fixed_model",
+  "summary": "Open commercial telescopic glazed entrance with side-parked leaf stacks and flush threshold.",
+  "category": "architecture.opening_assembly.door",
+  "intrinsic": {
+    "material": [
+      "aluminum",
+      "glass"
+    ]
+  },
+  "properties": {
+    "width_cm": 340,
+    "height_cm": 250,
+    "depth_cm": 30
+  },
+  "provides": [
+    "mounting_frame",
+    "door_opening"
+  ],
+  "implementation": "../../impl/fresh.ts#telescopicEntrance"
+}

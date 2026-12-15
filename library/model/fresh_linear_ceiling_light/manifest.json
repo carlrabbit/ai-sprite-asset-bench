@@ -1,0 +1,21 @@
+{
+  "id": "model.light.linear_ceiling",
+  "kind": "fixed_model",
+  "summary": "Slim surface-mounted commercial ceiling light with opaque diffuser.",
+  "category": "fixtures.lighting.lamp",
+  "intrinsic": {
+    "material": [
+      "aluminum",
+      "plastic"
+    ]
+  },
+  "properties": {
+    "width_cm": 120,
+    "height_cm": 12,
+    "depth_cm": 20
+  },
+  "provides": [
+    "mounting_frame"
+  ],
+  "implementation": "../../impl/fresh.ts#ceilingLight"
+}

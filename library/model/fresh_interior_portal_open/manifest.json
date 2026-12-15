@@ -1,0 +1,21 @@
+{
+  "id": "model.door.interior_sliding_open",
+  "kind": "fixed_model",
+  "summary": "Open interior sliding stockroom doorway with wall-mounted parked door leaf.",
+  "category": "architecture.opening_assembly.door",
+  "intrinsic": {
+    "material": [
+      "steel"
+    ]
+  },
+  "properties": {
+    "width_cm": 220,
+    "height_cm": 230,
+    "depth_cm": 20
+  },
+  "provides": [
+    "mounting_frame",
+    "door_opening"
+  ],
+  "implementation": "../../impl/fresh.ts#interiorPortal"
+}
