@@ -13,6 +13,7 @@ import { preview } from "./preview";
 import { production } from "./production";
 import { rig } from "./rig";
 import { surfaceDetailSpike } from "./surface-detail-spike";
+import { surfaceDetailViewport } from "./surface-detail-viewport";
 
 export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   geometry,
@@ -28,4 +29,5 @@ export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   motion,
   production,
   "surface-detail-spike": surfaceDetailSpike,
+  "surface-detail-viewport": surfaceDetailViewport,
 };

@@ -1,7 +1,7 @@
 # Execution Obligation Ledger — M0007
 
 **Milestone:** docs/milestones/M0007-surface-detail-spike.md
-**Updated:** 2026-12-15 (original investigation accepted; A1 pending)
+**Updated:** 2026-12-15 (original accepted; A1 executed)
 
 ## Planned obligations
 
@@ -14,9 +14,9 @@
 | AC-05 | Obtain comparative native evidence for precedence, seams, surface ownership, openings, foreground occlusion, transformed coordinates, lighting, sampling, unchanged geometry/depth/coverage and actual split-partition publication; account for candidate limitations and restore resources. | done | All discriminators observed (order, opening, sign occlusion, seam crack, back/non-target, turned, lit, 16/32 px/m, split partitions, preview smoke, native API probe); resources restored, 0 cleanup failures. |
 | DOC-01 | Deliver compact reproducible experimental results, representative native PNGs, measured costs, and a decision-oriented findings report, with no production architecture selection or merge. | done | experiments/surface-detail-spike/{RESULTS.md,results.json,previews/} delivered; no architecture selected, nothing merged. |
 
-| AC-06 | Map the existing candidate B appearance cells onto all four native front wall faces, preserving opaque base material, physical geometry and all non-target faces; capture actual front, back and oblique interactive Blockbench viewport evidence. | pending | |
-| AC-07 | Save a self-contained native .bbmodel inspection artifact with embedded generated appearance, reopen it in the owned editor and verify geometry, texture data and face UV assignments survive. | pending | |
-| DOC-02 | Retain the viewport screenshots, native inspection model and compact reproducible A1 findings, including observed orientation, continuity, occlusion, lighting and limitations, without altering the accepted offscreen evidence. | pending | |
+| AC-06 | Map the existing candidate B appearance cells onto all four native front wall faces, preserving opaque base material, physical geometry and all non-target faces; capture actual front, back and oblique interactive Blockbench viewport evidence. | done | Done: 400x300 opaque texture mapped to 4 front faces (UV derived from actual 3+1 cuboid bounds, no orientation fix needed); actual native viewport front/back/oblique + baseline captured; geometry and non-target faces unchanged; seam off. |
+| AC-07 | Save a self-contained native .bbmodel inspection artifact with embedded generated appearance, reopen it in the owned editor and verify geometry, texture data and face UV assignments survive. | done | Done: native save (11,944 B, free format, 5 cubes, 3 embedded PNG textures, 0 external paths), release and reopen verified texture 400x300, samples, 4 UVs, bounds; screenshots from the reopened model. |
+| DOC-02 | Retain the viewport screenshots, native inspection model and compact reproducible A1 findings, including observed orientation, continuity, occlusion, lighting and limitations, without altering the accepted offscreen evidence. | done | Done: experiments/surface-detail-spike/native-viewport/{RESULTS.md,viewport-results.json,PNGs,detailed-wall.bbmodel}; original offscreen evidence untouched. |
 
 ## Amendments
 
@@ -31,3 +31,7 @@ Executed on branch `planning/M0007-surface-detail-spike` (PR #11) from baseline 
 ## Completion accounting
 
 Preserve IDs; account truthfully for all effective obligations. A demonstrated negative candidate result may satisfy its investigation obligation as defined by the milestone, but an unattempted or blocked candidate is not automatically done. All effective obligations must be done before COMPLETE. Use ordinary focused verification separately; no per-obligation proof registry.
+
+### A1 execution note
+
+A1 run on PR #11 from amended baseline `7501e5f`: group `surface-detail-viewport` (`integration/groups/surface-detail-viewport.ts`), three owned launches (two setup defects in my own orientation diagnostic fixed; final run 3). Original six rows and their evidence untouched; offscreen seam off throughout.

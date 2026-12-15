@@ -23,7 +23,7 @@ type V3 = [number, number, number];
 
 // ---- fixture (planner seed, geometry exactly as prescribed) -----------------------------------------
 
-const WALL = `material concrete
+export const WALL = `material concrete
     color #B0A090
 material sign_blue
     color #2040C0

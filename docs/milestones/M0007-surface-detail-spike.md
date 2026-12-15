@@ -1,7 +1,7 @@
 # Milestone — Blockbench surface-detail rendering research spike
 
 **ID:** M0007  
-**State:** ready (original offscreen investigation accepted; amendment A1 pending; not merged)  
+**State:** executed (original accepted; amendment A1 evidence delivered; planner review pending; not merged)  
 **Type:** investigation
 
 ## Implementation responsibility
@@ -85,6 +85,11 @@ Executed 2026-12-15 on PR #11 from baseline `bcff0c6`. All six ledger outcomes a
 - **Deviations:** extra control run, extended oracle, native probe uses the right half UV interval `[8,0,16,16]`; post-run lint-only harness edits; none affects comparability. See `RESULTS.md`.
 - **Cleanup:** renderer state and experiment-owned resources restored (textures 0→peak 1→0, geometries unchanged, graceful shutdown, 0 cleanup failures). No renderer approach has been adopted or selected; the experimental code must not be merged.
 
-## A1 completion note (pending)
+## A1 completion note
 
-Record actual texture mapping, native screenshots and visual findings, save/reopen evidence, command and elapsed time, material deviations, limitations and owned cleanup. Preserve the above original completion note and artifacts. No merge or architecture selection.
+Executed on PR #11 from amended baseline `7501e5f` with `bun run test:integration:blockbench surface-detail-viewport` (final run 3 of 3 owned launches; runs 1–2 exposed two setup defects in my own orientation diagnostic, not in the host). Evidence: `experiments/surface-detail-spike/native-viewport/` (`RESULTS.md`, `viewport-results.json`, `baseline-front.png`, `detailed-front/back/oblique.png`, `detailed-wall.bbmodel`).
+
+- **Mapping:** one opaque 400×300 native texture flattened against concrete, shared by the four front faces (3 left cuboids + 1 right, UV rectangles from actual bounds in the 16×16 UV space); mesh data showed U with +X and V down, so no orientation correction was needed.
+- **Native viewport (actual Preview canvas, orthographic, textured):** the crack ascends to the right across the x=2 seam without restart; opening, sign occlusion and stripe as designed; back is undecorated; oblique shows thickness and the real opening. Native lighting shades front faces ≈0.80 and right sides ≈0.60 of authored sRGB (not matched to offscreen). Native UI overlays (buttons, gizmo, partial grid) remain in the captures.
+- **Persistence:** native save embedded all three textures (0 external paths, `free`, 5 cuboids); release and reopen preserved texture size, samples, UVs, bounds and non-target mappings; detailed screenshots come from the reopened model.
+- **Limitations:** one GPU; per-face UV rectangles needed per cuboid; native texture filtering and larger regions untested; offscreen production color ignores native textures. Original completion note, results and offscreen evidence unchanged; no architecture selected; nothing merged.

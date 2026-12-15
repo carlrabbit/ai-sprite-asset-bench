@@ -3,6 +3,8 @@
 Disposable research evidence. **No renderer architecture is selected or recommended here**; the
 planner/owner decides from this report. Experimental code is branch-local and must not be merged.
 
+> Follow-up A1 (native Blockbench viewport and embedded model): see [native-viewport/RESULTS.md](native-viewport/RESULTS.md).
+
 ## Bottom line (observations)
 
 All three prescribed comparators **worked on the real host** with the prescribed fixture and masks:
