@@ -34,6 +34,16 @@ import {
 import { layoutInstance } from "../realize/layout";
 import { hostApi } from "./native";
 import { HOST_SCALE, type InstanceNatives, type Owned } from "./realizer";
+import {
+  buildCellTexture,
+  DETAIL_DECLS,
+  DOMAIN_H,
+  DOMAIN_W,
+  type SpikeCall,
+  type SpikeSeam,
+  spikeSeam,
+  TARGET_PARTS,
+} from "./surface-detail-spike";
 
 // ---- minimal typing of the host THREE (r129) pieces used here ------------------------------------
 
@@ -78,7 +88,27 @@ interface ThreeNs {
   ) => { x: number; y: number; z: number };
   Vector4: new (x?: number, y?: number, z?: number, w?: number) => unknown;
   Vector2: new (x?: number, y?: number) => unknown;
-  Matrix4: new () => { makeBasis(x: unknown, y: unknown, z: unknown): unknown };
+  Matrix4: new () => {
+    elements: number[];
+    makeBasis(x: unknown, y: unknown, z: unknown): unknown;
+    fromArray(a: number[]): { invert(): unknown };
+  };
+  DataTexture: new (
+    data: Uint8Array,
+    w: number,
+    h: number,
+    format: number,
+    type: number,
+  ) => {
+    minFilter: number;
+    magFilter: number;
+    generateMipmaps: boolean;
+    flipY: boolean;
+    needsUpdate: boolean;
+    encoding: number;
+    dispose(): void;
+  };
+  EqualDepth: number;
   OrthographicCamera: new (
     l: number,
     r: number,
@@ -116,6 +146,11 @@ interface Renderer {
   setClearColor(c: number, a: number): void;
   setRenderTarget(t: RenderTarget | null): void;
   render(s: unknown, c: unknown): void;
+  initTexture(t: unknown): void;
+  info: {
+    memory: { textures: number; geometries: number };
+    programs?: unknown[] | null;
+  };
   readRenderTargetPixels(
     t: RenderTarget,
     x: number,
@@ -179,7 +214,10 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 /** Fragment shader specialized to the profile's light count (no fixed semantic maximum). */
-const fragmentShader = (lightCount: number): string => `
+const fragmentShader = (lightCount: number, detail = false): string =>
+  detail
+    ? detailFragmentShader(lightCount)
+    : `
 precision highp float;
 varying vec3 vWorld;
 uniform vec3 baseSrgb;
@@ -201,6 +239,38 @@ void main() {
     float f = ambient;
 ${lightCount > 0 ? `    for (int i = 0; i < ${lightCount}; i++) f += lights[i].w * max(0.0, dot(n, lights[i].xyz));` : ""}
     col = toSrgb(clamp(toLinear(baseSrgb) * f, 0.0, 1.0));
+  }
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+/** M0007 spike: same lighting math as above with the normal hoisted before the (possibly discarding) detail. */
+const detailFragmentShader = (lightCount: number): string => `
+precision highp float;
+precision highp sampler2D;
+varying vec3 vWorld;
+uniform vec3 baseSrgb;
+uniform float flatColor;
+uniform float ambient;
+${lightCount > 0 ? `uniform vec4 lights[${lightCount}];` : ""}
+uniform vec3 toCamera;
+${DETAIL_DECLS}
+vec3 toLinear(vec3 c) {
+  return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
+}
+vec3 toSrgb(vec3 c) {
+  return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308)));
+}
+void main() {
+  vec3 n = vec3(0.0, 0.0, 1.0);
+  if (flatColor < 0.5) {
+    n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+    if (dot(n, toCamera) < 0.0) n = -n;
+  }
+  vec3 col = applyDetail(baseSrgb);
+  if (flatColor < 0.5) {
+    float f = ambient;
+${lightCount > 0 ? `    for (int i = 0; i < ${lightCount}; i++) f += lights[i].w * max(0.0, dot(n, lights[i].xyz));` : ""}
+    col = toSrgb(clamp(toLinear(col) * f, 0.0, 1.0));
   }
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -241,6 +311,10 @@ export interface SceneCube {
   readonly color: readonly [number, number, number];
   /** World-space corners (physical units). */
   readonly corners: readonly Vec3[];
+  /** M0007 spike: source part and authored instance-local box of the cuboid (meters). */
+  readonly part: string;
+  readonly from: Vec3;
+  readonly to: Vec3;
 }
 
 const hex = (c: string): [number, number, number] => [
@@ -299,6 +373,9 @@ export function gatherScene(owned: Owned): SceneCube[] {
         mesh,
         color: colors.get(c.material) ?? [255, 0, 255],
         corners,
+        part: c.part,
+        from: c.from,
+        to: c.to,
       });
     });
   }
@@ -326,6 +403,16 @@ export function rootRotation(nat: InstanceNatives): Rot3 {
   const y = col(1);
   const z = col(2);
   return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
+}
+
+/** M0007 spike: evaluated world matrix (Blockbench units, column-major) of an instance's root bone. */
+function rootWorldMatrix(nat: InstanceNatives): number[] | null {
+  const rootBone = nat.plan.bones.find((b) => b.parent === null);
+  const g = rootBone ? nat.bones.get(rootBone.name) : undefined;
+  const mesh = g?.mesh as unknown as Obj3 | undefined;
+  if (!mesh) return null;
+  mesh.updateWorldMatrix(true, false);
+  return [...mesh.matrixWorld.elements];
 }
 
 // ---- rendering ------------------------------------------------------------------------------------
@@ -464,9 +551,130 @@ export function renderView(
   const sceneGraph = new T.Scene();
   const materials = new Map<string, ReturnType<typeof makeMaterial>>();
   const toCamera = new T.Vector3(basis.C[0], basis.C[1], basis.C[2]);
+  // ---- M0007 spike seam (default off: nothing below this line changes baseline behavior) --------
+  const sp: SpikeSeam = spikeSeam();
+  const spMode = sp.mode;
+  const isTarget = (c: SceneCube): boolean =>
+    spMode !== "off" && TARGET_PARTS.includes(c.part);
+  const spCall: SpikeCall | null =
+    spMode !== "off"
+      ? {
+          mode: spMode,
+          order: sp.order,
+          cubes: scene.length,
+          targetCubes: scene.filter(isTarget).length,
+          colorPasses: 0,
+          overlayPasses: 0,
+          width: crop.width,
+          height: crop.height,
+          textureGenMs: 0,
+          textureUploadMs: 0,
+          submitMs: 0,
+          readbackMs: 0,
+          textureRawBytes: 0,
+          textureCopies: "",
+          info: {
+            texturesBefore: 0,
+            texturesPeak: 0,
+            texturesAfter: 0,
+            geometriesBefore: 0,
+            geometriesAfter: 0,
+            programsAfter: 0,
+          },
+          frameMaxErrM: 0,
+          frames: {},
+        }
+      : null;
+  if (spCall) {
+    spCall.info.texturesBefore = r.info.memory.textures;
+    spCall.info.geometriesBefore = r.info.memory.geometries;
+  }
+  let cellTexture: { dispose(): void } | null = null;
+  const spikeMaterials: { dispose(): void }[] = [];
+  const invRoots = new Map<string, InstanceType<ThreeNs["Matrix4"]>>();
+  if (spCall) {
+    for (const [name, nat] of owned.instances) {
+      const w = rootWorldMatrix(nat);
+      if (!w) continue;
+      const inv = new T.Matrix4();
+      inv.fromArray(w).invert();
+      invRoots.set(name, inv);
+      spCall.frames[name] = {
+        t: [
+          (w[12] as number) / HOST_SCALE,
+          (w[13] as number) / HOST_SCALE,
+          (w[14] as number) / HOST_SCALE,
+        ],
+        r: rootRotation(nat) as unknown as number[],
+      };
+    }
+    // Frame check: native world corners of every target cuboid mapped through the evaluated root
+    // inverse must land on the authored instance-local box (independent of any shader).
+    for (const c of scene.filter(isTarget)) {
+      const inv = invRoots.get(c.instance);
+      if (!inv) continue;
+      const e = inv.elements;
+      const g = (i: number): number => e[i] as number;
+      const lo = [Infinity, Infinity, Infinity];
+      const hi = [-Infinity, -Infinity, -Infinity];
+      for (const p of c.corners) {
+        const x = p[0] * HOST_SCALE;
+        const y = p[1] * HOST_SCALE;
+        const z = p[2] * HOST_SCALE;
+        const m = [
+          (g(0) * x + g(4) * y + g(8) * z + g(12)) / HOST_SCALE,
+          (g(1) * x + g(5) * y + g(9) * z + g(13)) / HOST_SCALE,
+          (g(2) * x + g(6) * y + g(10) * z + g(14)) / HOST_SCALE,
+        ];
+        for (let k = 0; k < 3; k++) {
+          lo[k] = Math.min(lo[k] as number, m[k] as number);
+          hi[k] = Math.max(hi[k] as number, m[k] as number);
+        }
+      }
+      for (let k = 0; k < 3; k++)
+        spCall.frameMaxErrM = Math.max(
+          spCall.frameMaxErrM,
+          Math.abs((lo[k] as number) - (c.from[k] as number)),
+          Math.abs((hi[k] as number) - (c.to[k] as number)),
+        );
+    }
+    if (spMode === "B") {
+      const t0 = performance.now();
+      const bytes = buildCellTexture(sp.order);
+      spCall.textureGenMs = performance.now() - t0;
+      spCall.textureRawBytes = bytes.byteLength;
+      spCall.textureCopies =
+        "1 TS Uint8Array (480000 B) referenced by DataTexture.image.data; no CPU-side copy made by the seam; driver-side upload copy not observable";
+      const tex = new T.DataTexture(
+        bytes,
+        DOMAIN_W,
+        DOMAIN_H,
+        T.RGBAFormat,
+        T.UnsignedByteType,
+      );
+      tex.minFilter = T.NearestFilter;
+      tex.magFilter = T.NearestFilter;
+      tex.generateMipmaps = false;
+      tex.flipY = false;
+      tex.encoding = T.LinearEncoding;
+      tex.needsUpdate = true;
+      cellTexture = tex;
+      const t1 = performance.now();
+      r.initTexture(tex);
+      r.getContext().finish();
+      spCall.textureUploadMs = performance.now() - t1;
+      spCall.info.texturesPeak = r.info.memory.textures;
+    }
+  }
+  type MatDetail = {
+    mode: 1 | 2 | 3;
+    effect: number;
+    owner: string;
+  };
   const makeMaterial = (
     color: readonly [number, number, number],
     world: readonly WorldLight[],
+    detail?: MatDetail,
   ) => {
     const lightArray = world.map(
       (l) =>
@@ -479,7 +687,7 @@ export function renderView(
     );
     return new T.ShaderMaterial({
       vertexShader: VERTEX,
-      fragmentShader: fragmentShader(world.length),
+      fragmentShader: fragmentShader(world.length, detail !== undefined),
       uniforms: {
         baseSrgb: {
           value: new T.Vector3(color[0] / 255, color[1] / 255, color[2] / 255),
@@ -488,11 +696,23 @@ export function renderView(
         ambient: { value: lighting.ambient },
         ...(world.length > 0 ? { lights: { value: lightArray } } : {}),
         toCamera: { value: toCamera },
+        ...(detail
+          ? {
+              dMode: { value: detail.mode },
+              dEffect: { value: detail.effect },
+              dRev: { value: sp.order === "BA" ? 1 : 0 },
+              dInv: { value: invRoots.get(detail.owner) },
+              dTex: { value: cellTexture },
+            }
+          : {}),
       },
       blending: T.NoBlending,
       side: T.DoubleSide,
       depthTest: true,
-      depthWrite: true,
+      depthWrite: detail?.mode !== 3,
+      ...(detail?.mode === 3
+        ? { depthFunc: sp.overlayDepthFunc ?? T.EqualDepth }
+        : {}),
       transparent: false,
     });
   };
@@ -516,10 +736,18 @@ export function renderView(
       const world = lighting.lights.map((l) =>
         lightInWorld(lighting.space, l, basis, rot),
       );
-      const key = `${c.instance}|${c.color.join(",")}`;
+      const tgt = isTarget(c);
+      // Material cache key separates detail-carrying (per owner: transform uniform) materials.
+      const key = `${c.instance}|${c.color.join(",")}|${tgt && spMode !== "C" ? `d${spMode}` : "-"}`;
       let m = materials.get(key);
       if (!m) {
-        m = makeMaterial(c.color, world);
+        m = makeMaterial(
+          c.color,
+          world,
+          tgt && spMode !== "C"
+            ? { mode: spMode === "A" ? 1 : 2, effect: 0, owner: c.instance }
+            : undefined,
+        );
         materials.set(key, m);
       }
       const mesh = new T.Mesh(c.mesh.geometry, m);
@@ -528,6 +756,37 @@ export function renderView(
       mesh.matrixWorldNeedsUpdate = true;
       mesh.frustumCulled = false;
       sceneGraph.add(mesh);
+    }
+    // Candidate C: one overlay scene per effect, built from the SAME native geometry and world
+    // matrices of the target cuboids only (no new geometry), drawn in explicit order below.
+    const overlayScenes: { effect: number; scene: unknown }[] = [];
+    if (spMode === "C") {
+      for (const effect of sp.order === "AB" ? [1, 2] : [2, 1]) {
+        const g = new T.Scene();
+        for (const c of scene.filter(isTarget)) {
+          const rot = rotations.get(c.instance) ?? IDENTITY_ROT;
+          const world = lighting.lights.map((l) =>
+            lightInWorld(lighting.space, l, basis, rot),
+          );
+          const key = `${c.instance}|ov${effect}`;
+          let m = materials.get(key);
+          if (!m) {
+            m = makeMaterial(c.color, world, {
+              mode: 3,
+              effect,
+              owner: c.instance,
+            });
+            materials.set(key, m);
+          }
+          const mesh = new T.Mesh(c.mesh.geometry, m);
+          mesh.matrixAutoUpdate = false;
+          mesh.matrix.elements = [...c.mesh.matrixWorld.elements];
+          mesh.matrixWorldNeedsUpdate = true;
+          mesh.frustumCulled = false;
+          g.add(mesh);
+        }
+        overlayScenes.push({ effect, scene: g });
+      }
     }
 
     const pad = HOST_SCALE;
@@ -567,9 +826,31 @@ export function renderView(
     });
     r.setClearColor(0x000000, 0);
     r.setRenderTarget(target);
+    const tSubmit = performance.now();
     r.render(sceneGraph, camera);
+    if (spCall) spCall.colorPasses++;
+    if (overlayScenes.length > 0) {
+      // Ordered masked overlays: no clears (autoClear off), EQUAL depth test, no depth writes.
+      // Restored in finally BEFORE the ordinary depth pass, which keeps its normal clear.
+      const prevAutoClear = r.autoClear;
+      try {
+        r.autoClear = false;
+        for (const o of overlayScenes) {
+          r.render(o.scene, camera);
+          if (spCall) {
+            spCall.colorPasses++;
+            spCall.overlayPasses++;
+          }
+        }
+      } finally {
+        r.autoClear = prevAutoClear;
+      }
+    }
+    if (spCall) spCall.submitMs = performance.now() - tSubmit;
     const raw = new Uint8Array(crop.width * crop.height * 4);
+    const tRead = performance.now();
     r.readRenderTargetPixels(target, 0, 0, crop.width, crop.height, raw);
+    if (spCall) spCall.readbackMs = performance.now() - tRead;
 
     // GL rows run bottom to top; images run top to bottom.
     const rgba = new Uint8ClampedArray(raw.length);
@@ -671,9 +952,18 @@ export function renderView(
     };
   } finally {
     r.setRenderTarget(null);
+    r.autoClear = true;
     target?.dispose();
     for (const m of materials.values()) m.dispose();
     for (const m of depthMaterials) m.dispose();
+    for (const m of spikeMaterials) m.dispose();
+    cellTexture?.dispose();
+    if (spCall) {
+      spCall.info.texturesAfter = r.info.memory.textures;
+      spCall.info.geometriesAfter = r.info.memory.geometries;
+      spCall.info.programsAfter = r.info.programs?.length ?? -1;
+      sp.calls.push(spCall);
+    }
   }
 }
 

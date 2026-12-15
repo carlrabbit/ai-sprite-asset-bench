@@ -15,6 +15,8 @@ export const GROUP_NAMES = [
   "mcp",
   "motion",
   "production",
+  "surface-detail-spike",
+  "surface-detail-viewport",
 ] as const;
 export type GroupName = (typeof GROUP_NAMES)[number];
 
