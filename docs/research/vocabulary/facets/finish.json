@@ -27,8 +27,6 @@
   {"id":"printed","definition":"Surface with deliberately printed markings or patterns."},
   {"id":"engraved","definition":"Surface with incised decoration or markings."},
   {"id":"embossed","definition":"Surface with raised or pressed decoration."},
-  {"id":"perforated","definition":"Surface intentionally punctured with repeated openings."},
-  {"id":"textured","definition":"Surface intentionally patterned or textured."},
   {"id":"reflective","definition":"Surface intended to reflect surroundings strongly."},
   {"id":"metallic","definition":"Visible metallic sheen from bare metal or a metallic coating."},
   {"id":"distressed","definition":"Surface deliberately treated to appear aged or worn; actual wear is condition."}

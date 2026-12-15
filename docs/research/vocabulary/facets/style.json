@@ -22,14 +22,13 @@
   {"id":"contemporary","definition":"Design language characteristic of current-day designed objects; independent of setting.contemporary suitability."},
   {"id":"futuristic","definition":"Design language suggesting technology or forms beyond the present."},
   {"id":"retro_futuristic","definition":"Design language combining past aesthetics with imagined future forms."},
-  {"id":"steampunk","definition":"Design language combining historical ornament and visibly mechanical speculative forms; independent of setting.steampunk suitability."},
-  {"id":"dieselpunk","definition":"Design language combining early industrial motor-era forms with speculative technology; independent of setting.dieselpunk suitability."},
-  {"id":"cyberpunk","definition":"Design language combining advanced electronics with dense urban industrial forms; independent of setting.cyberpunk suitability."},
-  {"id":"solarpunk","definition":"Design language combining advanced ecological technologies and organic forms; independent of setting.solarpunk suitability."},
-  {"id":"farm_punk","definition":"Design language combining practical rural or agricultural forms with speculative technology; independent of setting.farm_punk suitability."},
+  {"id":"steampunk","definition":"Design language combining historical ornament and visibly mechanical speculative forms."},
+  {"id":"dieselpunk","definition":"Design language combining early industrial motor-era forms with speculative technology."},
+  {"id":"cyberpunk","definition":"Design language combining advanced electronics with dense urban industrial forms."},
+  {"id":"solarpunk","definition":"Design language combining advanced ecological technologies and organic forms."},
+  {"id":"farm_punk","definition":"Design language combining practical rural or agricultural forms with speculative technology."},
   {"id":"ornate","definition":"Design with abundant deliberate ornament."},
   {"id":"military","definition":"Design language emphasizing rugged service-oriented forms; independent of sector.military use."},
   {"id":"institutional","definition":"Design language emphasizing standardized public-service or facility forms."},
-  {"id":"nautical","definition":"Design language drawing on maritime forms and motifs."},
-  {"id":"regional","definition":"Design language recognizably derived from a named locality; use optional descriptive properties for the locality."}
+  {"id":"nautical","definition":"Design language drawing on maritime forms and motifs."}
 ]

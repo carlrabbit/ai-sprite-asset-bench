@@ -3,6 +3,5 @@
   {"id":"manufactured_or_constructed","definition":"Applies to designed, manufactured, assembled or deliberately processed physical objects; generally not natural organisms, geological formations or unprocessed natural stock. Mixed assemblies may qualify."},
   {"id":"technology_bearing","definition":"Applies when the object embodies a technological principle or intended operation; passive structures or implements can qualify. Not a mandatory classification for natural objects."},
   {"id":"maintainable","definition":"Applies to objects, installations or managed assemblies for which care, repair or upkeep is meaningful; not automatically applicable to detached natural objects."},
-  {"id":"surface_bearing","definition":"Applies to models with meaningful physical surface treatment or pattern, including natural surfaces where appropriate. Not an instruction to create a detail region."},
-  {"id":"organic","definition":"Applies to biological or organic material such as food, plants, fungi, bodies and organic waste; not to processed materials such as seasoned wood or leather unless their decay is represented."}
+  {"id":"surface_bearing","definition":"Applies to models with meaningful physical surface treatment or pattern, including natural surfaces where appropriate. Not an instruction to create a detail region."}
 ]

@@ -1,9 +1,0 @@
-[
-  {"id":"tiny","definition":"Maximum extent up to 10 cm."},
-  {"id":"small","definition":"Maximum extent greater than 10 cm and up to 50 cm."},
-  {"id":"medium","definition":"Maximum extent greater than 50 cm and up to 1 m."},
-  {"id":"human_scale","definition":"Maximum extent greater than 1 m and up to 3 m."},
-  {"id":"room_scale","definition":"Maximum extent greater than 3 m and up to 10 m."},
-  {"id":"building_scale","definition":"Maximum extent greater than 10 m and up to 50 m."},
-  {"id":"large_structure","definition":"Maximum extent greater than 50 m."}
-]

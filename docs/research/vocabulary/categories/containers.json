@@ -5,7 +5,6 @@
   {"id":"containers.rigid_container.crate","parent":"containers.rigid_container","definition":"Robust transport or storage container."},
   {"id":"containers.rigid_container.chest","parent":"containers.rigid_container","definition":"Lidded rigid storage container distinct from furniture."},
   {"id":"containers.rigid_container.barrel","parent":"containers.rigid_container","definition":"Generally cylindrical bulk container."},
-  {"id":"containers.rigid_container.drum","parent":"containers.rigid_container","definition":"Cylindrical industrial container."},
   {"id":"containers.rigid_container.bucket","parent":"containers.rigid_container","definition":"Open or lidded container with carrying handle."},
   {"id":"containers.rigid_container.basket","parent":"containers.rigid_container","definition":"Open container with woven or otherwise perforated structure."},
   {"id":"containers.rigid_container.bin","parent":"containers.rigid_container","definition":"Open or lidded general collection container."},
@@ -22,8 +21,6 @@
   {"id":"containers.rigid_container.pan","parent":"containers.rigid_container","definition":"Shallow vessel for cooking or processing."},
   {"id":"containers.flexible_container","parent":"containers","definition":"Container with flexible or collapsible body."},
   {"id":"containers.flexible_container.bag","parent":"containers.flexible_container","definition":"Flexible container with opening."},
-  {"id":"containers.flexible_container.sack","parent":"containers.flexible_container","definition":"Large flexible storage container."},
-  {"id":"containers.flexible_container.pouch","parent":"containers.flexible_container","definition":"Small flexible container."},
   {"id":"containers.flexible_container.wrapper","parent":"containers.flexible_container","definition":"Flexible enclosing packaging material."},
   {"id":"containers.flexible_container.backpack","parent":"containers.flexible_container","definition":"Carried container designed for the back."},
   {"id":"containers.transport_support","parent":"containers","definition":"Support primarily used for grouped cargo handling."},
@@ -40,6 +37,5 @@
   {"id":"containers.waste_container","parent":"containers","definition":"Container specifically collecting or holding waste."},
   {"id":"containers.waste_container.waste_bin","parent":"containers.waste_container","definition":"Waste collection receptacle."},
   {"id":"containers.waste_container.dumpster","parent":"containers.waste_container","definition":"Large waste collection container."},
-  {"id":"containers.waste_container.recycling_bin","parent":"containers.waste_container","definition":"Receptacle intended for separated recyclable material."},
   {"id":"containers.waste_container.roll_off_container","parent":"containers.waste_container","definition":"Open-top bulk waste container transported by truck."}
 ]

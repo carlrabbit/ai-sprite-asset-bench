@@ -251,7 +251,7 @@ Illustrative fixed-model manifest fragment (not a settled schema; dimensions in 
 ```json
 {
   "id": "furniture.shelf.commercial",
-  "category": "shelf",
+  "category": "furniture.shelving",
   "styles": ["plain", "industrial"],
   "materials": ["steel"],
   "dimensions_cm": [80, 160, 120],
@@ -287,7 +287,7 @@ Open: actual paths and package boundaries, identifier syntax and dependency reso
 
 The owner prefers a comprehensive vocabulary designed upfront, before the reusable library is populated, because additions to shared classifications can require reevaluation of existing models. This supersedes the earlier proposal to evolve a small vocabulary incrementally. Extensibility remains necessary, but authors should not invent canonical terms ad hoc. A proposed initial vocabulary is now maintained separately in [vocabulary research](vocabulary/README.md), for owner review.
 
-The proposal includes 824 physical category nodes across 20 families, 20 descriptive facets with 546 canonical values, and structured spatial-role, effect and reusable-kind labels. Category identity, intrinsic characteristics, contextual suitability, technical spatial capabilities and typed domain-specific properties are distinct. Property bags and reusable-specific configuration parameters remain extensible; the proposal is not an exhaustive registry of every measurable property. Stable canonical definitions, selective retrieval, classification guidance and change-impact review are described alongside worked FRESH examples.
+The revised proposal includes 744 physical category nodes across 20 families, 17 descriptive facets with 424 canonical values, and unchanged structured spatial-role, effect and reusable-kind labels. The owner prefers breadth over speculative category depth, a small stable set of general facets, and local category specialization once existing library content justifies it. New classification aspects are proposals requiring explicit agreement. Unapproved value groups and production mode were removed; scale, quality, manufacturing, form, completion and decay are not general facets in this revision. Preserve meaningful local properties and resolved metadata instead of adding redundant classifications. The existing Western orientation of design styles is acceptable to the owner. Category identity, intrinsic characteristics, contextual suitability, technical spatial capabilities and typed domain-specific properties are distinct. Property bags and reusable-specific configuration parameters remain extensible; the proposal is not an exhaustive registry of every measurable property. Stable canonical definitions, selective retrieval, classification guidance and change-impact review are described alongside worked FRESH examples.
 
 A comprehensive classification scope does not expand implementation scope. Physical compatibility still depends on resolved dimensions and spatial interfaces, not artistic tags. Discovery asks what exists; compatibility determines which candidates can be used, and preference matching selects artistically appropriate candidates. Exact discovery filtering, ranking, design-profile inheritance, manifests, aliases, index lifecycle and concrete APIs remain to be settled. The vocabulary is a research proposal, not approved production authority.
 
@@ -310,8 +310,9 @@ Illustrative manifest (not schema or final naming):
   "id": "furniture.shelf.wooden",
   "kind": "model",
   "category": "shelf",
-  "styles": ["cozy", "rustic", "plain"],
-  "conditions": ["intact", "worn"],
+  "styles": ["rustic", "plain"],
+  "atmospheres": ["cozy"],
+  "condition": "intact",
   "materials": ["wood"],
   "dimensions_cm": [120, 40, 180],
   "resolutions_cm": [1, 10],
@@ -326,7 +327,7 @@ Illustrative appearance-only algorithm record (a physically subtractive crack wo
 {
   "id": "detailing.cracks.branching",
   "kind": "detailing",
-  "categories": ["wall", "floor"],
+  "categories": ["architecture.structural_component.wall", "architecture.structural_component.floor"],
   "materials": ["concrete", "plaster"],
   "conditions": ["worn", "damaged"],
   "resolution_cm": 1,
@@ -353,13 +354,13 @@ Candidate formatting principles: one semantic property per line; compact scalar 
 Candidate generated catalog index:
 
 ```jsonl
-{"id":"shelf.wooden","category":"shelf","styles":["cozy","rustic"]}
-{"id":"shelf.steel","category":"shelf","styles":["plain","industrial"]}
-{"id":"wall.concrete","category":"wall","materials":["concrete"]}
-{"id":"cracks.branching","kind":"detailing","categories":["wall","floor"]}
+{"id":"shelf.wooden","category":"furniture.shelving","styles":["rustic"],"atmospheres":["cozy"]}
+{"id":"shelf.steel","category":"furniture.shelving","styles":["plain","industrial"]}
+{"id":"wall.concrete","category":"architecture.structural_component.wall","materials":["concrete"]}
+{"id":"cracks.branching","kind":"detailing","categories":["architecture.structural_component.wall","architecture.structural_component.floor"]}
 ```
 
-A local textual scan can combine predicates on each record, e.g. `rg '"category":"shelf"' catalog.jsonl | rg '"cozy"'`. Programmatic selection should parse records, not use regex as a compatibility engine. Resolve whether the generated index is tracked for planner access, when/how it is regenerated and checked, whether shards or smaller summaries are needed, and how stale records are avoided. Do not make agents maintain redundant metadata by hand.
+A local textual scan can combine predicates on each record, e.g. `rg '"category":"furniture.shelving"' catalog.jsonl | rg '"cozy"'`. Programmatic selection should parse records, not use regex as a compatibility engine. Resolve whether the generated index is tracked for planner access, when/how it is regenerated and checked, whether shards or smaller summaries are needed, and how stale records are avoided. Do not make agents maintain redundant metadata by hand.
 
 Proposed formats: existing DSL for model geometry; TypeScript for procedural algorithms; opinionated JSON for manifests, vocabulary and design profiles; optionally generated JSONL for planner search; Markdown for rationale; standard JSON for published metadata according to the eventual publication contract. Exact schema, key names, formatting scope, line-length exceptions, existing-tool integration, index format and lifecycle are open.
 

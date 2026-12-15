@@ -54,7 +54,5 @@
   {"id":"exercise","definition":"Support physical exercise."},
   {"id":"packaging","definition":"Enclose products for sale, storage or transport."},
   {"id":"decoration","definition":"Provide ornamental appearance."},
-  {"id":"wearing","definition":"Be worn on or adorn a body."},
-  {"id":"habitation","definition":"Provide living accommodation."},
-  {"id":"habitat","definition":"Provide a physical living environment for organisms."}
+  {"id":"habitation","definition":"Provide living accommodation."}
 ]

@@ -1,7 +1,0 @@
-[
-  {"id":"basic","definition":"Minimal adequate construction standard."},
-  {"id":"standard","definition":"Ordinary expected construction standard."},
-  {"id":"high_quality","definition":"Visible care, precision or durability above ordinary standard."},
-  {"id":"premium","definition":"Refined high-standard construction and finishing."},
-  {"id":"luxury","definition":"Exceptional refinement or decorative expenditure."}
-]

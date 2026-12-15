@@ -9,7 +9,6 @@
   {"id":"vehicles.road_vehicle.bicycle","parent":"vehicles.road_vehicle","definition":"Human-powered or assisted cycle."},
   {"id":"vehicles.road_vehicle.scooter","parent":"vehicles.road_vehicle","definition":"Small standing or seated personal conveyance."},
   {"id":"vehicles.road_vehicle.trailer","parent":"vehicles.road_vehicle","definition":"Non-self-propelled road load carrier."},
-  {"id":"vehicles.road_vehicle.emergency_vehicle","parent":"vehicles.road_vehicle","definition":"Road vehicle purpose-built for emergency service."},
   {"id":"vehicles.rail_vehicle","parent":"vehicles","definition":"Vehicle designed to travel on rails."},
   {"id":"vehicles.rail_vehicle.locomotive","parent":"vehicles.rail_vehicle","definition":"Powered rail vehicle drawing or pushing other vehicles."},
   {"id":"vehicles.rail_vehicle.passenger_carriage","parent":"vehicles.rail_vehicle","definition":"Rail vehicle carrying passengers."},
