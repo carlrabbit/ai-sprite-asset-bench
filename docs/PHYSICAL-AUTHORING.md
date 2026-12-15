@@ -1,5 +1,7 @@
 # Physical asset authoring (M0008)
 
+**A2 correction pending:** this guide describes the prior implementation at 9c79481. The [A2 correction](milestones/seeds/M0008-A2-correction.md) is authoritative where the current guide documents solid-only geometry, mandatory nonoverlap, restricted detail regions or generated-profile-only access. Update the runnable reference with corrected behavior before completion. No legacy source compatibility is required.
+
 Practical guide for authoring metric, componentized physical assets from the in-house library and previewing/producing them **without MCP, screenshots or GUI automation**. The binding contract is the [physical authoring specification](specs/physical-authoring.md); this page is the working reference. (`AUTHORING.md` remains the MCP/DSL agent guide.)
 
 ## The pipeline in one paragraph
