@@ -839,11 +839,21 @@
           },
           {
             "key": "parapet_rear",
-            "use": "construction.slab",
+            "use": "construction.wall",
             "parameters": {
-              "size_cm": [1000, 40, 20],
+              "width_cm": 1000,
+              "height_cm": 40,
+              "thickness_cm": 20,
               "material": "#D8CFB9",
-              "cell_cm": 10
+              "cell_cm": 10,
+              "openings": [
+                {
+                  "id": "scupper",
+                  "min_cm": [950, 0],
+                  "size_cm": [20, 10],
+                  "role": "service_opening"
+                }
+              ]
             },
             "position_cm": [-500, 360, -400]
           },
@@ -931,6 +941,52 @@
             },
             "intent": {
               "purpose": "Underside of roof; removed with roof so no suspended lights remain."
+            }
+          },
+          {
+            "key": "rainwater_hopper",
+            "position_cm": [450, 330, -420],
+            "inline": {
+              "intent": {
+                "purpose": "Roof-owned continuation of rear downpipe; external hopper under real scupper opening, open at top."
+              },
+              "pieces": [
+                {
+                  "key": "connector",
+                  "min_cm": [0, 0, 0],
+                  "size_cm": [20, 20, 20],
+                  "material": "#737D77",
+                  "cell_cm": 10
+                },
+                {
+                  "key": "hopper_base",
+                  "min_cm": [0, 20, 0],
+                  "size_cm": [20, 2, 20],
+                  "material": "#737D77",
+                  "cell_cm": 1
+                },
+                {
+                  "key": "left",
+                  "min_cm": [0, 22, 0],
+                  "size_cm": [2, 18, 20],
+                  "material": "#737D77",
+                  "cell_cm": 1
+                },
+                {
+                  "key": "right",
+                  "min_cm": [18, 22, 0],
+                  "size_cm": [2, 18, 20],
+                  "material": "#737D77",
+                  "cell_cm": 1
+                },
+                {
+                  "key": "outside",
+                  "min_cm": [2, 22, 0],
+                  "size_cm": [16, 18, 2],
+                  "material": "#737D77",
+                  "cell_cm": 1
+                }
+              ]
             }
           }
         ],
