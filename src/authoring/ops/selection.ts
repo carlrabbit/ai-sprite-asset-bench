@@ -2,6 +2,7 @@
 
 import { Xorshift32 } from "../rng";
 import { AuthoringError } from "../types";
+import type { Picker } from "./contracts";
 
 export type SelectMode = "first" | "uniform" | "weighted";
 
@@ -82,6 +83,69 @@ export class Selector {
     return -1;
   }
 }
+
+/** Draw `count` times; each draw is repeated `groupSize` times (whole groups of one kind). */
+class GroupedPicker {
+  private left = 0;
+  private current = -1;
+  constructor(
+    private readonly base: Selector,
+    private readonly groupSize: number,
+  ) {}
+  pick(): number {
+    if (this.left === 0) {
+      this.current = this.base.pick();
+      this.left = this.groupSize;
+    }
+    this.left--;
+    return this.current;
+  }
+}
+
+const weightsOf = (
+  o: Record<string, unknown>,
+): readonly number[] | undefined =>
+  Array.isArray(o.weights) ? (o.weights as number[]) : undefined;
+
+/** selection.uniform: equal probability, explicit seed. */
+export const uniformSelection = (
+  n: number,
+  o: Record<string, unknown>,
+): Picker => new Selector(n, { mode: "uniform", seed: o.seed as number });
+/** selection.weighted: probability proportional to non-negative weights, explicit seed. */
+export const weightedSelection = (
+  n: number,
+  o: Record<string, unknown>,
+): Picker =>
+  new Selector(n, {
+    mode: "weighted",
+    seed: o.seed as number,
+    weights: weightsOf(o) ?? [],
+  });
+/**
+ * selection.grouped: one draw (uniform, or weighted when weights are given) is used for
+ * `group_size` consecutive placements, so a whole group shares one candidate.
+ */
+export const groupedSelection = (
+  n: number,
+  o: Record<string, unknown>,
+): Picker => {
+  const size = (o.group_size as number | undefined) ?? 1;
+  if (!Number.isSafeInteger(size) || size < 1)
+    throw new AuthoringError(
+      "selection.bad-group",
+      `group_size must be a positive integer; got ${String(size)}`,
+    );
+  const w = weightsOf(o);
+  return new GroupedPicker(
+    new Selector(n, {
+      mode: w ? "weighted" : "uniform",
+      seed: o.seed as number,
+      ...(w ? { weights: w } : {}),
+    }),
+    size,
+  );
+};
 
 /** `count` independent selections. */
 export function selectMany(

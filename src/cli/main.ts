@@ -3,8 +3,7 @@
 // commands talk to the authenticated editor bridge directly; they never print the token.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { type Authored, type AuthorRequest, author } from "../authoring/asset";
 import {
   CATALOG_PATH,
@@ -20,6 +19,7 @@ import {
   type Requirement,
   type ResolvedFacts,
 } from "../authoring/discover";
+import { projectPoint, selectFrames } from "../authoring/inspect";
 import { formatJson } from "../authoring/json";
 import { type LoadedRegistry, loadRegistry } from "../authoring/registry";
 import { sizeOf } from "../authoring/spatial";
@@ -30,7 +30,7 @@ import {
   endpointFromEnv,
 } from "../mcp/client";
 import { has, many, one, type Parsed, parseArgs, UsageError } from "./args";
-import { DiskSource } from "./disk";
+import { DiskSource, diskImporter } from "./disk";
 
 export interface Io {
   readonly cwd: string;
@@ -44,12 +44,16 @@ export const HELP = `bun run asset -- <command> [options]
 Discovery (pure, no editor needed)
   vocabulary <categories|roles|facets|effects|kinds> [--filter text] [--facet id]
   discover [--kind k] [--category id] [--material id] [--provides role] [--text t] [--prop key:op:value]
+           [--facet id=v1,v2 (hard, all)] [--facet-any id=v1,v2 (hard, any)] [--prefer id=v1,v2 (soft: matched/unspecified/mismatched)]
   describe <id>                         manifest, record, dependencies, resolved defaults
   compatible <id> [--param k=v] [--fits W,H,D [--any-orientation]] [--region role[:count]] [--prop key:op:value]
 Resolution (pure)
   resolve  --use <id> [--param k=v ...] [--variant v] [--name n] [--detail] [--dsl-out file]
   resolve  --spec <model.json>          inline component JSON instead of a reusable
-  inspect  (same as resolve --detail)
+  inspect  [model options] [--component path ...] [--region ref ...] [--corners]   only the selected frames
+           [--project x,y,z --profile id]   asset-frame cm point -> origin-relative pixels and depth per view
+  Model options also take --profile-source <file.voxel> (repeatable): source-owned production documents
+           compiled with the model; select one with --profile on preview/produce/inspect.
 Catalog
   catalog generate | check | format
 Native (needs the editor bridge: AI_SPRITE_BRIDGE_PORT / AI_SPRITE_BRIDGE_TOKEN)
@@ -82,13 +86,7 @@ async function loadReg(io: Io, p: Parsed): Promise<LoadedRegistry> {
     io.cwd,
     one(p, "library") ?? join(io.repoRoot, "library"),
   );
-  const reg = await loadRegistry(
-    new DiskSource(root),
-    async (_m, rel, name) => {
-      const full = resolve(root, rel);
-      return (await import(pathToFileURL(full).href))[name];
-    },
-  );
+  const reg = loadRegistry(new DiskSource(root), diskImporter(root));
   const errors = reg.diagnostics.filter((d) => d.severity === "error");
   if (errors.length > 0)
     throw new AuthoringError(
@@ -119,9 +117,18 @@ function modelRequest(io: Io, p: Parsed): AuthorRequest {
   const spec = one(p, "spec");
   const name = one(p, "name");
   const variant = one(p, "variant");
-  const production = one(p, "ppu")
-    ? { pixelsPerUnit: Number(one(p, "ppu")) }
-    : undefined;
+  const docs: Record<string, string> = {};
+  for (const f of many(p, "profile-source")) {
+    const abs = resolve(io.cwd, f);
+    docs[`profiles/${basename(abs)}`] = readFileSync(abs, "utf8");
+  }
+  const production =
+    one(p, "ppu") || Object.keys(docs).length
+      ? {
+          ...(one(p, "ppu") ? { pixelsPerUnit: Number(one(p, "ppu")) } : {}),
+          ...(Object.keys(docs).length ? { documents: docs } : {}),
+        }
+      : undefined;
   if (spec) {
     const abs = resolve(io.cwd, spec);
     return {
@@ -146,6 +153,7 @@ function summarize(a: Authored, detail: boolean): Record<string, unknown> {
   return {
     asset: a.lowered.assetId,
     profile: a.lowered.profile,
+    profiles: a.lowered.profiles,
     occupied_size_cm: b ? sizeOf(b) : null,
     occupied_min_cm: b ? b.min : null,
     pieces: a.flat.pieces.length,
@@ -348,6 +356,26 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         );
         const text = one(p, "text")?.toLowerCase();
         const props = many(p, "prop").map(propPredicate);
+        const facetMap = (flag: string): Record<string, string[]> =>
+          Object.fromEntries(
+            many(p, flag).map((kv) => {
+              const i = kv.indexOf("=");
+              if (i < 1)
+                throw new UsageError(
+                  `--${flag} expects id=value[,value]; got '${kv}'`,
+                );
+              return [kv.slice(0, i), kv.slice(i + 1).split(",")];
+            }),
+          );
+        const hard = facetMap("facet");
+        const anyOf = facetMap("facet-any");
+        const soft = facetMap("prefer");
+        const facets = {
+          ...hard,
+          ...Object.fromEntries(
+            Object.entries(anyOf).map(([k, v]) => [k, { any: v }]),
+          ),
+        };
         const found = discover(records, reg.vocab, {
           ...(one(p, "kind") ? { kind: many(p, "kind") } : {}),
           ...(one(p, "category")
@@ -360,6 +388,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             ? { provides: one(p, "provides") as string }
             : {}),
           ...(props.length ? { properties: props } : {}),
+          ...(Object.keys(facets).length ? { facets } : {}),
+          ...(Object.keys(soft).length ? { prefer: soft } : {}),
         }).filter(
           (c) =>
             !text ||
@@ -450,6 +480,34 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             resolve(io.cwd, dsl),
             Object.values(a.lowered.snapshot)[0] as string,
           );
+        }
+        if (cmd === "inspect") {
+          const comps = many(p, "component");
+          const regs = many(p, "region");
+          const point = one(p, "project");
+          const body: Record<string, unknown> = {
+            asset: a.lowered.assetId,
+            ...(comps.length || regs.length
+              ? {
+                  selection: selectFrames(a.flat, {
+                    components: comps,
+                    regions: regs,
+                    corners: has(p, "corners"),
+                  }),
+                }
+              : {}),
+          };
+          if (point) {
+            const xyz = point.split(",").map(Number);
+            if (xyz.length !== 3 || xyz.some((x) => !Number.isFinite(x)))
+              throw new UsageError("--project expects x,y,z in cm");
+            body.projection = projectPoint(
+              a.lowered.model,
+              one(p, "profile") ?? a.lowered.profile,
+              xyz as [number, number, number],
+            );
+          }
+          if (comps.length || regs.length || point) return ok(io, body);
         }
         return ok(io, summarize(a, cmd === "inspect" || has(p, "detail")));
       }

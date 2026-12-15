@@ -22,11 +22,36 @@ export interface Piece {
   readonly cellCm?: CellCm;
 }
 
-/** A legacy concrete DSL geometry used as a component's geometry (kept at its own density). */
-export interface GeometryRef {
+/** A reference to a concrete voxel geometry declared in a current `.voxel` source document. */
+export interface VoxelRef {
   readonly key: string;
-  /** `path.voxel#name` inside the workspace. */
+  /** `path.voxel#name`: the path is relative to the owning model's source directory. */
   readonly ref: string;
+}
+
+/**
+ * A resolved concrete voxel geometry: real per-cell occupancy and materials evaluated by the
+ * existing volume evaluator, on its own 100/10/1 cm grid. Bounds are of occupied cells only.
+ */
+export interface VoxelGeo {
+  readonly key: string;
+  /** Qualified declaration id inside the generated workspace: `<doc key>#<name>`. */
+  readonly ref: string;
+  readonly doc: string;
+  readonly name: string;
+  /** Source document closure (workspace key -> text), including the geometry's own document. */
+  readonly docs: Readonly<Record<string, string>>;
+  readonly cellCm: CellCm;
+  /** Occupied bounds in the component-local frame (integer cm, half-open). */
+  readonly bounds: Box;
+  readonly occupiedCells: number;
+  /** Allocated (declared) volume in cubic cm: size x cell^3. */
+  readonly allocatedCm3: number;
+  readonly occupiedCm3: number;
+  /** Occupied cells per material id. */
+  readonly materials: Readonly<Record<string, number>>;
+  /** True when the component-local point (integer cm) lies inside an occupied cell. */
+  contains(point: V3): boolean;
 }
 
 export type RegionKind = "box" | "planar_region" | "face" | "frame";
@@ -79,7 +104,7 @@ export interface ParamSpec {
 /** What a construction / model implementation returns for one resolved configuration. */
 export interface ComponentGeometry {
   readonly pieces: readonly Piece[];
-  readonly geometries?: readonly GeometryRef[];
+  readonly voxels?: readonly VoxelGeo[];
   readonly regions: readonly RegionSpec[];
   /** Derived technical values (never classification). */
   readonly properties?: Readonly<Record<string, Scalar>>;

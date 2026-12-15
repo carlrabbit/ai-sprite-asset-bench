@@ -36,6 +36,8 @@ export interface WireBinding {
   /** Asset declaration id (or name) the part belongs to. */
   readonly asset: string;
   readonly part: string;
+  /** Index of the box among the part's merged plan boxes. */
+  readonly box: number;
   readonly face: FaceName;
   readonly patch: string;
 }
@@ -82,6 +84,7 @@ export function toWire(app: Appearance, asset: string): AuthoringWire {
     bindings: app.bindings.map((b) => ({
       asset,
       part: b.part,
+      box: b.box,
       face: b.face,
       patch: b.patch,
     })),
@@ -94,6 +97,7 @@ export type WireResult =
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const ID = /^[A-Za-z0-9_]{1,64}$/;
+const PART = /^[A-Za-z][A-Za-z0-9_]{0,255}$/;
 const intVec = (v: unknown): v is V3 =>
   Array.isArray(v) && v.length === 3 && v.every((x) => Number.isSafeInteger(x));
 const unitAxis = (v: V3): boolean =>
@@ -115,8 +119,8 @@ export function validateWire(x: unknown): WireResult {
     return no(
       `unsupported version ${JSON.stringify(x.version)}; this host speaks version ${AUTHORING_WIRE_VERSION}`,
     );
-  if (!Array.isArray(x.patches) || x.patches.length > 256)
-    return no("patches must be a list of at most 256 entries");
+  if (!Array.isArray(x.patches) || x.patches.length > 8192)
+    return no("patches must be a list of at most 8192 entries");
   if (!Array.isArray(x.bindings) || x.bindings.length > 65536)
     return no("bindings must be a list of at most 65536 entries");
   let total = 0;
@@ -165,7 +169,13 @@ export function validateWire(x: unknown): WireResult {
     if (typeof p.data !== "string")
       return no(`patches[${n}].data must be base64 text`);
     const bytes = (width as number) * (height as number) * 4;
-    if (p.data.length !== Math.ceil(bytes / 3) * 4 || !BASE64.test(p.data))
+    const pad = (3 - (bytes % 3)) % 3;
+    if (
+      p.data.length !== Math.ceil(bytes / 3) * 4 ||
+      !BASE64.test(p.data) ||
+      !p.data.endsWith("=".repeat(pad)) ||
+      (pad < 2 && p.data.endsWith("=".repeat(pad + 1)))
+    )
       return no(`patches[${n}].data is not ${bytes} bytes of base64 RGBA8`);
     total += bytes;
     if (total > MAX_APPEARANCE_BYTES)
@@ -177,7 +187,7 @@ export function validateWire(x: unknown): WireResult {
   for (const [n, b] of (x.bindings as unknown[]).entries()) {
     if (!isObj(b)) return no(`bindings[${n}] must be an object`);
     for (const k of Object.keys(b))
-      if (!["asset", "part", "face", "patch"].includes(k))
+      if (!["asset", "part", "box", "face", "patch"].includes(k))
         return no(`bindings[${n}] has unknown field '${k}'`);
     if (
       typeof b.asset !== "string" ||
@@ -185,21 +195,39 @@ export function validateWire(x: unknown): WireResult {
       b.asset.length > 256
     )
       return no(`bindings[${n}].asset must be a declaration id`);
-    if (typeof b.part !== "string" || !ID.test(b.part))
+    if (typeof b.part !== "string" || !PART.test(b.part))
       return no(`bindings[${n}].part is not a valid part name`);
+    if (!Number.isSafeInteger(b.box) || (b.box as number) < 0)
+      return no(`bindings[${n}].box must be a non-negative integer`);
     if (!FACES.includes(b.face as FaceName))
       return no(`bindings[${n}].face must be one of ${FACES.join(", ")}`);
     if (typeof b.patch !== "string" || !ids.has(b.patch))
       return no(`bindings[${n}] references unknown patch '${String(b.patch)}'`);
-    const key = `${b.asset}|${b.part}|${b.face}`;
+    const key = `${b.asset}|${b.part}|${b.box}|${b.face}`;
     if (seen.has(key))
-      return no(`bindings[${n}] binds ${b.part}.${b.face} twice`);
+      return no(`bindings[${n}] binds ${b.part}#${b.box}.${b.face} twice`);
     seen.add(key);
   }
-  const patches = (x.patches as WirePatch[]).map((p) => {
+  const patches: DecodedPatch[] = [];
+  for (const [n, p] of (x.patches as WirePatch[]).entries()) {
     const { data, ...rest } = p;
-    return { ...rest, rgba: fromBase64(data) };
-  });
+    let rgba: Uint8Array;
+    try {
+      rgba = fromBase64(data);
+    } catch {
+      return no(`patches[${n}].data is not valid base64`);
+    }
+    if (rgba.length !== p.width * p.height * 4)
+      return no(
+        `patches[${n}].data decodes to ${rgba.length} bytes, expected ${p.width * p.height * 4}`,
+      );
+    for (let i = 3; i < rgba.length; i += 4)
+      if (rgba[i] !== 0 && rgba[i] !== 255)
+        return no(
+          `patches[${n}] has alpha ${rgba[i]} (cell ${(i - 3) / 4}); only 0 (inherit) and 255 are allowed`,
+        );
+    patches.push({ ...rest, rgba });
+  }
   return {
     ok: true,
     value: { patches, bindings: x.bindings as WireBinding[], bytes: total },

@@ -97,6 +97,7 @@ function resolveInner(wire: DecodedWire, plan: RealizationPlan): FaceResult {
     const [axis, hiBit] = AXIS[b.face];
     let matched = 0;
     part.boxes.forEach((box, boxIndex) => {
+      if (boxIndex !== b.box) return;
       const corners = new Map<string, readonly [number, number]>();
       for (let bits = 0; bits < 8; bits++) {
         const bit = [(bits >> 2) & 1, (bits >> 1) & 1, bits & 1];
@@ -144,7 +145,7 @@ function resolveInner(wire: DecodedWire, plan: RealizationPlan): FaceResult {
     if (matched === 0)
       return {
         ok: false,
-        error: `authoring: face ${b.face} of '${b.part}' is not on the plane of patch '${b.patch}'`,
+        error: `authoring: face ${b.face} of '${b.part}' is not on the plane of patch '${b.patch}' (box ${b.box})`,
       };
   }
   return { ok: true, faces };

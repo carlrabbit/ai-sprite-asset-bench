@@ -251,7 +251,7 @@ describe("selection", () => {
       {
         candidates: [item(10, 10, 5), item(20, 10, 5)],
         region,
-        select: { mode: "uniform", seed: 4 },
+        selector: (n) => new Selector(n, { mode: "uniform", seed: 4 }),
       },
       { group: "row" },
     );

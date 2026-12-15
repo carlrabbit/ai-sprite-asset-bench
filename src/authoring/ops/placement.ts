@@ -19,7 +19,8 @@ import {
   type V3,
 } from "../spatial";
 import { AuthoringError } from "../types";
-import { Selector, type SelectSpec } from "./selection";
+import type { Picker } from "./contracts";
+import { Selector } from "./selection";
 
 export interface PlaceCommon {
   readonly candidates: readonly FitCandidate[];
@@ -28,7 +29,8 @@ export interface PlaceCommon {
   readonly reserved?: readonly Box[];
   /** Permitted orientations in preference order (default identity). */
   readonly orientations?: readonly Rot[];
-  readonly select?: SelectSpec;
+  /** Deterministic candidate selector over n eligible candidates (default: first eligible). */
+  readonly selector?: (n: number) => Picker;
   /** Requested count; absent means fill. */
   readonly count?: number;
   /** Fixed kind: do not substitute alternatives when the chosen candidate does not fit. */
@@ -150,7 +152,7 @@ export function placeLinear(
     return finish([], c.count ?? null, "insets leave no placement domain");
   const domain: Box = { min: dmin, max: dmax };
   const { origin, step, supportW } = c.region;
-  const sel = new Selector(c.candidates.length, c.select);
+  const sel = (c.selector ?? ((n) => new Selector(n)))(c.candidates.length);
   const placements: Placement[] = [];
   let cursor = ceilLattice(dmin[a], origin[a], step[a]);
   const limit = c.count ?? Number.POSITIVE_INFINITY;
@@ -247,7 +249,7 @@ export function placeGrid(c: PlaceCommon, o: GridOptions = {}): PlaceResult {
       dom.max[2],
     ],
   };
-  const sel = new Selector(c.candidates.length, c.select);
+  const sel = (c.selector ?? ((n) => new Selector(n)))(c.candidates.length);
   const placements: Placement[] = [];
   const skipped: string[] = [];
   const limit = c.count ?? Number.POSITIVE_INFINITY;
@@ -393,7 +395,7 @@ export function placeSupported(
       dom.max[2],
     ],
   };
-  const sel = new Selector(c.candidates.length, c.select);
+  const sel = (c.selector ?? ((n) => new Selector(n)))(c.candidates.length);
   const placements: Placement[] = [];
   const limit = c.count ?? Number.POSITIVE_INFINITY;
   const grouped = o.group === "row";
@@ -469,11 +471,9 @@ export function placeSeeded(c: PlaceCommon, o: SeededOptions): PlaceResult {
       "attempts must be a positive integer",
     );
   const rng = new Xorshift32(o.seed);
-  const sel = new Selector(
-    c.candidates.length,
-    { ...(c.select ?? {}), mode: c.select?.mode ?? "uniform" },
-    rng,
-  );
+  const sel = c.selector
+    ? c.selector(c.candidates.length)
+    : new Selector(c.candidates.length, { mode: "uniform", seed: o.seed }, rng);
   const { origin, step, supportW, domain } = c.region;
   const placements: Placement[] = [];
   for (let item = 0; item < c.count; item++) {
@@ -524,3 +524,66 @@ export function regionOf(size: V3, step: number | V3, supportW = 0): FitRegion {
   };
 }
 export { footprint };
+
+// ---- canonical placement operations (kind contract: context + bound options) ---------------------
+
+type Opts = Record<string, unknown>;
+const pick = <T extends object>(o: T): T =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+const int = (o: Opts, k: string): number | undefined =>
+  typeof o[k] === "number" ? (o[k] as number) : undefined;
+
+/** placement.linear: one row along a region axis. */
+export const linearPlacement = (c: PlaceCommon, o: Opts): PlaceResult =>
+  placeLinear(
+    c,
+    pick({
+      axis: o.axis as "u" | "v" | undefined,
+      insetStart: int(o, "inset_start_cm"),
+      insetEnd: int(o, "inset_end_cm"),
+      insetPerp: int(o, "inset_perp_cm"),
+      align: o.align as Align | undefined,
+      gap: int(o, "gap_cm"),
+    }),
+  );
+/** placement.grid: fixed row-major slots. */
+export const gridPlacement = (c: PlaceCommon, o: Opts): PlaceResult =>
+  placeGrid(
+    c,
+    pick({
+      pitch: Array.isArray(o.pitch_cm)
+        ? (o.pitch_cm as unknown as [number, number])
+        : undefined,
+      gap: int(o, "gap_cm"),
+      insetU: int(o, "inset_u_cm"),
+      insetV: int(o, "inset_v_cm"),
+    }),
+  );
+/** placement.boundary: along selected region edges. */
+export const boundaryPlacement = (c: PlaceCommon, o: Opts): PlaceResult =>
+  placeBoundary(
+    c,
+    pick({
+      edges: (o.edges ?? []) as readonly Edge[],
+      inset: int(o, "inset_cm"),
+      gap: int(o, "gap_cm"),
+      faceInward: o.face_inward === true ? true : undefined,
+    }),
+  );
+/** placement.supported_population: rows from the support corner. */
+export const supportedPlacement = (c: PlaceCommon, o: Opts): PlaceResult =>
+  placeSupported(
+    c,
+    pick({
+      gap: int(o, "gap_cm"),
+      insetU: int(o, "inset_u_cm"),
+      insetV: int(o, "inset_v_cm"),
+      group: o.group as "none" | "row" | undefined,
+    }),
+  );
+/** placement.seeded_distribution: seeded random positions. */
+export const seededPlacement = (c: PlaceCommon, o: Opts): PlaceResult =>
+  placeSeeded(
+    c,
+    pick({ seed: o.seed as number, attempts: int(o, "attempts") }),
+  );

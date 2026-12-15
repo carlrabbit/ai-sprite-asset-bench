@@ -1,13 +1,46 @@
 {
   "id": "detailing.text",
   "kind": "detailing",
-  "summary": "Text from the built-in 5x7 glyph table.",
+  "summary": "Discrete 5x7 glyph text (A-Z, 0-9 and a few symbols); no fallback glyph, unsupported characters are errors.",
   "parameters": [
     {
-      "name": "rect_cm",
-      "type": "list"
+      "name": "text",
+      "type": "string",
+      "required": true,
+      "description": "Text to place."
+    },
+    {
+      "name": "color",
+      "type": "string",
+      "required": true,
+      "description": "#RRGGBB."
+    },
+    {
+      "name": "origin_cm",
+      "type": "list",
+      "description": "[u, v] of the lower-left glyph corner in cm (default [0, 0])."
+    },
+    {
+      "name": "scale",
+      "type": "integer",
+      "min": 1,
+      "default": 1,
+      "description": "Whole-cell magnification of each glyph pixel."
+    },
+    {
+      "name": "spacing",
+      "type": "integer",
+      "description": "Extra cells between glyphs (default = scale)."
     }
   ],
-  "provides": ["surface_appearance"],
+  "context": [
+    {
+      "name": "grid",
+      "description": "The prepared lattice of the effect's own planar region."
+    }
+  ],
+  "provides": [
+    "surface_appearance"
+  ],
   "implementation": "../../impl/index.ts#text"
 }

@@ -1,13 +1,44 @@
-// Trusted implementations referenced by library manifests (`../impl/index.ts#name`). Thin
-// bindings only: the algorithms live in src/authoring.
+// Trusted in-house implementations referenced by library manifests (`../../impl/index.ts#name`).
+// Each export implements the contract of its manifest's operation kind (src/authoring/ops/contracts.ts);
+// the algorithms live in src/authoring. This is trusted repository code, not a sandbox or plugin system.
 
 import { EFFECTS } from "../../src/authoring/effects";
-import { enclosure, frame, shelving, slab, wall } from "../../src/authoring/ops/construct";
-import { placeBoundary, placeGrid, placeLinear, placeSeeded, placeSupported } from "../../src/authoring/ops/placement";
-import { selectGrouped, selectMany } from "../../src/authoring/ops/selection";
+import {
+  enclosure,
+  frame,
+  shelving,
+  slab,
+  wall,
+} from "../../src/authoring/ops/construct";
+import {
+  boundaryPlacement,
+  gridPlacement,
+  linearPlacement,
+  seededPlacement,
+  supportedPlacement,
+} from "../../src/authoring/ops/placement";
+import {
+  groupedSelection,
+  uniformSelection,
+  weightedSelection,
+} from "../../src/authoring/ops/selection";
 import type { ComponentGeometry } from "../../src/authoring/types";
 
-export { enclosure, frame, placeBoundary, placeGrid, placeLinear, placeSeeded, placeSupported, selectGrouped, selectMany, shelving, slab, wall };
+export {
+  boundaryPlacement,
+  enclosure,
+  frame,
+  gridPlacement,
+  groupedSelection,
+  linearPlacement,
+  seededPlacement,
+  shelving,
+  slab,
+  supportedPlacement,
+  uniformSelection,
+  wall,
+  weightedSelection,
+};
 export const pattern = EFFECTS["detailing.pattern"];
 export const variation = EFFECTS["detailing.variation"];
 export const wear = EFFECTS["detailing.wear"];

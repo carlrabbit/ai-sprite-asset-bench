@@ -1,102 +1,124 @@
-// Library-backed registry: manifests, parsed model sources, imported trusted implementations,
-// material and palette resources. Loading is async (dynamic import); resolution stays synchronous.
+// Library-backed registry. Loading reads only the vocabulary and manifests (metadata); model
+// sources, voxel geometry documents and trusted implementations are read/imported lazily, only
+// for the reusables a resolution actually selects, so metadata commands never execute generators.
 
 import { type Library, loadLibrary } from "./library";
 import type { Manifest } from "./manifest";
 import type { Implementation, Registry } from "./model";
+import { joinConfined } from "./registry-paths";
 import type { FileSource } from "./source";
-import { AuthoringError, type Diagnostic, type Json } from "./types";
+import {
+  AuthoringError,
+  type Diagnostic,
+  type Json,
+  type VoxelGeo,
+} from "./types";
+import { loadVoxel, type VoxelCache } from "./voxels";
 
-/** Resolve a manifest-relative `path#export` to a function; supplied by the host (CLI or tests). */
+/** Import `exportName` of the module at library-relative `relPath` (synchronous: Bun `require`). */
 export type Importer = (
   manifestPath: string,
   relPath: string,
   exportName: string,
-) => Promise<unknown>;
+) => unknown;
 
 export interface LoadedRegistry extends Registry {
   readonly library: Library;
   readonly diagnostics: readonly Diagnostic[];
   /** `#RRGGBB` for a color literal, a `material.*` id or a `palette.*:entry` reference. */
   colorOf(material: string): string;
-  /** Manifest ids of operations declared in the library. */
   has(id: string): boolean;
 }
 
 const dirOf = (p: string): string => p.slice(0, p.lastIndexOf("/") + 1);
-export function joinConfined(base: string, rel: string): string {
-  const out: string[] = [];
-  for (const s of (base + rel).split("/")) {
-    if (s === "" || s === ".") continue;
-    if (s === "..") {
-      if (out.length === 0)
-        throw new AuthoringError(
-          "registry.escape",
-          `'${rel}' leaves the library root`,
-        );
-      out.pop();
-    } else out.push(s);
-  }
-  return out.join("/");
-}
 
-export async function loadRegistry(
+export function loadRegistry(
   src: FileSource,
   importer: Importer,
-): Promise<LoadedRegistry> {
+): LoadedRegistry {
   const library = loadLibrary(src);
   const diagnostics: Diagnostic[] = [...library.diagnostics];
   const sources = new Map<string, Json>();
   const impls = new Map<string, Implementation>();
-  for (const { manifest, path } of library.manifests) {
-    if (manifest.source !== undefined) {
-      try {
-        const file = joinConfined(dirOf(path), manifest.source);
-        const text = src.read(file);
-        if (text === null)
-          throw new Error(`source '${manifest.source}' not found`);
-        sources.set(manifest.id, JSON.parse(text) as Json);
-      } catch (e) {
-        diagnostics.push({
-          severity: "error",
-          code: "registry.source",
-          message: `${manifest.id}: ${(e as Error).message}`,
-          path,
-        });
-      }
+  const voxels: VoxelCache = new Map();
+  const entry = (id: string) => library.byId.get(id);
+
+  const source = (id: string): Json | undefined => {
+    const e = entry(id);
+    if (!e || e.manifest.source === undefined) return undefined;
+    const hit = sources.get(id);
+    if (hit !== undefined) return hit;
+    let text: string | null;
+    try {
+      text = src.read(joinConfined(dirOf(e.path), e.manifest.source));
+    } catch (err) {
+      throw new AuthoringError(
+        "registry.source",
+        `${id}: ${(err as Error).message}`,
+        e.path,
+      );
     }
-    if (manifest.implementation !== undefined) {
-      const m = /^(.+)#([A-Za-z_][A-Za-z0-9_]*)$/.exec(manifest.implementation);
-      if (!m) {
-        diagnostics.push({
-          severity: "error",
-          code: "registry.implementation",
-          message: `${manifest.id}: implementation must be 'path.ts#export'`,
-          path,
-        });
-        continue;
-      }
-      try {
-        const rel = joinConfined(dirOf(path), m[1] as string);
-        const mod = await importer(path, rel, m[2] as string);
-        if (typeof mod !== "function")
-          throw new Error(`export '${m[2]}' is not a function`);
-        impls.set(manifest.id, mod as Implementation);
-      } catch (e) {
-        diagnostics.push({
-          severity: "error",
-          code: "registry.implementation",
-          message: `${manifest.id}: ${(e as Error).message}`,
-          path,
-        });
-      }
+    if (text === null)
+      throw new AuthoringError(
+        "registry.source",
+        `${id}: source '${e.manifest.source}' not found`,
+        e.path,
+      );
+    let parsed: Json;
+    try {
+      parsed = JSON.parse(text) as Json;
+    } catch (err) {
+      throw new AuthoringError(
+        "registry.source",
+        `${id}: source is not valid JSON: ${(err as Error).message}`,
+        e.path,
+      );
     }
-  }
+    sources.set(id, parsed);
+    return parsed;
+  };
+
+  const implementation = (id: string): Implementation | undefined => {
+    const e = entry(id);
+    if (!e || e.manifest.implementation === undefined) return undefined;
+    const hit = impls.get(id);
+    if (hit) return hit;
+    const m = /^(.+)#([A-Za-z_][A-Za-z0-9_]*)$/.exec(e.manifest.implementation);
+    if (!m)
+      throw new AuthoringError(
+        "registry.implementation",
+        `${id}: implementation must be 'path.ts#export'; got '${e.manifest.implementation}'`,
+        e.path,
+      );
+    let fn: unknown;
+    try {
+      fn = importer(
+        e.path,
+        joinConfined(dirOf(e.path), m[1] as string),
+        m[2] as string,
+      );
+    } catch (err) {
+      throw new AuthoringError(
+        "registry.implementation",
+        `${id}: ${(err as Error).message}`,
+        e.path,
+      );
+    }
+    if (typeof fn !== "function")
+      throw new AuthoringError(
+        "registry.implementation",
+        `${id}: export '${m[2]}' of '${m[1]}' is not a function`,
+        e.path,
+      );
+    impls.set(id, fn as Implementation);
+    return fn as Implementation;
+  };
+
   const colorOf = (material: string): string => {
     if (/^#[0-9A-Fa-f]{6}$/.test(material)) return material.toUpperCase();
     const colon = material.indexOf(":");
     const id = colon < 0 ? material : material.slice(0, colon);
-    const m: Manifest | undefined = library.byId.get(id)?.manifest;
+    const m: Manifest | undefined = entry(id)?.manifest;
     if (!m)
       throw new AuthoringError(
         "material.unknown",
@@ -116,14 +138,43 @@ export async function loadRegistry(
       `'${material}' is a ${m.kind}, not a material or palette entry`,
     );
   };
+
   return {
     vocab: library.vocab,
     library,
     diagnostics,
-    manifest: (id) => library.byId.get(id)?.manifest,
-    source: (id) => sources.get(id),
-    implementation: (id) => impls.get(id),
+    manifest: (id) => entry(id)?.manifest,
+    source,
+    implementation,
+    modelDir: (id) =>
+      entry(id) ? dirOf((entry(id) as { path: string }).path) : "",
+    voxel: (dir: string, key: string, ref: string): VoxelGeo =>
+      loadVoxel(src, dir, key, ref, voxels),
+    operation: (kind, id) => {
+      const e = entry(id);
+      if (!e || e.manifest.kind !== kind) {
+        const ids = library.manifests
+          .filter((m) => m.manifest.kind === kind)
+          .map((m) => m.manifest.id);
+        throw new AuthoringError(
+          "operation.unknown",
+          e
+            ? `'${id}' is a ${e.manifest.kind}, not a ${kind} operation (${kind} operations: ${ids.join(", ") || "none"})`
+            : `unknown ${kind} operation '${id}' (${kind} operations: ${ids.join(", ") || "none"})`,
+        );
+      }
+      const fn = implementation(id);
+      if (!fn)
+        throw new AuthoringError(
+          "operation.no-implementation",
+          `${kind} operation '${id}' declares no implementation`,
+          e.path,
+        );
+      return { manifest: e.manifest, fn: fn as never };
+    },
     colorOf,
     has: (id) => library.byId.has(id),
   };
 }
+
+export { joinConfined };

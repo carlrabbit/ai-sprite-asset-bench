@@ -1,19 +1,47 @@
 {
   "id": "placement.seeded_distribution",
   "kind": "placement",
-  "summary": "Seeded distribution with bounded attempts.",
+  "summary": "Seeded random positions; needs an explicit count. Accepted boxes are reserved immediately.",
   "parameters": [
     {
+      "name": "seed",
+      "type": "seed",
+      "required": true,
+      "description": "Explicit integer seed."
+    },
+    {
+      "name": "attempts",
+      "type": "integer",
+      "min": 1,
+      "default": 32,
+      "description": "Attempts per requested item."
+    }
+  ],
+  "context": [
+    {
       "name": "region",
-      "type": "string",
-      "required": true
+      "description": "The placement region (box region; support face at W = 0). Named by the invoking source's `region`."
     },
     {
       "name": "candidates",
-      "type": "list",
-      "required": true
+      "description": "Resolved models to choose from (fit bounds/envelope). Named by `candidates`."
+    },
+    {
+      "name": "count",
+      "description": "Requested count (omit to fill)."
+    },
+    {
+      "name": "orientations",
+      "description": "Permitted quarter-turn orientations in preference order."
+    },
+    {
+      "name": "reserved",
+      "description": "Exclusion/reserved boxes in region coordinates."
+    },
+    {
+      "name": "select",
+      "description": "Optional selection operation ({use, options}); default is the first eligible candidate."
     }
   ],
-  "provides": ["storage_volume"],
-  "implementation": "../../impl/index.ts#placeSeeded"
+  "implementation": "../../impl/index.ts#seededPlacement"
 }

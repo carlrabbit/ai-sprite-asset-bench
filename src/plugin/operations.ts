@@ -308,6 +308,8 @@ const contextFailure = (
 function record(key: string): Record_ | undefined {
   const r = registry.get(key);
   if (r && !isOpen(r.owned.project)) {
+    // Closed outside this plugin: forget the association and release the owner's detail data and GPU textures.
+    disposeDetail(r.owned.detail);
     registry.delete(key);
     return undefined;
   }
@@ -587,7 +589,8 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
     activate(candidate, "showing the realized project");
   } catch (e) {
     if (!isOpen(candidate)) {
-      // Gone, not merely unselectable: forget the stale association.
+      // Gone, not merely unselectable: forget the stale association and release its detail data.
+      disposeDetail(built.owned.detail);
       registry.delete(key);
       restoreSelection(selectedBefore);
       return lost("when it was selected", Boolean(previous));

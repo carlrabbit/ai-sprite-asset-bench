@@ -1,12 +1,10 @@
 # Physical asset authoring (M0008)
 
-**A2 correction pending:** this guide describes the prior implementation at 9c79481. The [A2 correction](milestones/seeds/M0008-A2-correction.md) is authoritative where the current guide documents solid-only geometry, mandatory nonoverlap, restricted detail regions or generated-profile-only access. Update the runnable reference with corrected behavior before completion. No legacy source compatibility is required.
-
 Practical guide for authoring metric, componentized physical assets from the in-house library and previewing/producing them **without MCP, screenshots or GUI automation**. The binding contract is the [physical authoring specification](specs/physical-authoring.md); this page is the working reference. (`AUTHORING.md` remains the MCP/DSL agent guide.)
 
 ## The pipeline in one paragraph
 
-A model is JSON (a library reusable, or inline `--spec`). `author()` resolves it recursively into a frame-free component tree, flattens it to physical pieces with composed integer-cm frames and explicit partitions, lowers the pieces to an ordinary generated DSL document (`__authoring/model.voxel`: materials, voxel geometries, one root bone, layers, an asset with bounds and a default production profile `<name>_production`) that goes through the real compiler, and prepares planar appearance cells into RGBA *patches* plus *bindings* (part, face, patch). Realization is the existing native path plus an optional `authoring` request field (`{version:1, patches, bindings}`); the editor creates opaque generated face textures/UVs (inspection, save/reopen) and the shared offscreen renderer samples the same cells as data textures **before lighting** (preview and production). Geometry, depth, alpha and partitions are unchanged by appearance.
+A model is JSON (a library reusable, or inline `--spec`). `author()` resolves it recursively into a frame-free component tree, flattens it to physical pieces with composed integer-cm frames and explicit partitions, lowers the pieces to an ordinary generated DSL document (`__authoring/model.voxel`: materials, voxel geometries, one root bone, layers, an asset with bounds and a default production profile `<name>_production`) that goes through the real compiler, and prepares planar appearance cells into RGBA *patches* plus *bindings* (part, box, face, patch). Patches are derived from the **actual planned geometry**: one patch per affected physical box face, covering the whole face on a lattice at the finest step of the regions touching it, so regions may cover a face partially, overlap, or mix steps; alpha-0 cells inherit the box's own material. Realization is the existing native path plus an optional `authoring` request field (`{version:1, patches, bindings}`); the editor creates opaque generated face textures/UVs (inspection, save/reopen) and the shared offscreen renderer samples the same cells as data textures **before lighting** (preview and production). Geometry, depth, alpha and partitions are unchanged by appearance.
 
 ## Commands
 
@@ -14,9 +12,13 @@ A model is JSON (a library reusable, or inline `--spec`). `author()` resolves it
 bun run asset -- --help
 bun run asset -- vocabulary categories --filter architecture
 bun run asset -- discover --kind construction --provides opening_volume
+bun run asset -- discover --category furniture.shelving --facet material=stainless_steel     # hard: every listed value
+bun run asset -- discover --category furniture.shelving --prefer material=wood                # soft: matched / unspecified / mismatched, never excludes
 bun run asset -- describe assembly.shop.miniature
 bun run asset -- compatible model.shelf.standard --region storage_volume:2 --fits 130,120,50
 bun run asset -- resolve --use assembly.shop.miniature --param goods_count=2 --detail
+bun run asset -- inspect --use assembly.shop.miniature --name shop --region shop/wall:front_surface --corners          # only that frame: origin, axes, corners
+bun run asset -- inspect --use assembly.shop.miniature --name shop --project 20,10,10 --profile shop_production   # asset-frame cm point -> origin-relative pixels and depth per view
 bun run asset -- catalog generate        # regenerate library/catalog.jsonl from the manifests
 bun run asset -- catalog check           # stale/hand-edited catalog => exit 1 (part of check:static)
 ```
@@ -31,19 +33,22 @@ bun run asset -- produce --key shop --profile shop_production --out C:\allowed\f
 bun run asset -- release --key shop
 ```
 
+Production profiles are **source-owned**: besides the generated default `<name>_production`, any `.voxel` document with `production` declarations can accompany the model (`--profile-source lit.voxel`, repeatable; programmatically `ProductionOptions.documents`). They are compiled with the model and selected by name or `doc#name` in `preview --profile`, `produce --profile` and `inspect --profile`; views, lighting, depth range and channels (including color-only) come from the selected declaration.
+
 Output is JSON; exit 0 = ok, 1 = failure (JSON `error.code`), 2 = usage. `produce` needs the folder allowed once in the editor (see MCP.md, production).
 
 ## Library layout (`library/`)
 
-`vocabulary/` (active classification), `<kind>/<name>/manifest.json` (authoritative per reusable; models of all three kinds live in `model/`), `impl/index.ts` (trusted TypeScript operations, referenced as `../../impl/index.ts#name`), `catalog.jsonl` (generated, tracked). Kinds: `construction`, `placement`, `selection`, `detailing`, `material`, `palette`, `fixed_model`, `parametric_model`, `assembly`. Delivered operations: slab, wall (openings), frame, shelving, enclosure; linear, grid, boundary, supported_population, seeded_distribution; uniform, weighted, grouped selection; pattern (fill/checker/stripes/brick/rows), variation, wear, crack, text.
+`vocabulary/` (active classification), `<kind>/<name>/manifest.json` (authoritative per reusable; models of all three kinds live in `model/`), `impl/index.ts` (trusted TypeScript operations, referenced as `../../impl/index.ts#name`; each export implements the contract of its manifest's operation kind — construction `(params) => geometry`, placement `(context, options) => result`, selection `(n, options) => picker`, detailing `(grid, parameters, at)` — and is invoked **by canonical manifest id**; manifests declare mode-specific typed `parameters` plus documented invocation `context`), `catalog.jsonl` (generated, tracked). Kinds: `construction`, `placement`, `selection`, `detailing`, `material`, `palette`, `fixed_model`, `parametric_model`, `assembly`. Delivered operations: slab, wall (openings), frame, shelving, enclosure; linear, grid, boundary, supported_population, seeded_distribution; uniform, weighted, grouped selection; pattern (fill/checker/stripes/brick/rows), variation, wear, crack, text.
 
 ## Model JSON (summary)
 
 - `partitions`: `[{name, priority}]` (render partitions are authored; the hierarchy is not a render hierarchy). Children choose `partition` (or `partition_map`); default `main`.
-- `children`: `{key, use, parameters, position_cm, quarter_turns, attach, partition, intent}` or `{key, place:{op, region, candidates, count, ...}}`. `use` names a library reusable; `$name` parameters substitute whole scalars.
+- `voxels`: `[{key, ref: "path/to.voxel#geometry"}]` — general concrete voxel geometry evaluated by the real compiler (density 1/10/100 cells per m, integer-cm origin). Per-cell occupancy and materials are kept (an L-shape stays an L-shape); bounds come from occupied cells only; the path is relative to the model's own directory. Missing sources, unknown or empty geometry, unsupported density/origin are errors before realization.
+- `children`: `{key, use, parameters, position_cm, quarter_turns, attach, partition, intent}` or `{key, place:{use: "placement.*", options, region, candidates, count, select:{use: "selection.*", options}, ...}}`. `use` names a library reusable (constructions are invocable as components too); `$name` parameters substitute whole scalars. Options are bound to the manifest's declared parameters; unknown or ill-typed options are errors naming the operation.
 - `regions`: authored interfaces (`volume`, `planar_region` with `step_cm` and `targets`, support faces, attachment frames), exposed upward with `expose`.
 - `effects`: ordered `{region, use: "detailing.*", parameters}`; regions are `"id"` (own) or `"<child>:<id>"`.
-- Cell sizes are the coarsest of 100/10/1 cm that divides the extents; non-representable boundaries are errors, never rounded. Overlapping pieces are errors.
+- Cell sizes are the coarsest of 100/10/1 cm that divides the extents; non-representable boundaries are errors, never rounded. There is **no global overlap policy**: independent solids and geometries may intentionally overlap or interpenetrate (the compiler resolves coverage). Operation-local checks (fit, exclusions, reservations) still apply. Part identities are stable and derived from the component path and key (`p_<mangled path|key>`), so inserting a sibling does not renumber others.
 
 ## Worked example: miniature shop
 
@@ -51,7 +56,7 @@ Output is JSON; exit 0 = ok, 1 = failure (JSON `error.code`), 2 = usage. `produc
 
 ## Appearance semantics
 
-A planar region is a discrete metric grid (`step_cm`; U along the region X axis, V along Y, origin at the frame). Effects apply in order to the *current* appearance; alpha-0 cells inherit the base material. Output is exact: lengths must convert to whole cells. Effects: `detailing.pattern`, `variation` (coordinate hash, order independent), `wear` (zero intensity/outside radius leave cells unchanged), `crack` (seeded, 4-connected, optional branches), `text` (5x7 glyphs, 11x7 for two characters at scale 1, no fallback glyphs). Appearance never changes occupancy, coverage, depth or silhouette.
+A planar region is a discrete metric grid (`step_cm`; U along the region X axis, V along Y, origin at the frame). A region touches a face when it is coplanar, faces the same outward way, targets the face's component and overlaps it with positive area; it need not cover the whole face. Each effect is prepared once on its own lattice and evaluated per face sample in global authored order across all touching regions (A then B differs from B then A in an overlap). An effect that touches no face is an error. Alpha-0 cells inherit the base material. Output is exact: lengths must convert to whole cells. Effects: `detailing.pattern`, `variation` (coordinate hash, order independent), `wear` (zero intensity/outside radius leave cells unchanged), `crack` (seeded, 4-connected, optional branches), `text` (5x7 glyphs, 11x7 for two characters at scale 1, no fallback glyphs). Appearance never changes occupancy, coverage, depth or silhouette.
 
 ## Verification and limits
 

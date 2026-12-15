@@ -13,6 +13,7 @@ const BOOLEAN = new Set([
   "json",
   "check",
   "no-views",
+  "corners",
 ]);
 
 export function parseArgs(argv: readonly string[]): Parsed {

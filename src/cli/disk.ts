@@ -1,7 +1,9 @@
 // Real-directory FileSource for the CLI (and read-only tests of tracked library files).
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { createRequire } from "node:module";
+import { join, relative, resolve, sep } from "node:path";
+import type { Importer } from "../authoring/registry";
 import type { FileSource } from "../authoring/source";
 
 export class DiskSource implements FileSource {
@@ -26,4 +28,11 @@ export class DiskSource implements FileSource {
     walk(base);
     return out.sort();
   }
+}
+
+/** Synchronous importer of trusted library implementations (`path.ts#export`), loaded lazily per reusable. */
+export function diskImporter(root: string): Importer {
+  const req = createRequire(import.meta.url);
+  return (_manifest, rel, name) =>
+    (req(resolve(root, rel)) as Record<string, unknown>)[name];
 }

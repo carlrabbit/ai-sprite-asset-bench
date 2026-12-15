@@ -13,17 +13,46 @@ import { AuthoringError, type Json } from "./types";
 
 export type RGB = readonly [number, number, number];
 
-/** Grid of optional colors: base is what a face would show without detail; result marks changes. */
+/**
+ * The prepared lattice of one effect over its own region: every cell is a sample slot and an effect
+ * records what it does there, independent of the surface colors it will later meet. `marked` is 0
+ * (untouched), 1 (replace with `cur`) or 2 (add `delta` to every channel of the current color,
+ * clamped); evaluation against the actual current color happens per sampled surface cell.
+ */
 export interface Grid {
   readonly width: number;
   readonly height: number;
   readonly stepCm: number;
-  /** Base color per cell, or null where no target face covers the cell. */
-  readonly base: readonly (RGB | null)[];
-  /** Current color per cell (starts as base); null = not covered. */
-  readonly cur: (RGB | null)[];
-  /** True where an effect wrote the cell. */
+  /** Replacement color where `marked` is 1. */
+  readonly cur: RGB[];
   readonly marked: Uint8Array;
+  /** Channel offset where `marked` is 2. */
+  readonly delta: Int16Array;
+}
+
+export const PROBE: RGB = [0, 0, 0];
+export function newGrid(width: number, height: number, stepCm: number): Grid {
+  return {
+    width,
+    height,
+    stepCm,
+    cur: new Array<RGB>(width * height).fill(PROBE),
+    marked: new Uint8Array(width * height),
+    delta: new Int16Array(width * height),
+  };
+}
+/** Apply a prepared cell to the current color of a surface sample. */
+export function applyCell(g: Grid, k: number, current: RGB): RGB {
+  if (g.marked[k] === 1) return g.cur[k] as RGB;
+  if (g.marked[k] === 2) {
+    const d = g.delta[k] as number;
+    return [
+      clamp(current[0] + d),
+      clamp(current[1] + d),
+      clamp(current[2] + d),
+    ];
+  }
+  return current;
 }
 
 export const parseColor = (v: unknown, at: string): RGB => {
@@ -44,13 +73,19 @@ const idx = (g: Grid, i: number, j: number): number => j * g.width + i;
 const inside = (g: Grid, i: number, j: number): boolean =>
   i >= 0 && j >= 0 && i < g.width && j < g.height;
 
-/** Write one cell if covered; returns whether it changed coverage-wise. */
+/** Record "replace with c" for one cell (cells outside the lattice are ignored). */
 export function put(g: Grid, i: number, j: number, c: RGB): void {
   if (!inside(g, i, j)) return;
   const k = idx(g, i, j);
-  if (g.cur[k] === null) return;
   g.cur[k] = c;
   g.marked[k] = 1;
+}
+/** Record "add d to every channel of the current color" for one cell. */
+export function putDelta(g: Grid, i: number, j: number, d: number): void {
+  if (!inside(g, i, j)) return;
+  const k = idx(g, i, j);
+  g.delta[k] = d;
+  g.marked[k] = 2;
 }
 
 /** cm -> integer cells; a value that is not a whole number of cells is a diagnostic, never rounded. */
@@ -311,16 +346,13 @@ function variation(g: Grid, p: P, at: string): void {
   if (amp === 0 && !palette) return;
   for (let j = v0; j < v1; j++)
     for (let i = u0; i < u1; i++) {
-      const k = idx(g, i, j);
-      const cur = g.cur[k];
-      if (!cur) continue;
       const h = cellHash(seed, fdiv(i, f[0]!), fdiv(j, f[1]!));
       if (palette) {
         put(g, i, j, palette[h % palette.length] as RGB);
         continue;
       }
       const d = Math.round(((2 * h) / 4294967296 - 1) * amp);
-      put(g, i, j, [clamp(cur[0] + d), clamp(cur[1] + d), clamp(cur[2] + d)]);
+      putDelta(g, i, j, d);
     }
 }
 
@@ -382,8 +414,6 @@ function wear(g: Grid, p: P, at: string): void {
   if (intensity === 0) return;
   for (let j = 0; j < g.height; j++)
     for (let i = 0; i < g.width; i++) {
-      const cur = g.cur[idx(g, i, j)];
-      if (!cur) continue;
       let falloff = 0;
       for (const c of cs)
         falloff = Math.max(
@@ -392,16 +422,8 @@ function wear(g: Grid, p: P, at: string): void {
         );
       if (falloff <= 0) continue;
       if (cellHash(seed, i, j) / 4294967296 >= intensity * falloff) continue;
-      put(
-        g,
-        i,
-        j,
-        repl ?? [
-          clamp(cur[0] - dark),
-          clamp(cur[1] - dark),
-          clamp(cur[2] - dark),
-        ],
-      );
+      if (repl) put(g, i, j, repl);
+      else putDelta(g, i, j, -dark);
     }
 }
 

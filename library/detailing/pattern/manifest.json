@@ -1,13 +1,102 @@
 {
   "id": "detailing.pattern",
   "kind": "detailing",
-  "summary": "Periodic and explicit patterns: fill, checker, stripes, brick, rows.",
+  "summary": "Periodic and explicit patterns over a region: fill, checker, stripes, brick, rows. Only the options of the chosen kind are used.",
   "parameters": [
     {
+      "name": "kind",
+      "type": "enum",
+      "required": true,
+      "allowed": [
+        "fill",
+        "checker",
+        "stripes",
+        "brick",
+        "rows"
+      ],
+      "description": "Pattern kind."
+    },
+    {
       "name": "rect_cm",
-      "type": "list"
+      "type": "list",
+      "description": "[u0, v0, u1, v1] in cm of the region's own U/V domain (default: the whole region); must be whole cells."
+    },
+    {
+      "name": "color",
+      "type": "string",
+      "description": "#RRGGBB. Kinds: fill, stripes."
+    },
+    {
+      "name": "colors",
+      "type": "list",
+      "description": "Two entries, each #RRGGBB or null (inherit). Kinds: checker (even, odd tile), brick (brick, mortar)."
+    },
+    {
+      "name": "tile_cm",
+      "type": "list",
+      "description": "[w, h] tile size in cm. Kind: checker."
+    },
+    {
+      "name": "axis",
+      "type": "enum",
+      "allowed": [
+        "u",
+        "v"
+      ],
+      "description": "Direction the stripe pattern repeats along. Kind: stripes."
+    },
+    {
+      "name": "width_cm",
+      "type": "integer",
+      "min": 1,
+      "description": "Stripe width in cm. Kind: stripes."
+    },
+    {
+      "name": "period_cm",
+      "type": "integer",
+      "min": 1,
+      "description": "Stripe repeat distance in cm. Kind: stripes."
+    },
+    {
+      "name": "phase_cm",
+      "type": "integer",
+      "description": "Stripe offset in cm (negative allowed). Kind: stripes."
+    },
+    {
+      "name": "brick_cm",
+      "type": "list",
+      "description": "[w, h] brick size in cm. Kind: brick."
+    },
+    {
+      "name": "mortar_cm",
+      "type": "integer",
+      "min": 0,
+      "description": "Mortar joint width in cm. Kind: brick."
+    },
+    {
+      "name": "origin_cm",
+      "type": "list",
+      "description": "[u, v] pattern origin in cm (phase for checker/brick, anchor for rows)."
+    },
+    {
+      "name": "rows",
+      "type": "list",
+      "description": "Rows of symbols, top row first, all the same length. Kind: rows."
+    },
+    {
+      "name": "symbols",
+      "type": "object",
+      "description": "Symbol -> #RRGGBB; '.' always inherits. Kind: rows."
     }
   ],
-  "provides": ["surface_appearance"],
+  "context": [
+    {
+      "name": "grid",
+      "description": "The prepared lattice of the effect's own planar region (U along the region X axis, V along Y, step = the region's step_cm). Supplied by the framework, not configurable."
+    }
+  ],
+  "provides": [
+    "surface_appearance"
+  ],
   "implementation": "../../impl/index.ts#pattern"
 }

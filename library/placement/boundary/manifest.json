@@ -1,19 +1,60 @@
 {
   "id": "placement.boundary",
   "kind": "placement",
-  "summary": "Rows along chosen region edges.",
+  "summary": "Items along selected edges of a region.",
   "parameters": [
     {
+      "name": "edges",
+      "type": "list",
+      "required": true,
+      "description": "Edges to populate: any of south, east, north, west."
+    },
+    {
+      "name": "inset_cm",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Inset from the region boundary."
+    },
+    {
+      "name": "gap_cm",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Spacing between neighbors in cm."
+    },
+    {
+      "name": "face_inward",
+      "type": "boolean",
+      "default": false,
+      "description": "Rotate each edge's items so their local +Y points inward."
+    }
+  ],
+  "context": [
+    {
       "name": "region",
-      "type": "string",
-      "required": true
+      "description": "The placement region (box region; support face at W = 0). Named by the invoking source's `region`."
     },
     {
       "name": "candidates",
-      "type": "list",
-      "required": true
+      "description": "Resolved models to choose from (fit bounds/envelope). Named by `candidates`."
+    },
+    {
+      "name": "count",
+      "description": "Requested count (omit to fill)."
+    },
+    {
+      "name": "orientations",
+      "description": "Permitted quarter-turn orientations in preference order."
+    },
+    {
+      "name": "reserved",
+      "description": "Exclusion/reserved boxes in region coordinates."
+    },
+    {
+      "name": "select",
+      "description": "Optional selection operation ({use, options}); default is the first eligible candidate."
     }
   ],
-  "provides": ["storage_volume"],
-  "implementation": "../../impl/index.ts#placeBoundary"
+  "implementation": "../../impl/index.ts#boundaryPlacement"
 }

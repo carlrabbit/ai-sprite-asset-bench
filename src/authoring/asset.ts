@@ -1,7 +1,9 @@
 // End-to-end pure authoring: reusable/inline root -> resolved tree -> flat asset -> generated
 // DSL snapshot -> prepared appearance -> wire extension. No process, host or bridge involved.
 
+import { planRealization, type RealizationPlan } from "../realize/plan";
 import { type Appearance, prepareAppearance } from "./appearance";
+import type { RGB } from "./effects";
 import { type Lowered, lower, type ProductionOptions } from "./lower";
 import {
   type FlatAsset,
@@ -30,6 +32,8 @@ export interface Authored {
   readonly resolved: Resolved;
   readonly flat: FlatAsset;
   readonly lowered: Lowered;
+  /** The realization plan of the generated asset (merged boxes per part). */
+  readonly plan: RealizationPlan;
   readonly appearance: Appearance;
   readonly wire: AuthoringWire | null;
   readonly diagnostics: readonly Diagnostic[];
@@ -58,13 +62,46 @@ export function author(reg: LoadedRegistry, req: AuthorRequest): Authored {
     );
   const flat = flatten(resolved, name);
   const lowered = lower(flat, name, reg.colorOf, req.production);
+  const planned = planRealization(lowered.model, {
+    kind: "asset",
+    id: lowered.assetId,
+  });
+  if (!planned.ok)
+    throw new AuthoringError(
+      "author.plan",
+      `the generated asset could not be planned: ${planned.diagnostics
+        .map((d) => d.message)
+        .slice(0, 3)
+        .join("; ")}`,
+    );
+  const plan = planned.plan;
+  const rgbOf = (id: string): RGB => {
+    const m = plan.materials.find((x) => x.id === id);
+    const c = m?.color ?? "#FF00FF";
+    return [
+      Number.parseInt(c.slice(1, 3), 16),
+      Number.parseInt(c.slice(3, 5), 16),
+      Number.parseInt(c.slice(5, 7), 16),
+    ];
+  };
   const appearance = prepareAppearance(
     flat,
-    lowered.partOfPiece,
-    reg.colorOf,
+    lowered.parts,
+    plan,
+    rgbOf,
+    (id) => reg.operation("detailing", id),
     diagnostics,
   );
   const wire =
     appearance.patches.length > 0 ? toWire(appearance, lowered.assetId) : null;
-  return { name, resolved, flat, lowered, appearance, wire, diagnostics };
+  return {
+    name,
+    resolved,
+    flat,
+    lowered,
+    plan,
+    appearance,
+    wire,
+    diagnostics,
+  };
 }

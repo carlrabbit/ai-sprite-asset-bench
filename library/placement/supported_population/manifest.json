@@ -1,19 +1,68 @@
 {
   "id": "placement.supported_population",
   "kind": "placement",
-  "summary": "Rows from the support corner of a supported region.",
+  "summary": "Rows from the support corner of a supported region; items rest on the support face.",
   "parameters": [
     {
+      "name": "gap_cm",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Spacing between neighbors in cm."
+    },
+    {
+      "name": "inset_u_cm",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Inset from the U edges."
+    },
+    {
+      "name": "inset_v_cm",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Inset from the V edges."
+    },
+    {
+      "name": "group",
+      "type": "enum",
+      "allowed": [
+        "none",
+        "row"
+      ],
+      "default": "none",
+      "description": "'row': one candidate kind per row."
+    }
+  ],
+  "context": [
+    {
       "name": "region",
-      "type": "string",
-      "required": true
+      "description": "The placement region (box region; support face at W = 0). Named by the invoking source's `region`."
     },
     {
       "name": "candidates",
-      "type": "list",
-      "required": true
+      "description": "Resolved models to choose from (fit bounds/envelope). Named by `candidates`."
+    },
+    {
+      "name": "count",
+      "description": "Requested count (omit to fill)."
+    },
+    {
+      "name": "orientations",
+      "description": "Permitted quarter-turn orientations in preference order."
+    },
+    {
+      "name": "reserved",
+      "description": "Exclusion/reserved boxes in region coordinates."
+    },
+    {
+      "name": "select",
+      "description": "Optional selection operation ({use, options}); default is the first eligible candidate."
     }
   ],
-  "provides": ["storage_volume"],
-  "implementation": "../../impl/index.ts#placeSupported"
+  "provides": [
+    "storage_volume"
+  ],
+  "implementation": "../../impl/index.ts#supportedPlacement"
 }

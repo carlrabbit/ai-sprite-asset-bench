@@ -1,13 +1,46 @@
 {
   "id": "detailing.variation",
   "kind": "detailing",
-  "summary": "Deterministic per-cell material variation.",
+  "summary": "Deterministic per-feature brightness variation (or palette choice) from an explicit seed; applied to the current color.",
   "parameters": [
     {
+      "name": "seed",
+      "type": "seed",
+      "required": true,
+      "description": "Explicit integer seed."
+    },
+    {
+      "name": "amplitude",
+      "type": "integer",
+      "min": 0,
+      "max": 255,
+      "default": 0,
+      "description": "Maximum channel offset (0..255) added equally to R, G and B."
+    },
+    {
+      "name": "feature_cm",
+      "type": "list",
+      "description": "[w, h] size in cm of one varied feature (default one cell)."
+    },
+    {
+      "name": "palette",
+      "type": "list",
+      "description": "Optional list of #RRGGBB; when given each feature takes one of them instead of an offset."
+    },
+    {
       "name": "rect_cm",
-      "type": "list"
+      "type": "list",
+      "description": "[u0, v0, u1, v1] in cm of the region's own U/V domain (default: the whole region); must be whole cells."
     }
   ],
-  "provides": ["surface_appearance"],
+  "context": [
+    {
+      "name": "grid",
+      "description": "The prepared lattice of the effect's own planar region."
+    }
+  ],
+  "provides": [
+    "surface_appearance"
+  ],
   "implementation": "../../impl/index.ts#variation"
 }

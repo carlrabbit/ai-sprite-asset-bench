@@ -41,6 +41,11 @@ export interface Manifest {
   /** Typed, authored descriptive/technical property values (fixed configurations). */
   readonly properties?: Readonly<Record<string, Scalar>>;
   readonly parameters?: readonly ParamSpec[];
+  /** Operations: documented per-invocation context that is not a configurable parameter (region, candidates, current color...). */
+  readonly context?: readonly {
+    readonly name: string;
+    readonly description: string;
+  }[];
   readonly provides?: readonly string[];
   /** Explicit same-revision dependencies (reusable ids). */
   readonly uses?: readonly string[];
@@ -66,6 +71,7 @@ const KNOWN = new Set([
   "suitability",
   "properties",
   "parameters",
+  "context",
   "provides",
   "uses",
   "source",
@@ -343,6 +349,35 @@ export function validateManifest(
       "manifest.no-implementation",
       `a ${String(m.kind)} needs a trusted 'implementation'`,
     );
+  if (
+    typeof m.id === "string" &&
+    ["construction", "placement", "selection", "detailing"].includes(
+      m.kind as string,
+    ) &&
+    !m.id.startsWith(`${m.kind as string}.`)
+  )
+    err(
+      "manifest.operation-id",
+      `a ${String(m.kind)} operation id must start with '${String(m.kind)}.'; got '${m.id}'`,
+    );
+  if (m.context !== undefined) {
+    const okCtx =
+      Array.isArray(m.context) &&
+      m.context.every(
+        (c) =>
+          typeof c === "object" &&
+          c !== null &&
+          typeof (c as { name?: unknown }).name === "string" &&
+          typeof (c as { description?: unknown }).description === "string",
+      );
+    if (!okCtx)
+      err(
+        "manifest.bad-context",
+        "context must be a list of {name, description}",
+      );
+    else if (isModel || ["material", "palette"].includes(m.kind as string))
+      err("manifest.context-on-resource", "only operations declare context");
+  }
   const ok = diags.every((d) => d.severity !== "error");
   return {
     manifest: ok ? (m as unknown as Manifest) : null,

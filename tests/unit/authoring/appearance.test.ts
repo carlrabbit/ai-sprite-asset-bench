@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { author } from "../../../src/authoring/asset";
-import { EFFECTS, type Grid, type RGB } from "../../../src/authoring/effects";
+import {
+  applyCell,
+  EFFECTS,
+  type Grid,
+  newGrid,
+  type RGB,
+} from "../../../src/authoring/effects";
 import { resolveFaces } from "../../../src/authoring/faces";
 import { cellHash } from "../../../src/authoring/rng";
 import {
@@ -9,21 +15,11 @@ import {
   toWire,
   validateWire,
 } from "../../../src/authoring/wire";
-import { compile } from "../../../src/dsl";
-import { planRealization } from "../../../src/realize/plan";
 import { repoRegistry } from "./helpers";
 
 const BASE: RGB = [100, 100, 100];
 function grid(w: number, h: number, step = 1): Grid {
-  const base: (RGB | null)[] = new Array(w * h).fill(BASE);
-  return {
-    width: w,
-    height: h,
-    stepCm: step,
-    base,
-    cur: [...base],
-    marked: new Uint8Array(w * h),
-  };
+  return newGrid(w, h, step);
 }
 const marks = (g: Grid): string[] => {
   const out: string[] = [];
@@ -32,8 +28,9 @@ const marks = (g: Grid): string[] => {
       if (g.marked[j * g.width + i]) out.push(`${i},${j}`);
   return out;
 };
+/** The color a surface of BASE shows at the cell after the effect ran on the prepared lattice. */
 const colorAt = (g: Grid, i: number, j: number): RGB | null =>
-  g.cur[j * g.width + i] ?? null;
+  applyCell(g, j * g.width + i, BASE);
 const fx = (g: Grid, name: string, p: Record<string, unknown>) =>
   (EFFECTS[name] as (g: Grid, p: never, at: string) => unknown)(
     g,
@@ -145,7 +142,10 @@ describe("variation, wear, crack and text", () => {
     expect(reverse).toEqual(forward);
     const b = grid(6, 6);
     fx(b, "detailing.variation", { seed: 3, amplitude: 40 });
-    expect(new Set(b.cur.map((c) => (c as RGB)[0])).size).toBeGreaterThan(1);
+    expect(
+      new Set(Array.from({ length: 36 }, (_, k) => applyCell(b, k, BASE)[0]))
+        .size,
+    ).toBeGreaterThan(1);
   });
   test("wear: zero intensity and cells outside the radius are unchanged; center with intensity 1 is marked", () => {
     const g = grid(20, 20);
@@ -253,23 +253,25 @@ describe("variation, wear, crack and text", () => {
 });
 
 describe("prepared appearance of the shop", () => {
-  test("the wall patch covers only wall faces; opening cells stay uncovered; sign text lands inside the sign", async () => {
+  test("every affected face has a whole-face patch; opening gaps are not covered; sign text lands inside the sign", async () => {
     const a = author(await repoRegistry(), {
       use: "assembly.shop.miniature",
       name: "shop",
     });
-    expect(a.appearance.patches.length).toBe(2);
-    const wall = a.appearance.report.find((r) =>
-      r.region.endsWith("wall:front_surface"),
+    const wall = a.appearance.report.filter((r) =>
+      r.regions.some((x) => x.endsWith("wall:front_surface")),
     );
-    // 300x150 cells minus the 100x60 window (cm), per-cell coverage.
-    expect(wall?.covered).toBe(300 * 150 - 100 * 60);
-    expect(wall?.marked).toBe(wall?.covered);
-    const sign = a.appearance.report.find((r) =>
-      r.region.endsWith("sign_front"),
+    // The wall front is merged boxes around the window; patches are the actual faces, 1 cm lattice.
+    expect(wall.length).toBeGreaterThanOrEqual(3);
+    expect(wall.reduce((n, r) => n + r.cells, 0)).toBe(300 * 150 - 100 * 60);
+    expect(wall.every((r) => r.marked === r.cells)).toBe(true);
+    const sign = a.appearance.report.filter(
+      (r) =>
+        r.regions.includes("shop/sign:sign_front") ||
+        r.regions.some((x) => x.endsWith("sign_front")),
     );
-    expect(sign?.covered).toBe(60 * 16);
-    expect(sign?.marked).toBeGreaterThan(0);
+    expect(sign.reduce((n, r) => n + r.cells, 0)).toBeGreaterThan(0);
+    expect(sign.some((r) => r.marked > 0)).toBe(true);
     expect(a.appearance.bindings.every((b) => b.face === "south")).toBe(true);
   });
   test("faces resolve against the actual plan with exact corner coordinates", async () => {
@@ -277,34 +279,21 @@ describe("prepared appearance of the shop", () => {
       use: "assembly.shop.miniature",
       name: "shop",
     });
-    const c = compile(a.lowered.snapshot, { entries: a.lowered.entries });
-    if (!c.ok || !a.wire) throw new Error("setup");
-    const p = planRealization(c.model, {
-      kind: "asset",
-      id: a.lowered.assetId,
-    });
-    if (!p.ok) throw new Error("plan");
+    if (!a.wire) throw new Error("setup");
     const v = validateWire(a.wire);
     if (!v.ok) throw new Error(v.error);
-    const r = resolveFaces(v.value, p.plan);
+    const r = resolveFaces(v.value, a.plan);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.faces.length).toBe(a.appearance.bindings.length);
     for (const f of r.faces) {
       expect(f.corners.size).toBe(4);
-      for (const [s, t] of f.corners.values()) {
-        expect(s).toBeGreaterThanOrEqual(0);
-        expect(s).toBeLessThanOrEqual(1);
-        expect(t).toBeGreaterThanOrEqual(0);
-        expect(t).toBeLessThanOrEqual(1);
-      }
+      const ss = [...f.corners.values()].map((x) => x[0]);
+      const ts = [...f.corners.values()].map((x) => x[1]);
+      // Patches are exactly the physical face: the corners span the whole patch.
+      expect([Math.min(...ss), Math.max(...ss)]).toEqual([0, 1]);
+      expect([Math.min(...ts), Math.max(...ts)]).toEqual([0, 1]);
     }
-    // The leftmost wall tile spans u=[0,100) cm of the 300 cm wide patch.
-    const wallPatch = a.appearance.patches[0]?.id;
-    const tiles = r.faces.filter((f) => f.patch === wallPatch);
-    const ss = tiles.flatMap((f) => [...f.corners.values()].map((x) => x[0]));
-    expect(Math.min(...ss)).toBe(0);
-    expect(Math.max(...ss)).toBe(1);
   });
 });
 
@@ -323,7 +312,7 @@ describe("wire contract", () => {
         data: toBase64(new Uint8Array(16)),
       },
     ],
-    bindings: [{ asset: "a", part: "p0", face: "south", patch: "p0" }],
+    bindings: [{ asset: "a", part: "p0", box: 0, face: "south", patch: "p0" }],
   });
   test("a well-formed extension decodes to exact bytes", () => {
     const r = validateWire(good());
@@ -349,7 +338,7 @@ describe("wire contract", () => {
         ...w,
         patches: [{ ...(w.patches[0] as object), data: "AAAA" }],
       }),
-      /not 16 bytes/,
+      /not 16 bytes|not valid base64/,
     ],
     [
       "bad base64",
@@ -397,7 +386,9 @@ describe("wire contract", () => {
       "unknown patch",
       (w: ReturnType<typeof good>) => ({
         ...w,
-        bindings: [{ asset: "a", part: "p0", face: "south", patch: "zz" }],
+        bindings: [
+          { asset: "a", part: "p0", box: 0, face: "south", patch: "zz" },
+        ],
       }),
       /unknown patch/,
     ],
@@ -405,7 +396,9 @@ describe("wire contract", () => {
       "bad face",
       (w: ReturnType<typeof good>) => ({
         ...w,
-        bindings: [{ asset: "a", part: "p0", face: "front", patch: "p0" }],
+        bindings: [
+          { asset: "a", part: "p0", box: 0, face: "front", patch: "p0" },
+        ],
       }),
       /face must be one of/,
     ],

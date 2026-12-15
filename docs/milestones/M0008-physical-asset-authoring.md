@@ -75,9 +75,34 @@ Work only on the assigned planning/implementation PR branch from the accepted M0
 
 ## Completion note
 
-**Current status: reopened for A2 correction (2026-12-15).** Prior implementation evidence follows; it does not establish current completeness. Record corrected delivery and verification here when A2 is complete.
+**Current status: COMPLETE with amendment A2 (2026-12-15).** All 12 obligations done; the seven A2 review findings are addressed (below). Implemented by Claude Sonnet 5.5.
 
-### Historical A1 implementation report
+**Planning defect recorded:** the original A1 calibration used only solid pieces, whole-face region grouping and the default generated profile command path, so it could not detect the missing general-geometry integration, the whole-face/nonoverlap restrictions, the profile-less CLI flow or incomplete cleanup. A2's fixtures (L-shaped voxel geometry with partial, overlapping, mixed-step regions; a nondefault authored profile; externally closed owners) close that gap.
+
+### A2 delivered behavior
+
+- **F1 general voxel geometry:** components carry `voxels: [{key, ref: "path.voxel#name"}]`; the real compiler/VoxelVolume gives per-cell occupancy and materials; bounds from occupied cells; density 1/10/100 and integer-cm origin validated; lowering imports the geometry into the generated snapshot. Stable part identities `p_<mangled path|key>`. Legacy `geometry` refs removed.
+- **F2 appearance independent of faces:** one patch per affected physical box face on the finest aligned lattice, derived from the realization plan; partial coverage, overlap and mixed steps in global authored effect order; untouched cells inherit; bindings carry (part, box, face).
+- **F3** blanket overlap rejection removed; operation-local fit/exclusion checks kept.
+- **F4 profiles:** source-owned production documents compiled with the model (`--profile-source`); selectable by name/id in preview, produce and inspect.
+- **F5 operation identity:** per-kind contracts and a lazy registry; placement, selection (real grouped draws) and detailing are invoked by canonical manifest id; manifests declare mode-specific typed parameters plus documented `context`; `select`/`place` use `use` refs.
+- **F6 discovery/inspection:** metadata-only commands never load sources or implementations; `--facet`, `--facet-any`, `--prefer`; selective `inspect` of components/regions with frame origin/axes/corners and projection through a selected profile.
+- **F7 lifecycle/validation:** externally closed owners release detail state and GPU textures (`record()` and the candidate-lost path); plugin preflight validates decoded length, alpha 0/255, the host's actual texture size limit and the native staging budget before any mutation.
+
+### A2 verification (Windows 11, Blockbench 5.2.4, Bun 1.4.5)
+
+- `bun run check:static` (once, final): build, typecheck, lint (0 errors, 74 warnings, mostly `noNonNullAssertion`), catalog check (32 records), **400 unit tests pass**. New/changed tests: `voxels.test.ts` (fixture G geometry, identity stability, overlap acceptance, A/B, B/A, interleaved A1/B/A2), `contracts.test.ts` (scratch operation, metadata-only discovery with facet/preference contrast, profile/inspection projection, wire/GPU-limit preflights, grouped selection).
+- Native (owned disposable profile): the consolidated launch `authoring production preview persistence` passed persistence, preview and production (A1 evidence for those groups reused; no product code changed afterwards) and exposed a defect in my new authoring test only (probe read the wrong open project); the `authoring` group was then rerun alone: **7 scenarios, 222 expectations pass**. Covered: A1 calibration (retained, textures expectation now per face patch), owner isolation, real CLI subprocess, failure/replace scoping, fixture G (q32972, baseline vs A/B/B-A color and depth, cube-count equality, native UV/opaque texture sample, untargeted faces unchanged), nondefault lit profile (lit formula within 1 byte, q34406) and color-only produce, externally closed owner cleanup, refused alpha-128 / wrong-length / non-base64 / over-GPU-limit payloads with prior project and selection intact.
+- Not run (by design): aggregate `bun run check`, M0007 and infrastructure verification, rig/motion/composition groups (DSL and evaluator unchanged).
+
+### Deviations from the A2 designs
+
+- Profiles are supplied as source documents with the request (CLI `--profile-source`, `ProductionOptions.documents`) rather than a new model-JSON field; models do not own profile files directly.
+- Effects whose region touches no targeted face are errors (stricter than the A1 behavior).
+- Part names are mangled identities, so tests and tools should read them from `lowered.parts`.
+- `loadRegistry` and importers are now synchronous (Bun `require`).
+
+### Historical A1 implementation report (superseded where it conflicts)
 
 **Reported status before review: complete (2026-12-15).** All 12 obligations (AC-01..AC-11, DOC-01) delivered, including amendment A1; ledger in `.execution/M0008-physical-asset-authoring.md`. Implemented by Claude Sonnet 5.5.
 
@@ -91,7 +116,7 @@ Work only on the assigned planning/implementation PR branch from the accepted M0
 
 ### Deviations and decisions
 
-- Wire carries only patches and (asset, part, face, patch) bindings; regions/projections/effects stay Bun-side (smaller protocol, no plugin-side geometry re-derivation). One patch per planar region; alpha 0 means inherit the base material.
+- Wire carries only patches and (asset, part, face, patch) bindings; regions/projections/effects stay Bun-side (smaller protocol, no plugin-side geometry re-derivation). (A1 historical: one patch per planar region; superseded by A2 per-face patches.) Alpha 0 means inherit the base material.
 - Authoring lowers to a generated DSL doc (`__authoring/model.voxel`) with a default production profile `<asset>_production` (views front 0/left 90/back 180/right 270) instead of a new realization route.
 - Library layout: all model kinds under `library/model/<name>`; trusted implementations re-exported through `library/impl/index.ts`.
 - Wall front/back regions use step 1 cm. Wear with several centers uses the maximum falloff.
@@ -106,6 +131,6 @@ Work only on the assigned planning/implementation PR branch from the accepted M0
 
 ### Limitations and deferred release checks
 
-- Legacy `geometry: [{key, ref}]` references are parsed but not lowered; bindings assume one box per piece; placement candidates are resolved models only; no nonplanar mapping or bitmap sources (per contract).
+- Placement candidates are resolved models only; no nonplanar mapping or bitmap sources (per contract); region lattices are capped (4M cells per region) and decoded appearance data at 64 MiB; no nonplanar mapping or bitmap sources (per contract).
 - Windows 11 only; no release/consumer-engine qualification, performance sweeps at very large patch counts, or FRESH experiment (subsequent work).
 - Release checks deferred: installation of the built distribution with the authoring bundle in a clean profile, and a visual review of the shop preview by a human.

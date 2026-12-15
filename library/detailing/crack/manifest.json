@@ -1,13 +1,91 @@
 {
   "id": "detailing.crack",
   "kind": "detailing",
-  "summary": "Branching crack with seeded turns and branches.",
+  "summary": "Seeded 4-connected branching crack. start/length/width are in region cells (step_cm each).",
   "parameters": [
     {
-      "name": "rect_cm",
-      "type": "list"
+      "name": "start",
+      "type": "list",
+      "required": true,
+      "description": "[i, j] start cell (integers, region cells)."
+    },
+    {
+      "name": "direction",
+      "type": "enum",
+      "required": true,
+      "allowed": [
+        "+u",
+        "+v",
+        "-u",
+        "-v"
+      ],
+      "description": "Initial direction along the region axes."
+    },
+    {
+      "name": "length",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "description": "Main path length in cells."
+    },
+    {
+      "name": "width",
+      "type": "integer",
+      "min": 1,
+      "default": 1,
+      "description": "Brush width in cells (odd)."
+    },
+    {
+      "name": "turn_probability",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "Per-step probability of a sideways step."
+    },
+    {
+      "name": "branch_probability",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "Per-step probability of starting a branch."
+    },
+    {
+      "name": "branch_max_length",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Longest branch in cells."
+    },
+    {
+      "name": "max_branches",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Branch count limit."
+    },
+    {
+      "name": "seed",
+      "type": "seed",
+      "default": 0,
+      "description": "Explicit integer seed."
+    },
+    {
+      "name": "color",
+      "type": "string",
+      "required": true,
+      "description": "#RRGGBB crack color."
     }
   ],
-  "provides": ["surface_appearance"],
+  "context": [
+    {
+      "name": "grid",
+      "description": "The prepared lattice of the effect's own planar region."
+    }
+  ],
+  "provides": [
+    "surface_appearance"
+  ],
   "implementation": "../../impl/index.ts#crack"
 }

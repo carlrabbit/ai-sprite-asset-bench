@@ -151,6 +151,7 @@ async function stub(
 ): Promise<Registry> {
   const real = await repoRegistry();
   return {
+    ...real,
     vocab: real.vocab,
     manifest: (id) =>
       models[id]
@@ -238,7 +239,7 @@ describe("component resolution rules", () => {
     expect(() => lower(flat, "t", (m) => m)).toThrow(/not whole 10 cm cells/);
   });
 
-  test("overlapping pieces are rejected", async () => {
+  test("intentionally overlapping independent solids are accepted (no global overlap policy)", async () => {
     const reg = await stub({});
     const spec = parseComponent(
       {
@@ -260,9 +261,11 @@ describe("component resolution rules", () => {
       reg.vocab,
       "t",
     );
-    expect(() => flatten(resolveSpec(ctxOf(reg), spec, "t"), "t")).toThrow(
-      /overlap/,
-    );
+    const flat = flatten(resolveSpec(ctxOf(reg), spec, "t"), "t");
+    expect(flat.pieces.length).toBe(2);
+    expect(flat.bounds).toEqual({ min: [0, 0, 0], max: [15, 10, 10] });
+    const { lower } = await import("../../../src/authoring/lower");
+    expect(lower(flat, "t", (m) => m).parts.length).toBe(2);
   });
 
   test("component cycles are reported with the chain", async () => {

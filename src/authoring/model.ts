@@ -3,20 +3,12 @@
 // frame-free tree (`Resolved`) which `flatten` turns into asset-space pieces and regions.
 
 import type { Manifest } from "./manifest";
-import {
-  type PlaceCommon,
-  type PlaceResult,
-  placeBoundary,
-  placeGrid,
-  placeLinear,
-  placeSeeded,
-  placeSupported,
-  regionOf,
-} from "./ops/placement";
+import type { OperationFn, OperationKind, Picker } from "./ops/contracts";
+import { bindOperation } from "./ops/invoke";
+import { type PlaceCommon, type PlaceResult, regionOf } from "./ops/placement";
 import { bindParams, substitute } from "./params";
 import {
   alignFrames,
-  applyFrame,
   type Box,
   boxOf,
   compose,
@@ -24,7 +16,6 @@ import {
   type Frame,
   frameOf,
   IDENTITY_FRAME,
-  overlaps,
   quarterRot,
   type Rot,
   requireVec,
@@ -45,12 +36,14 @@ import {
   type Json,
   type Piece,
   type RegionSpec,
+  type VoxelGeo,
 } from "./types";
 import type { Vocabulary } from "./vocab";
 
 export type Implementation = (
   params: Record<string, unknown>,
 ) => ComponentGeometry;
+export type { OperationFn, OperationKind } from "./ops/contracts";
 
 /** Everything the resolver needs from a library, with implementations already imported. */
 export interface Registry {
@@ -59,11 +52,25 @@ export interface Registry {
   /** Parsed source JSON of an assembly/model manifest. */
   source(id: string): Json | undefined;
   implementation(id: string): Implementation | undefined;
+  /** Library-relative directory of a reusable's manifest (base of its relative references). */
+  modelDir(id: string): string;
+  /** A concrete voxel geometry declared in a source document (path relative to `dir`). */
+  voxel(dir: string, key: string, ref: string): VoxelGeo;
+  /**
+   * The implementation selected by a canonical operation id of an operation kind, with its
+   * manifest. Throws an actionable diagnostic for unknown ids, wrong kinds or missing implementations.
+   */
+  operation<K extends OperationKind>(
+    kind: K,
+    id: string,
+  ): { manifest: Manifest; fn: OperationFn[K] };
 }
 
 export interface Resolved {
   readonly use?: string;
   readonly pieces: readonly Piece[];
+  /** Concrete voxel geometries (real per-cell occupancy), alongside generated solids. */
+  readonly voxels: readonly VoxelGeo[];
   readonly regions: readonly RegionSpec[];
   readonly children: readonly {
     readonly key: string;
@@ -106,10 +113,13 @@ export interface Context {
   readonly registry: Registry;
   readonly diagnostics: Diagnostic[];
   readonly stack: readonly string[];
+  /** Library-relative directory that relative source references (voxel geometry) resolve against. */
+  readonly dir?: string;
 }
 
 const emptyResolved = (): Resolved => ({
   pieces: [],
+  voxels: [],
   regions: [],
   children: [],
   effects: [],
@@ -123,12 +133,14 @@ const emptyResolved = (): Resolved => ({
 function boundsOf(
   pieces: readonly Piece[],
   children: Resolved["children"],
+  voxels: readonly VoxelGeo[] = [],
 ): Box | null {
   let b: Box | null = null;
   const add = (x: Box): void => {
     b = b ? unionBox(b, x) : x;
   };
   for (const p of pieces) add(p.box);
+  for (const v of voxels) add(v.bounds);
   for (const c of children)
     if (c.node.bounds) add(transformBox(c.frame, c.node.bounds));
   return b;
@@ -149,10 +161,14 @@ export function resolveUse(
       `unknown reusable '${id}'`,
       at,
     );
-  if (!["fixed_model", "parametric_model", "assembly"].includes(m.kind))
+  if (
+    !["fixed_model", "parametric_model", "assembly", "construction"].includes(
+      m.kind,
+    )
+  )
     throw new AuthoringError(
       "model.not-a-model",
-      `'${id}' is a ${m.kind}, not a model that can be used as a component`,
+      `'${id}' is a ${m.kind}, not a model or construction that can be used as a component`,
       at,
     );
   if (ctx.stack.includes(id))
@@ -167,7 +183,11 @@ export function resolveUse(
       `component nesting deeper than ${MAX_DEPTH}`,
       at,
     );
-  const inner: Context = { ...ctx, stack: [...ctx.stack, id] };
+  const inner: Context = {
+    ...ctx,
+    stack: [...ctx.stack, id],
+    dir: ctx.registry.modelDir(id),
+  };
   const src = ctx.registry.source(id);
   let variants: Record<string, Record<string, Json>> = {};
   if (src && isObj(src) && isObj(src.variants))
@@ -207,11 +227,12 @@ export function resolveUse(
       ...emptyResolved(),
       use: id,
       pieces: g.pieces,
+      voxels: g.voxels ?? [],
       regions: g.regions,
       parameters: bindings,
       properties: { ...(g.properties ?? {}), ...(m.properties ?? {}) },
       ...(g.envelope ? { envelope: g.envelope } : {}),
-      bounds: boundsOf(g.pieces, []),
+      bounds: boundsOf(g.pieces, [], g.voxels),
     };
   } else if (src !== undefined) {
     const {
@@ -356,7 +377,7 @@ function resolvePlace(
 ): { children: Resolved["children"][number][]; report: PlacementReport } {
   const p = c.place as Record<string, Json>;
   const known = [
-    "op",
+    "use",
     "region",
     "candidates",
     "options",
@@ -376,13 +397,14 @@ function resolvePlace(
         `unknown place field '${k}'`,
         at,
       );
-  const op = p.op;
+  const op = p.use;
   if (typeof op !== "string")
     throw new AuthoringError(
       "place.no-op",
-      "place needs an 'op' (linear, grid, boundary, supported, seeded)",
+      "place needs 'use': the canonical id of a placement operation (e.g. placement.supported_population)",
       at,
     );
+  const placement = ctx.registry.operation("placement", op);
   if (typeof p.region !== "string")
     throw new AuthoringError(
       "place.no-region",
@@ -441,95 +463,48 @@ function resolvePlace(
         quarterRot(requireVec(o, `${at}.orientations[${i}]`)),
       ) as Rot[])
     : undefined;
-  const o = (isObj(p.options) ? p.options : {}) as Record<string, Json>;
+  const o = bindOperation(
+    placement.manifest,
+    (isObj(p.options) ? p.options : {}) as Record<string, Json>,
+    `${at}.options`,
+  );
   const count = num(p, "count", at);
-  const sel = isObj(p.select) ? (p.select as Record<string, Json>) : undefined;
+  const selDecl = isObj(p.select)
+    ? (p.select as Record<string, Json>)
+    : undefined;
+  let selector: ((n: number) => Picker) | undefined;
+  if (selDecl) {
+    for (const k of Object.keys(selDecl))
+      if (k !== "use" && k !== "options")
+        throw new AuthoringError(
+          "spec.unknown-field",
+          `unknown select field '${k}' (use, options)`,
+          at,
+        );
+    if (typeof selDecl.use !== "string")
+      throw new AuthoringError(
+        "place.bad-select",
+        "select needs 'use': the canonical id of a selection operation (e.g. selection.weighted)",
+        at,
+      );
+    const so = ctx.registry.operation("selection", selDecl.use);
+    const sopts = bindOperation(
+      so.manifest,
+      (isObj(selDecl.options) ? selDecl.options : {}) as Record<string, Json>,
+      `${at}.select`,
+    );
+    selector = (n) => so.fn(n, sopts);
+  }
   const common: PlaceCommon = strip({
     candidates: cands.map((x) => x.fit),
     region: regionOf(region.size, stepV, 0),
     reserved: addReserved(p.reserved, `${at}.reserved`),
     orientations,
-    select: sel
-      ? strip({
-          mode: sel.mode as "first" | "uniform" | "weighted" | undefined,
-          seed: sel.seed as number | undefined,
-          weights: sel.weights as number[] | undefined,
-        })
-      : undefined,
+    selector,
     count,
     fixedKind: p.fixed_kind === true ? true : undefined,
   }) as PlaceCommon;
-  let res: PlaceResult;
-  switch (op) {
-    case "linear":
-      res = placeLinear(
-        common,
-        strip({
-          axis: o.axis as "u" | "v" | undefined,
-          insetStart: num(o, "inset_start_cm", at),
-          insetEnd: num(o, "inset_end_cm", at),
-          insetPerp: num(o, "inset_perp_cm", at),
-          align: o.align as "min" | "center" | "max" | undefined,
-          gap: num(o, "gap_cm", at),
-        }),
-      );
-      break;
-    case "grid":
-      res = placeGrid(
-        common,
-        strip({
-          pitch: Array.isArray(o.pitch_cm)
-            ? (o.pitch_cm as [number, number])
-            : undefined,
-          gap: num(o, "gap_cm", at),
-          insetU: num(o, "inset_u_cm", at),
-          insetV: num(o, "inset_v_cm", at),
-        }),
-      );
-      break;
-    case "boundary":
-      res = placeBoundary(
-        common,
-        strip({
-          edges: (o.edges as ("south" | "east" | "north" | "west")[]) ?? [],
-          inset: num(o, "inset_cm", at),
-          gap: num(o, "gap_cm", at),
-          faceInward: o.face_inward === true ? true : undefined,
-        }),
-      );
-      break;
-    case "supported":
-      res = placeSupported(
-        common,
-        strip({
-          gap: num(o, "gap_cm", at),
-          insetU: num(o, "inset_u_cm", at),
-          insetV: num(o, "inset_v_cm", at),
-          group: o.group as "none" | "row" | undefined,
-        }),
-      );
-      break;
-    case "seeded": {
-      const seed = num(o, "seed", at);
-      if (seed === undefined)
-        throw new AuthoringError(
-          "place.no-seed",
-          "seeded placement needs an explicit integer options.seed",
-          at,
-        );
-      res = placeSeeded(
-        common,
-        strip({ seed, attempts: num(o, "attempts", at) }),
-      );
-      break;
-    }
-    default:
-      throw new AuthoringError(
-        "place.unknown-op",
-        `unknown placement op '${op}'`,
-        at,
-      );
-  }
+  const res: PlaceResult = placement.fn(common, o);
   if (p.require_all === true && res.unplaced > 0)
     throw new AuthoringError(
       "place.unplaced",
@@ -653,9 +628,12 @@ export function resolveSpec(
       own.set(e.as, ex);
     }
   }
-  const bounds = boundsOf(s.pieces, kids);
+  const dir = ctx.dir ?? "";
+  const voxels = s.voxels.map((v) => ctx.registry.voxel(dir, v.key, v.ref));
+  const bounds = boundsOf(s.pieces, kids, voxels);
   return {
     pieces: s.pieces,
+    voxels,
     regions,
     children: kids,
     bounds,
@@ -692,6 +670,8 @@ export interface AssetPiece {
   readonly material: string;
   readonly cellCm?: 1 | 10 | 100;
   readonly partition: string;
+  /** Concrete voxel geometry (when present `material` is unused: materials live in the geometry). */
+  readonly voxels?: VoxelGeo;
 }
 export interface AssetRegion {
   readonly component: string;
@@ -774,6 +754,20 @@ export function flatten(root: Resolved, rootName: string): FlatAsset {
       });
       used.push(own);
     }
+    for (const vx of node.voxels) {
+      pieces.push({
+        component: path,
+        key: vx.key,
+        local: vx.bounds,
+        frame,
+        box: transformBox(frame, vx.bounds),
+        material: "",
+        cellCm: vx.cellCm,
+        partition: own,
+        voxels: vx,
+      });
+      used.push(own);
+    }
     for (const r of node.regions)
       regions.push({
         component: path,
@@ -823,27 +817,6 @@ export function flatten(root: Resolved, rootName: string): FlatAsset {
     (b, p) => (b ? unionBox(b, p.box) : p.box),
     null,
   );
-  // Occupancy must be disjoint: no two pieces share positive volume.
-  const idx = pieces
-    .map((_, i) => i)
-    .sort(
-      (a, b) =>
-        (pieces[a] as AssetPiece).box.min[0] -
-        (pieces[b] as AssetPiece).box.min[0],
-    );
-  for (let i = 0; i < idx.length; i++)
-    for (let j = i + 1; j < idx.length; j++) {
-      const a = pieces[idx[i] as number] as AssetPiece;
-      const b = pieces[idx[j] as number] as AssetPiece;
-      if (b.box.min[0] >= a.box.max[0]) break;
-      if (overlaps(a.box, b.box))
-        throw new AuthoringError(
-          "model.overlap",
-          `pieces '${a.component}.${a.key}' and '${b.component}.${b.key}' overlap`,
-          a.component,
-        );
-    }
-  void applyFrame;
   return {
     pieces,
     regions,

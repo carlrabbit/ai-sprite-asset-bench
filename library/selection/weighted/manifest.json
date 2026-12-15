@@ -1,16 +1,26 @@
 {
   "id": "selection.weighted",
   "kind": "selection",
-  "summary": "Weighted deterministic selection with explicit non-negative weights.",
+  "summary": "Draws proportional to non-negative weights.",
   "parameters": [
     {
       "name": "seed",
-      "type": "seed"
+      "type": "seed",
+      "required": true,
+      "description": "Explicit integer seed."
     },
     {
       "name": "weights",
-      "type": "list"
+      "type": "list",
+      "required": true,
+      "description": "One non-negative finite weight per candidate, positive total."
     }
   ],
-  "implementation": "../../impl/index.ts#selectMany"
+  "context": [
+    {
+      "name": "eligible",
+      "description": "The number of eligible candidates; supplied by the invoking placement (its `candidates` list)."
+    }
+  ],
+  "implementation": "../../impl/index.ts#weightedSelection"
 }

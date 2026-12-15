@@ -28,7 +28,7 @@
     {
       "key": "goods",
       "place": {
-        "op": "supported",
+        "use": "placement.supported_population",
         "region": "shelf:compartment_0",
         "candidates": [{ "use": "model.goods.crate" }],
         "count": "$goods_count",

@@ -17,6 +17,6 @@
       "default": "SHOP"
     }
   ],
-  "uses": ["model.wall.plain", "model.block", "model.shelf.standard", "model.goods.crate", "detailing.pattern", "detailing.variation", "detailing.text", "material.plaster"],
+  "uses": ["model.wall.plain", "model.block", "model.shelf.standard", "model.goods.crate", "detailing.pattern", "detailing.variation", "detailing.text", "placement.supported_population", "material.plaster"],
   "source": "source.json"
 }

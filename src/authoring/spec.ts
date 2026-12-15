@@ -5,12 +5,12 @@ import {
   AuthoringError,
   CELL_SIZES,
   type CellCm,
-  type GeometryRef,
   type Json,
   type ParamSpec,
   type Piece,
   type RegionKind,
   type RegionSpec,
+  type VoxelRef,
 } from "./types";
 import type { Vocabulary } from "./vocab";
 
@@ -52,7 +52,7 @@ export interface ParsedComponent {
   readonly parameters: readonly ParamSpec[];
   readonly variants: Readonly<Record<string, Obj>>;
   readonly pieces: readonly Piece[];
-  readonly geometries: readonly GeometryRef[];
+  readonly voxels: readonly VoxelRef[];
   readonly regions: readonly RegionSpec[];
   readonly envelope?: { min: V3; max: V3 };
   readonly children: readonly ChildNode[];
@@ -69,7 +69,7 @@ const COMPONENT_KEYS = new Set([
   "parameters",
   "variants",
   "pieces",
-  "geometry",
+  "voxels",
   "regions",
   "envelope",
   "children",
@@ -396,17 +396,26 @@ export function parseComponent(
   const pieces = list(spec.pieces, "pieces").map((p, i) =>
     parsePiece(p, `${at}.pieces[${i}]`),
   );
-  const geometries: GeometryRef[] = list(spec.geometry, "geometry").map(
-    (g, i) => {
-      if (!isObj(g) || typeof g.ref !== "string")
+  const voxels: VoxelRef[] = list(spec.voxels, "voxels").map((g, i) => {
+    if (
+      !isObj(g) ||
+      typeof g.ref !== "string" ||
+      !/^[^#]+#[A-Za-z][A-Za-z0-9_]*$/.test(g.ref)
+    )
+      throw new AuthoringError(
+        "spec.bad-voxels",
+        "voxels entries need {key, ref: 'path.voxel#geometryName'}",
+        `${at}.voxels[${i}]`,
+      );
+    for (const k of Object.keys(g))
+      if (k !== "key" && k !== "ref")
         throw new AuthoringError(
-          "spec.bad-geometry",
-          "geometry entries need {key, ref}",
-          `${at}.geometry[${i}]`,
+          "spec.unknown-field",
+          `unknown voxels field '${k}'`,
+          `${at}.voxels[${i}]`,
         );
-      return { key: ident(g.key, `${at}.geometry[${i}].key`), ref: g.ref };
-    },
-  );
+    return { key: ident(g.key, `${at}.voxels[${i}].key`), ref: g.ref };
+  });
   const regions = list(spec.regions, "regions").map((r, i) =>
     parseRegion(r, `${at}.regions[${i}]`, vocab),
   );
@@ -441,14 +450,11 @@ export function parseComponent(
     },
   );
   const keys = new Set<string>();
-  for (const k of [
-    ...pieces.map((p) => p.key),
-    ...geometries.map((g) => g.key),
-  ]) {
+  for (const k of [...pieces.map((p) => p.key), ...voxels.map((g) => g.key)]) {
     if (keys.has(k))
       throw new AuthoringError(
         "spec.duplicate-key",
-        `piece/geometry key '${k}' is used twice`,
+        `piece/voxels key '${k}' is used twice`,
         at,
       );
     keys.add(k);
@@ -507,7 +513,7 @@ export function parseComponent(
       ? (spec.variants as Record<string, Obj>)
       : {},
     pieces,
-    geometries,
+    voxels,
     regions,
     children,
     effects,
