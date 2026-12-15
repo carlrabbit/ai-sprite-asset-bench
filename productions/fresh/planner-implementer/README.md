@@ -17,6 +17,10 @@ Roof deck 330–360 cm, parapets 360–400 cm, actual 160 × 200 cm skylight ope
 
 The source-owned [common profile](../profiles/fresh.voxel) is fixed: 45° orthographic elevation, 32 px/m, four cardinal views, shared world lighting, depth −30..30 m, color and depth.
 
+## Native execution prerequisite for eventual implementation
+
+Use the [authorized owned Blockbench startup seed](../../../docs/milestones/seeds/fresh-owned-host-startup.md) from the accepted M0008 framework. The eventual ready milestone must explicitly permit the existing isolated programmatic host lifecycle, scoped permissions within a fresh disposable profile, ephemeral authenticated bridge, direct authoring CLI and owned cleanup. No dependency on a running interactive bridge or owner-provided token; no MCP, screenshots, GUI modeling or computer use. This execution clarification is independent of store design and changes no modeling assignments. Perform a routine early host preflight when implementation begins. No implementation authorized on this intermediate planning branch.
+
 ## Current verification and next steps
 
 The planner checked JSON syntax, construction dimensions and opening ranges on the 10 cm lattice, quarter-turn conventions against repository code, and non-intersection of reserved floor fixture footprints with circulation/access reservations (excluding the separately elevated roof equipment). No repository resolve/compile or native realization has been run; this is a source-authored structural intermediate, not a complete store or accepted production artifact.
