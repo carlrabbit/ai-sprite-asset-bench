@@ -1,0 +1,7 @@
+[
+  {"id":"all","definition":"Potentially applicable to physical models and assemblies; omit for unrelated non-model resources or when no meaningful classification."},
+  {"id":"manufactured_or_constructed","definition":"Applies to designed, manufactured, assembled or deliberately processed physical objects; generally not natural organisms, geological formations or unprocessed natural stock. Mixed assemblies may qualify."},
+  {"id":"technology_bearing","definition":"Applies when the object embodies a technological principle or intended operation; passive structures or implements can qualify. Not a mandatory classification for natural objects."},
+  {"id":"maintainable","definition":"Applies to objects, installations or managed assemblies for which care, repair or upkeep is meaningful; not automatically applicable to detached natural objects."},
+  {"id":"surface_bearing","definition":"Applies to models with meaningful physical surface treatment or pattern, including natural surfaces where appropriate. Not an instruction to create a detail region."}
+]

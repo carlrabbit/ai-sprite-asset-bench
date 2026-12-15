@@ -1,0 +1,17 @@
+[
+  {"id":"cozy","definition":"Intimate and comfortably sheltered."},
+  {"id":"welcoming","definition":"Inviting and approachable."},
+  {"id":"cheerful","definition":"Bright or positive in mood."},
+  {"id":"calm","definition":"Quiet and visually restful."},
+  {"id":"sterile","definition":"Impersonal, clinically controlled or visually antiseptic."},
+  {"id":"formal","definition":"Ordered and ceremonious."},
+  {"id":"luxurious","definition":"Suggesting comfort, refinement or abundance."},
+  {"id":"oppressive","definition":"Suggesting confinement, pressure or harshness."},
+  {"id":"eerie","definition":"Uncanny or unsettling."},
+  {"id":"bleak","definition":"Desolate or emotionally austere."},
+  {"id":"nostalgic","definition":"Evoking a remembered past."},
+  {"id":"orderly","definition":"Suggesting neat organization."},
+  {"id":"chaotic","definition":"Suggesting disorder or irregular activity."},
+  {"id":"majestic","definition":"Suggesting grandeur or impressive scale."},
+  {"id":"festive","definition":"Suggesting celebration."}
+]

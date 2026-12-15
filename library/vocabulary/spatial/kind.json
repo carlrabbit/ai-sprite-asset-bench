@@ -1,0 +1,11 @@
+[
+  {"id":"fixed_model","definition":"Reusable authored physical model."},
+  {"id":"parametric_model","definition":"Reusable configurable physical model."},
+  {"id":"assembly","definition":"Reusable composition of models, resources or operations."},
+  {"id":"construction","definition":"Reusable physical construction operation."},
+  {"id":"placement","definition":"Reusable physical arrangement operation."},
+  {"id":"detailing","definition":"Reusable appearance-only surface operation."},
+  {"id":"selection","definition":"Reusable candidate selection operation."},
+  {"id":"material","definition":"Reusable material resource."},
+  {"id":"palette","definition":"Reusable palette resource."}
+]

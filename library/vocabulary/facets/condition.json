@@ -1,0 +1,10 @@
+[
+  {"id":"pristine","definition":"No visible use, wear or damage."},
+  {"id":"intact","definition":"No meaningful visible damage or wear beyond normal minor handling; may be incomplete by design."},
+  {"id":"lightly_worn","definition":"Minor visible use-related wear without significant damage."},
+  {"id":"worn","definition":"Clear visible use-related wear without significant damage."},
+  {"id":"heavily_worn","definition":"Extensive visible use-related wear without substantial structural damage."},
+  {"id":"damaged","definition":"Visible damage more significant than ordinary wear; primary identity and most structure remain."},
+  {"id":"broken","definition":"One or more primary parts visibly fail or are separated."},
+  {"id":"ruined","definition":"Primary structure substantially destroyed or degraded while original identity remains recognizable."}
+]

@@ -1,0 +1,10 @@
+[
+  {"id":"physical_construction","definition":"Produces independently resolved physical geometry and associated metadata."},
+  {"id":"physical_assembly","definition":"Produces composition of independent physical components."},
+  {"id":"instance_placement","definition":"Produces model references with resolved local transforms."},
+  {"id":"candidate_selection","definition":"Produces selected candidates or groups from supplied eligible inputs."},
+  {"id":"surface_appearance","definition":"Modifies appearance of existing physical surface without changing physical occupancy, coverage or depth."},
+  {"id":"metadata_derivation","definition":"Produces metadata derived from resolved model or explicit inputs."},
+  {"id":"material_resource","definition":"Provides a reusable material definition."},
+  {"id":"palette_resource","definition":"Provides a reusable palette definition."}
+]
