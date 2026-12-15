@@ -1,0 +1,19 @@
+{
+  "id": "placement.linear",
+  "kind": "placement",
+  "summary": "Single-axis row inside a box region.",
+  "parameters": [
+    {
+      "name": "region",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "candidates",
+      "type": "list",
+      "required": true
+    }
+  ],
+  "provides": ["storage_volume"],
+  "implementation": "../../impl/index.ts#placeLinear"
+}

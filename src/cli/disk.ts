@@ -8,7 +8,9 @@ export class DiskSource implements FileSource {
   constructor(readonly root: string) {}
   read(path: string): string | null {
     const full = join(this.root, path);
-    return existsSync(full) && statSync(full).isFile() ? readFileSync(full, "utf8") : null;
+    return existsSync(full) && statSync(full).isFile()
+      ? readFileSync(full, "utf8")
+      : null;
   }
   list(dir: string): string[] {
     const base = join(this.root, dir);

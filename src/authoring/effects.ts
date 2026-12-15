@@ -1,0 +1,635 @@
+// Surface appearance effects over one planar discrete cell grid. Cell (i, j): i along region U,
+// j along region V (up), both from the region origin. Effects are ordered and operate on the
+// current cell color; "inherit" is the absence of a mark. Pure integer/RGB arithmetic.
+
+import {
+  GLYPH_ADVANCE,
+  GLYPH_HEIGHT,
+  GLYPH_WIDTH,
+  glyphRows,
+} from "../preview/font";
+import { cellHash } from "./rng";
+import { AuthoringError, type Json } from "./types";
+
+export type RGB = readonly [number, number, number];
+
+/** Grid of optional colors: base is what a face would show without detail; result marks changes. */
+export interface Grid {
+  readonly width: number;
+  readonly height: number;
+  readonly stepCm: number;
+  /** Base color per cell, or null where no target face covers the cell. */
+  readonly base: readonly (RGB | null)[];
+  /** Current color per cell (starts as base); null = not covered. */
+  readonly cur: (RGB | null)[];
+  /** True where an effect wrote the cell. */
+  readonly marked: Uint8Array;
+}
+
+export const parseColor = (v: unknown, at: string): RGB => {
+  if (typeof v !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(v))
+    throw new AuthoringError(
+      "effect.bad-color",
+      `expected #RRGGBB color; got ${JSON.stringify(v)}`,
+      at,
+    );
+  return [
+    parseInt(v.slice(1, 3), 16),
+    parseInt(v.slice(3, 5), 16),
+    parseInt(v.slice(5, 7), 16),
+  ];
+};
+const clamp = (n: number): number => Math.max(0, Math.min(255, n));
+const idx = (g: Grid, i: number, j: number): number => j * g.width + i;
+const inside = (g: Grid, i: number, j: number): boolean =>
+  i >= 0 && j >= 0 && i < g.width && j < g.height;
+
+/** Write one cell if covered; returns whether it changed coverage-wise. */
+export function put(g: Grid, i: number, j: number, c: RGB): void {
+  if (!inside(g, i, j)) return;
+  const k = idx(g, i, j);
+  if (g.cur[k] === null) return;
+  g.cur[k] = c;
+  g.marked[k] = 1;
+}
+
+/** cm -> integer cells; a value that is not a whole number of cells is a diagnostic, never rounded. */
+export function cells(
+  cm: unknown,
+  step: number,
+  what: string,
+  at: string,
+): number {
+  if (typeof cm !== "number" || !Number.isFinite(cm))
+    throw new AuthoringError(
+      "effect.bad-number",
+      `${what} must be a number of cm`,
+      at,
+    );
+  const c = cm / step;
+  if (!Number.isInteger(c))
+    throw new AuthoringError(
+      "effect.not-cell-aligned",
+      `${what} = ${cm} cm is not a whole number of ${step} cm cells`,
+      at,
+    );
+  return c;
+}
+const pair = (v: unknown, what: string, at: string): [number, number] => {
+  if (!Array.isArray(v) || v.length !== 2)
+    throw new AuthoringError("effect.bad-vector", `${what} must be [u, v]`, at);
+  return [v[0] as number, v[1] as number];
+};
+type P = Record<string, Json>;
+const rectOf = (
+  g: Grid,
+  p: P,
+  at: string,
+): [number, number, number, number] => {
+  if (p.rect_cm === undefined) return [0, 0, g.width, g.height];
+  const r = p.rect_cm;
+  if (!Array.isArray(r) || r.length !== 4)
+    throw new AuthoringError(
+      "effect.bad-rect",
+      "rect_cm must be [u0, v0, u1, v1]",
+      at,
+    );
+  const [a, b, c, d] = r.map((x, n) =>
+    cells(x, g.stepCm, `rect_cm[${n}]`, at),
+  ) as [number, number, number, number];
+  if (c < a || d < b)
+    throw new AuthoringError(
+      "effect.bad-rect",
+      "rect_cm must have u1>=u0 and v1>=v0",
+      at,
+    );
+  return [
+    Math.max(0, a),
+    Math.max(0, b),
+    Math.min(g.width, c),
+    Math.min(g.height, d),
+  ];
+};
+const posInt = (v: unknown, what: string, at: string): number => {
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 1)
+    throw new AuthoringError(
+      "effect.bad-number",
+      `${what} must be a positive integer`,
+      at,
+    );
+  return v;
+};
+const fdiv = (a: number, b: number): number => Math.floor(a / b);
+const mod = (a: number, b: number): number => ((a % b) + b) % b;
+
+function pattern(g: Grid, p: P, at: string): void {
+  const kind = p.kind;
+  const [u0, v0, u1, v1] = rectOf(g, p, at);
+  const each = (f: (i: number, j: number) => RGB | null): void => {
+    for (let j = v0; j < v1; j++)
+      for (let i = u0; i < u1; i++) {
+        const c = f(i, j);
+        if (c) put(g, i, j, c);
+      }
+  };
+  const col = (k: string): RGB => parseColor(p[k], `${at}.${k}`);
+  const colors = (): [RGB | null, RGB | null] => {
+    const c = p.colors;
+    if (!Array.isArray(c) || c.length !== 2)
+      throw new AuthoringError(
+        "effect.bad-colors",
+        "colors must be two entries (#RRGGBB or null for inherit)",
+        at,
+      );
+    return [
+      c[0] === null ? null : parseColor(c[0], at),
+      c[1] === null ? null : parseColor(c[1], at),
+    ];
+  };
+  const oc =
+    p.origin_cm === undefined
+      ? [0, 0]
+      : (pair(p.origin_cm, "origin_cm", at).map((x) =>
+          cells(x, g.stepCm, "origin_cm", at),
+        ) as [number, number]);
+  switch (kind) {
+    case "fill": {
+      const c = col("color");
+      each(() => c);
+      break;
+    }
+    case "checker": {
+      const t = pair(p.tile_cm, "tile_cm", at).map((x) =>
+        posInt(cells(x, g.stepCm, "tile_cm", at), "tile_cm", at),
+      ) as [number, number];
+      const [a, b] = colors();
+      each((i, j) =>
+        (fdiv(i - oc[0]!, t[0]) + fdiv(j - oc[1]!, t[1])) % 2 === 0 ? a : b,
+      );
+      break;
+    }
+    case "stripes": {
+      const axis = p.axis === "v" ? 1 : 0;
+      const width = posInt(
+        cells(p.width_cm, g.stepCm, "width_cm", at),
+        "width_cm",
+        at,
+      );
+      const period = posInt(
+        cells(p.period_cm, g.stepCm, "period_cm", at),
+        "period_cm",
+        at,
+      );
+      if (width > period)
+        throw new AuthoringError(
+          "effect.bad-stripe",
+          "stripe width exceeds its period",
+          at,
+        );
+      const phase =
+        p.phase_cm === undefined
+          ? 0
+          : cells(p.phase_cm, g.stepCm, "phase_cm", at);
+      const c = col("color");
+      each((i, j) =>
+        mod((axis === 0 ? i : j) - phase, period) < width ? c : null,
+      );
+      break;
+    }
+    case "brick": {
+      const b = pair(p.brick_cm, "brick_cm", at).map((x) =>
+        posInt(cells(x, g.stepCm, "brick_cm", at), "brick_cm", at),
+      ) as [number, number];
+      const m = cells(p.mortar_cm ?? 0, g.stepCm, "mortar_cm", at);
+      const [bc, mc] = colors();
+      if (m >= b[0] || m >= b[1])
+        throw new AuthoringError(
+          "effect.bad-brick",
+          "mortar must be thinner than the brick",
+          at,
+        );
+      each((i, j) => {
+        const row = fdiv(j - oc[1]!, b[1]);
+        const x = mod(
+          i - oc[0]! - (mod(row, 2) === 1 ? Math.floor(b[0] / 2) : 0),
+          b[0],
+        );
+        const y = mod(j - oc[1]!, b[1]);
+        return x < m || y < m ? mc : bc;
+      });
+      break;
+    }
+    case "rows": {
+      const rows = p.rows;
+      if (
+        !Array.isArray(rows) ||
+        rows.length === 0 ||
+        rows.some((r) => typeof r !== "string")
+      )
+        throw new AuthoringError(
+          "effect.bad-rows",
+          "rows must be a non-empty list of strings",
+          at,
+        );
+      const w = (rows[0] as string).length;
+      if (rows.some((r) => (r as string).length !== w))
+        throw new AuthoringError(
+          "effect.unequal-rows",
+          "all rows must have the same length",
+          at,
+        );
+      const sym = (p.symbols ?? {}) as Record<string, Json>;
+      const table = new Map<string, RGB>();
+      for (const [k, v] of Object.entries(sym)) {
+        if ([...k].length !== 1 || k === ".")
+          throw new AuthoringError(
+            "effect.bad-symbol",
+            `symbol '${k}' must be one character other than '.'`,
+            at,
+          );
+        table.set(k, parseColor(v, `${at}.symbols.${k}`));
+      }
+      const ou = p.origin_cm === undefined ? 0 : oc[0]!;
+      const ov = p.origin_cm === undefined ? 0 : oc[1]!;
+      const h = rows.length;
+      let clipped = 0;
+      for (let r = 0; r < h; r++)
+        for (let x = 0; x < w; x++) {
+          const ch = (rows[r] as string)[x] as string;
+          if (ch === ".") continue;
+          const c = table.get(ch);
+          if (!c)
+            throw new AuthoringError(
+              "effect.unknown-symbol",
+              `row symbol '${ch}' has no color`,
+              at,
+            );
+          const i = ou + x;
+          const j = ov + (h - 1 - r);
+          if (!inside(g, i, j)) clipped++;
+          else put(g, i, j, c);
+        }
+      if (clipped > 0)
+        (g as unknown as { clipped?: number }).clipped =
+          ((g as unknown as { clipped?: number }).clipped ?? 0) + clipped;
+      break;
+    }
+    default:
+      throw new AuthoringError(
+        "effect.unknown-pattern",
+        `unknown pattern kind '${String(kind)}' (fill, checker, stripes, brick, rows)`,
+        at,
+      );
+  }
+}
+
+function variation(g: Grid, p: P, at: string): void {
+  const seed = p.seed;
+  if (typeof seed !== "number" || !Number.isInteger(seed))
+    throw new AuthoringError(
+      "effect.no-seed",
+      "variation needs an explicit integer seed",
+      at,
+    );
+  const amp = p.amplitude ?? 0;
+  if (typeof amp !== "number" || !Number.isInteger(amp) || amp < 0 || amp > 255)
+    throw new AuthoringError(
+      "effect.bad-amplitude",
+      "amplitude must be an integer 0..255",
+      at,
+    );
+  const f =
+    p.feature_cm === undefined
+      ? [1, 1]
+      : (pair(p.feature_cm, "feature_cm", at).map((x) =>
+          posInt(cells(x, g.stepCm, "feature_cm", at), "feature_cm", at),
+        ) as [number, number]);
+  const palette = Array.isArray(p.palette)
+    ? (p.palette as Json[]).map((c) => parseColor(c, at))
+    : null;
+  const [u0, v0, u1, v1] = rectOf(g, p, at);
+  if (amp === 0 && !palette) return;
+  for (let j = v0; j < v1; j++)
+    for (let i = u0; i < u1; i++) {
+      const k = idx(g, i, j);
+      const cur = g.cur[k];
+      if (!cur) continue;
+      const h = cellHash(seed, fdiv(i, f[0]!), fdiv(j, f[1]!));
+      if (palette) {
+        put(g, i, j, palette[h % palette.length] as RGB);
+        continue;
+      }
+      const d = Math.round(((2 * h) / 4294967296 - 1) * amp);
+      put(g, i, j, [clamp(cur[0] + d), clamp(cur[1] + d), clamp(cur[2] + d)]);
+    }
+}
+
+/** Wear: probability = intensity * max(0, 1 - distance/radius); several centers use the maximum falloff. */
+function wear(g: Grid, p: P, at: string): void {
+  const seed = p.seed;
+  if (typeof seed !== "number" || !Number.isInteger(seed))
+    throw new AuthoringError(
+      "effect.no-seed",
+      "wear needs an explicit integer seed",
+      at,
+    );
+  const intensity = p.intensity;
+  if (typeof intensity !== "number" || !(intensity >= 0 && intensity <= 1))
+    throw new AuthoringError(
+      "effect.bad-intensity",
+      "intensity must be within [0, 1]",
+      at,
+    );
+  const centers = p.centers_cm;
+  if (!Array.isArray(centers) || centers.length === 0)
+    throw new AuthoringError(
+      "effect.no-centers",
+      "wear needs centers_cm: [[u, v, radius], ...]",
+      at,
+    );
+  const cs = centers.map((c, n) => {
+    if (
+      !Array.isArray(c) ||
+      c.length !== 3 ||
+      c.some((x) => typeof x !== "number")
+    )
+      throw new AuthoringError(
+        "effect.bad-center",
+        `centers_cm[${n}] must be [u, v, radius]`,
+        at,
+      );
+    const r = (c[2] as number) / g.stepCm;
+    if (!(r > 0))
+      throw new AuthoringError(
+        "effect.bad-center",
+        `centers_cm[${n}] radius must be positive`,
+        at,
+      );
+    return {
+      u: (c[0] as number) / g.stepCm,
+      v: (c[1] as number) / g.stepCm,
+      r,
+    };
+  });
+  const repl = p.color === undefined ? null : parseColor(p.color, at);
+  const dark = p.darken === undefined ? 0 : (p.darken as number);
+  if (!repl && !(typeof dark === "number" && dark > 0 && dark <= 255))
+    throw new AuthoringError(
+      "effect.no-wear-result",
+      "wear needs a replacement color or darken 1..255",
+      at,
+    );
+  if (intensity === 0) return;
+  for (let j = 0; j < g.height; j++)
+    for (let i = 0; i < g.width; i++) {
+      const cur = g.cur[idx(g, i, j)];
+      if (!cur) continue;
+      let falloff = 0;
+      for (const c of cs)
+        falloff = Math.max(
+          falloff,
+          1 - Math.hypot(i + 0.5 - c.u, j + 0.5 - c.v) / c.r,
+        );
+      if (falloff <= 0) continue;
+      if (cellHash(seed, i, j) / 4294967296 >= intensity * falloff) continue;
+      put(
+        g,
+        i,
+        j,
+        repl ?? [
+          clamp(cur[0] - dark),
+          clamp(cur[1] - dark),
+          clamp(cur[2] - dark),
+        ],
+      );
+    }
+}
+
+const DIRS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+]; // +U, +V, -U, -V
+
+class Rng {
+  private s: number;
+  constructor(seed: number) {
+    this.s = seed >>> 0 || 0x6d2b79f5;
+  }
+  next(): number {
+    let x = this.s;
+    x ^= x << 13;
+    x >>>= 0;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    x >>>= 0;
+    this.s = x;
+    return x / 4294967296;
+  }
+}
+
+/** Branching crack. Returns the marked centerline length actually reached (for shortening reports). */
+export function crack(
+  g: Grid,
+  p: P,
+  at: string,
+): { marked: number; reached: number } {
+  const num = (k: string, d: number | undefined): number => {
+    const v = p[k] ?? d;
+    if (typeof v !== "number" || !Number.isFinite(v))
+      throw new AuthoringError(
+        "effect.bad-number",
+        `crack '${k}' must be a number`,
+        at,
+      );
+    return v;
+  };
+  const start = p.start;
+  if (
+    !Array.isArray(start) ||
+    start.length !== 2 ||
+    start.some((x) => !Number.isInteger(x))
+  )
+    throw new AuthoringError(
+      "effect.bad-start",
+      "crack start must be [i, j] cell indices",
+      at,
+    );
+  const dir = ["+u", "+v", "-u", "-v"].indexOf(p.direction as string);
+  if (dir < 0)
+    throw new AuthoringError(
+      "effect.bad-direction",
+      "direction must be +u, +v, -u or -v",
+      at,
+    );
+  const steps = num("length", undefined);
+  const width = num("width", 1);
+  const turn = num("turn_probability", 0);
+  const branchP = num("branch_probability", 0);
+  const branchMax = num("branch_max_length", 0);
+  const maxBranches = num("max_branches", 0);
+  const seed = num("seed", 0);
+  if (!(Number.isInteger(steps) && steps >= 0 && steps <= 10000))
+    throw new AuthoringError(
+      "effect.bad-length",
+      "length must be an integer 0..10000",
+      at,
+    );
+  if (!(Number.isInteger(width) && width >= 1 && width <= 64))
+    throw new AuthoringError(
+      "effect.bad-width",
+      "width must be an integer 1..64 cells",
+      at,
+    );
+  if (
+    !(Number.isInteger(maxBranches) && maxBranches >= 0 && maxBranches <= 256)
+  )
+    throw new AuthoringError(
+      "effect.bad-branches",
+      "max_branches must be an integer 0..256",
+      at,
+    );
+  for (const [k, v] of [
+    ["turn_probability", turn],
+    ["branch_probability", branchP],
+  ] as const)
+    if (!(v >= 0 && v <= 1))
+      throw new AuthoringError(
+        "effect.bad-probability",
+        `${k} must be within [0, 1]`,
+        at,
+      );
+  const color = parseColor(p.color, `${at}.color`);
+  const rng = new Rng(seed);
+  const visited = new Set<number>();
+  const key = (i: number, j: number): number => j * 65536 + i;
+  const path: [number, number][] = [];
+  const mark = (i: number, j: number): void => {
+    visited.add(key(i, j));
+    path.push([i, j]);
+  };
+  const walk = (
+    i: number,
+    j: number,
+    heading: number,
+    n: number,
+    spawn: boolean,
+  ): { i: number; j: number; h: number; len: number }[] => {
+    const branches: { i: number; j: number; h: number; len: number }[] = [];
+    let ci = i,
+      cj = j,
+      h = heading;
+    for (let s = 0; s < n; s++) {
+      if (rng.next() < turn) h = (h + (rng.next() < 0.5 ? 1 : 3)) % 4;
+      const order = [h, (h + 1) % 4, (h + 3) % 4];
+      let moved = false;
+      for (const d of order) {
+        const ni = ci + (DIRS[d] as readonly [number, number])[0];
+        const nj = cj + (DIRS[d] as readonly [number, number])[1];
+        if (inside(g, ni, nj) && !visited.has(key(ni, nj))) {
+          ci = ni;
+          cj = nj;
+          h = d;
+          mark(ci, cj);
+          moved = true;
+          break;
+        }
+      }
+      if (!moved) break;
+      if (spawn && branches.length < maxBranches && rng.next() < branchP) {
+        const side = rng.next() < 0.5 ? 1 : 3;
+        branches.push({ i: ci, j: cj, h: (h + side) % 4, len: branchMax });
+      }
+    }
+    return branches;
+  };
+  const [si, sj] = start as [number, number];
+  if (!inside(g, si, sj))
+    throw new AuthoringError(
+      "effect.start-outside",
+      `crack start [${si}, ${sj}] is outside the ${g.width}x${g.height} cell region`,
+      at,
+    );
+  mark(si, sj);
+  const before = path.length;
+  const branches = walk(si, sj, dir, steps, true);
+  const reached = path.length - before;
+  for (const b of branches) walk(b.i, b.j, b.h, b.len, false);
+  const lo = -Math.floor((width - 1) / 2);
+  const hi = Math.ceil((width - 1) / 2);
+  const seen = new Set<number>();
+  for (const [i, j] of path)
+    for (let dj = lo; dj <= hi; dj++)
+      for (let di = lo; di <= hi; di++) {
+        const a = i + di,
+          b = j + dj;
+        if (inside(g, a, b) && !seen.has(key(a, b))) {
+          seen.add(key(a, b));
+          put(g, a, b, color);
+        }
+      }
+  return { marked: seen.size, reached };
+}
+
+function text(g: Grid, p: P, at: string): void {
+  const t = p.text;
+  if (typeof t !== "string" || t.length === 0)
+    throw new AuthoringError(
+      "effect.bad-text",
+      "text must be a non-empty string",
+      at,
+    );
+  const scale = p.scale === undefined ? 1 : posInt(p.scale, "scale", at);
+  const spacing = p.spacing === undefined ? 1 * scale : (p.spacing as number);
+  if (!Number.isInteger(spacing) || spacing < 0)
+    throw new AuthoringError(
+      "effect.bad-spacing",
+      "spacing must be a non-negative integer number of cells",
+      at,
+    );
+  const o =
+    p.origin_cm === undefined
+      ? [0, 0]
+      : (pair(p.origin_cm, "origin_cm", at).map((x) =>
+          cells(x, g.stepCm, "origin_cm", at),
+        ) as [number, number]);
+  const c = parseColor(p.color, `${at}.color`);
+  let x0 = o[0]!;
+  let clipped = 0;
+  for (const ch of t) {
+    const rows = glyphRows(ch);
+    if (!rows)
+      throw new AuthoringError(
+        "effect.unsupported-glyph",
+        `character '${ch}' has no glyph in the built-in 5x7 font; use '?' explicitly if intended`,
+        at,
+      );
+    for (let r = 0; r < GLYPH_HEIGHT; r++)
+      for (let x = 0; x < GLYPH_WIDTH; x++) {
+        if ((rows[r] as string)[x] !== "#") continue;
+        for (let sy = 0; sy < scale; sy++)
+          for (let sx = 0; sx < scale; sx++) {
+            const i = x0 + x * scale + sx;
+            const j = o[1]! + (GLYPH_HEIGHT - 1 - r) * scale + sy;
+            if (!inside(g, i, j)) clipped++;
+            else put(g, i, j, c);
+          }
+      }
+    x0 += GLYPH_WIDTH * scale + spacing;
+  }
+  void GLYPH_ADVANCE;
+  if (clipped > 0)
+    (g as unknown as { clipped?: number }).clipped =
+      ((g as unknown as { clipped?: number }).clipped ?? 0) + clipped;
+}
+
+export const EFFECTS: Readonly<
+  Record<string, (g: Grid, p: P, at: string) => unknown>
+> = {
+  "detailing.pattern": pattern,
+  "detailing.variation": variation,
+  "detailing.wear": wear,
+  "detailing.crack": crack,
+  "detailing.text": text,
+};

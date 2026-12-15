@@ -63,8 +63,16 @@ export function requireVec(v: unknown, what: string): V3 {
   ];
 }
 
-export const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const add = (a: V3, b: V3): V3 => [
+  a[0] + b[0],
+  a[1] + b[1],
+  a[2] + b[2],
+];
+export const sub = (a: V3, b: V3): V3 => [
+  a[0] - b[0],
+  a[1] - b[1],
+  a[2] - b[2],
+];
 export const neg = (a: V3): V3 => [-a[0] || 0, -a[1] || 0, -a[2] || 0];
 
 const COS = [1, 0, -1, 0] as const;
@@ -101,9 +109,9 @@ export function mulRot(a: Rot, b: Rot): Rot {
   return clean(o as unknown as Rot);
 }
 export const rotVec = (r: Rot, v: V3): V3 => [
-  (r[0] * v[0] + r[1] * v[1] + r[2] * v[2]) || 0,
-  (r[3] * v[0] + r[4] * v[1] + r[5] * v[2]) || 0,
-  (r[6] * v[0] + r[7] * v[1] + r[8] * v[2]) || 0,
+  r[0] * v[0] + r[1] * v[1] + r[2] * v[2] || 0,
+  r[3] * v[0] + r[4] * v[1] + r[5] * v[2] || 0,
+  r[6] * v[0] + r[7] * v[1] + r[8] * v[2] || 0,
 ];
 export const transposeRot = (r: Rot): Rot =>
   [r[0], r[3], r[6], r[1], r[4], r[7], r[2], r[5], r[8]] as unknown as Rot;
@@ -190,8 +198,16 @@ export function transformBox(f: Frame, b: Box): Box {
     for (const y of [b.min[1], b.max[1]])
       for (const z of [b.min[2], b.max[2]]) {
         const p = applyFrame(f, [x, y, z]);
-        min = [Math.min(min[0], p[0]), Math.min(min[1], p[1]), Math.min(min[2], p[2])];
-        max = [Math.max(max[0], p[0]), Math.max(max[1], p[1]), Math.max(max[2], p[2])];
+        min = [
+          Math.min(min[0], p[0]),
+          Math.min(min[1], p[1]),
+          Math.min(min[2], p[2]),
+        ];
+        max = [
+          Math.max(max[0], p[0]),
+          Math.max(max[1], p[1]),
+          Math.max(max[2], p[2]),
+        ];
       }
   return { min, max };
 }
@@ -218,28 +234,40 @@ export const containsPoint = (b: Box, p: V3): boolean =>
   p[2] >= b.min[2] &&
   p[2] < b.max[2];
 export const boxesEqual = (a: Box, b: Box): boolean =>
-  a.min.every((x, i) => x === b.min[i]) && a.max.every((x, i) => x === b.max[i]);
+  a.min.every((x, i) => x === b.min[i]) &&
+  a.max.every((x, i) => x === b.max[i]);
 
 // ---- lattice ------------------------------------------------------------------------------------
 
 /** Smallest lattice coordinate >= v (origin-relative; correct for negatives). */
 export function ceilLattice(v: number, origin: number, step: number): number {
   if (!(Number.isSafeInteger(step) && step > 0))
-    throw new SpatialError("spatial.bad-step", `lattice step must be a positive integer; got ${step}`);
+    throw new SpatialError(
+      "spatial.bad-step",
+      `lattice step must be a positive integer; got ${step}`,
+    );
   return Math.ceil((v - origin) / step) * step + origin;
 }
 /** Largest lattice coordinate <= v. */
 export function floorLattice(v: number, origin: number, step: number): number {
   if (!(Number.isSafeInteger(step) && step > 0))
-    throw new SpatialError("spatial.bad-step", `lattice step must be a positive integer; got ${step}`);
+    throw new SpatialError(
+      "spatial.bad-step",
+      `lattice step must be a positive integer; got ${step}`,
+    );
   return Math.floor((v - origin) / step) * step + origin;
 }
 
 /** Shrink a box by per-face insets [-x,+x,-y,+y,-z,+z]; null when any axis inverts or collapses. */
-export function inset(b: Box, i: readonly [number, number, number, number, number, number]): Box | null {
+export function inset(
+  b: Box,
+  i: readonly [number, number, number, number, number, number],
+): Box | null {
   const min: V3 = [b.min[0] + i[0], b.min[1] + i[2], b.min[2] + i[4]];
   const max: V3 = [b.max[0] - i[1], b.max[1] - i[3], b.max[2] - i[5]];
-  return min[0] < max[0] && min[1] < max[1] && min[2] < max[2] ? { min, max } : null;
+  return min[0] < max[0] && min[1] < max[1] && min[2] < max[2]
+    ? { min, max }
+    : null;
 }
 
 /** Logical subdivision of [lo, hi) into `count` equal slots with `gap` between; remainder reported, not hidden. */
@@ -249,11 +277,20 @@ export function subdivide(
   count: number,
   gap = 0,
 ): { slots: { lo: number; hi: number }[]; remainder: number } {
-  if (!(Number.isSafeInteger(count) && count > 0) || !(Number.isSafeInteger(gap) && gap >= 0))
-    throw new SpatialError("spatial.bad-subdivision", "count must be a positive integer and gap a non-negative integer");
+  if (
+    !(Number.isSafeInteger(count) && count > 0) ||
+    !(Number.isSafeInteger(gap) && gap >= 0)
+  )
+    throw new SpatialError(
+      "spatial.bad-subdivision",
+      "count must be a positive integer and gap a non-negative integer",
+    );
   const usable = hi - lo - gap * (count - 1);
   if (usable < count)
-    throw new SpatialError("spatial.bad-subdivision", `cannot subdivide ${hi - lo} cm into ${count} slots with gap ${gap}`);
+    throw new SpatialError(
+      "spatial.bad-subdivision",
+      `cannot subdivide ${hi - lo} cm into ${count} slots with gap ${gap}`,
+    );
   const each = Math.floor(usable / count);
   const remainder = usable - each * count;
   const slots: { lo: number; hi: number }[] = [];
@@ -266,7 +303,8 @@ export function subdivide(
 }
 
 /** Frame aligning a source attachment frame onto a destination frame: Tdest * inverse(Tsource). */
-export const alignFrames = (dest: Frame, source: Frame): Frame => compose(dest, invert(source));
+export const alignFrames = (dest: Frame, source: Frame): Frame =>
+  compose(dest, invert(source));
 
 // ---- fit kernel ----------------------------------------------------------------------------------
 
@@ -319,7 +357,8 @@ export function tryAt(
   for (let o = 0; o < orientations.length; o++) {
     const r = orientations[o] as Rot;
     const rotated = transformBox({ r, t: [0, 0, 0] }, fp);
-    const want = typeof target === "function" ? target(sizeOf(rotated), o) : target;
+    const want =
+      typeof target === "function" ? target(sizeOf(rotated), o) : target;
     if (!want) continue;
     const t = sub(want, rotated.min);
     const frame: Frame = { r, t };

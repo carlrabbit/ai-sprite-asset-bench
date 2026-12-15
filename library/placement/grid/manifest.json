@@ -1,0 +1,19 @@
+{
+  "id": "placement.grid",
+  "kind": "placement",
+  "summary": "Fixed grid slots in row-major order; blocked slots are skipped.",
+  "parameters": [
+    {
+      "name": "region",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "candidates",
+      "type": "list",
+      "required": true
+    }
+  ],
+  "provides": ["storage_volume"],
+  "implementation": "../../impl/index.ts#placeGrid"
+}

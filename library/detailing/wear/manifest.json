@@ -1,0 +1,13 @@
+{
+  "id": "detailing.wear",
+  "kind": "detailing",
+  "summary": "Localized seeded wear around authored centers.",
+  "parameters": [
+    {
+      "name": "rect_cm",
+      "type": "list"
+    }
+  ],
+  "provides": ["surface_appearance"],
+  "implementation": "../../impl/index.ts#wear"
+}

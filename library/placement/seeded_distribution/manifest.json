@@ -1,0 +1,19 @@
+{
+  "id": "placement.seeded_distribution",
+  "kind": "placement",
+  "summary": "Seeded distribution with bounded attempts.",
+  "parameters": [
+    {
+      "name": "region",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "candidates",
+      "type": "list",
+      "required": true
+    }
+  ],
+  "provides": ["storage_volume"],
+  "implementation": "../../impl/index.ts#placeSeeded"
+}

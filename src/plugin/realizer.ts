@@ -14,6 +14,7 @@ import {
   type RealizeDiagnostic,
 } from "../realize/plan";
 import { settleLoop } from "../realize/settle";
+import type { DetailState } from "./detail";
 import {
   type HostApi,
   hostApi,
@@ -56,6 +57,8 @@ export interface Owned {
   readonly instances: Map<string, InstanceNatives>;
   readonly textures: Map<string, NativeTexture>;
   readonly collections: Map<string, NativeCollection>;
+  /** Prepared appearance detail (authoring extension); disposed with the owner. */
+  detail?: DetailState;
 }
 
 const scaled = (base: Vec3, v: Vec3): [number, number, number] => [
@@ -75,7 +78,10 @@ function solidTexture(color: string): string {
   return c.toDataURL("image/png");
 }
 
-async function textureLoaded(tex: NativeTexture, label: string): Promise<void> {
+export async function textureLoaded(
+  tex: NativeTexture,
+  label: string,
+): Promise<void> {
   const deadline = Date.now() + 5000;
   while (!(tex.width > 0 && tex.img?.complete)) {
     if (Date.now() > deadline)
@@ -174,6 +180,8 @@ export interface BuildHooks {
    * Runs inside the protected build once placement has settled (a failure disposes the candidate):
    * the motion evaluator freezes the placement and evaluates the requested time here.
    */
+  /** Decorates the settled candidate (generated face textures); a failure disposes the candidate. */
+  readonly detail?: (owned: Owned) => Promise<void>;
   readonly finalize?: (owned: Owned) => {
     readonly ik: IkOutcome[];
     readonly warnings: RealizeDiagnostic[];
@@ -248,6 +256,7 @@ export async function buildProject(
     const settled = settleStatic(H, owned, replan);
     stage("layout");
     stage("ik");
+    await hooks.detail?.(owned);
     const fin = hooks.finalize?.(owned);
     if (fin) stage("motion");
     return {

@@ -1,0 +1,13 @@
+{
+  "id": "detailing.crack",
+  "kind": "detailing",
+  "summary": "Branching crack with seeded turns and branches.",
+  "parameters": [
+    {
+      "name": "rect_cm",
+      "type": "list"
+    }
+  ],
+  "provides": ["surface_appearance"],
+  "implementation": "../../impl/index.ts#crack"
+}

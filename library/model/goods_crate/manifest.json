@@ -1,0 +1,12 @@
+{
+  "id": "model.goods.crate",
+  "kind": "fixed_model",
+  "summary": "Small retail crate, 20 x 15 x 10 cm.",
+  "category": "containers.rigid_container.carton",
+  "properties": {
+    "depth_cm": 10,
+    "height_cm": 15,
+    "width_cm": 20
+  },
+  "source": "source.json"
+}

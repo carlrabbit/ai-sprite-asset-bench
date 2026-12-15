@@ -1,0 +1,13 @@
+{
+  "id": "detailing.text",
+  "kind": "detailing",
+  "summary": "Text from the built-in 5x7 glyph table.",
+  "parameters": [
+    {
+      "name": "rect_cm",
+      "type": "list"
+    }
+  ],
+  "provides": ["surface_appearance"],
+  "implementation": "../../impl/index.ts#text"
+}

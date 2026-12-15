@@ -1,0 +1,19 @@
+{
+  "id": "placement.supported_population",
+  "kind": "placement",
+  "summary": "Rows from the support corner of a supported region.",
+  "parameters": [
+    {
+      "name": "region",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "candidates",
+      "type": "list",
+      "required": true
+    }
+  ],
+  "provides": ["storage_volume"],
+  "implementation": "../../impl/index.ts#placeSupported"
+}

@@ -88,3 +88,8 @@ export function drawText(
     cx += GLYPH_ADVANCE * scale;
   }
 }
+
+/** Read-only glyph rows (7 rows of 5 columns, '#' lit) for exactly this character, or undefined. No '?' fallback. */
+export function glyphRows(ch: string): readonly string[] | undefined {
+  return G[ch] ?? G[ch.toUpperCase()];
+}

@@ -1,0 +1,16 @@
+{
+  "id": "selection.weighted",
+  "kind": "selection",
+  "summary": "Weighted deterministic selection with explicit non-negative weights.",
+  "parameters": [
+    {
+      "name": "seed",
+      "type": "seed"
+    },
+    {
+      "name": "weights",
+      "type": "list"
+    }
+  ],
+  "implementation": "../../impl/index.ts#selectMany"
+}

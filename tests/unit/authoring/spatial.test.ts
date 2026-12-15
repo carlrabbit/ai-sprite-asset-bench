@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { cameraBasis, dot, project } from "../../../src/preview/camera";
 import { cellHash, Xorshift32 } from "../../../src/authoring/rng";
 import {
   applyFrame,
@@ -16,6 +15,7 @@ import {
   subdivide,
   transformBox,
 } from "../../../src/authoring/spatial";
+import { cameraBasis, dot, project } from "../../../src/preview/camera";
 
 describe("P1 frames", () => {
   const parent = frameOf([300, 0, 200], [0, 1, 0]);
@@ -32,20 +32,33 @@ describe("P1 frames", () => {
     ]);
   });
   test("composition is matrix composition, not Euler addition", () => {
-    const f = compose(frameOf([0, 0, 0], [0, 1, 0]), frameOf([0, 0, 0], [1, 0, 0]));
+    const f = compose(
+      frameOf([0, 0, 0], [0, 1, 0]),
+      frameOf([0, 0, 0], [1, 0, 0]),
+    );
     expect(rotVec(f.r, [0, 1, 0])).toEqual([1, 0, 0]);
     // parent +90 X with child +90 Y is a different rotation from Euler counts [1,1,0] (X then Y)
-    const g = compose(frameOf([0, 0, 0], [1, 0, 0]), frameOf([0, 0, 0], [0, 1, 0]));
+    const g = compose(
+      frameOf([0, 0, 0], [1, 0, 0]),
+      frameOf([0, 0, 0], [0, 1, 0]),
+    );
     expect(g.r).not.toEqual(frameOf([0, 0, 0], [1, 1, 0]).r);
   });
   test("envelope differs from occupied box and projects with the profile math", () => {
     const world = compose(parent, child);
     const anchor = applyFrame(world, [20, 10, 5]); // cm
     const basis = cameraBasis(0, 0);
-    const p = project([anchor[0] / 100, anchor[1] / 100, anchor[2] / 100], [0, 0, 0], basis, 100);
+    const p = project(
+      [anchor[0] / 100, anchor[1] / 100, anchor[2] / 100],
+      [0, 0, 0],
+      basis,
+      100,
+    );
     expect(p.x).toBeCloseTo(290, 6);
     expect(p.y).toBeCloseTo(-30, 6);
-    expect(dot([anchor[0] / 100, anchor[1] / 100, anchor[2] / 100], basis.C)).toBeCloseTo(1.45, 9);
+    expect(
+      dot([anchor[0] / 100, anchor[1] / 100, anchor[2] / 100], basis.C),
+    ).toBeCloseTo(1.45, 9);
   });
   test("inverse and quarter-turn lookup round trip", () => {
     const f = frameOf([7, -3, 11], [1, 3, 2]);
@@ -63,8 +76,12 @@ describe("lattice, inset, subdivision", () => {
     expect(floorLattice(14, 5, 10)).toBe(5);
   });
   test("insets reject inverted bounds", () => {
-    expect(inset(boxOf([0, 0, 0], [10, 10, 10]), [1, 1, 1, 1, 1, 1])?.max).toEqual([9, 9, 9]);
-    expect(inset(boxOf([0, 0, 0], [10, 10, 10]), [5, 5, 0, 0, 0, 0])).toBeNull();
+    expect(
+      inset(boxOf([0, 0, 0], [10, 10, 10]), [1, 1, 1, 1, 1, 1])?.max,
+    ).toEqual([9, 9, 9]);
+    expect(
+      inset(boxOf([0, 0, 0], [10, 10, 10]), [5, 5, 0, 0, 0, 0]),
+    ).toBeNull();
   });
   test("subdivision reports the remainder", () => {
     const r = subdivide(0, 100, 3, 2);
@@ -77,21 +94,29 @@ describe("lattice, inset, subdivision", () => {
     expect(subdivide(0, 10, 3).remainder).toBe(1);
   });
   test("touching boxes do not overlap, interior intersection does", () => {
-    expect(overlaps(boxOf([0, 0, 0], [10, 10, 10]), boxOf([10, 0, 0], [5, 10, 10]))).toBe(false);
-    expect(overlaps(boxOf([0, 0, 0], [10, 10, 10]), boxOf([9, 0, 0], [5, 10, 10]))).toBe(true);
+    expect(
+      overlaps(boxOf([0, 0, 0], [10, 10, 10]), boxOf([10, 0, 0], [5, 10, 10])),
+    ).toBe(false);
+    expect(
+      overlaps(boxOf([0, 0, 0], [10, 10, 10]), boxOf([9, 0, 0], [5, 10, 10])),
+    ).toBe(true);
   });
 });
 
 describe("rng", () => {
   test("xorshift32 seed 1 reference values and zero-seed mapping", () => {
     const r = new Xorshift32(1);
-    expect([r.next(), r.next(), r.next()]).toEqual([270369, 67634689, 2647435461]);
+    expect([r.next(), r.next(), r.next()]).toEqual([
+      270369, 67634689, 2647435461,
+    ]);
     expect(new Xorshift32(0).next()).toBe(new Xorshift32(0x6d2b79f5).next());
   });
   test("cell hash is order independent and varies by coordinate", () => {
     const a = [cellHash(7, 1, 2), cellHash(7, 3, 4)];
     const b = [cellHash(7, 3, 4), cellHash(7, 1, 2)].reverse();
     expect(a).toEqual(b);
-    expect(new Set([0, 1, 2, 3, 4, 5].map((x) => cellHash(9, x, 0))).size).toBeGreaterThan(1);
+    expect(
+      new Set([0, 1, 2, 3, 4, 5].map((x) => cellHash(9, x, 0))).size,
+    ).toBeGreaterThan(1);
   });
 });

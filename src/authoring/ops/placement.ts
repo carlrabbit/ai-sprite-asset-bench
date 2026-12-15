@@ -2,7 +2,6 @@
 // integer centimeters, half-open boxes, lattice-snapped footprint minima. No resizing, no packing
 // optimizer: deterministic, bounded heuristics that report what they could not place.
 
-import { AuthoringError } from "../types";
 import { Xorshift32 } from "../rng";
 import {
   type Box,
@@ -19,6 +18,7 @@ import {
   tryAt,
   type V3,
 } from "../spatial";
+import { AuthoringError } from "../types";
 import { Selector, type SelectSpec } from "./selection";
 
 export interface PlaceCommon {
@@ -46,13 +46,25 @@ export interface PlaceResult {
   readonly skipped?: readonly string[];
 }
 
-function check(c: PlaceCommon): { orientations: readonly Rot[]; reserved: Box[] } {
+function check(c: PlaceCommon): {
+  orientations: readonly Rot[];
+  reserved: Box[];
+} {
   if (c.count !== undefined && !(Number.isSafeInteger(c.count) && c.count >= 0))
-    throw new AuthoringError("place.bad-count", `count must be a non-negative integer; got ${String(c.count)}`);
+    throw new AuthoringError(
+      "place.bad-count",
+      `count must be a non-negative integer; got ${String(c.count)}`,
+    );
   const s = c.region.step;
   if (s.some((x, i) => i < 2 && !(Number.isSafeInteger(x) && x > 0)))
-    throw new AuthoringError("place.bad-step", "placement increments must be positive integers");
-  return { orientations: c.orientations?.length ? c.orientations : [IDENTITY_ROT], reserved: [...(c.reserved ?? [])] };
+    throw new AuthoringError(
+      "place.bad-step",
+      "placement increments must be positive integers",
+    );
+  return {
+    orientations: c.orientations?.length ? c.orientations : [IDENTITY_ROT],
+    reserved: [...(c.reserved ?? [])],
+  };
 }
 const order = (primary: number, n: number, fixed: boolean): number[] => {
   if (fixed) return [primary];
@@ -69,12 +81,19 @@ const finish = (
   placements,
   requested,
   unplaced: requested === null ? 0 : requested - placements.length,
-  reason: requested !== null && placements.length < requested ? (reason ?? "no remaining slot fits") : reason && requested === null ? reason : null,
+  reason:
+    requested !== null && placements.length < requested
+      ? (reason ?? "no remaining slot fits")
+      : reason && requested === null
+        ? reason
+        : null,
   capacity: requested === null ? placements.length : null,
   ...(skipped && skipped.length ? { skipped } : {}),
 });
 const noCandidates = (c: PlaceCommon): PlaceResult | null =>
-  c.candidates.length === 0 ? finish([], c.count ?? null, "no eligible candidate") : null;
+  c.candidates.length === 0
+    ? finish([], c.count ?? null, "no eligible candidate")
+    : null;
 
 export type Align = "min" | "center" | "max";
 
@@ -105,14 +124,21 @@ export interface LinearOptions {
 }
 
 /** Single-axis row: candidates advance along the axis by placed extent + gap rounded up to the lattice. */
-export function placeLinear(c: PlaceCommon, o: LinearOptions = {}): PlaceResult {
+export function placeLinear(
+  c: PlaceCommon,
+  o: LinearOptions = {},
+): PlaceResult {
   const empty = noCandidates(c);
   if (empty) return empty;
   const { orientations, reserved } = check(c);
   const a = o.axis === "v" ? 1 : 0;
   const p = a === 0 ? 1 : 0;
   const gap = o.gap ?? 0;
-  if (!(Number.isSafeInteger(gap) && gap >= 0)) throw new AuthoringError("place.bad-gap", "gap must be a non-negative integer");
+  if (!(Number.isSafeInteger(gap) && gap >= 0))
+    throw new AuthoringError(
+      "place.bad-gap",
+      "gap must be a non-negative integer",
+    );
   const dom = c.region.domain;
   const dmin: [number, number, number] = [...dom.min];
   const dmax: [number, number, number] = [...dom.max];
@@ -133,13 +159,24 @@ export function placeLinear(c: PlaceCommon, o: LinearOptions = {}): PlaceResult 
     const primary = sel.pick();
     let placed: Placement | null = null;
     for (let u = cursor; u < dmax[a] && !placed; u += step[a]) {
-      for (const ci of order(primary, c.candidates.length, c.fixedKind === true)) {
+      for (const ci of order(
+        primary,
+        c.candidates.length,
+        c.fixedKind === true,
+      )) {
         placed = tryAt(
           c.candidates[ci] as FitCandidate,
           ci,
           orientations,
           (size) => {
-            const v = alignPerp(align, dmin[p], dmax[p], size[p], origin[p], step[p]);
+            const v = alignPerp(
+              align,
+              dmin[p],
+              dmax[p],
+              size[p],
+              origin[p],
+              step[p],
+            );
             if (v === null) return null;
             const t: [number, number, number] = [0, 0, supportW];
             t[a] = u;
@@ -157,7 +194,11 @@ export function placeLinear(c: PlaceCommon, o: LinearOptions = {}): PlaceResult 
     reserved.push(placed.box);
     cursor = ceilLattice(placed.box.max[a] + gap, origin[a], step[a]);
   }
-  return finish(placements, c.count ?? null, "the row has no further slot that fits");
+  return finish(
+    placements,
+    c.count ?? null,
+    "the row has no further slot that fits",
+  );
 }
 
 export interface GridOptions {
@@ -188,11 +229,23 @@ export function placeGrid(c: PlaceCommon, o: GridOptions = {}): PlaceResult {
         `pitch [${o.pitch.join(", ")}] is smaller than the largest oriented footprint plus gap [${need.join(", ")}]`,
       );
     pitch = [o.pitch[0], o.pitch[1]];
-  } else pitch = [ceilLattice(need[0], 0, step[0]), ceilLattice(need[1], 0, step[1])];
+  } else
+    pitch = [
+      ceilLattice(need[0], 0, step[0]),
+      ceilLattice(need[1], 0, step[1]),
+    ];
   const dom = c.region.domain;
   const domain: Box = {
-    min: [dom.min[0] + (o.insetU ?? 0), dom.min[1] + (o.insetV ?? 0), dom.min[2]],
-    max: [dom.max[0] - (o.insetU ?? 0), dom.max[1] - (o.insetV ?? 0), dom.max[2]],
+    min: [
+      dom.min[0] + (o.insetU ?? 0),
+      dom.min[1] + (o.insetV ?? 0),
+      dom.min[2],
+    ],
+    max: [
+      dom.max[0] - (o.insetU ?? 0),
+      dom.max[1] - (o.insetV ?? 0),
+      dom.max[2],
+    ],
   };
   const sel = new Selector(c.candidates.length, c.select);
   const placements: Placement[] = [];
@@ -200,12 +253,31 @@ export function placeGrid(c: PlaceCommon, o: GridOptions = {}): PlaceResult {
   const limit = c.count ?? Number.POSITIVE_INFINITY;
   const u0 = ceilLattice(domain.min[0], origin[0], step[0]);
   const v0 = ceilLattice(domain.min[1], origin[1], step[1]);
-  for (let v = v0; v < domain.max[1] && placements.length < limit; v += pitch[1])
-    for (let u = u0; u < domain.max[0] && placements.length < limit; u += pitch[0]) {
+  for (
+    let v = v0;
+    v < domain.max[1] && placements.length < limit;
+    v += pitch[1]
+  )
+    for (
+      let u = u0;
+      u < domain.max[0] && placements.length < limit;
+      u += pitch[0]
+    ) {
       const primary = sel.pick();
       let placed: Placement | null = null;
-      for (const ci of order(primary, c.candidates.length, c.fixedKind === true)) {
-        placed = tryAt(c.candidates[ci] as FitCandidate, ci, orientations, [u, v, supportW], domain, reserved);
+      for (const ci of order(
+        primary,
+        c.candidates.length,
+        c.fixedKind === true,
+      )) {
+        placed = tryAt(
+          c.candidates[ci] as FitCandidate,
+          ci,
+          orientations,
+          [u, v, supportW],
+          domain,
+          reserved,
+        );
         if (placed) break;
       }
       if (placed) {
@@ -213,7 +285,12 @@ export function placeGrid(c: PlaceCommon, o: GridOptions = {}): PlaceResult {
         reserved.push(placed.box);
       } else skipped.push(`${u},${v}`);
     }
-  return finish(placements, c.count ?? null, "the remaining grid slots are blocked or too small", skipped);
+  return finish(
+    placements,
+    c.count ?? null,
+    "the remaining grid slots are blocked or too small",
+    skipped,
+  );
 }
 
 export type Edge = "south" | "east" | "north" | "west";
@@ -247,7 +324,12 @@ export function placeBoundary(c: PlaceCommon, o: BoundaryOptions): PlaceResult {
       reserved,
       ...(c.count !== undefined ? { count: c.count - out.length } : {}),
       ...(o.faceInward
-        ? { orientations: (c.orientations?.length ? c.orientations : [IDENTITY_ROT]).map((r) => mulZ(QUARTER_Z[edge], r)) }
+        ? {
+            orientations: (c.orientations?.length
+              ? c.orientations
+              : [IDENTITY_ROT]
+            ).map((r) => mulZ(QUARTER_Z[edge], r)),
+          }
         : {}),
     };
     const r = placeLinear(base, {
@@ -262,14 +344,19 @@ export function placeBoundary(c: PlaceCommon, o: BoundaryOptions): PlaceResult {
       reserved.push(p.box);
     }
   }
-  return finish(out, c.count ?? null, "the listed edges have no further slot that fits");
+  return finish(
+    out,
+    c.count ?? null,
+    "the listed edges have no further slot that fits",
+  );
 }
 function mulZ(a: Rot, b: Rot): Rot {
   const o: number[] = [];
   for (let i = 0; i < 3; i++)
     for (let j = 0; j < 3; j++) {
       let s = 0;
-      for (let k = 0; k < 3; k++) s += (a[i * 3 + k] as number) * (b[k * 3 + j] as number);
+      for (let k = 0; k < 3; k++)
+        s += (a[i * 3 + k] as number) * (b[k * 3 + j] as number);
       o.push(s || 0);
     }
   return o as unknown as Rot;
@@ -284,7 +371,10 @@ export interface SupportedOptions {
 }
 
 /** Rows from the support corner: advance U by width+gap, rows by the deepest accepted item+gap. */
-export function placeSupported(c: PlaceCommon, o: SupportedOptions = {}): PlaceResult {
+export function placeSupported(
+  c: PlaceCommon,
+  o: SupportedOptions = {},
+): PlaceResult {
   const empty = noCandidates(c);
   if (empty) return empty;
   const { orientations, reserved } = check(c);
@@ -292,8 +382,16 @@ export function placeSupported(c: PlaceCommon, o: SupportedOptions = {}): PlaceR
   const { origin, step, supportW } = c.region;
   const dom = c.region.domain;
   const domain: Box = {
-    min: [dom.min[0] + (o.insetU ?? 0), dom.min[1] + (o.insetV ?? 0), dom.min[2]],
-    max: [dom.max[0] - (o.insetU ?? 0), dom.max[1] - (o.insetV ?? 0), dom.max[2]],
+    min: [
+      dom.min[0] + (o.insetU ?? 0),
+      dom.min[1] + (o.insetV ?? 0),
+      dom.min[2],
+    ],
+    max: [
+      dom.max[0] - (o.insetU ?? 0),
+      dom.max[1] - (o.insetV ?? 0),
+      dom.max[2],
+    ],
   };
   const sel = new Selector(c.candidates.length, c.select);
   const placements: Placement[] = [];
@@ -309,8 +407,19 @@ export function placeSupported(c: PlaceCommon, o: SupportedOptions = {}): PlaceR
     while (placements.length < limit && cursor < domain.max[0]) {
       const primary = grouped ? rowKind : sel.pick();
       let placed: Placement | null = null;
-      for (const ci of order(primary, c.candidates.length, grouped || c.fixedKind === true)) {
-        placed = tryAt(c.candidates[ci] as FitCandidate, ci, orientations, [cursor, rowV, supportW], domain, reserved);
+      for (const ci of order(
+        primary,
+        c.candidates.length,
+        grouped || c.fixedKind === true,
+      )) {
+        placed = tryAt(
+          c.candidates[ci] as FitCandidate,
+          ci,
+          orientations,
+          [cursor, rowV, supportW],
+          domain,
+          reserved,
+        );
         if (placed) break;
       }
       if (placed) {
@@ -321,9 +430,16 @@ export function placeSupported(c: PlaceCommon, o: SupportedOptions = {}): PlaceR
         cursor = ceilLattice(placed.box.max[0] + gap, origin[0], step[0]);
       } else cursor += step[0];
     }
-    rowV = rowCount > 0 ? ceilLattice(rowMax + gap, origin[1], step[1]) : rowV + step[1];
+    rowV =
+      rowCount > 0
+        ? ceilLattice(rowMax + gap, origin[1], step[1])
+        : rowV + step[1];
   }
-  return finish(placements, c.count ?? null, "the support has no further row space that fits");
+  return finish(
+    placements,
+    c.count ?? null,
+    "the support has no further row space that fits",
+  );
 }
 
 export interface SeededOptions {
@@ -338,15 +454,26 @@ export const DEFAULT_ATTEMPTS = 32;
  * xorshift32 stream. Accepted boxes are reserved immediately; exhausted attempts leave the item unplaced.
  */
 export function placeSeeded(c: PlaceCommon, o: SeededOptions): PlaceResult {
-  if (c.count === undefined) throw new AuthoringError("place.count-required", "seeded distribution needs an explicit count");
+  if (c.count === undefined)
+    throw new AuthoringError(
+      "place.count-required",
+      "seeded distribution needs an explicit count",
+    );
   const empty = noCandidates(c);
   if (empty) return empty;
   const { orientations, reserved } = check(c);
   const attempts = o.attempts ?? DEFAULT_ATTEMPTS;
   if (!(Number.isSafeInteger(attempts) && attempts > 0))
-    throw new AuthoringError("place.bad-attempts", "attempts must be a positive integer");
+    throw new AuthoringError(
+      "place.bad-attempts",
+      "attempts must be a positive integer",
+    );
   const rng = new Xorshift32(o.seed);
-  const sel = new Selector(c.candidates.length, { ...(c.select ?? {}), mode: c.select?.mode ?? "uniform" }, rng);
+  const sel = new Selector(
+    c.candidates.length,
+    { ...(c.select ?? {}), mode: c.select?.mode ?? "uniform" },
+    rng,
+  );
   const { origin, step, supportW, domain } = c.region;
   const placements: Placement[] = [];
   for (let item = 0; item < c.count; item++) {
@@ -364,7 +491,14 @@ export function placeSeeded(c: PlaceCommon, o: SeededOptions): PlaceResult {
       const nv = (vHi - vLo) / step[1] + 1;
       const u = uLo + rng.index(nu) * step[0];
       const v = vLo + rng.index(nv) * step[1];
-      const placed = tryAt(cand, ci, [orientations[oi] as Rot], [u, v, supportW], domain, reserved);
+      const placed = tryAt(
+        cand,
+        ci,
+        [orientations[oi] as Rot],
+        [u, v, supportW],
+        domain,
+        reserved,
+      );
       if (placed) {
         placements.push({ ...placed, orientation: oi });
         reserved.push(placed.box);
@@ -372,12 +506,21 @@ export function placeSeeded(c: PlaceCommon, o: SeededOptions): PlaceResult {
       }
     }
   }
-  return finish(placements, c.count, "attempt budget exhausted before every item fit");
+  return finish(
+    placements,
+    c.count,
+    "attempt budget exhausted before every item fit",
+  );
 }
 
 /** Convenience: a region domain [0,size) with lattice origin 0, step and support at W = 0. */
 export function regionOf(size: V3, step: number | V3, supportW = 0): FitRegion {
   const st: V3 = typeof step === "number" ? [step, step, step] : step;
-  return { domain: boxOf([0, 0, 0], size), origin: [0, 0, 0], step: st, supportW };
+  return {
+    domain: boxOf([0, 0, 0], size),
+    origin: [0, 0, 0],
+    step: st,
+    supportW,
+  };
 }
 export { footprint };

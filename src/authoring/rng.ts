@@ -7,7 +7,7 @@ export class Xorshift32 {
   constructor(seed: number) {
     if (!Number.isSafeInteger(seed))
       throw new RangeError(`seed must be a safe integer; got ${seed}`);
-    this.state = (seed >>> 0) || ZERO_SEED_STATE;
+    this.state = seed >>> 0 || ZERO_SEED_STATE;
   }
   next(): number {
     let s = this.state;
@@ -23,14 +23,19 @@ export class Xorshift32 {
   }
   /** Uniform integer in [0, n). */
   index(n: number): number {
-    if (!(Number.isSafeInteger(n) && n > 0)) throw new RangeError(`n must be a positive integer; got ${n}`);
+    if (!(Number.isSafeInteger(n) && n > 0))
+      throw new RangeError(`n must be a positive integer; got ${n}`);
     return Math.min(n - 1, Math.floor(this.unit() * n));
   }
 }
 
 /** Stable hash of (seed, x, y); independent of evaluation order. */
 export function cellHash(seed: number, x: number, y: number): number {
-  let h = ((seed | 0) ^ Math.imul(x | 0, 0x9e3779b1) ^ Math.imul(y | 0, 0x85ebca77)) >>> 0;
+  let h =
+    ((seed | 0) ^
+      Math.imul(x | 0, 0x9e3779b1) ^
+      Math.imul(y | 0, 0x85ebca77)) >>>
+    0;
   h ^= h >>> 16;
   h = Math.imul(h, 0x7feb352d) >>> 0;
   h ^= h >>> 15;

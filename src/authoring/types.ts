@@ -4,7 +4,8 @@
 import type { Box, Frame, V3 } from "./spatial";
 
 export type Scalar = string | number | boolean;
-export type Json = Scalar | null | readonly Json[] | { readonly [k: string]: Json };
+export type Json =
+  Scalar | null | readonly Json[] | { readonly [k: string]: Json };
 
 export type CellCm = 1 | 10 | 100;
 export const CELL_SIZES: readonly CellCm[] = [100, 10, 1];

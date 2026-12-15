@@ -1,7 +1,7 @@
 // Active controlled vocabulary: exact canonical records loaded from library/vocabulary.
 
-import { AuthoringError } from "./types";
 import type { FileSource } from "./source";
+import { AuthoringError } from "./types";
 
 export interface Term {
   readonly id: string;
@@ -27,29 +27,52 @@ export interface Vocabulary {
 
 const json = (src: FileSource, path: string): unknown[] => {
   const text = src.read(path);
-  if (text === null) throw new AuthoringError("vocab.missing", `vocabulary file '${path}' is missing`);
+  if (text === null)
+    throw new AuthoringError(
+      "vocab.missing",
+      `vocabulary file '${path}' is missing`,
+    );
   try {
     const v = JSON.parse(text);
     if (!Array.isArray(v)) throw new Error("not an array");
     return v;
   } catch (e) {
-    throw new AuthoringError("vocab.invalid", `vocabulary file '${path}' is not valid JSON records: ${(e as Error).message}`);
+    throw new AuthoringError(
+      "vocab.invalid",
+      `vocabulary file '${path}' is not valid JSON records: ${(e as Error).message}`,
+    );
   }
 };
-const termMap = <T extends Term>(rows: unknown[]): Map<string, T> => new Map(rows.map((r) => [(r as T).id, r as T]));
+const termMap = <T extends Term>(rows: unknown[]): Map<string, T> =>
+  new Map(rows.map((r) => [(r as T).id, r as T]));
 
-export function loadVocabulary(src: FileSource, root = "vocabulary"): Vocabulary {
-  const catIndex = json(src, `${root}/categories/index.json`) as { file: string }[];
+export function loadVocabulary(
+  src: FileSource,
+  root = "vocabulary",
+): Vocabulary {
+  const catIndex = json(src, `${root}/categories/index.json`) as {
+    file: string;
+  }[];
   const categories = new Map<string, Term>();
   for (const f of catIndex)
-    for (const [id, t] of termMap<Term>(json(src, `${root}/categories/${f.file}`))) categories.set(id, t);
+    for (const [id, t] of termMap<Term>(
+      json(src, `${root}/categories/${f.file}`),
+    ))
+      categories.set(id, t);
   const facetIndex = json(src, `${root}/facets/index.json`) as {
-    id: string; axis: "intrinsic" | "suitability"; cardinality: "single" | "multiple"; applicability: string; file: string;
+    id: string;
+    axis: "intrinsic" | "suitability";
+    cardinality: "single" | "multiple";
+    applicability: string;
+    file: string;
   }[];
   const facets = new Map<string, Facet>();
   for (const f of facetIndex)
     facets.set(f.id, {
-      id: f.id, axis: f.axis, cardinality: f.cardinality, applicability: f.applicability,
+      id: f.id,
+      axis: f.axis,
+      cardinality: f.cardinality,
+      applicability: f.applicability,
       values: termMap<Term>(json(src, `${root}/facets/${f.file}`)),
     });
   return {
@@ -63,7 +86,11 @@ export function loadVocabulary(src: FileSource, root = "vocabulary"): Vocabulary
 }
 
 /** The node and every descendant (delimiter-aware: traversal of parent links, not text prefix). */
-export function descendants(terms: ReadonlyMap<string, Term>, id: string, link: "parent" | "broader"): Set<string> {
+export function descendants(
+  terms: ReadonlyMap<string, Term>,
+  id: string,
+  link: "parent" | "broader",
+): Set<string> {
   const kids = new Map<string, string[]>();
   for (const t of terms.values()) {
     const p = t[link];
@@ -81,11 +108,15 @@ export function descendants(terms: ReadonlyMap<string, Term>, id: string, link: 
 }
 
 /** Detect invalid parent/broader references and cycles in a term table. */
-export function checkHierarchy(terms: ReadonlyMap<string, Term>, link: "parent" | "broader"): string[] {
+export function checkHierarchy(
+  terms: ReadonlyMap<string, Term>,
+  link: "parent" | "broader",
+): string[] {
   const problems: string[] = [];
   for (const t of terms.values()) {
     const p = t[link];
-    if (p && !terms.has(p)) problems.push(`'${t.id}' has unknown ${link} '${p}'`);
+    if (p && !terms.has(p))
+      problems.push(`'${t.id}' has unknown ${link} '${p}'`);
     let at: string | undefined = p;
     const seen = new Set([t.id]);
     while (at) {
