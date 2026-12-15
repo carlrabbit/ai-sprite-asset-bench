@@ -23,7 +23,8 @@ Later, an independently authorized reconstruction could compare the current work
 ## Direction agreed in discussion
 
 - Scope initial modeling to real physical objects and their assemblies; defer game-level layout and game-specific semantics. Avoid artificially separating geometry modeling, detailing, variants and spatial composition into incompatible underlying systems. Larger level composition may eventually consume the same spatial semantics without requiring the bench to implement a level editor.
-- Prefer a bounded metric vocabulary and discrete, nested spatial resolutions, with coarse-to-fine agent work. The exact scale set and stage contracts need further design.
+- Use integer centimeters for static physical authoring, initially with 100, 10 and 1 cm geometry cells. Geometry grids are component-local; placement increments are independently selected from the permitted metric scales. Coarse-to-fine work starts at a scale appropriate to the object. Preserve the existing meter-based evaluated motion and production coordinates.
+- Prefer independent component construction and assembly, and defer general cross-resolution physical editing. Physical damage can initially be represented by a deliberately constructed or regenerated geometry variant. No global voxel refinement hierarchy is required for the initial design. Owner approved these design principles on 2026-12-15.
 - Separate physical placement and geometry modification from appearance-only surface detailing while sharing spatial regions, local frames and procedural selection. Appearance-only details do not contribute physical occupancy or change geometric depth or silhouette. They do not require a fine-resolution physical skin or volumetric subdivision. Preserve texture-free authoring; internal realization techniques remain open (owner agreed to this direction on 2026-12-15).
 - Keep general reusable production content, including complex base models and reusable detailing/construction/placement algorithms, in this repository. General means applicable to our in-house productions, not a separately marketed, versioned library. The owner explicitly rejected the overhead of a separate repository.
 - Keep DSL sources file-based. Make discovery and selection deliberate capabilities accessible both to a local implementer through MCP and to a planner through repository access. Do not make a running local host or MCP connection a prerequisite for planner discovery. This does not reverse the MCP-free constraint of the past modeling experiment; direct code and commands remain useful.
@@ -31,28 +32,56 @@ Later, an independently authorized reconstruction could compare the current work
 
 These are agreed directions for future planning. They have not been promoted into operative specifications.
 
-## Shared spatial model and refinement
+## Shared spatial model and metric construction (agreed design, 2026-12-15)
 
-A shelf compartment, rooftop, room, wall detail area and eventual building plot are instances of a similar spatial problem: select content, determine its transformation and fit, and apply it within a bounded local region. Exact anchors remain useful for hinges, grips and connections, but fixed slots or zero-thickness planes are insufficient for variable-sized products. A shelf should express available depth and height as well as width. Candidate primary primitive: oriented placement box with local frame, extents and optional designated support face. A thin oriented box may describe a wall detail region. Combining regions, occupancy, exclusions and clearances are possible extensions; no comprehensive primitive set or compulsory overlap validation is approved.
+The owner approved the following design principles, including deferral of general cross-resolution physical editing. They are settled for the initial physical-authoring design, not an instruction to implement or retroactively restrict existing DSL assets.
 
-A physical asset may expose placement regions even when empty. Variants can populate them differently (empty, stocked, damaged, abandoned) or selectively change geometry/material. Detailing uses the same spatial context but may instantiate components, add/remove geometry or replace material rather than just place an object. A crack pattern can be an appearance-only surface operation or an explicitly physical modification, depending on intended effect. The shared spatial domain does not make these effects interchangeable; see the agreed distinction below.
+### Spatial vocabulary and hierarchy
 
-Candidate coarse-to-fine workflow:
+A shelf compartment, rooftop, room and eventual building plot are instances of the same physical placement problem. Use a small semantic vocabulary over local frames and bounded spatial domains. Distinguish design intent from material occupancy.
 
-| Stage | Example modeling responsibility | Candidate resolution |
+| Concept | Meaning |
+|---|---|
+| Envelope | Allocated or intended extent of a component; not necessarily occupied geometry |
+| Physical geometry | Actual occupied material and empty space in an independently resolved local grid |
+| Component | Physical object or constituent of an assembly, with its own local frame |
+| Placement volume | Bounded three-dimensional domain for additional objects, with optional designated supporting face |
+| Surface region | Bounded surface-local domain for appearance effects |
+| Exclusion region | Space reserved from relevant placement operations |
+| Attachment frame | Exact position and orientation for alignment or connection |
+
+An oriented box is the primary volumetric region concept. Regions are semantic physical-space metadata and need not allocate voxel cells. Component-relative regions move with their owning component. Composition is recursive: the shop contains shelves, each shelf contains compartments, and each compartment can contain product instances. Geometry, placement, construction and appearance share physical coordinates and local frames, without requiring identical storage or evaluation mechanisms. Logical construction hierarchy does not replace existing model-owned render partitions. Exact names, serialization and variant/layer ownership contracts remain to be designed; no blanket collision validation is introduced.
+
+### Coordinates, resolution and alignment
+
+| Geometry cell size | Density in voxels/m | Illustrative use |
+|---|---:|---|
+| 100 cm | 1 | Massing or very coarse construction |
+| 10 cm | 10 | Structural parts and furniture |
+| 1 cm | 100 | Small objects and fine physical components |
+
+Static authoring uses integer centimeter physical dimensions and positions. The three scales constrain geometry cell sizes; geometry resolution is not synonymous with placement resolution or overall design envelope dimensions. Independent components have local grids and may be placed at integer positions on the destination region's permitted placement grid, even when not aligned to the containing object's coarse geometry grid. Use axis-aligned construction and quarter-turn orientations initially for grid-dependent static operations; do not extend that restriction to general instance orientation, skeletal animation or evaluated motion. Exact transform representation and conversion to existing meter-based evaluation remain detailed design work.
+
+A uniform grid cannot represent a material boundary between its cell boundaries. A 25 cm thick wall, for example, can be generated with a suitable fine grid or deliberately assembled from a 20 cm coarse core and independently modeled 5 cm finishing component. The construction operation should handle the chosen decomposition rather than expecting the agent to calculate it manually. A 165 cm shelf need not have all of its geometry at 10 cm resolution. Do not silently round the historical FRESH dimensions; its original 8/16-per-meter grids and fractional dimensions remain unchanged as research evidence.
+
+### Construction, assembly and deferred editing
+
+Construct geometry from parameters and intended dimensions (including openings) before placing independent components. For example, generate a wall with a door opening and insert the door assembly. Physical variants can regenerate the affected component, including damaged geometry. Ordinary cosmetic cracks are surface appearance, not physical edits.
+
+General cross-resolution physical editing is explicitly deferred from initial scope: no requirement to split a coarse cell into 1,000 fine cells, apply sparse inherited/material/empty overrides across densities, perform arbitrary mixed-resolution subtraction, or create a universal hierarchical voxel volume. Those earlier candidate mechanisms are retained only as possible future approaches if a concrete physical use case justifies reopening the decision. Independent mixed-resolution components and existing same-grid operations are not excluded. No storage architecture, octree, sparse refinement engine, general boolean/overlap solver or global resampling is selected. Construction algorithms and concrete geometry realization still need design.
+
+### Coarse-to-fine design process
+
+| Stage | Example persistent design information | Illustrative resolution |
 |---|---|---|
-| Concept and massing | Purpose, proportions, envelope, major volumes | 1 m |
-| Decomposition and construction | Walls, openings, furniture, compartments, attachments | 10 cm |
-| Detailing | Physical fittings or damage; separately, signage and surface appearance patterns | 1 cm candidate for fine geometry; independent appearance sampling |
-| Production | Resolve variants and render profiles | Independent output pixel scale |
+| Concept and massing | Purpose, proportions, envelope, major volumes | 100 cm where appropriate |
+| Decomposition and construction | Components, walls, openings, furniture, compartments, attachments | 10 cm or 1 cm as needed |
+| Detailing | Physical fittings or damage variants; independently, appearance patterns | 1 cm for fine physical geometry; independent surface sampling |
+| Production | Resolve variants, render partitions and profiles | Independent output pixel scale |
 
-The owner proposed fixed metric scales (e.g. 1 cm, 10 cm, 1 m) and no arbitrary offsets or voxel sizes. The planner suggested initially exploring exactly these three levels, with 10 m as a possible future larger scale and intermediate sizes only if justified. Each decimal refinement splits one coarse cell into 1,000 fine cells. Grid-aligned integer coordinates in declared units constrain the search space; fine children can align on their own grid inside coarse regions. Do not yet choose an origin/transform representation or silently restrict skeletal animation. A possible 90-degree-only static grid rotation convention was suggested, not accepted as a rule.
+The stages are relative to object scale: a small product can begin at 1 cm; no requirement to start every object with a meter grid. Massing envelopes describe design intent and can be resolved into walls and voids without first materializing a solid block. Later agent turns should receive relevant local geometry, design intent, dimensions, region contracts and reusable operations rather than the entire model. Earlier work can be revised deliberately. Formal stage contracts, context packaging and session/turn organization remain for the next design discussion; no mandatory human approval or image quota was requested.
 
-A massing envelope is not necessarily solid final geometry: it can be refined into walls and voids. Small objects may begin directly at their appropriate scale. Avoid global resampling to the finest resolution. A 10 x 3 x 0.2 m wall has 6,000 dense cells at 10 cm, 6,000,000 at 1 cm, but only 300,000 samples across one 1 cm-sampled face (before compression). The latter need not be physical voxels or a materialized array. Bounded local grids, sparse representations and refinement hierarchies are alternatives; no octree or particular storage structure is selected. Cross-resolution add/remove/material override, overlapping layers, boundary alignment and meshing are material open design questions.
-
-Candidate physical authoring vocabulary: envelope, solid, void, component, placement volume, attachment, surface region, material, pattern. These are semantic design concepts, not prescribed DSL keywords. Existing bounds, footprints, rigid bone-relative anchors, anchor alignment, compositions and independent geometry densities provide starting points; see [DSL grammar](../specs/dsl-grammar.md), [DSL semantics](../specs/dsl-semantics.md) and [asset authoring research](asset-authoring.md).
-
-Consider a staged design framework inspired by architectural massing/schematic design/development/detailing and game-art blockout/primary/secondary/tertiary forms. A later authoring turn should receive relevant local geometry, design intent, dimensions, region contracts and reusable operations rather than the entire model. Earlier work can be revised deliberately when needed. Whether stages are formal contracts, agent turns, separate sessions or merely guidance remains open; no mandatory human approval or image quota was requested.
+Existing bounds, footprints, rigid bone-relative anchors, anchor alignment, compositions and independent geometry densities are starting points; see [DSL grammar](../specs/dsl-grammar.md), [DSL semantics](../specs/dsl-semantics.md) and [asset authoring research](asset-authoring.md).
 
 ## Physical operations versus surface detailing (agreed direction, 2026-12-15)
 
@@ -64,19 +93,19 @@ The owner questioned whether detailing must participate in the same multi-resolu
 | Physical modification | Add/remove occupied geometry or change its material (e.g. broken masonry or a genuinely open crack) | Occupancy changes can alter silhouette and depth; material-only changes need not |
 | Appearance-only surface detailing | Evaluate a spatial appearance pattern on an existing surface (e.g. dirt, paint, lettering, hairline cracks) | Unchanged |
 
-A detail region is a logical domain on or associated with a physical surface, not necessarily a separate geometry part, a thin solid box, or a permanent centimeter-resolution skin. Logical regions may overlap (for example general weathering and a ground-level moisture band). The geometry retains its own resolution. Appearance sampling can use an independent spatial scale; a 1 m voxel face has 10,000 potential 1 cm surface samples, compared with 1,000,000 volumetric cells for the entire voxel. Neither count requires dense allocation. Procedural evaluation can avoid materializing a complete surface grid. Actual physical modifications may still require localized refinement; their semantics and storage remain to be designed.
+A detail region is a logical domain on or associated with a physical surface, not necessarily a separate geometry part, a thin solid box, or a permanent centimeter-resolution skin. Logical regions may overlap (for example general weathering and a ground-level moisture band). The geometry retains its own resolution. Appearance sampling can use an independent spatial scale; a 1 m voxel face has 10,000 potential 1 cm surface samples, compared with 1,000,000 volumetric cells for the entire voxel. Neither count requires dense allocation. Procedural evaluation can avoid materializing a complete surface grid. Physical damage may initially be constructed or regenerated as a geometry variant; general cross-resolution editing is deferred.
 
 The conceptual production flow resolves physical geometry and base material, evaluates appearance detail against the owning surface, and produces lit, visibility-correct color with the existing geometric depth and coverage. A detail is not an unconditional overlay on the completed sprite: a cupboard must still occlude the wall behind it, and openings and removed physical components must not acquire floating details. The detail belongs to the target surface/partition and follows its transforms and visibility. This is a semantic direction, not a mandate for a particular shader or render-pass implementation.
 
-Potential surface-operation inputs include surface-local position, orientation/normal, existing material, parameters and deterministic seed. Outputs describe appearance rather than occupied cells. The surface mapping, effect vocabulary, overlap/ordering semantics, sampling/filtering at production pixel resolution and the native Blockbench realization mechanism remain open. Texture-free authoring remains the direction; whether internally generated textures, shaders, a CPU sampling path or other realization mechanisms are appropriate is not settled. No user-authored texture pipeline or new export channel is selected.
+Potential surface-operation inputs include surface-local position, orientation/normal, existing material, parameters and deterministic seed. Outputs describe appearance rather than occupied cells. For initial scope, use planar surface regions with continuous two-dimensional local coordinates in physical units (U/V), not coordinates restarted per voxel. Surface functions consume local position, base/current appearance and parameters, with deterministic variation where needed. Compose effects in explicit application order (e.g. brick pattern, weathering, cracks). More complex surface mapping, exact sample/effect contracts, sampling/filtering at production pixel resolution and native Blockbench realization remain detailed design work. Texture-free authoring remains the direction; whether internally generated textures, shaders, a CPU sampling path or other realization mechanisms are appropriate is not settled. No user-authored texture pipeline or new export channel is selected.
 
 FRESH provides concrete examples in the preserved source: checkerboard floor tiles and the worn path in `shell.voxel`, plaster stains and pavement markings, lettering in `facade.voxel`, and the striped awning. These are candidates for appearance operations without physical refinement. A pavement seam or brick chip may instead be physical if its depth or silhouette matters; window frames, fittings and equipment remain physical. At 32 px/m a 1 cm feature spans only 0.32 pixels on a face parallel to the image plane, so the appearance sampling problem differs from the physical grid problem. This is an analytical motivation, not measured render or token savings.
 
-This resolves the conceptual distinction while leaving the exact physical grid, cross-resolution refinement, surface representation, operation contracts and rendering mechanism for subsequent design. Do not require all details to become fine voxels or require a universal fine-resolution surface layer.
+This resolves the conceptual distinction and initial spatial/appearance design while leaving exact operation interfaces, sampling and rendering mechanism for subsequent design. General cross-resolution physical editing is out of initial scope. Do not require all details to become fine voxels or require a universal fine-resolution surface layer.
 
 ## Procedural selection and publication
 
-Ordinary deterministic TypeScript algorithms are a candidate for packing, rows, fitting and other spatial selection. Shader-inspired functions may be useful for position-dependent material variation, noise and surface detail; GPU execution is not assumed. Potential inputs include region frame/extents, resolution, normal/orientation, eligible candidates, occupancy, seed and parameters. Outputs might be instances/transforms, physical voxel/material modifications or appearance-only surface effects. Define compatible input and output contracts, deterministic seed/ordering semantics, composition and conflicts before implementation. A crack generator is a planner-designed product capability implemented and verified by an implementer, not something an asset author should reinvent in every experiment.
+Ordinary deterministic TypeScript algorithms are a candidate for packing, rows, fitting and other spatial selection. Shader-inspired functions may be useful for position-dependent material variation, noise and surface detail; GPU execution is not assumed. Potential inputs include region frame/extents, resolution, normal/orientation, eligible candidates, occupancy, seed and parameters. Outputs might be instances/transforms, independently generated physical geometry or appearance-only surface effects; arbitrary cross-resolution physical editing is excluded from initial scope. Define compatible input and output contracts, deterministic seed/ordering semantics, composition and conflicts before implementation. A crack generator is a planner-designed product capability implemented and verified by an implementer, not something an asset author should reinvent in every experiment.
 
 Preserve physical placement regions and attachment frames through composition, variants and publication. Where appropriate, project them into sprite pixels using the actual production camera, resolution, registration origin and crop offset; directional and animated outputs can differ by view/frame. A projected volume is not generally representable by one 2D rectangle; preserve relevant depth/physical data to avoid ambiguous placement and occlusion. Determine whether publication should emit projected points, polygons, corners, depth ranges or a derived form, and how existing production channels and layer contracts interact. Existing sprite production work (PR #6) is not amended by this research.
 
@@ -197,9 +226,9 @@ Proposed formats: existing DSL for model geometry; TypeScript for procedural alg
 
 | Area | To settle before implementation |
 |---|---|
-| Spatial representation | Exact scale set, integer coordinates, grid alignment/rotation, regions, cross-resolution precedence and mesh/occupancy semantics |
-| Surface detailing | Surface domains and mapping, appearance effect/ordering contract, sampling and native realization; physical versus appearance-only distinction already agreed |
-| Modeling process | Physical vocabulary, stage boundaries, local context, refinement and revision rules |
+| Spatial representation | Agreed integer-centimeter coordinates, 100/10/1 cm cells, local component grids and region-based placement; resolve exact contracts and construction/realization semantics. General cross-resolution editing deferred. |
+| Surface detailing | Agreed planar physical-unit U/V domains, appearance-only effects and explicit application order; resolve exact effect/sampling contracts and native realization |
+| Modeling process | Agreed semantic vocabulary and relative coarse-to-fine direction; resolve stage boundaries, local context and revision rules |
 | Reusables | Directory/package layout, IDs, dependency/parameter contracts, library versus production content |
 | Procedural operations | Planner-designed construction, placement and detailing contracts and specific algorithms; deterministic selection |
 | Discovery | Facets, hierarchy, derived versus authored metadata, compatibility/preferences, shared MCP and repository-facing access |
