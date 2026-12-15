@@ -8,7 +8,9 @@
 
 // 2: motion (time-based) targets, `evaluate`/`set_time`, temporal `preview`. An older plugin would
 // ignore the new request fields and answer with a static state, so the versions must match.
-export const BRIDGE_PROTOCOL = 2;
+// 3: `produce` (sprite package production written directly by the plugin). An older plugin does not
+// know the operation and must never be mistaken for one that can produce packages.
+export const BRIDGE_PROTOCOL = 3;
 export const DEFAULT_PORT = 48731;
 /** Largest accepted frame (a base64 contact sheet is far below this). */
 export const MAX_FRAME_BYTES = 128 * 1024 * 1024;
@@ -28,6 +30,7 @@ export const OPERATIONS = [
   "open",
   "release",
   "preview",
+  "produce",
 ] as const;
 export type Operation = (typeof OPERATIONS)[number];
 export const isOperation = (s: unknown): s is Operation =>

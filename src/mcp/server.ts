@@ -42,11 +42,13 @@ export const TOOL_NAMES = [
   "open",
   "release",
   "preview",
+  "produce",
 ] as const;
 
 const INSTRUCTIONS = `AI Sprite Asset Bench: author voxel DSL sources with your own file tools, then validate, realize and preview them in Blockbench.
 Loop: get_reference (topic 'guide' first; slices geometry, rigging, appearance, motion, composition, production; full 'example') -> write .voxel files -> validate (workspace {root, files} + entries, or an inline snapshot) -> realize (target asset/composition; result 'key') -> preview (mode 'orientation' for the standard front/left/back/right rest-pose sheet, or profile '<production>' for a profile's views) -> refine sources and realize again with replace.
 Conventions: +Z is forward, +X is the anatomical left; imports and entries are explicit file lists (no discovery); .bbmodel files are derived artifacts, never source. Put the production profile's document in entries when it is a separate file.
+Production: produce {key, profile, outputDir} writes the engine-independent sprite package of a realized target (every authored layer/sublayer partition of every instance, each profile view and frame, as individual color [+ depth] PNGs plus manifest.json) directly into the NEW directory outputDir; the editor plugin must be allowed to write in outputDir's parent (File > Allow sprite production output folder...). No image data returns; atlas packing belongs to the game engine's import pipeline. Realize animated targets without staticInspection.
 Preview is a deterministic offscreen color render of the realized native model (orthographic, common origin/scale, transparent PNG). A profile that requests depth still yields color only.
 Motion is evaluated in continuous time (seconds), always from the definitions: realize an asset with target.animation (and optional target.time, default 0) or a composition (animated at its time 0 unless staticInspection:true); then evaluate {key, times[], events?} for exact scene samples (roots, anchors, clip clocks, IK/constraint outcomes; nonmutating), set_time {key, time} to move the editor playhead, and preview with time/times for a temporal contact sheet (one row per time, one column per view). Events are metadata only. Static pose tools (set_pose) end clip inspection.
 Failures: tool results with isError carry failure {phase, code, message, diagnostics?}. Phase 'bridge' means the editor is not connected (start Blockbench with the plugin and its bridge); get_reference and status work offline.`;
@@ -343,10 +345,16 @@ export function createMcpServer(deps: ServerDeps): McpServer {
             colorOnly: true,
             orientationViews: ["front", "left", "back", "right"],
           },
+          production: {
+            output:
+              "individual color PNG (RGBA8 sRGB, binary alpha) and optional linear depth PNG (R high byte, G low byte) per authored partition, view and frame, plus manifest.json (schemaVersion 1)",
+            destination:
+              "a new directory under a plugin-permitted parent folder",
+          },
         },
         deferred: [
-          "animation playback or sampling (static pose/inspection only)",
-          "depth output, layer separation, atlas and manifest production",
+          "atlas packing and engine-specific texture optimization (the consuming engine's import pipeline owns them)",
+          "GIF or animated images",
           "hidden or minimized editor operation (a visible window is expected)",
         ],
       };
@@ -1023,6 +1031,51 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         },
       };
     },
+  );
+
+  // ---- produce ------------------------------------------------------------------------------
+  server.registerTool(
+    "produce",
+    {
+      title: "Produce the engine-independent sprite package",
+      description:
+        "Publish the sprite package of a realized asset/pose/clip or composition under a production profile: every authored render partition (appearance layer direct parts and each named sublayer, per composition instance) in every profile view and frame as an individual lossless color PNG and, when the profile requests depth, a matching linear 16-bit-in-RGBA8 depth PNG (R high byte, G low byte; d = depthMin + q*(depthMax-depthMin)/65535, higher is nearer), plus a versioned manifest.json written last. outputDir must be a NEW directory (absolute, or relative to the server's working directory) under an existing parent folder the editor plugin is permitted to write in; existing paths are never replaced or merged. Animated targets are sampled from the authoritative evaluation at profile fps (loops omit the endpoint, nonloop adds the exact end as a zero-duration hold). The result is compact (manifest path and counts); no image data travels through MCP. A failure leaves no manifest and removes what the call created.",
+      inputSchema: z.object({
+        key: z.string().describe("Ownership key from realize"),
+        profile: z
+          .string()
+          .describe(
+            "Production declaration (qualified id or unique name) in the compiled workspace",
+          ),
+        outputDir: z
+          .string()
+          .describe(
+            "New package directory; its parent must exist and be writable by the plugin",
+          ),
+      }),
+      outputSchema: z.looseObject({
+        ...outcomeShape,
+        production: z.looseObject({}).optional(),
+        warnings: z.array(z.looseObject({})).optional(),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async ({ key, profile, outputDir }) =>
+      viaBridge(
+        "produce",
+        { key, profile, outputDir: abs(outputDir) },
+        (r) => {
+          const p = r.production as Json;
+          const c = p.counts as Json;
+          return `produced '${key}' with ${String(p.profileId)}: ${String(c.sprites)} sprites (${String(c.colorFiles)} color, ${String(c.depthFiles)} depth, ${String(c.emptySprites)} empty) over ${String(c.frames)} frame(s) x ${String(c.directions)} direction(s) x ${String(c.layers)} layer(s); manifest ${String(p.manifestPath)}`;
+        },
+        900_000,
+      ),
   );
 
   return server;

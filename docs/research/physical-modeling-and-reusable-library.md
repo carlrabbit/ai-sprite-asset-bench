@@ -491,68 +491,22 @@ For each variant, aim for a reproducible and modifiable complete FRESH model, ap
 
 Completion means the two remodeled stores and their reusable assets can be reproduced, modified and published, and material framework deficiencies encountered have been identified. Use the results and continued asset production to iteratively improve or discard framework aspects. The experiment itself and its implementation sequencing will be planned under the normal milestone process; this research agreement is not execution authorization.
 
-## Proposed implementation roadmap (2026-12-15)
+## Implementation roadmap (owner agreed, 2026-12-15)
 
-The eight conceptual design topics are settled. Organize implementation into coherent capabilities, not one milestone per discussion topic or algorithm. This is a proposed sequence for owner review, not a set of ready milestones, an execution authorization or a reservation of official milestone IDs. Main has completed M0001–M0006. M0007 is already used by the separate disposable [surface-detail rendering investigation, PR #11](https://github.com/carlrabbit/ai-sprite-asset-bench/pull/11) (completed and accepted, including A1; evidence revision `31d07e24ca0fb871fde3ef5bd75c246cd8b6b444`). Candidate B is selected; see the [durable research archive](references/M0007-surface-detail-rendering/README.md). Do not merge the spike's experimental implementation. Use the reviewed findings in later planning rather than duplicate its investigation.
+The initial four subsystem milestones were an overly fragmented planning proposal. Under the pinned Agentic Project Guide 1.3.0, keep the largest coherent capability together; internal implementation dependencies do not justify separate delivery milestones. The owner accepted the combined framework milestone. M0007 completed and selected B; preserve its [accepted evidence](references/M0007-surface-detail-rendering/README.md), not the disposable spike code.
 
-### Sequence and capability boundaries
-
-| Provisional ID | Coherent outcome | Dependencies |
+| ID | Coherent outcome | Dependencies |
 |---|---|---|
-| M0008 | Physical modeling foundation | Existing M0001–M0006 |
-| M0009 | Reusable library and discovery | M0008 resolved physical contracts |
-| M0010 | Procedural construction and placement | M0008 spatial contracts and M0009 reusable consumption |
-| M0011 | Surface detailing | M0008 surface/geometry contracts, M0009 reusable operation contracts, reviewed M0007 evidence |
-| M0012 | FRESH remodeling — implementer-only | Necessary framework capabilities from M0008–M0011 |
-| M0013 | FRESH remodeling — planner–implementer | M0012 experience/results and any separately planned necessary corrections |
+| M0007 | Surface-detail rendering investigation (complete) | M0001–M0006 |
+| [M0008](../milestones/M0008-physical-asset-authoring.md) | Complete physical asset authoring framework | M0001–M0006 and M0007 accepted evidence |
+| M0009 (future) | FRESH — implementer-only | M0008 delivered; plan actual starting conditions |
+| M0010 (future) | FRESH — planner–implementer | M0009 experience and any separately planned corrections |
 
-M0010 and M0011 may be planned independently once their shared contracts are settled; this does not authorize parallel changes to a shared branch. Start reusable physical asset authoring for FRESH as soon as the relevant capabilities exist, rather than wait for all four framework milestones or all candidate operations. Treat M0012 as completion of the implementer-only store and its observations; initial authoring can precede that milestone's completion work when separately authorized. Run the planner–implementer variant second. The sequence can adapt if concrete capability boundaries or observed implementation risks justify it.
+M0008 combines physical representation, reusable contracts, library/discovery, construction/placement/selection, surface detailing, programmatic authoring access and publication integration in one implementation contract and obligation ledger. Concrete planning conventions and algorithm guidance are in its [design seed](../milestones/seeds/M0008-physical-authoring-design.md). The [physical authoring specification](../specs/physical-authoring.md) promotes the agreed direction to operative product authority; research remains evidence. The two FRESH variants are separate production milestones and no full-store modeling or numerical benchmark is M0008 acceptance. Further extraction channels and other future capabilities remain need-driven. M0009/M0010 not yet ready.
 
-### M0008 — Physical modeling foundation
+## Historical decision surface and future evolution
 
-Deliver a coherent static physical authoring and resolved representation: integer-centimeter coordinates, 100/10/1 cm independent local geometry grids, placement increments, recursive component hierarchy, local frames and transforms, oriented spatial primitives and modeler-authored interfaces. Preserve meter-based motion/production, current geometry and rig semantics, model-owned render partitions, existing composition semantics and M0006 production. No general cross-resolution physical editing, mandatory collision solver, level editor or new runtime compositor.
-
-Provide a basic programmatic authoring/structured inspection path through existing code and CLI as appropriate, including native realization/publication of an authored assembly. Avoid requiring each modeler to write a bespoke runner. A representative vertical slice is a wall/opening/window assembly with independent mixed-resolution geometry and a correctly transformed spatial region, realized and published through existing code. This is a candidate technical fixture, not a required new library asset.
-
-Planning must resolve physical representation and numeric boundary rules, how authored components lower into the existing semantic model, source/DSL/JSON boundaries, stable instance/frame identity, compatibility with existing animation and appearance partitions, and concrete inspection/operation access. Prefer extending the existing evaluator rather than building a parallel renderer or animation evaluator. Establish the exact affected contracts and discriminating verification before ready.
-
-### M0009 — Reusable library and discovery
-
-Deliver the coherent in-house reusable authoring/consumption and discovery workflow: stable semantic IDs, local source organization, fixed/configurable models and assemblies, recursive references, operation/resource declarations, typed descriptive property bags, meaningful reusable-specific parameters, explicit local design intent, authored semantic classification, authoritative manifests and generated tracked JSONL catalog. Distinguish resolved variant metadata from supported capabilities and preserve physical interfaces independently of artistic preferences. Deterministic category/material hierarchy matching, canonical facet matching and typed property comparisons; separate technical compatibility and soft preferences. No dynamic profile inheritance, MCP dependency, semantic search infrastructure, automatic classification or independent package versioning.
-
-Make repository-facing discovery practical and provide corresponding local code/CLI operations. Representative outcome: discover an appropriate reusable, inspect supported parameters and spatial interfaces, instantiate it into a physical assembly, and retrieve evaluated technical information. The planner still needs to design concrete manifest and invocation schemas, dependency and reference semantics, formatter interaction, catalog generation/freshness and exact discovery contracts. No obligation to populate an extensive physical asset library before actual FRESH authoring.
-
-### M0010 — Procedural construction and placement
-
-Deliver the composable FRESH-driven physical operation families using M0008 spatial semantics and M0009 reusable consumption. Start from the agreed candidate inventory: local-frame transforms, alignment, region fit/insets/subdivision/reservations; physical slabs, walls with openings, frames, shelving and enclosures; linear/grid/boundary/supported population and seeded distribution; uniform, weighted and grouped selection. Keep the algorithms distinct from asset-specific artistic decisions and do not require optimal packing, generalized automatic layout, navigation or blanket collision checking.
-
-Planner designs each algorithm and meaningful parameter/result contract, including deterministic ordering, exclusions, fitting, failure/partial results and representative discriminators. Implementer owns technical delivery and may adapt the recommended approach within the agreed semantics. Modeling agents consume the capabilities. Exact inventory and grouping remain detailed planning decisions, not a blanket acceptance checklist. Representative outcome: build a shelf, arrange copies and stock selected compartments with appropriately sized independent physical goods, without hand-calculating every transform. Most algorithm correctness is host-independent; use a representative native integration path rather than native rendering for every combination.
-
-### M0011 — Surface detailing
-
-Deliver the agreed planar metric appearance-cell representation and ordered effects without physical voxel subdivision or authored bitmap/texture source files. Candidate reusable effects: regular patterns, deterministic material variation, localized wear, branching cracks and textual glyph/symbol patterns. Use selected M0007 candidate B: TypeScript-generated appearance data textures sampled before lighting and native generated textures with per-face UV mapping. The spike establishes bounded real-host viability and save/reopen, not broad scalability or a finished production design. Resolve cell-grid/effect contracts, preparation versus evaluation, sampling, native ownership/transforms and lifecycle, production/native inspection interactions and individual algorithms in planning.
-
-Representative outcome: apply ordered effects to a coarse wall or floor across underlying physical cell/cuboid boundaries; existing color output changes where intended, while physical geometry, coverage and geometric depth remain unchanged, and an opening or foreground object correctly occludes the detail. Preserve existing production semantics. No mandatory new channels, imported bitmaps, nonplanar mapping or generalized material graph.
-
-### M0012 and M0013 — Two FRESH authoring variants
-
-Complete the implementer-only model first, then the planner–implementer model under the agreed experiment direction above. Progressive library growth is part of production, not a separate feature-completeness target. Both variants should yield separately preserved usable, reproducible store models, relevant reusable physical assets and published sprites; use concise observations of actual friction. Record starting framework/library revisions, actual authoring arrangement and reuse conditions; decide whether to reuse the first variant's library work and whether corrections intervene during concrete experiment planning. No controlled A/B resource budget, numerical evaluation, golden-image fixture or mandatory comparison.
-
-### Cross-cutting boundaries and economical verification
-
-Publication integration is a responsibility of each affected capability, not a seventh independent framework milestone. Preserve M0006 and add only the integration needed by the current outcome. Extensible geometric/image-based extraction remains an agreed architectural direction; implement additional region masks, component maps or semantic order maps only when a concrete production requirement warrants a planned capability. Do not make them prerequisites for FRESH by default.
-
-Use the current repository's existing Bun/TypeScript and separated pure/infrastructure/native-host verification infrastructure. Plan a small number of discriminating checks around genuinely changed contracts and plausible defects; prefer pure verification of spatial/algorithmic behavior and representative real-host scenarios for native behavior. Reuse accepted existing evidence where unaffected. No blanket production matrix for every reusable, no new benchmark infrastructure, no automatic visual-quality gate. Concrete verification commands, prerequisites, independent oracles, protected behaviors and affected checks belong to each ready milestone; this roadmap is not a test prescription.
-
-### Transition from research to implementation
-
-PR #9 preserves earlier modeling experiment observations; PR #10 contains the later agreed direction and preserved FRESH reference. Reconcile their research index changes and superseded tentative proposals without losing historical evidence. PR #10 originated before M0006 delivery; plan on the current main including the delivered individual-PNG/partition contract, not the earlier atlas proposal. The reviewed M0007 findings are curated in the [durable research archive](references/M0007-surface-detail-rendering/README.md) separately from its disposable experimental code; reconcile M0007 as completed research in the official milestone index when integrating on current main. Do not merge, close, delete or rewrite any of these branches merely because this roadmap is recorded.
-
-After owner agreement on the roadmap, promote the relevant agreed product direction into operative project authority and prepare the first framework milestone against current main using the pinned Agentic Project Guide 1.3.0. Resolve material representation and technical choices, inspect relevant implementation/tests, design economical verification, check executor feasibility, seed the obligation ledger and review readiness before handoff. Do not prematurely mark all six milestones ready or finalize acceptance obligations for capabilities whose detailed design is still open. Reassess downstream scope and IDs as milestones are actually planned. No new product authority or implementation is introduced by this proposed roadmap.
-
-## Decision surface for future milestone planning
-
-| Area | To settle before implementation |
+| Area | Historical detailed planning questions (see M0008 for the current contract) |
 |---|---|
 | Spatial representation | Agreed integer-centimeter coordinates, 100/10/1 cm cells, local component grids and region-based placement; resolve exact contracts and construction/realization semantics. General cross-resolution editing deferred. |
 | Surface detailing | Agreed planar physical-unit U/V domains with discrete appearance cells, textual/procedural patterns, explicit application order and preparation where useful; bitmap imports deferred, candidate B selected with native generated texture mapping; exact effect/sampling contracts and production realization details open |
@@ -564,4 +518,4 @@ After owner agreement on the roadmap, promote the relevant agreed product direct
 | Publication | Agreed retention of M0006, modeler-owned semantic classification and metadata selection, technical evaluation and extensible physical/projected/rasterized extraction. Design specific extraction contracts, native realization and output representations against concrete production needs; no mandatory new channels. |
 | Practical evolution and verification | Agreed: two sequential FRESH remodeling variants, implementer-only then planner–implementer. Progressive authoring as capabilities become available, production-driven library growth, separate planned framework corrections and lightweight observations. Resolve concrete experiment starting conditions and sequencing during milestone planning. Dedicated quantitative authoring-economy measurement deferred; retain focused technical correctness verification. |
 
-Resolve choices with the owner, then promote the agreed operative contracts into specifications/architecture/engineering documents and plan one or more appropriately scoped milestones. Do not treat this list as implementation tasks, impose unagreed rules, or assume a single milestone must deliver all topics. Revalidate when the spatial model, publication contract, runtime/formatter or discovery access path changes, or new experiment evidence contradicts the present conclusions. No product authority changed in this research-only PR; normal implementation remains governed by existing authority.
+M0008 now promotes the agreed initial contracts and supplies concrete design recommendations. This historical table is rationale, not a separate implementation checklist or authority to expand scope. Revalidate when actual production evidence warrants a change. Future experiment conditions and additional extraction representations remain deliberately open.

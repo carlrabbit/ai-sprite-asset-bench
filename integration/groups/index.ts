@@ -10,6 +10,7 @@ import { motion } from "./motion";
 import { persistence } from "./persistence";
 import { pose } from "./pose";
 import { preview } from "./preview";
+import { production } from "./production";
 import { rig } from "./rig";
 
 export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
@@ -24,4 +25,5 @@ export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   preview,
   mcp,
   motion,
+  production,
 };
