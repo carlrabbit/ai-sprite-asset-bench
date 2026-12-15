@@ -3,7 +3,7 @@
 > Planner-seeded completeness inventory. The ready milestone is authoritative; this is not a proof matrix.
 
 **Milestone:** docs/milestones/M0008-physical-asset-authoring.md
-**Updated:** 2026-12-15 (planning)
+**Updated:** 2026-12-15 (A1 planning refinement)
 
 ## Planned obligations
 
@@ -21,6 +21,12 @@
 | AC-10 | Selected M0007 B integration: prepared generated textures for shared offscreen preview/production color path and opaque generated native face textures/UVs for ordinary editor inspection and self-contained save/reopen; correct visibility, transforms, lighting, resource lifecycle and unchanged geometry/depth/partition semantics. | pending | |
 | AC-11 | Usable non-MCP authoring path: concise repository and CLI/code discovery, describe, compatibility, resolve/inspect, native realization, preview and publication, without per-asset runner, screenshots or GUI automation; worked miniature shop component assembly exercises the end-to-end capability. | pending | |
 | DOC-01 | Update operative contracts and practical authoring/engineering references, concise worked examples, generated catalog and command help, and completion record with limitations, decisions and focused verification results. | pending | |
+
+## Amendments
+
+| Amendment | Change |
+|---|---|
+| A1 (2026-12-15) | Readiness refinement: concrete lowering/transport, algorithms, native and command verification, resource lifetime and execution route. No obligation added, removed, renumbered or superseded; all 12 remain pending. |
 
 ## Implementation progress / resume context
 
