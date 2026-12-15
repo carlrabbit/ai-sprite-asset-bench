@@ -18,7 +18,7 @@ The actual reference contains a 10 × 8 m building shell, openings, furniture, s
 
 The original gondola is a single 16/m geometry containing both shelves and products; six copies form two runs in the shop. A candidate redesign separates an empty shelf with bounded compartments, reusable products, a population algorithm and room-local arrangement. The original mixed densities and fractional dimensions provide a useful case for deciding grid alignment rather than assuming old values can be transferred unchanged. See the [component mapping and shelf case](references/fresh-grocery-shop/README.md).
 
-Later, an independently authorized reconstruction could compare the current workflow with the new one on the same reference design. Comparable artistic usefulness and lower authoring effort are the goal, not exact pixel reproduction or a new mandatory regression workload. No implementation ordering or acceptance threshold is established here.
+FRESH is a concrete reference for design and subsequent practical use, not a mandatory reconstruction, benchmark or regression fixture. The owner explicitly deferred comparative authoring-economy measurement: the accumulated benefit of the framework and its growing reusable library cannot be judged from the first few models, or even the first ten. Use the framework for real asset production and iteratively improve or discard aspects based on experience. No dedicated reconstruction/comparison experiment, metric collection, model-count threshold, implementation ordering or quantitative acceptance threshold is required.
 
 ## Direction agreed in discussion
 
@@ -26,6 +26,7 @@ Later, an independently authorized reconstruction could compare the current work
 - Use integer centimeters for static physical authoring, initially with 100, 10 and 1 cm geometry cells. Geometry grids are component-local; placement increments are independently selected from the permitted metric scales. Coarse-to-fine work starts at a scale appropriate to the object. Preserve the existing meter-based evaluated motion and production coordinates.
 - Prefer independent component construction and assembly, and defer general cross-resolution physical editing. Physical damage can initially be represented by a deliberately constructed or regenerated geometry variant. No global voxel refinement hierarchy is required for the initial design. Owner approved these design principles on 2026-12-15.
 - Separate physical placement and geometry modification from appearance-only surface detailing while sharing spatial regions, local frames and procedural selection. Appearance-only details do not contribute physical occupancy or change geometric depth or silhouette. They do not require a fine-resolution physical skin or volumetric subdivision. Preserve texture-free authoring; internal realization techniques remain open (owner agreed to this direction on 2026-12-15).
+- Organize modeling around a recursive physical component hierarchy, with flexible modeling activities, bounded local authoring assignments, reusable discovery before new geometry, explicit ownership of component constraints and lightweight revisions. Persist reproducible design information, not agent workflow history. Use the framework in practice and evolve or discard aspects based on actual use rather than requiring early comparative benchmarks (owner approved on 2026-12-15).
 - Keep general reusable production content, including complex base models and reusable detailing/construction/placement algorithms, in this repository. General means applicable to our in-house productions, not a separately marketed, versioned library. The owner explicitly rejected the overhead of a separate repository.
 - Keep DSL sources file-based. Make discovery and selection deliberate capabilities accessible both to a local implementer through MCP and to a planner through repository access. Do not make a running local host or MCP connection a prerequisite for planner discovery. This does not reverse the MCP-free constraint of the past modeling experiment; direct code and commands remain useful.
 - Use an in-house design vocabulary of object categories and artistic/physical properties. Optimize metadata for line-oriented planner searches; retain the property and its complete scalar or simple-list value together where practical. The owner endorsed the proposed direction, including opinionated JSON, but exact schemas, formatting and index mechanisms remain for design discussion.
@@ -70,16 +71,41 @@ Construct geometry from parameters and intended dimensions (including openings) 
 
 General cross-resolution physical editing is explicitly deferred from initial scope: no requirement to split a coarse cell into 1,000 fine cells, apply sparse inherited/material/empty overrides across densities, perform arbitrary mixed-resolution subtraction, or create a universal hierarchical voxel volume. Those earlier candidate mechanisms are retained only as possible future approaches if a concrete physical use case justifies reopening the decision. Independent mixed-resolution components and existing same-grid operations are not excluded. No storage architecture, octree, sparse refinement engine, general boolean/overlap solver or global resampling is selected. Construction algorithms and concrete geometry realization still need design.
 
-### Coarse-to-fine design process
+### Hierarchical modeling framework (agreed design, 2026-12-15)
 
-| Stage | Example persistent design information | Illustrative resolution |
+Organize a model by recursive physical construction, not by a fixed number of levels, voxel resolution or render partitions. FRESH may decompose into building shell, roof, interior and exterior, then into walls, openings, fixtures, placement regions and further components. A food can may require only one physical geometry and a surface appearance operation. The following activities guide authoring; they are not mandatory execution phases for each component.
+
+| Activity | Responsibility | Persistent outcome |
 |---|---|---|
-| Concept and massing | Purpose, proportions, envelope, major volumes | 100 cm where appropriate |
-| Decomposition and construction | Components, walls, openings, furniture, compartments, attachments | 10 cm or 1 cm as needed |
-| Detailing | Physical fittings or damage variants; independently, appearance patterns | 1 cm for fine physical geometry; independent surface sampling |
-| Production | Resolve variants, render partitions and profiles | Independent output pixel scale |
+| Design | Physical purpose, proportions, requirements and artistic direction | Design intent |
+| Spatial decomposition | Establish envelopes, components, local frames and relationships | Physical hierarchy and constraints |
+| Construction and assembly | Discover and select existing models, configure reusable operations, or author missing geometry; resolve placement | Physical model and component metadata |
+| Detailing | Apply physical fittings/population and appearance operations without casually redesigning the base model | Refined model and variants |
+| Production | Deterministically evaluate selected variants, partitions and profiles | Published assets |
 
-The stages are relative to object scale: a small product can begin at 1 cm; no requirement to start every object with a meter grid. Massing envelopes describe design intent and can be resolved into walls and voids without first materializing a solid block. Later agent turns should receive relevant local geometry, design intent, dimensions, region contracts and reusable operations rather than the entire model. Earlier work can be revised deliberately. Formal stage contracts, context packaging and session/turn organization remain for the next design discussion; no mandatory human approval or image quota was requested.
+Start at the scale appropriate to the object; a small product can begin at 1 cm. Establish major spatial relationships breadth-first, then refine sufficiently independent components flexibly, including depth-first completion when useful. Do not require a global pass at every permitted resolution. Existing reusables can bypass activities already resolved. Massing envelopes express intent rather than forcing an initial solid voxel block.
+
+Discover compatible reusables before authoring new geometry: select and place an existing model, configure a parametric model or construction operation, or author a missing physical model if the library cannot satisfy the assignment. The authoring agent consumes planner-designed reusable algorithms rather than reinventing them. A detailing activity may include physical assembly (e.g. stocking shelves or placing roof equipment); activity names do not change the physical versus appearance-only effect semantics.
+
+#### Component contracts and ownership
+
+A parent design specifies required physical dimensions, allocated envelopes, interface relationships and other constraints. A component owns its internal construction, local regions and implementation of those interfaces. Derive evaluated transforms and occupied bounds from resolved models where practical rather than maintaining redundant copies. A door opening and the door inserted into it should reference common dimensions, not independently maintained conflicting specifications.
+
+For FRESH, a front-wall assignment may reference a 950 x 325 x 25 cm envelope, required entrance/window openings, material preferences and intended exterior/interior detail regions. These are illustrative reference dimensions and constraints, not a new schema. A gondola assignment could request an empty double-sided steel shelf at deliberately redesigned centimeter-aligned dimensions of 80 x 160 x 120 cm (depth, height, length), with bounded compartment volumes on both sides. Stock population and shelf-run arrangement can be separate assignments; they need not inspect or recreate the shelf structure.
+
+Inherit applicable design-profile preferences from the parent (e.g. style, materials, condition, palette) and permit local overrides. Distinguish artistic preferences from required physical constraints: a component may prefer a different style but must not silently enlarge its allocated space or change an opening dimension. Exact preference inheritance, merge and compatibility rules are deferred to the discovery/design-profile discussion.
+
+#### Local authoring context and revision
+
+Use bounded authoring assignments that communicate the objective, relevant physical constraints, applicable design preferences, expected result and scope. Provide the current component's design/source, relevant parent relationships and neighboring interfaces/occupied extents when needed. Retrieve reusable candidates and operation documentation selectively. Avoid loading entire models, catalogs, animation/production contracts or repeated previews for unrelated work. Context locality is a default for economical access, not an artificial prohibition on requesting further information.
+
+Several related components may share one turn if economical; no separate session per component or mandatory stage gate. Earlier decisions remain revisable. If a compatible reusable does not fit, consider another candidate, configure a parametric model, author the missing component, or explicitly propose a revision to the parent constraint. Do not silently relocate adjacent components or expand a region. Use lightweight change descriptions rather than per-asset approval systems, task ledgers or automatic dependency-management infrastructure.
+
+Persist design intent, hierarchy, constraints, reusable references/parameters, region definitions and detailing operations/seeds needed to reproduce and modify the model. Do not routinely persist reasoning transcripts, intermediate prompts, abandoned attempts, per-turn logs or repeated preview observations. Keep design information close to sources and compatible with agent-scannable formatting. Exact DSL/JSON division, context packaging and concrete file schemas remain open.
+
+#### Practical evolution, not an early measurement program
+
+The owner explicitly deferred the proposed quantitative authoring-economy evaluation. The growing library and accumulated production experience are fundamental to the expected benefits; early isolated comparisons cannot establish the full value. Adopt the framework in actual asset work, identify concrete friction through use, and iteratively improve, simplify or discard aspects as appropriate. Do not mandate comparative token measurements, image-call counts, manual-coordinate counts, reuse metrics, benchmark runs, dedicated FRESH reconstruction or a fixed number of models before reconsidering the framework. A later focused investigation may be justified by a real unresolved problem, but is not a default deliverable or gate. Ordinary economical technical correctness verification of implemented capabilities remains distinct from this deferred authoring evaluation.
 
 Existing bounds, footprints, rigid bone-relative anchors, anchor alignment, compositions and independent geometry densities are starting points; see [DSL grammar](../specs/dsl-grammar.md), [DSL semantics](../specs/dsl-semantics.md) and [asset authoring research](asset-authoring.md).
 
@@ -228,12 +254,12 @@ Proposed formats: existing DSL for model geometry; TypeScript for procedural alg
 |---|---|
 | Spatial representation | Agreed integer-centimeter coordinates, 100/10/1 cm cells, local component grids and region-based placement; resolve exact contracts and construction/realization semantics. General cross-resolution editing deferred. |
 | Surface detailing | Agreed planar physical-unit U/V domains, appearance-only effects and explicit application order; resolve exact effect/sampling contracts and native realization |
-| Modeling process | Agreed semantic vocabulary and relative coarse-to-fine direction; resolve stage boundaries, local context and revision rules |
+| Modeling process | Agreed recursive hierarchy, flexible activities, component constraints, local context, lightweight revision and persistence; resolve concrete authoring interfaces and file contracts |
 | Reusables | Directory/package layout, IDs, dependency/parameter contracts, library versus production content |
 | Procedural operations | Planner-designed construction, placement and detailing contracts and specific algorithms; deterministic selection |
 | Discovery | Facets, hierarchy, derived versus authored metadata, compatibility/preferences, shared MCP and repository-facing access |
 | Formats | Standard JSON formatting scope, existing formatter interaction, manifest/index schemas and index freshness |
 | Publication | Physical and projected metadata, variant/frame/view transformations, depth/layer interaction |
-| Validation economy | Focused correctness evidence for designed algorithms; later authoring experiments evaluate economical consumption rather than inventing algorithms |
+| Practical evolution and verification | Use the framework in real asset production; iteratively improve or discard aspects. Dedicated authoring-economy measurement deferred; retain focused technical correctness verification of designed capabilities. |
 
 Resolve choices with the owner, then promote the agreed operative contracts into specifications/architecture/engineering documents and plan one or more appropriately scoped milestones. Do not treat this list as implementation tasks, impose unagreed rules, or assume a single milestone must deliver all topics. Revalidate when the spatial model, publication contract, runtime/formatter or discovery access path changes, or new experiment evidence contradicts the present conclusions. No product authority changed in this research-only PR; normal implementation remains governed by existing authority.
