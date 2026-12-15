@@ -1,0 +1,16 @@
+{
+  "id": "model.hvac.rooftop_condenser",
+  "kind": "fixed_model",
+  "summary": "Commercial external refrigeration/air-conditioning condenser on feet.",
+  "category": "appliances.climate_control.air_conditioner",
+  "intrinsic": {
+    "material": ["steel", "aluminum"]
+  },
+  "properties": {
+    "width_cm": 140,
+    "height_cm": 90,
+    "depth_cm": 90
+  },
+  "provides": ["mounting_frame", "electrical_connector"],
+  "source": "source.json"
+}

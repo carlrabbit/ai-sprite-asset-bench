@@ -1,6 +1,6 @@
 # FRESH — planner–implementer design
 
-**Status:** architectural design in progress; not an implementation handoff.
+**Status:** architectural assembly and reusable contracts in progress; not an implementation handoff.
 **Framework/library baseline:** `134988a788215febf5c835c2ab1ce75ae393825d` (M0008). Independent of M0009 implementation and results.
 
 ## Agreed architectural direction
@@ -13,7 +13,7 @@ Main entrance: 200 × 250 cm construction opening; preserve 180 cm clear width, 
 
 Reserve two 180 × 110 cm gondola runs, each proposed as two 90 cm bays, 280 cm central aisle between them, 100 cm cross-aisles, perimeter fixtures, front produce and checkout, rear refrigeration and stockroom racks. Allocation dimensions are maximum physical extents, not a requirement to fill every centimeter. Stockroom and checkout access space is reserved independently of fixtures. Merchandise and detailed fixtures will be designed in later planning steps.
 
-Roof deck 330–360 cm, parapets 360–400 cm, actual 160 × 200 cm skylight opening; rooftop equipment region supported at Y=360 cm, separate from skylight. Retain the current roof partition; add independent rooftop equipment partition in subsequent design. Interior and facade should remain when both are omitted. No final partition list until assembly design is complete.
+Roof deck 330–360 cm, parapets 360–400 cm, actual 160 × 200 cm skylight opening; rooftop equipment region supported at Y=360 cm, separate from skylight. Roof, skylight and ceiling lights belong to roof; condensers and vents belong to roof_equipment, independently removable. Interior and facade should remain when both are omitted. No final partition list until assembly design is complete.
 
 The source-owned [common profile](../profiles/fresh.voxel) is fixed: 45° orthographic elevation, 32 px/m, four cardinal views, shared world lighting, depth −30..30 m, color and depth.
 
@@ -21,4 +21,4 @@ The source-owned [common profile](../profiles/fresh.voxel) is fixed: 45° orthog
 
 The planner checked JSON syntax, construction dimensions and opening ranges on the 10 cm lattice, quarter-turn conventions against repository code, and non-intersection of reserved floor fixture footprints with circulation/access reservations (excluding the separately elevated roof equipment). No repository resolve/compile or native realization has been run; this is a source-authored structural intermediate, not a complete store or accepted production artifact.
 
-Next: define exact opening infill and facade component interfaces, detailed architectural reusable contracts, then interior fixture contracts, configuration and population, materials/effects, completed partitions and production verification. Do not start implementation on this intermediate design.
+Architectural infill, facade, roof and services now have actual mounting frames, exact assembly invocations, and [architectural reusable manifest seeds](contracts/architecture/README.md). These seeds are not installed in the active library and the assembly intentionally cannot fully resolve until missing models are implemented. The sign and canopy are directly authored; no new general operations. Next: interior fixture contracts, configuration and population, materials/effects, completed partitions and production verification. Do not start implementation on this intermediate design.

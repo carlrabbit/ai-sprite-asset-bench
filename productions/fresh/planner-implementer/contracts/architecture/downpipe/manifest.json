@@ -1,0 +1,16 @@
+{
+  "id": "model.drainage.downpipe_330",
+  "kind": "fixed_model",
+  "summary": "Wall-mounted metal rainwater downpipe with brackets and lower outlet.",
+  "category": "architecture.architectural_finish.downpipe",
+  "intrinsic": {
+    "material": ["steel"]
+  },
+  "properties": {
+    "width_cm": 20,
+    "height_cm": 330,
+    "depth_cm": 20
+  },
+  "provides": ["mounting_frame"],
+  "source": "source.json"
+}
