@@ -160,11 +160,25 @@
       "size_cm": [860,230,100]
     },
     {
-      "id": "entrance_approach",
+      "id": "entrance_inside",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-120,0,250],
-      "size_cm": [240,230,350]
+      "size_cm": [240,230,130]
+    },
+    {
+      "id": "entrance_threshold",
+      "kind": "box",
+      "role": "access_volume",
+      "position_cm": [-90,0,380],
+      "size_cm": [180,230,20]
+    },
+    {
+      "id": "entrance_outside",
+      "kind": "box",
+      "role": "access_volume",
+      "position_cm": [-120,0,400],
+      "size_cm": [240,230,200]
     },
     {
       "id": "checkout_staff",
@@ -202,11 +216,25 @@
       "size_cm": [110,230,90]
     },
     {
+      "id": "stockroom_threshold",
+      "kind": "box",
+      "role": "access_volume",
+      "position_cm": [-275,0,-140],
+      "size_cm": [100,220,10]
+    },
+    {
       "id": "delivery_approach",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-400,0,-550],
-      "size_cm": [140,240,170]
+      "size_cm": [140,230,150]
+    },
+    {
+      "id": "delivery_threshold",
+      "kind": "box",
+      "role": "access_volume",
+      "position_cm": [-390,0,-400],
+      "size_cm": [120,230,20]
     },
     {
       "id": "pavement_west",
