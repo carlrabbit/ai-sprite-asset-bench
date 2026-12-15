@@ -1,7 +1,7 @@
 # Milestone — Blockbench surface-detail rendering research spike
 
 **ID:** M0007  
-**State:** ready  
+**State:** executed (investigation evidence delivered; planner review pending; not merged)  
 **Type:** investigation
 
 ## Implementation responsibility
@@ -59,6 +59,12 @@ Add one temporary selectable `surface-detail-spike` group in the existing `integ
 - Store compact reproducible results at `experiments/surface-detail-spike/RESULTS.md`, `results.json` (small structured measurements/mismatch summary), and `previews/` (representative actual native PNGs, as described in the seed). Report environment/commit, exact commands, method-specific positive/negative outcomes, sample and depth/alpha/crop checks, resource estimates/measured costs, actual output links, limitations and relevant candidate trade-offs. Distinguish observation from inference. Do not store full raw buffers, complete production packages, huge native descriptions or all intermediate outputs. State explicitly if the viewport observation is source-only. The runner/fixture and experimental code remain inspectable in the PR.
 - Do not select the final method, change project specs, incorporate permanent algorithms, modify PR #9/#10, or promote experimental code. Planner will curate findings into research and close/delete the disposable branch separately after review. Branch deletion does not guarantee historical Git object removal. Update this milestone completion note, ledger and branch-local milestone index when appropriate; a completed investigation does not authorize merging it. No documentation sync or release gate.
 
-## Completion note (filled after execution)
+## Completion note
 
-Record delivered outcomes, actual native verification and cases, candidate-specific findings, costs, representative evidence, limitations and cleanup. Record any material deviation and whether it affects comparability. Do not claim that a renderer approach has been adopted.
+Executed 2026-12-15 on PR #11 from baseline `bcff0c6`. All six ledger outcomes are done; evidence is in `experiments/surface-detail-spike/` (`RESULTS.md`, `results.json`, `previews/`).
+
+- **Delivered:** the prescribed fixture, masks, independent full-raster ray-cast oracle and the three prescribed comparators, run through the real owned Blockbench host with actual `realize` / `produce` / `preview` calls (26 produce calls: the 25 scheduled plus one negative control; one preview smoke call; one native face/texture API probe). Three owned host launches (the first stopped on my own invalid lit-profile syntax before any experiment).
+- **Findings (observations):** A, B and C all matched the oracle with 0 mismatches in every case, and depth bytes, alpha bytes, crop/offset and native cuboid count were identical to the same-profile baseline; the seam crack crossed the left/right wall boundary without restarting; the opening and sign were preserved; turned and lit cases matched; split `split/wall` and `split/sign` partitions kept stable keys and registration and recomposed correctly. The oracle discriminates: wrong order, no effects and a depth-disabled C overlay were detected. At 16/32 px/m the 1 cm crack is hit by 9/36 of 360 columns. Costs on this Intel UHD 620 workstation were indistinguishable after warm-up except first-use shader compile (62–74 ms); B uses 480,000 B and one transient texture; C adds two overlay passes per view.
+- **Limitations:** C depends on bit-identical vertex output between passes and does not solve unrelated exact-depth ties; the native Blockbench probe confirmed face/texture/UV assignment APIs but not on-screen orientation or appearance (no screenshots, source/API only); one GPU, no generalization beyond two effects and a static root.
+- **Deviations:** extra control run, extended oracle, native probe uses the right half UV interval `[8,0,16,16]`; post-run lint-only harness edits; none affects comparability. See `RESULTS.md`.
+- **Cleanup:** renderer state and experiment-owned resources restored (textures 0→peak 1→0, geometries unchanged, graceful shutdown, 0 cleanup failures). No renderer approach has been adopted or selected; the experimental code must not be merged.
