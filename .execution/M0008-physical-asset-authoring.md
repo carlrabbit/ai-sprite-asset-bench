@@ -3,7 +3,7 @@
 > Planner-seeded completeness inventory. The ready milestone is authoritative; this is not a proof matrix.
 
 **Milestone:** docs/milestones/M0008-physical-asset-authoring.md
-**Updated:** 2026-12-15 (A3 implemented)
+**Updated:** 2026-12-15 (accepted and closed)
 
 ## Planned obligations
 
@@ -37,3 +37,5 @@ A3 implemented on top of 779a92b (final path-confinement correction on ffeb43f: 
 ## Completion accounting
 
 All 12 effective IDs must correspond to the current milestone and be done before COMPLETE; preserve IDs and truthfully report actual blockers, interruptions or reopened work. Amend only through planning if obligations change. Focused verification is separate from accounting. Maintain this tracked file across handoffs.
+
+**Planner closure (2026-12-15):** All 12 effective obligations reconciled and accepted at `5e4944c04d969d3ef90e322db9df679b0c26b6c5`. Final correction evidence retained; no reopened obligations. Owner authorized closure and merge of PR #10.

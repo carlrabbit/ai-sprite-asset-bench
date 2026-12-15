@@ -1,7 +1,7 @@
 # Milestone — Complete physical asset authoring framework
 
 **ID:** M0008
-**State:** ready
+**State:** done
 **Type:** feature
 
 ## Implementation responsibility
@@ -79,7 +79,7 @@ Work only on the assigned planning/implementation PR branch from the accepted M0
 
 ## Completion note
 
-**Current status: COMPLETE with amendment A3 (2026-12-15).** All 12 obligations are done; R1–R5 and the M0008 lint warnings are addressed (below). The planner retains final acceptance and merge responsibility. Implemented by Claude Sonnet 5.5 on top of `779a92b` (A2 review base `b97072c`).
+**Current status: COMPLETE and accepted (2026-12-15).** All 12 obligations are done; R1–R5, M0008 lint warnings and the final path-confinement correction are addressed (below). Planner acceptance of `5e4944c04d969d3ef90e322db9df679b0c26b6c5` followed source, test and ledger review; owner authorized closure and merge of PR #10. Accepted evidence: 421 passing unit tests, 7 native authoring scenarios/226 expectations at the A3 baseline with unchanged native boundary, 0 lint errors and 2 pre-existing MCP test warnings. Planner did not independently rerun the local Windows tests. Source confinement is lexical validation for trusted in-house sources, not a symlink/junction security sandbox. No further correction required; actual FRESH production is next. Implemented by Claude Sonnet 5.5 on top of `779a92b` (A2 review base `b97072c`).
 
 ### Final path-confinement correction (after A3 review, base `ffeb43f`)
 
