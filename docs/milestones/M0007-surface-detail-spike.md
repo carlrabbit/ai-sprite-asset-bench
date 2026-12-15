@@ -1,7 +1,7 @@
 # Milestone — Blockbench surface-detail rendering research spike
 
 **ID:** M0007  
-**State:** executed (investigation evidence delivered; planner review pending; not merged)  
+**State:** ready (original offscreen investigation accepted; amendment A1 pending; not merged)  
 **Type:** investigation
 
 ## Implementation responsibility
@@ -26,6 +26,12 @@ Use a branch-local test seam that defaults off, controlled directly through CDP 
 
 **Not in scope:** full FRESH remodeling, general crack or brick generator, generalized effect language, production DSL/catalog/SDK/CLI changes, authored image/texture pipeline, cross-resolution editing, new storage hierarchy, global collision/packing, arbitrary curved/animated surface mapping, transparency, native editor visual parity, product performance benchmarking, general coplanar physical-overlap resolution, new rendering backend, installation/publication, MCP, desktop screenshots/computer use or GUI automation. Do not introduce permanent tests or architecture into main through this spike.
 
+## A1 — Native interactive viewport inspection (2026-12-15)
+
+The owner explicitly approved extending this disposable investigation after reviewing the original results at `e2e1fa7ea0a2d6cb5c7f5ba951abcc1fe1863721`. The planner accepts the six original obligations and their offscreen evidence. The prior native API probe established assignment of a generated texture to one face, not actual interactive viewport appearance or persistence. A1 closes that specific evidence gap for candidate B only; it does not select a production architecture or reopen the offscreen comparisons.
+
+The [A1 planner seed](seeds/M0007-surface-detail-spike-A1-viewport.md) specifies the exact appearance flattening, all four front-face UV assignments, camera directions, screenshot capture, native save/reopen and evidence requirements. Use the existing fixture, appearance masks and native Blockbench host. Screenshot permission is explicitly extended **only** to the owned disposable Blockbench editor page/viewport for this experiment. This supersedes the earlier prohibition on screenshots and native viewport visual inspection only within A1; no full desktop capture, unrelated GUI automation, MCP or external computer-control service is authorized. Native editor parity with offscreen color/lighting is not a requirement; observe the actual editor, including negative findings. Keep the original offscreen runner, results and accepted obligations intact.
+
 ## Acceptance and material obligations
 
 - **AC-01:** Establish the prescribed native wall fixture, deterministic centimeter appearance-cell masks, baseline renders and independent sample oracle in the existing owned Blockbench test harness.
@@ -35,11 +41,17 @@ Use a branch-local test seam that defaults off, controlled directly through CDP 
 - **AC-05:** Obtain comparative native evidence for precedence, seams, surface ownership, openings, foreground occlusion, transformed coordinates, lighting, sampling, unchanged geometry/depth/coverage and actual split-partition publication; account for candidate limitations and restore resources.
 - **DOC-01:** Deliver compact reproducible experimental results, representative native PNGs, measured costs, and a decision-oriented findings report, with no production architecture selection or merge.
 
+**A1 additions (original six obligations remain done):**
+
+- **AC-06:** Map the existing candidate B appearance cells onto all four native front wall faces, preserving opaque base material, physical geometry and all non-target faces; capture actual front, back and oblique interactive Blockbench viewport evidence.
+- **AC-07:** Save a self-contained native .bbmodel inspection artifact with embedded generated appearance, reopen it in the owned editor and verify geometry, texture data and face UV assignments survive.
+- **DOC-02:** Retain the viewport screenshots, native inspection model and compact reproducible A1 findings, including observed orientation, continuity, occlusion, lighting and limitations, without altering the accepted offscreen evidence.
+
 For AC-02–04, a candidate need not succeed to complete the investigation. A meaningful execution of the prescribed mechanism with real host diagnostics, retained failing evidence and a reasoned limitation is a valid negative result. Do not equate lack of attempt or an unverified hypothesis with a negative result. If one fails, continue the others. Do not loosen physical invariants merely to achieve a visual result. AC-05 requires comparable baselines and all applicable discriminator outcomes, with explicit not-observable explanations tied to real candidate failures. If the real host is unavailable for all experiments, the investigation is blocked rather than complete.
 
 ## Execution obligation ledger
 
-**Ledger:** `.execution/M0007-surface-detail-spike.md`. All six independent outcomes seeded before ready; update status and results as work proceeds. The experiment cases are not ledger rows or a separate proof registry.
+**Ledger:** `.execution/M0007-surface-detail-spike.md`. Original six independent outcomes seeded before ready and accepted at the reviewed revision; A1 adds three pending outcomes before renewed readiness. Update status and results as work proceeds. The experiment cases are not ledger rows or a separate proof registry.
 
 ## Validation — deliberately economical
 
@@ -53,13 +65,17 @@ Add one temporary selectable `surface-detail-spike` group in the existing `integ
 
 **Deferred to release:** none; this is not a product/release milestone. Production implementation, generalized appearance interface, editor integration and release qualification require later separate planning.
 
+### A1 validation and execution feasibility
+
+Run only the new selectable `surface-detail-viewport` group in one owned Blockbench launch using `bun run test:integration:blockbench surface-detail-viewport`. Reuse existing group/host lifecycle, native `realize` / `save` / `release` / `open` operations and Playwright CDP page. Existing persistence group establishes native embedded-texture save/reopen; original spike establishes Texture.fromDataURL and UV assignment on this same host. Actual native camera API, visible canvas selector and screenshot readiness must be checked at runtime against the installed 5.2.4 host; use the bounded fallback in the A1 seed if needed. No independent live host probe was available to the planner. Typecheck and targeted Biome checks for touched TS only. No rerun of K1–K6 or unchanged persistence, preview or production groups. If capture or persistence fails, report exact native evidence, preserve remaining artifacts and continue independent work. The original conclusions remain accepted. No blanket regression tests or repeated screenshot refinement.
+
 ## Documentation and operational obligations
 
 - Work in the dedicated draft PR from the exact accepted planning baseline; keep product implementation changes, temporary test seams and artifacts branch-local. No merge or publish. No persistent software, dependencies beyond existing lockfile, shared infrastructure, ordinary editor profile, external game output or remote actions other than committing/pushing to the assigned branch. Retain the existing owned process/profile cleanup.
 - Store compact reproducible results at `experiments/surface-detail-spike/RESULTS.md`, `results.json` (small structured measurements/mismatch summary), and `previews/` (representative actual native PNGs, as described in the seed). Report environment/commit, exact commands, method-specific positive/negative outcomes, sample and depth/alpha/crop checks, resource estimates/measured costs, actual output links, limitations and relevant candidate trade-offs. Distinguish observation from inference. Do not store full raw buffers, complete production packages, huge native descriptions or all intermediate outputs. State explicitly if the viewport observation is source-only. The runner/fixture and experimental code remain inspectable in the PR.
 - Do not select the final method, change project specs, incorporate permanent algorithms, modify PR #9/#10, or promote experimental code. Planner will curate findings into research and close/delete the disposable branch separately after review. Branch deletion does not guarantee historical Git object removal. Update this milestone completion note, ledger and branch-local milestone index when appropriate; a completed investigation does not authorize merging it. No documentation sync or release gate.
 
-## Completion note
+## Completion note — original investigation (accepted, preserved)
 
 Executed 2026-12-15 on PR #11 from baseline `bcff0c6`. All six ledger outcomes are done; evidence is in `experiments/surface-detail-spike/` (`RESULTS.md`, `results.json`, `previews/`).
 
@@ -68,3 +84,7 @@ Executed 2026-12-15 on PR #11 from baseline `bcff0c6`. All six ledger outcomes a
 - **Limitations:** C depends on bit-identical vertex output between passes and does not solve unrelated exact-depth ties; the native Blockbench probe confirmed face/texture/UV assignment APIs but not on-screen orientation or appearance (no screenshots, source/API only); one GPU, no generalization beyond two effects and a static root.
 - **Deviations:** extra control run, extended oracle, native probe uses the right half UV interval `[8,0,16,16]`; post-run lint-only harness edits; none affects comparability. See `RESULTS.md`.
 - **Cleanup:** renderer state and experiment-owned resources restored (textures 0→peak 1→0, geometries unchanged, graceful shutdown, 0 cleanup failures). No renderer approach has been adopted or selected; the experimental code must not be merged.
+
+## A1 completion note (pending)
+
+Record actual texture mapping, native screenshots and visual findings, save/reopen evidence, command and elapsed time, material deviations, limitations and owned cleanup. Preserve the above original completion note and artifacts. No merge or architecture selection.

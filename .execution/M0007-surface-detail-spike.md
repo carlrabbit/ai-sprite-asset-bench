@@ -1,7 +1,7 @@
 # Execution Obligation Ledger — M0007
 
 **Milestone:** docs/milestones/M0007-surface-detail-spike.md
-**Updated:** 2026-12-15 (execution complete)
+**Updated:** 2026-12-15 (original investigation accepted; A1 pending)
 
 ## Planned obligations
 
@@ -14,13 +14,19 @@
 | AC-05 | Obtain comparative native evidence for precedence, seams, surface ownership, openings, foreground occlusion, transformed coordinates, lighting, sampling, unchanged geometry/depth/coverage and actual split-partition publication; account for candidate limitations and restore resources. | done | All discriminators observed (order, opening, sign occlusion, seam crack, back/non-target, turned, lit, 16/32 px/m, split partitions, preview smoke, native API probe); resources restored, 0 cleanup failures. |
 | DOC-01 | Deliver compact reproducible experimental results, representative native PNGs, measured costs, and a decision-oriented findings report, with no production architecture selection or merge. | done | experiments/surface-detail-spike/{RESULTS.md,results.json,previews/} delivered; no architecture selected, nothing merged. |
 
+| AC-06 | Map the existing candidate B appearance cells onto all four native front wall faces, preserving opaque base material, physical geometry and all non-target faces; capture actual front, back and oblique interactive Blockbench viewport evidence. | pending | |
+| AC-07 | Save a self-contained native .bbmodel inspection artifact with embedded generated appearance, reopen it in the owned editor and verify geometry, texture data and face UV assignments survive. | pending | |
+| DOC-02 | Retain the viewport screenshots, native inspection model and compact reproducible A1 findings, including observed orientation, continuity, occlusion, lighting and limitations, without altering the accepted offscreen evidence. | pending | |
+
 ## Amendments
 
-None.
+| Amendment | Change |
+|---|---|
+| A1 (2026-12-15) | Adds AC-06, AC-07 and DOC-02 for the owner-authorized native viewport and embedded model inspection. Original six obligations remain done and accepted at e2e1fa7ea0a2d6cb5c7f5ba951abcc1fe1863721. No offscreen rerun required. |
 
 ## Implementation progress / resume context
 
-Executed on branch `planning/M0007-surface-detail-spike` (PR #11) from baseline `bcff0c6`. Three owned host launches (first stopped on a syntax error in my lit profile before any experiment; third is final). Evidence: `experiments/surface-detail-spike/`. Experimental seam: `src/plugin/surface-detail-spike.ts`, hooks in `src/plugin/preview.ts`, group `integration/groups/surface-detail-spike.ts`. Nothing merged or published.
+Executed on branch `planning/M0007-surface-detail-spike` (PR #11) from baseline `bcff0c6`. Three owned host launches (first stopped on a syntax error in my lit profile before any experiment; third is final). Evidence: `experiments/surface-detail-spike/`. Experimental seam: `src/plugin/surface-detail-spike.ts`, hooks in `src/plugin/preview.ts`, group `integration/groups/surface-detail-spike.ts`. Nothing merged or published. A1 resumes from the accepted execution result; use the A1 seed and pending obligations only. Keep the original results intact.
 
 ## Completion accounting
 
