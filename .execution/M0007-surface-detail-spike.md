@@ -1,7 +1,7 @@
 # Execution Obligation Ledger — M0007
 
 **Milestone:** docs/milestones/M0007-surface-detail-spike.md
-**Updated:** 2026-12-15 (original accepted; A1 executed)
+**Updated:** 2026-12-15 (complete; all nine obligations accepted by planner/owner)
 
 ## Planned obligations
 
@@ -35,3 +35,7 @@ Preserve IDs; account truthfully for all effective obligations. A demonstrated n
 ### A1 execution note
 
 A1 run on PR #11 from amended baseline `7501e5f`: group `surface-detail-viewport` (`integration/groups/surface-detail-viewport.ts`), three owned launches (two setup defects in my own orientation diagnostic fixed; final run 3). Original six rows and their evidence untouched; offscreen seam off throughout.
+
+### Final acceptance
+
+2026-12-15 — all nine effective obligations are done and accepted at `31d07e24ca0fb871fde3ef5bd75c246cd8b6b444`; no pending amendments or blockers. Durable research archive: [PR #10](https://github.com/carlrabbit/ai-sprite-asset-bench/blob/ead4d9edb534c594d5eb7d6345f038912dba87c3/docs/research/references/M0007-surface-detail-rendering/README.md). Milestone COMPLETE, research only; no merge or promotion of experimental code.

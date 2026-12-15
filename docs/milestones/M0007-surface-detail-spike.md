@@ -1,7 +1,7 @@
 # Milestone — Blockbench surface-detail rendering research spike
 
 **ID:** M0007  
-**State:** executed (original accepted; amendment A1 evidence delivered; planner review pending; not merged)  
+**State:** done (complete and accepted research investigation, including A1; not merged)
 **Type:** investigation
 
 ## Implementation responsibility
@@ -93,3 +93,7 @@ Executed on PR #11 from amended baseline `7501e5f` with `bun run test:integratio
 - **Native viewport (actual Preview canvas, orthographic, textured):** the crack ascends to the right across the x=2 seam without restart; opening, sign occlusion and stripe as designed; back is undecorated; oblique shows thickness and the real opening. Native lighting shades front faces ≈0.80 and right sides ≈0.60 of authored sRGB (not matched to offscreen). Native UI overlays (buttons, gizmo, partial grid) remain in the captures.
 - **Persistence:** native save embedded all three textures (0 external paths, `free`, 5 cuboids); release and reopen preserved texture size, samples, UVs, bounds and non-target mappings; detailed screenshots come from the reopened model.
 - **Limitations:** one GPU; per-face UV rectangles needed per cuboid; native texture filtering and larger regions untested; offscreen production color ignores native textures. Original completion note, results and offscreen evidence unchanged; no architecture selected; nothing merged.
+
+## Planner/owner acceptance and closeout — 2026-12-15
+
+**COMPLETE.** All nine material obligations reviewed and accepted at evidence revision `31d07e24ca0fb871fde3ef5bd75c246cd8b6b444`. Actual screenshots, native inspection model, implementation and structured results inspected; no independent host rerun. Candidate B (TypeScript-generated data textures in the existing color shader, plus derived opaque native textures with per-face UV mapping) is approved as the initial production direction. A remains a potential future optimization; C is not selected. No product implementation is promoted by this decision. Original results, A1 artifacts, planner seeds and decision rationale are retained independently in [PR #10 research archive](https://github.com/carlrabbit/ai-sprite-asset-bench/blob/ead4d9edb534c594d5eb7d6345f038912dba87c3/docs/research/references/M0007-surface-detail-rendering/README.md). The experimental branch must not be merged. Official milestone history should record completed M0007 research when the research branches are integrated on current main; the source branch is retained for now.
