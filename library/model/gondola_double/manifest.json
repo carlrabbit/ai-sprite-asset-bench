@@ -1,0 +1,17 @@
+{
+  "id": "model.gondola.double",
+  "kind": "parametric_model",
+  "summary": "Free-standing double-sided retail shelving run: two back-to-back shelves, each compartment a supported placement volume.",
+  "category": "furniture.shelving",
+  "intrinsic": { "material": ["steel"], "finish": ["powder_coated"], "function": ["storage", "display"] },
+  "suitability": { "sector": ["commercial", "grocery"], "environment": ["indoor"] },
+  "parameters": [
+    { "name": "width_cm", "type": "integer", "default": 120, "min": 40, "max": 400, "description": "Run length along the aisle." },
+    { "name": "side_depth_cm", "type": "integer", "default": 35, "min": 20, "max": 80, "description": "Depth of each side; total depth is twice this." },
+    { "name": "height_cm", "type": "integer", "default": 140, "min": 40, "max": 300, "description": "Overall height." },
+    { "name": "tiers", "type": "integer", "default": 4, "min": 1, "max": 8, "description": "Shelf tiers per side." },
+    { "name": "material", "type": "string", "default": "#C8C4B8", "description": "Frame and board color." }
+  ],
+  "provides": ["storage_volume", "shelf_support"],
+  "implementation": "../../impl/retail.ts#gondolaDouble"
+}

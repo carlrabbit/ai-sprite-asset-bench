@@ -1,0 +1,63 @@
+{
+  "id": "model.goods.bottle",
+  "kind": "parametric_model",
+  "summary": "Bottle with label, neck and cap (juice, oil, sauce).",
+  "category": "containers.rigid_container.bottle",
+  "intrinsic": {
+    "material": [
+      "glass",
+      "plastic"
+    ],
+    "finish": [
+      "printed"
+    ],
+    "function": [
+      "packaging"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "diameter_cm",
+      "type": "integer",
+      "default": 7,
+      "description": "Body diameter.",
+      "min": 4,
+      "max": 14
+    },
+    {
+      "name": "height_cm",
+      "type": "integer",
+      "default": 24,
+      "description": "Overall height.",
+      "min": 14,
+      "max": 40
+    },
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#3E7A4A",
+      "description": "Bottle color."
+    },
+    {
+      "name": "cap_color",
+      "type": "string",
+      "default": "#E8E2D0",
+      "description": "Cap color."
+    },
+    {
+      "name": "label_color",
+      "type": "string",
+      "default": "#E8E2D0",
+      "description": "Label color."
+    }
+  ],
+  "implementation": "../../impl/retail.ts#goodsBottle"
+}

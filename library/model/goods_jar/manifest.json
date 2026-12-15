@@ -1,0 +1,54 @@
+{
+  "id": "model.goods.jar",
+  "kind": "parametric_model",
+  "summary": "Glass jar with contents and a lid (preserves, sauce).",
+  "category": "containers.rigid_container.jar",
+  "intrinsic": {
+    "material": [
+      "glass"
+    ],
+    "function": [
+      "packaging",
+      "storage"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "diameter_cm",
+      "type": "integer",
+      "default": 8,
+      "description": "Jar diameter.",
+      "min": 4,
+      "max": 16
+    },
+    {
+      "name": "height_cm",
+      "type": "integer",
+      "default": 12,
+      "description": "Jar height.",
+      "min": 5,
+      "max": 24
+    },
+    {
+      "name": "contents_color",
+      "type": "string",
+      "default": "#B5452B",
+      "description": "Visible contents color."
+    },
+    {
+      "name": "lid_color",
+      "type": "string",
+      "default": "#D9B24C",
+      "description": "Lid color."
+    }
+  ],
+  "implementation": "../../impl/retail.ts#goodsJar"
+}

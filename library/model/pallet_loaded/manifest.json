@@ -1,0 +1,58 @@
+{
+  "id": "assembly.pallet.loaded",
+  "kind": "assembly",
+  "summary": "Wooden pallet with one layer of cartons or crates on its deck.",
+  "category": "containers.transport_support.pallet",
+  "intrinsic": {
+    "material": [
+      "wood",
+      "cardboard"
+    ],
+    "function": [
+      "transport",
+      "storage"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "logistics",
+      "grocery"
+    ],
+    "environment": [
+      "indoor",
+      "outdoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "loads",
+      "type": "list",
+      "default": [
+        {
+          "use": "model.carton.shipping"
+        }
+      ],
+      "description": "Candidates: list of {use, parameters?, variant?}."
+    },
+    {
+      "name": "count",
+      "type": "integer",
+      "default": 6,
+      "description": "Number of loads.",
+      "min": 0,
+      "max": 12
+    },
+    {
+      "name": "seed",
+      "type": "seed",
+      "default": 5,
+      "description": "Selection seed."
+    }
+  ],
+  "uses": [
+    "model.pallet.wood",
+    "placement.supported_population",
+    "selection.uniform"
+  ],
+  "source": "source.json"
+}

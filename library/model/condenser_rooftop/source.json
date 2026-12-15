@@ -1,0 +1,20 @@
+{
+  "intent": { "purpose": "rooftop air-conditioning condenser unit with louvred front and top fan, facing +Z" },
+  "pieces": [
+    { "key": "foot_left", "min_cm": [4, 0, 6], "size_cm": [10, 8, 68], "material": "#6C7075" },
+    { "key": "foot_right", "min_cm": [86, 0, 6], "size_cm": [10, 8, 68], "material": "#6C7075" },
+    { "key": "body", "min_cm": [0, 8, 0], "size_cm": [100, 62, 80], "material": "#C9CDD1" },
+    { "key": "fan_deck", "min_cm": [0, 70, 0], "size_cm": [100, 4, 80], "material": "#B7BBC0" },
+    { "key": "fan_ring", "min_cm": [18, 74, 12], "size_cm": [64, 4, 56], "material": "#2B2E33" },
+    { "key": "fan_well", "min_cm": [24, 74, 18], "size_cm": [52, 3, 44], "material": "#15171A" },
+    { "key": "fan_hub", "min_cm": [44, 77, 34], "size_cm": [12, 3, 12], "material": "#6C7075" },
+    { "key": "pipe_in", "min_cm": [88, 12, 80], "size_cm": [4, 4, 8], "material": "#B87333" },
+    { "key": "pipe_out", "min_cm": [94, 12, 80], "size_cm": [4, 4, 8], "material": "#9A9EA4" }
+  ],
+  "regions": [
+    { "id": "front_louver", "kind": "planar_region", "role": "panel_surface", "position_cm": [6, 14, 80], "size_cm": [76, 50], "step_cm": 1 }
+  ],
+  "effects": [
+    { "region": "front_louver", "use": "detailing.pattern", "parameters": { "kind": "stripes", "axis": "v", "width_cm": 2, "period_cm": 5, "color": "#8D9399" } }
+  ]
+}

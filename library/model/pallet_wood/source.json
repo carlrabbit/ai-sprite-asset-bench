@@ -1,0 +1,18 @@
+{
+  "intent": { "purpose": "standard 120 x 100 cm wooden pallet; deck region is a supported placement volume for cartons" },
+  "pieces": [
+    { "key": "stringer_0", "min_cm": [0, 0, 0], "size_cm": [120, 10, 10], "material": "#A98355" },
+    { "key": "stringer_1", "min_cm": [0, 0, 45], "size_cm": [120, 10, 10], "material": "#A98355" },
+    { "key": "stringer_2", "min_cm": [0, 0, 90], "size_cm": [120, 10, 10], "material": "#A98355" },
+    { "key": "deck_0", "min_cm": [0, 10, 0], "size_cm": [12, 4, 100], "material": "#B58B5A" },
+    { "key": "deck_1", "min_cm": [18, 10, 0], "size_cm": [12, 4, 100], "material": "#B58B5A" },
+    { "key": "deck_2", "min_cm": [36, 10, 0], "size_cm": [12, 4, 100], "material": "#B58B5A" },
+    { "key": "deck_3", "min_cm": [54, 10, 0], "size_cm": [12, 4, 100], "material": "#B58B5A" },
+    { "key": "deck_4", "min_cm": [72, 10, 0], "size_cm": [12, 4, 100], "material": "#B58B5A" },
+    { "key": "deck_5", "min_cm": [90, 10, 0], "size_cm": [12, 4, 100], "material": "#B58B5A" },
+    { "key": "deck_6", "min_cm": [108, 10, 0], "size_cm": [12, 4, 100], "material": "#B58B5A" }
+  ],
+  "regions": [
+    { "id": "deck", "kind": "box", "role": "placement_volume", "position_cm": [0, 14, 100], "quarter_turns": [3, 0, 0], "size_cm": [120, 100, 80], "support": true }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "id": "assembly.table.produce_stocked",
+  "kind": "assembly",
+  "summary": "Produce display table 150 x 112 x 80 cm with crates of fruit or vegetables resting on its surface.",
+  "category": "furniture.table",
+  "intrinsic": {
+    "material": [
+      "wood"
+    ],
+    "function": [
+      "display",
+      "storage"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "grocery"
+    ],
+    "environment": [
+      "indoor",
+      "outdoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "crates",
+      "type": "list",
+      "default": [
+        {
+          "use": "model.produce.crate",
+          "variant": "apple_red"
+        }
+      ],
+      "description": "Candidates: list of {use, parameters?, variant?}."
+    },
+    {
+      "name": "count",
+      "type": "integer",
+      "default": 4,
+      "description": "Number of crates.",
+      "min": 0,
+      "max": 8
+    },
+    {
+      "name": "seed",
+      "type": "seed",
+      "default": 3,
+      "description": "Selection seed."
+    }
+  ],
+  "uses": [
+    "model.table.produce",
+    "model.produce.crate",
+    "placement.supported_population",
+    "selection.uniform"
+  ],
+  "source": "source.json"
+}

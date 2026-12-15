@@ -1,0 +1,50 @@
+{
+  "id": "assembly.fridge.stocked",
+  "kind": "assembly",
+  "summary": "Multideck chiller 120 x 200 x 80 cm with four compartments stocked from a candidate list.",
+  "category": "appliances.refrigeration.refrigerated_display",
+  "intrinsic": {
+    "material": [
+      "steel"
+    ],
+    "function": [
+      "refrigeration",
+      "display"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "goods",
+      "type": "list",
+      "default": [
+        {
+          "use": "model.goods.can"
+        }
+      ],
+      "description": "Candidates: list of {use, parameters?, variant?}."
+    },
+    {
+      "name": "count",
+      "type": "integer",
+      "default": 9,
+      "description": "Items per compartment.",
+      "min": 0,
+      "max": 40
+    }
+  ],
+  "uses": [
+    "model.fridge.multideck",
+    "placement.supported_population",
+    "selection.grouped"
+  ],
+  "source": "source.json"
+}

@@ -1,0 +1,68 @@
+{
+  "id": "assembly.gondola.stocked",
+  "kind": "assembly",
+  "summary": "Double-sided gondola 120 x 140 x 70 cm with every tier of both sides stocked from two candidate lists.",
+  "category": "furniture.shelving",
+  "intrinsic": {
+    "material": [
+      "steel"
+    ],
+    "function": [
+      "storage",
+      "display"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "goods_a",
+      "type": "list",
+      "default": [
+        {
+          "use": "model.goods.can"
+        }
+      ],
+      "description": "Candidates for side A (+Z face): list of {use, parameters?, variant?}."
+    },
+    {
+      "name": "goods_b",
+      "type": "list",
+      "default": [
+        {
+          "use": "model.goods.can"
+        }
+      ],
+      "description": "Candidates for side B (-Z face)."
+    },
+    {
+      "name": "count_a",
+      "type": "integer",
+      "default": 8,
+      "description": "Items per tier on side A.",
+      "min": 0,
+      "max": 40
+    },
+    {
+      "name": "count_b",
+      "type": "integer",
+      "default": 8,
+      "description": "Items per tier on side B.",
+      "min": 0,
+      "max": 40
+    }
+  ],
+  "uses": [
+    "model.gondola.double",
+    "placement.supported_population",
+    "selection.grouped"
+  ],
+  "source": "source.json"
+}

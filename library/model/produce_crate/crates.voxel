@@ -1,0 +1,74 @@
+// Produce crates (1 cm cells): slatted timber crate, 50 x 20 x 30 cm, heaped with fruit or vegetables.
+material wood
+    color #B58B5A
+material wood_dark
+    color #8A6840
+material apple_red
+    color #C0302A
+material apple_green
+    color #8DB63C
+material orange
+    color #EE8A1C
+material lemon
+    color #F2D43D
+material tomato
+    color #D5382B
+material lettuce
+    color #6FB04B
+material leaf_dark
+    color #3F7A35
+
+geometry crate
+    parameters
+        fruit material
+        accent material
+    size 50 20 30
+    density 100
+    fill wood_dark from 0 0 0 to 49 0 29
+    fill wood from 0 1 0 to 49 15 29
+    remove from 2 1 2 to 47 15 27
+    remove from 0 4 0 to 49 4 0
+    remove from 0 9 0 to 49 9 0
+    remove from 0 4 29 to 49 4 29
+    remove from 0 9 29 to 49 9 29
+    remove from 0 4 0 to 0 4 29
+    remove from 0 9 0 to 0 9 29
+    remove from 49 4 0 to 49 4 29
+    remove from 49 9 0 to 49 9 29
+    fill $fruit from 2 1 2 to 47 14 27
+    fill $fruit from 4 15 4 to 45 17 25
+    fill $fruit from 9 18 8 to 40 19 21
+    remove from 9 15 4 to 9 19 25
+    remove from 17 15 4 to 17 19 25
+    remove from 25 15 4 to 25 19 25
+    remove from 33 15 4 to 33 19 25
+    remove from 41 15 4 to 41 19 25
+    remove from 4 15 12 to 45 19 12
+    remove from 4 15 20 to 45 19 20
+    fill $accent from 14 19 12 to 17 19 15
+    fill $accent from 30 19 16 to 33 19 19
+
+geometry crate_apple_red
+    use crate
+        fruit apple_red
+        accent leaf_dark
+geometry crate_apple_green
+    use crate
+        fruit apple_green
+        accent apple_red
+geometry crate_orange
+    use crate
+        fruit orange
+        accent leaf_dark
+geometry crate_lemon
+    use crate
+        fruit lemon
+        accent leaf_dark
+geometry crate_tomato
+    use crate
+        fruit tomato
+        accent leaf_dark
+geometry crate_lettuce
+    use crate
+        fruit lettuce
+        accent leaf_dark

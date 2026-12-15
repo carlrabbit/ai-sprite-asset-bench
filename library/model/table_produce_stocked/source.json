@@ -1,0 +1,38 @@
+{
+  "intent": {
+    "purpose": "produce table with crates placed on its supported surface"
+  },
+  "children": [
+    {
+      "key": "table",
+      "use": "model.table.produce",
+      "partition": "fixtures"
+    },
+    {
+      "key": "crates",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "table:surface",
+        "candidates": "$crates",
+        "count": "$count",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 2
+        },
+        "select": {
+          "use": "selection.uniform",
+          "options": {
+            "seed": "$seed"
+          }
+        },
+        "partition": "stock"
+      }
+    }
+  ]
+}

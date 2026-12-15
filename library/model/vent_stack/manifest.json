@@ -1,0 +1,30 @@
+{
+  "id": "model.vent.stack",
+  "kind": "fixed_model",
+  "summary": "Capped roof vent pipe on a flange, 30 x 48 x 30 cm.",
+  "category": "appliances.climate_control.ventilation_unit",
+  "intrinsic": {
+    "material": [
+      "steel"
+    ],
+    "function": [
+      "ventilation"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "outdoor",
+      "rooftop"
+    ]
+  },
+  "properties": {
+    "width_cm": 30,
+    "height_cm": 48,
+    "depth_cm": 30
+  },
+  "source": "source.json"
+}

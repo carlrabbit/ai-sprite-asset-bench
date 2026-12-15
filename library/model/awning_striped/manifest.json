@@ -1,0 +1,16 @@
+{
+  "id": "model.awning.striped",
+  "kind": "parametric_model",
+  "summary": "Flat fabric awning with front valance and wall brackets; stripes are applied to its surface regions by the user.",
+  "category": "architecture.architectural_finish.awning",
+  "intrinsic": { "material": ["fabric", "steel"], "pattern": ["striped"] },
+  "suitability": { "sector": ["commercial", "grocery"], "environment": ["outdoor", "urban"] },
+  "parameters": [
+    { "name": "width_cm", "type": "integer", "default": 400, "min": 40, "max": 1200, "description": "Width along the wall." },
+    { "name": "projection_cm", "type": "integer", "default": 100, "min": 20, "max": 300, "description": "Distance the awning projects from the wall." },
+    { "name": "valance_cm", "type": "integer", "default": 20, "min": 5, "max": 60, "description": "Height of the hanging front valance." },
+    { "name": "base_material", "type": "string", "default": "#E8E2D0", "description": "Base fabric color under any stripe appearance." },
+    { "name": "bracket_material", "type": "string", "default": "#2B2E33", "description": "Bracket color." }
+  ],
+  "implementation": "../../impl/retail.ts#awningStriped"
+}

@@ -1,0 +1,7 @@
+{
+  "intent": { "purpose": "surface-mounted fluorescent strip light, hung under the ceiling; the bright tube reads as lit" },
+  "pieces": [
+    { "key": "tube", "min_cm": [6, 0, 3], "size_cm": [108, 3, 8], "material": "#FFF8DC" },
+    { "key": "housing", "min_cm": [0, 3, 0], "size_cm": [120, 5, 14], "material": "#C8C8C2" }
+  ]
+}

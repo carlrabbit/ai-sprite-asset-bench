@@ -1,0 +1,56 @@
+{
+  "id": "model.goods.carton",
+  "kind": "parametric_model",
+  "summary": "Gable-top beverage carton (milk, juice).",
+  "category": "containers.rigid_container.carton",
+  "intrinsic": {
+    "material": [
+      "cardboard"
+    ],
+    "finish": [
+      "printed"
+    ],
+    "function": [
+      "packaging"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "side_cm",
+      "type": "integer",
+      "default": 7,
+      "description": "Square footprint side.",
+      "min": 4,
+      "max": 14
+    },
+    {
+      "name": "height_cm",
+      "type": "integer",
+      "default": 19,
+      "description": "Overall height.",
+      "min": 8,
+      "max": 34
+    },
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#EDEBE4",
+      "description": "Carton color."
+    },
+    {
+      "name": "band_color",
+      "type": "string",
+      "default": "#3F6FB5",
+      "description": "Label band color."
+    }
+  ],
+  "implementation": "../../impl/retail.ts#goodsCarton"
+}

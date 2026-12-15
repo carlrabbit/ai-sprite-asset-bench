@@ -1,0 +1,34 @@
+{
+  "id": "model.pallet.wood",
+  "kind": "fixed_model",
+  "summary": "Wooden pallet, 120 x 14 x 100 cm; the deck is a supported placement volume.",
+  "category": "containers.transport_support.pallet",
+  "intrinsic": {
+    "material": [
+      "wood"
+    ],
+    "function": [
+      "transport",
+      "support"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "logistics",
+      "grocery"
+    ],
+    "environment": [
+      "indoor",
+      "outdoor"
+    ]
+  },
+  "properties": {
+    "width_cm": 120,
+    "height_cm": 14,
+    "depth_cm": 100
+  },
+  "provides": [
+    "placement_volume"
+  ],
+  "source": "source.json"
+}

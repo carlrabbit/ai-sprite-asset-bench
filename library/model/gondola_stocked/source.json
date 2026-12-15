@@ -1,0 +1,232 @@
+{
+  "intent": {
+    "purpose": "double-sided gondola, every tier populated; stock rests on the board tops"
+  },
+  "children": [
+    {
+      "key": "gondola",
+      "use": "model.gondola.double",
+      "parameters": {
+        "height_cm": 140,
+        "tiers": 4
+      },
+      "partition": "fixtures"
+    },
+    {
+      "key": "stock_a0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola:a_compartment_0",
+        "candidates": "$goods_a",
+        "count": "$count_a",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 11,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_a1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola:a_compartment_1",
+        "candidates": "$goods_a",
+        "count": "$count_a",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 23,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_a2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola:a_compartment_2",
+        "candidates": "$goods_a",
+        "count": "$count_a",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 37,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_a3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola:a_compartment_3",
+        "candidates": "$goods_a",
+        "count": "$count_a",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 41,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_b0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola:b_compartment_0",
+        "candidates": "$goods_b",
+        "count": "$count_b",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 61,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_b1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola:b_compartment_1",
+        "candidates": "$goods_b",
+        "count": "$count_b",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 73,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_b2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola:b_compartment_2",
+        "candidates": "$goods_b",
+        "count": "$count_b",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 87,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_b3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola:b_compartment_3",
+        "candidates": "$goods_b",
+        "count": "$count_b",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 91,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    }
+  ]
+}

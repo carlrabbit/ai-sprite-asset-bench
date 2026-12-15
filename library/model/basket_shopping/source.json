@@ -1,0 +1,13 @@
+{
+  "intent": { "purpose": "hand shopping basket with fold-over handle" },
+  "pieces": [
+    { "key": "base", "min_cm": [0, 0, 0], "size_cm": [36, 2, 26], "material": "#C8372D" },
+    { "key": "front", "min_cm": [0, 2, 24], "size_cm": [36, 14, 2], "material": "#C8372D" },
+    { "key": "back", "min_cm": [0, 2, 0], "size_cm": [36, 14, 2], "material": "#C8372D" },
+    { "key": "left", "min_cm": [0, 2, 2], "size_cm": [2, 14, 22], "material": "#C8372D" },
+    { "key": "right", "min_cm": [34, 2, 2], "size_cm": [2, 14, 22], "material": "#C8372D" },
+    { "key": "post_left", "min_cm": [6, 16, 12], "size_cm": [2, 6, 2], "material": "#2B2E33" },
+    { "key": "post_right", "min_cm": [28, 16, 12], "size_cm": [2, 6, 2], "material": "#2B2E33" },
+    { "key": "handle", "min_cm": [6, 22, 12], "size_cm": [24, 2, 2], "material": "#2B2E33" }
+  ]
+}

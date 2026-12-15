@@ -1,0 +1,30 @@
+{
+  "id": "model.carton.shipping",
+  "kind": "fixed_model",
+  "summary": "Taped cardboard shipping carton, 40 x 30 x 30 cm.",
+  "category": "containers.rigid_container.carton",
+  "intrinsic": {
+    "material": [
+      "cardboard"
+    ],
+    "function": [
+      "packaging",
+      "transport"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "logistics",
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "properties": {
+    "width_cm": 40,
+    "height_cm": 30,
+    "depth_cm": 30
+  },
+  "source": "source.json"
+}

@@ -1,0 +1,13 @@
+{
+  "intent": { "purpose": "timber planter box with shrubs and a few flowers" },
+  "pieces": [
+    { "key": "box", "min_cm": [0, 0, 0], "size_cm": [120, 40, 50], "material": "#8A6840" },
+    { "key": "soil", "min_cm": [3, 40, 3], "size_cm": [114, 4, 44], "material": "#4A3626" },
+    { "key": "shrub_a", "min_cm": [8, 44, 8], "size_cm": [40, 30, 32], "material": "#3F7A35" },
+    { "key": "shrub_b", "min_cm": [56, 44, 6], "size_cm": [36, 40, 34], "material": "#4E8F3F" },
+    { "key": "shrub_c", "min_cm": [94, 44, 14], "size_cm": [20, 24, 24], "material": "#6FB04B" },
+    { "key": "flower_a", "min_cm": [20, 74, 20], "size_cm": [6, 4, 6], "material": "#E85D75" },
+    { "key": "flower_b", "min_cm": [68, 84, 18], "size_cm": [6, 4, 6], "material": "#F2D43D" },
+    { "key": "flower_c", "min_cm": [100, 68, 24], "size_cm": [6, 4, 6], "material": "#E85D75" }
+  ]
+}

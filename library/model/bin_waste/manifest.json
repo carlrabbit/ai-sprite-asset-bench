@@ -1,0 +1,39 @@
+{
+  "id": "model.bin.waste",
+  "kind": "parametric_model",
+  "summary": "Two-wheel waste bin with lid, 60 x 95 x 60 cm; body and lid colors are parameters.",
+  "category": "containers.waste_container.waste_bin",
+  "intrinsic": {
+    "material": [
+      "plastic"
+    ],
+    "function": [
+      "waste_collection"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "outdoor",
+      "urban"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#3F7A35",
+      "description": "Bin body color."
+    },
+    {
+      "name": "lid_color",
+      "type": "string",
+      "default": "#2B2E33",
+      "description": "Lid color."
+    }
+  ],
+  "source": "source.json"
+}

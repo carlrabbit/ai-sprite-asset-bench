@@ -1,0 +1,64 @@
+{
+  "id": "model.goods.box",
+  "kind": "parametric_model",
+  "summary": "Upright dry-goods box (cereal, pasta, tea) with a colored front panel.",
+  "category": "containers.rigid_container.box",
+  "intrinsic": {
+    "material": [
+      "cardboard"
+    ],
+    "finish": [
+      "printed"
+    ],
+    "function": [
+      "packaging"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "width_cm",
+      "type": "integer",
+      "default": 18,
+      "description": "Front width.",
+      "min": 6,
+      "max": 40
+    },
+    {
+      "name": "height_cm",
+      "type": "integer",
+      "default": 26,
+      "description": "Height.",
+      "min": 6,
+      "max": 50
+    },
+    {
+      "name": "depth_cm",
+      "type": "integer",
+      "default": 7,
+      "description": "Depth.",
+      "min": 2,
+      "max": 20
+    },
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#E7C45A",
+      "description": "Box color."
+    },
+    {
+      "name": "panel_color",
+      "type": "string",
+      "default": "#C03020",
+      "description": "Front panel color."
+    }
+  ],
+  "implementation": "../../impl/retail.ts#goodsBox"
+}

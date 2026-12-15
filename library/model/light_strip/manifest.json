@@ -1,0 +1,29 @@
+{
+  "id": "model.light.strip",
+  "kind": "fixed_model",
+  "summary": "Surface-mounted strip light, 120 x 8 x 14 cm; the tube is painted bright to read as lit.",
+  "category": "fixtures.lighting.lamp",
+  "intrinsic": {
+    "material": [
+      "steel"
+    ],
+    "function": [
+      "lighting"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "properties": {
+    "width_cm": 120,
+    "height_cm": 8,
+    "depth_cm": 14
+  },
+  "source": "source.json"
+}

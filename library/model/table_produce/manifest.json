@@ -1,0 +1,33 @@
+{
+  "id": "model.table.produce",
+  "kind": "fixed_model",
+  "summary": "Produce display table, 150 x 92 x 80 cm, with a raised back and front lip around a supported display volume.",
+  "category": "furniture.table",
+  "intrinsic": {
+    "material": [
+      "wood"
+    ],
+    "function": [
+      "display",
+      "storage"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "grocery"
+    ],
+    "environment": [
+      "indoor",
+      "outdoor"
+    ]
+  },
+  "properties": {
+    "width_cm": 150,
+    "height_cm": 92,
+    "depth_cm": 80
+  },
+  "provides": [
+    "display_volume"
+  ],
+  "source": "source.json"
+}

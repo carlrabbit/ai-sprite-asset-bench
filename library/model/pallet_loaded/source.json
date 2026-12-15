@@ -1,0 +1,38 @@
+{
+  "intent": {
+    "purpose": "pallet with a layer of back-of-house stock"
+  },
+  "children": [
+    {
+      "key": "pallet",
+      "use": "model.pallet.wood",
+      "partition": "fixtures"
+    },
+    {
+      "key": "loads",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "pallet:deck",
+        "candidates": "$loads",
+        "count": "$count",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 2
+        },
+        "select": {
+          "use": "selection.uniform",
+          "options": {
+            "seed": "$seed"
+          }
+        },
+        "partition": "stock"
+      }
+    }
+  ]
+}

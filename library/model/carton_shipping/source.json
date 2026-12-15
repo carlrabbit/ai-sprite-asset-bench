@@ -1,0 +1,8 @@
+{
+  "intent": { "purpose": "taped cardboard shipping carton for back-of-house stock" },
+  "pieces": [
+    { "key": "body", "min_cm": [0, 0, 0], "size_cm": [40, 29, 30], "material": "#B8905A" },
+    { "key": "tape", "min_cm": [17, 29, 0], "size_cm": [6, 1, 30], "material": "#D9C089" },
+    { "key": "label", "min_cm": [6, 6, 30], "size_cm": [14, 10, 1], "material": "#F1EEE4" }
+  ]
+}

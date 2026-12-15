@@ -1,0 +1,31 @@
+{
+  "id": "model.cooler.upright",
+  "kind": "fixed_model",
+  "summary": "Upright glass-door drinks cooler, 70 x 200 x 70 cm, door shows bottle rows as appearance only.",
+  "category": "appliances.refrigeration.refrigerated_display",
+  "intrinsic": {
+    "material": [
+      "steel",
+      "glass"
+    ],
+    "function": [
+      "refrigeration",
+      "display"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "properties": {
+    "width_cm": 70,
+    "height_cm": 200,
+    "depth_cm": 70
+  },
+  "source": "source.json"
+}

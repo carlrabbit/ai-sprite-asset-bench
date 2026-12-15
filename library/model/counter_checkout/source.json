@@ -1,0 +1,17 @@
+{
+  "intent": { "purpose": "grocery checkout counter: customer side faces +Z, conveyor belt on the left, register and card terminal on the right" },
+  "pieces": [
+    { "key": "cabinet", "min_cm": [0, 0, 10], "size_cm": [180, 85, 60], "material": "#6B5A48" },
+    { "key": "top", "min_cm": [0, 85, 0], "size_cm": [180, 5, 70], "material": "#E6E1D6" },
+    { "key": "belt_bed", "min_cm": [10, 90, 35], "size_cm": [110, 2, 30], "material": "#2B2E33" },
+    { "key": "belt_rail_back", "min_cm": [10, 92, 35], "size_cm": [110, 3, 2], "material": "#9A9EA4" },
+    { "key": "belt_rail_front", "min_cm": [10, 92, 63], "size_cm": [110, 3, 2], "material": "#9A9EA4" },
+    { "key": "divider", "min_cm": [125, 90, 36], "size_cm": [3, 10, 28], "material": "#3C6EA5" },
+    { "key": "register_base", "min_cm": [135, 90, 12], "size_cm": [40, 10, 30], "material": "#3A3D42" },
+    { "key": "register_screen", "min_cm": [140, 100, 14], "size_cm": [26, 14, 3], "material": "#1D2B33" },
+    { "key": "card_terminal", "min_cm": [135, 90, 50], "size_cm": [14, 6, 10], "material": "#2B2E33" }
+  ],
+  "regions": [
+    { "id": "belt_zone", "kind": "box", "role": "placement_volume", "position_cm": [10, 92, 63], "quarter_turns": [3, 0, 0], "size_cm": [110, 26, 30], "support": true }
+  ]
+}

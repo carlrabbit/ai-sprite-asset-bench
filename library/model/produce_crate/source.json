@@ -1,0 +1,31 @@
+{
+  "intent": {
+    "purpose": "slatted produce crate with heaped fruit or vegetables, resting on its base"
+  },
+  "voxels": [
+    {
+      "key": "crate",
+      "ref": "$geometry_ref"
+    }
+  ],
+  "variants": {
+    "apple_red": {
+      "geometry_ref": "crates.voxel#crate_apple_red"
+    },
+    "apple_green": {
+      "geometry_ref": "crates.voxel#crate_apple_green"
+    },
+    "orange": {
+      "geometry_ref": "crates.voxel#crate_orange"
+    },
+    "lemon": {
+      "geometry_ref": "crates.voxel#crate_lemon"
+    },
+    "tomato": {
+      "geometry_ref": "crates.voxel#crate_tomato"
+    },
+    "lettuce": {
+      "geometry_ref": "crates.voxel#crate_lettuce"
+    }
+  }
+}

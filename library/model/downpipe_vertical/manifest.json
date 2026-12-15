@@ -1,0 +1,49 @@
+{
+  "id": "model.downpipe.vertical",
+  "kind": "parametric_model",
+  "summary": "Vertical rainwater downpipe with brackets every metre.",
+  "category": "architecture.architectural_finish.downpipe",
+  "intrinsic": {
+    "material": [
+      "steel"
+    ],
+    "finish": [
+      "galvanized"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "outdoor",
+      "urban"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "height_cm",
+      "type": "integer",
+      "default": 300,
+      "description": "Pipe height.",
+      "min": 50,
+      "max": 1200
+    },
+    {
+      "name": "diameter_cm",
+      "type": "integer",
+      "default": 8,
+      "description": "Pipe diameter.",
+      "min": 4,
+      "max": 20
+    },
+    {
+      "name": "pipe_material",
+      "type": "string",
+      "default": "#8C9196",
+      "description": "Pipe color."
+    }
+  ],
+  "implementation": "../../impl/retail.ts#downpipeVertical"
+}

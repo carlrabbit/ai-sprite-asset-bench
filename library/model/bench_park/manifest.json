@@ -1,0 +1,32 @@
+{
+  "id": "model.bench.park",
+  "kind": "fixed_model",
+  "summary": "Slatted street bench with iron end frames, 160 x 85 x 55 cm.",
+  "category": "furniture.seating.bench",
+  "intrinsic": {
+    "material": [
+      "wood",
+      "cast_iron"
+    ],
+    "function": [
+      "seating"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "civic",
+      "grocery"
+    ],
+    "environment": [
+      "outdoor",
+      "urban",
+      "street"
+    ]
+  },
+  "properties": {
+    "width_cm": 160,
+    "height_cm": 85,
+    "depth_cm": 55
+  },
+  "source": "source.json"
+}
