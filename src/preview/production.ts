@@ -97,6 +97,37 @@ export function depthOf(p: Vec3, origin: Vec3, basis: CameraBasis): number {
   );
 }
 
+/**
+ * Conservative peak bytes of ONE PNG encoding of a w x h RGBA image by `encodePngBytes`, with
+ * nothing assumed about compression: the filtered scanlines, the compressed stream (the larger of
+ * the stored-block fallback and zlib's worst-case bound), the IDAT chunk copy and the final file
+ * all counted as alive at once. The caller's RGBA input is not included.
+ */
+export function pngEncodePeakBytes(width: number, height: number): number {
+  const raw = height * (width * 4 + 1);
+  const stored = 2 + raw + Math.max(1, Math.ceil(raw / 65535)) * 5 + 4;
+  const zlibWorst =
+    raw +
+    Math.ceil(raw / 4096) +
+    Math.ceil(raw / 16384) +
+    Math.ceil(raw / 2 ** 25) +
+    19;
+  const z = Math.max(stored, zlibWorst);
+  return raw + z + (z + 12) + (8 + 25 + (z + 12) + 12);
+}
+
+/**
+ * Conservative peak raw memory of one sprite: the render readbacks and retained copies (two RGBA
+ * buffers per channel for the readback and the retained image, color plus depth) with every
+ * buffer assumed uncollected, plus one PNG encoding at its worst case.
+ */
+export const spritePeakBytes = (
+  width: number,
+  height: number,
+  depth: boolean,
+): number =>
+  (depth ? 4 : 2) * (width * height * 4) + pngEncodePeakBytes(width, height);
+
 /** q = floor(((d - dMin) / (dMax - dMin)) * 65535 + 0.5); outside 0..65535 means out of range. */
 export function quantizeDepth(d: number, min: number, max: number): number {
   return Math.floor(((d - min) / (max - min)) * DEPTH_MAX_Q + 0.5);
@@ -113,7 +144,28 @@ export const depthTolerance = (
   min: number,
   max: number,
   sceneExtent: number,
-): number => 2 ** -21 * Math.max(1, Math.abs(min), Math.abs(max), sceneExtent);
+): number => 2 ** -21 * Math.max(Math.abs(min), Math.abs(max), sceneExtent);
+
+/** The range must exceed this many tolerances to be resolved by single-precision depth. */
+const RESOLVABLE_TOLERANCES = 8;
+/**
+ * Whether single precision can represent the profile's depth range at all: the range has to be
+ * much wider than the float error of the depth value itself (otherwise the endpoints collapse or
+ * every sample is noise). `minRange` is the narrowest representable range for this magnitude.
+ */
+export function depthPrecision(
+  min: number,
+  max: number,
+  sceneExtent: number,
+): { tolerance: number; minRange: number; representable: boolean } {
+  const tolerance = depthTolerance(min, max, sceneExtent);
+  const minRange = RESOLVABLE_TOLERANCES * tolerance;
+  return {
+    tolerance,
+    minRange,
+    representable: Math.fround(min) < Math.fround(max) && max - min >= minRange,
+  };
+}
 
 /**
  * The physical depth test, BEFORE quantization: a depth outside [min - tol, max + tol] is out of

@@ -453,6 +453,17 @@ export async function production(ctx: GroupContext): Promise<void> {
       if (!edgeOut.ok)
         expect(edgeOut.failure.code).toBe("production.depth-out-of-range");
       expect(await exists(join(root, "stack-edge-out"))).toBe(false);
+      const collapsed = await op<ProduceResult>(page, "produce", {
+        key,
+        profile: "collapsed",
+        outputDir: join(root, "stack-collapsed"),
+      });
+      expect(collapsed.ok).toBe(false);
+      if (!collapsed.ok) {
+        expect(collapsed.failure.code).toBe("production.depth-unrepresentable");
+        expect(collapsed.failure.message).toContain("Widen depth_range");
+      }
+      expect(await exists(join(root, "stack-collapsed"))).toBe(false);
       const edgeDir = join(root, "stack-edge-on");
       await produceOk(ctx, { key, profile: "edge_on", outputDir: edgeDir });
       const edgePkg = await readPackage(edgeDir);

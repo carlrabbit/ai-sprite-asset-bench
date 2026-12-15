@@ -20,6 +20,7 @@ import {
   type PathWidths,
   projectedPerDirection,
   spritePath,
+  spritePeakBytes,
   tidy,
   tidyVec,
 } from "../preview/production";
@@ -437,7 +438,7 @@ export function captureFrame(
           0,
           c.rawBudget,
           depth,
-          spriteBuffers(depth !== undefined),
+          (w, h) => spritePeakBytes(w, h, depth !== undefined),
         );
       } catch (e) {
         if (e instanceof PreviewError)
@@ -508,9 +509,6 @@ export function captureFrame(
   });
   return sprites;
 }
-
-/** Raw-memory bytes one sprite needs at once: color and depth readbacks plus copies and the PNG scanlines. */
-export const spriteBuffers = (depth: boolean): number => (depth ? 6 : 3);
 
 // ---- instance metadata ------------------------------------------------------------------------------------
 

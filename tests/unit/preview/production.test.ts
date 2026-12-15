@@ -7,6 +7,7 @@ import {
   depthFromBytes,
   depthInRange,
   depthOf,
+  depthPrecision,
   depthSample,
   depthTolerance,
   dequantizeDepth,
@@ -17,9 +18,11 @@ import {
   ManifestBudget,
   oneCycle,
   pathWidths,
+  pngEncodePeakBytes,
   projectedPerDirection,
   quantizeDepth,
   spritePath,
+  spritePeakBytes,
   timedFrameCount,
 } from "../../../src/preview/production";
 import { eventOccurrences } from "../../../src/realize/motion";
@@ -182,6 +185,42 @@ describe("paths and metadata helpers", () => {
     expect(depthSample(-4 - tol / 2, -4, 4, tol)).toBe(0);
     expect(depthSample(Number.NaN, -4, 4, tol)).toBeNull();
     expect(tol).toBeLessThan(1e-5);
+  });
+  test("depth tolerance is proportionate to the range and single precision resolves it", () => {
+    // [0, 1e-8] must not take 1e-7 for valid just because of a tolerance.
+    const tiny = depthPrecision(0, 1e-8, 0);
+    expect(depthSample(1e-7, 0, 1e-8, tiny.tolerance)).toBeNull();
+    expect(tiny.tolerance).toBeLessThan(1e-8);
+    expect(tiny.representable).toBe(true);
+    // [1, 1 + 1e-8] collapses to identical endpoints in single precision: a diagnostic, not data.
+    expect(Math.fround(1)).toBe(Math.fround(1 + 1e-8));
+    expect(depthPrecision(1, 1 + 1e-8, 1).representable).toBe(false);
+    // Narrower than the float error of the scene magnitude, still distinct endpoints.
+    expect(depthPrecision(1, 1.000001, 1).representable).toBe(false);
+    // Ordinary ranges are unchanged.
+    for (const [a, b, e] of [
+      [-4, 4, 4],
+      [-1, 1, 3],
+      [0.5, 3.5, 4],
+    ] as const)
+      expect(depthPrecision(a, b, e).representable).toBe(true);
+  });
+  test("PNG allocation bound covers the stored fallback and a worst-case deflate", () => {
+    const [w, h] = [37, 23];
+    const raw = h * (w * 4 + 1);
+    const bound = pngEncodePeakBytes(w, h);
+    // At least the scanlines plus the stored stream, its chunk copy and the final file.
+    expect(bound).toBeGreaterThan(raw + 3 * (raw + 6));
+    // Actual allocations of the real encoder (stored fallback = worst case) stay below the bound.
+    const out = encodePngBytes(
+      w,
+      h,
+      new Uint8Array(w * h * 4).map((_, i) => (i * 7919) % 251),
+    );
+    expect(raw + (raw + 6 + 5) * 2 + out.length).toBeLessThanOrEqual(bound);
+    expect(out.length).toBeLessThanOrEqual(bound);
+    expect(spritePeakBytes(w, h, true)).toBe(4 * w * h * 4 + bound);
+    expect(spritePeakBytes(w, h, false)).toBe(2 * w * h * 4 + bound);
   });
   test("the manifest budget counts actual serialized bytes with escapes", () => {
     const plain = { name: "e", payload: "aaaa" };

@@ -193,6 +193,17 @@ production edge_on
     channels
         color
         depth
+production collapsed
+    projection orthographic
+    elevation 0
+    views
+        front 0
+    pixels_per_unit 4
+    fps 2.5
+    depth_range 1 1.00000001
+    channels
+        color
+        depth
 production occluded_far
     projection orthographic
     elevation 0

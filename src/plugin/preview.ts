@@ -24,7 +24,7 @@ import {
   type Rot3,
   type WorldLight,
 } from "../preview/lighting";
-import { depthTolerance } from "../preview/production";
+import { depthPrecision } from "../preview/production";
 import {
   composeSheet,
   layoutSheet,
@@ -405,8 +405,8 @@ export function renderView(
   padding: number,
   rawBudget = Number.POSITIVE_INFINITY,
   depthSpec?: DepthSpec,
-  /** Simultaneous full-size buffers to reserve; production includes its PNG encoding copies. */
-  bufferCount?: number,
+  /** Peak bytes to reserve for a view of the given size; production includes its PNG encoding. */
+  peakBytes?: (width: number, height: number) => number,
 ): ViewRender {
   const T = three();
   const origin: Vec3 = [0, 0, 0];
@@ -428,11 +428,14 @@ export function renderView(
   // Two RGBA buffers of this size exist at once while a view is read back (the target readback and
   // the retained copy), so both must fit what is left of the raw image budget; decided from the
   // crop dimensions, before any buffer exists.
-  const buffers = bufferCount ?? (depthSpec ? 4 : 2);
-  if (buffers * rgbaBytes(crop.width, crop.height) > rawBudget)
+  const buffers = depthSpec ? 4 : 2;
+  const peak =
+    peakBytes?.(crop.width, crop.height) ??
+    buffers * rgbaBytes(crop.width, crop.height);
+  if (peak > rawBudget)
     throw new PreviewError(
       "preview.response-too-large",
-      `the view needs ${crop.width}x${crop.height} pixels (${Math.round(rgbaBytes(crop.width, crop.height) / 1048576)} MiB raw RGBA, ${buffers} buffers at once while reading back), more than the ${Math.max(0, Math.round(rawBudget / 1048576))} MiB of raw image memory left for this request; use a smaller pixels_per_unit or request fewer views or times per call`,
+      `the view needs ${crop.width}x${crop.height} pixels (${Math.round(rgbaBytes(crop.width, crop.height) / 1048576)} MiB raw RGBA, about ${Math.round(peak / 1048576)} MiB at peak while rendering and encoding), more than the ${Math.max(0, Math.round(rawBudget / 1048576))} MiB of raw image memory left for this request; use a smaller pixels_per_unit or request fewer views or times per call`,
     );
   const depth = depthExtent(
     corners.map(
@@ -442,7 +445,18 @@ export function renderView(
     basis,
   );
   if (!depth) throw new PreviewError("preview.no-geometry", "no scene depth");
-
+  if (depthSpec) {
+    const extent = corners.reduce(
+      (m, p) => Math.max(m, Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2])),
+      0,
+    );
+    const prec = depthPrecision(depthSpec.min, depthSpec.max, extent);
+    if (!prec.representable)
+      throw new PreviewError(
+        "preview.depth-unrepresentable",
+        `the profile's depth_range [${depthSpec.min}, ${depthSpec.max}] (width ${depthSpec.max - depthSpec.min}) cannot be represented in the renderer's single-precision depth for this scene (coordinates up to ${Math.round(extent * 1000) / 1000} units): the range must be at least ${prec.minRange.toPrecision(2)} wide here. Widen depth_range`,
+      );
+  }
   const rotations = new Map<string, Rot3>();
   for (const [name, nat] of owned.instances)
     rotations.set(name, rootRotation(nat));
@@ -592,7 +606,7 @@ export function renderView(
           origin: { value: new T.Vector3(origin[0], origin[1], origin[2]) },
           range: { value: new T.Vector2(depthSpec.min, depthSpec.max) },
           tol: {
-            value: depthTolerance(
+            value: depthPrecision(
               depthSpec.min,
               depthSpec.max,
               corners.reduce(
@@ -600,7 +614,7 @@ export function renderView(
                   Math.max(m, Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2])),
                 0,
               ),
-            ),
+            ).tolerance,
           },
         },
         blending: T.NoBlending,
