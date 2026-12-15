@@ -1,0 +1,23 @@
+[
+  {"id":"prehistoric","definition":"Context before recorded history."},
+  {"id":"ancient","definition":"Context of ancient civilizations."},
+  {"id":"medieval","definition":"Context resembling medieval societies."},
+  {"id":"early_modern","definition":"Context resembling early modern societies."},
+  {"id":"industrial_age","definition":"Context centered on mechanized industrialization."},
+  {"id":"historical","definition":"Context depicting a past period without narrower commitment."},
+  {"id":"contemporary","definition":"Context resembling present-day societies."},
+  {"id":"near_future","definition":"Context with plausible extensions of current technology."},
+  {"id":"far_future","definition":"Context substantially beyond present-day technological society."},
+  {"id":"science_fiction","definition":"Speculative technological fictional context."},
+  {"id":"fantasy","definition":"Fictional context involving magic or non-realistic world assumptions."},
+  {"id":"post_apocalyptic","definition":"Context after major societal or ecological collapse."},
+  {"id":"apocalyptic","definition":"Context during a major catastrophic breakdown."},
+  {"id":"dystopian","definition":"Context of oppressive or dysfunctional society."},
+  {"id":"utopian","definition":"Context of idealized or highly successful society."},
+  {"id":"alternate_history","definition":"Context diverging from known historical development."},
+  {"id":"spacefaring","definition":"Context involving established travel or activity beyond a planet."},
+  {"id":"frontier","definition":"Context of remote or newly settled territory."},
+  {"id":"horror","definition":"Context intended to evoke fear or dread."},
+  {"id":"western","definition":"Context resembling frontier western settings."},
+  {"id":"mythological","definition":"Context informed by mythic or legendary traditions."}
+]

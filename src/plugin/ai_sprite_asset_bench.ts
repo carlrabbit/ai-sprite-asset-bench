@@ -21,6 +21,8 @@ import { currentOwnedKeys, makeHandlers } from "./bridge-handlers";
 import {
   clearOwnership,
   describe,
+  detailInfo,
+  detailLiveCount,
   evaluate,
   listProjects,
   open,
@@ -93,6 +95,10 @@ export interface ProductApi {
     /** Test seam: stale-tick identity checks (not product behavior). */
     testSeam: typeof playback.testSeam;
   };
+  /** Test seam: appearance-detail counters of an owned project. */
+  detailInfo: typeof detailInfo;
+  /** Test seam: number of owners currently holding prepared appearance detail. */
+  detailLiveCount: typeof detailLiveCount;
   /** Whether the private preview renderer currently exists (released on unload). */
   previewRendererActive: typeof previewRendererActive;
   /** Test seam: narrow the response/raw-image budgets (null restores them); not product behavior. */
@@ -238,6 +244,8 @@ const api: ProductApi = {
     testSeam: playback.testSeam,
   },
   previewRendererActive,
+  detailInfo,
+  detailLiveCount,
   setBudgetsForTest,
   showDialog: showRealizeDialog,
   async realizeFromForm(form) {

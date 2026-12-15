@@ -1,0 +1,14 @@
+[
+  {"id":"clean","definition":"No significant visible unwanted residue."},
+  {"id":"dusty","definition":"Visible accumulation of dry fine particles."},
+  {"id":"dirty","definition":"Visible general dirt or grime."},
+  {"id":"muddy","definition":"Visible wet or dried mud."},
+  {"id":"greasy","definition":"Visible oil or grease residue."},
+  {"id":"stained","definition":"Visible discoloring residue or persistent marks."},
+  {"id":"sooty","definition":"Visible combustion-derived dark residue."},
+  {"id":"moldy","definition":"Visible mold-like biological growth."},
+  {"id":"mossy","definition":"Visible moss-like growth on a surface."},
+  {"id":"littered","definition":"Loose discarded matter visibly associated with the object or assembly."},
+  {"id":"contaminated","definition":"Visibly represented unwanted contamination without specifying a real hazard."},
+  {"id":"disinfected","definition":"Represented as having undergone deliberate hygiene treatment."}
+]

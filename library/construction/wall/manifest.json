@@ -1,0 +1,41 @@
+{
+  "id": "construction.wall",
+  "kind": "construction",
+  "summary": "Wall with full-thickness rectangular openings; disjoint tiles never fill an opening.",
+  "parameters": [
+    {
+      "name": "width_cm",
+      "type": "integer",
+      "required": true,
+      "min": 1
+    },
+    {
+      "name": "height_cm",
+      "type": "integer",
+      "required": true,
+      "min": 1
+    },
+    {
+      "name": "thickness_cm",
+      "type": "integer",
+      "required": true,
+      "min": 1
+    },
+    {
+      "name": "material",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "cell_cm",
+      "type": "enum",
+      "allowed": [1, 10, 100]
+    },
+    {
+      "name": "openings",
+      "type": "list"
+    }
+  ],
+  "provides": ["opening_volume", "exterior_surface", "interior_surface"],
+  "implementation": "../../impl/index.ts#wall"
+}

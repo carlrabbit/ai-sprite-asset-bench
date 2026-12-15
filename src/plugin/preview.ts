@@ -32,6 +32,12 @@ import {
   type SheetLayout,
 } from "../preview/sheet";
 import { layoutInstance } from "../realize/layout";
+import {
+  type DetailFace,
+  type DetailState,
+  detailKey,
+  disposeAllDetail,
+} from "./detail";
 import { hostApi } from "./native";
 import { HOST_SCALE, type InstanceNatives, type Owned } from "./realizer";
 
@@ -48,6 +54,8 @@ interface BufferAttr {
 }
 interface Geometry {
   attributes: { position?: BufferAttr };
+  index?: unknown;
+  groups?: { start: number; count: number; materialIndex: number }[];
 }
 interface Obj3 {
   matrixWorld: Mat4;
@@ -91,6 +99,29 @@ interface ThreeNs {
     quaternion: { setFromRotationMatrix(m: unknown): void };
     updateMatrixWorld(force?: boolean): void;
     updateProjectionMatrix(): void;
+  };
+  BufferGeometry: new () => {
+    attributes: Record<string, unknown>;
+    groups: unknown[];
+    setAttribute(n: string, a: unknown): void;
+    setIndex(i: unknown): void;
+    dispose(): void;
+  };
+  BufferAttribute: new (a: Float32Array, n: number) => unknown;
+  DataTexture: new (
+    d: Uint8Array,
+    w: number,
+    h: number,
+    f: number,
+    t: number,
+  ) => {
+    minFilter: number;
+    magFilter: number;
+    generateMipmaps: boolean;
+    flipY: boolean;
+    needsUpdate: boolean;
+    onUpdate: (() => void) | null;
+    dispose(): void;
   };
   WebGLRenderer: new (p: Record<string, unknown>) => Renderer;
   WebGLRenderTarget: new (
@@ -159,6 +190,7 @@ function renderer(): Renderer {
 /** Release the private renderer (plugin unload/reload). Native shared geometry/textures are untouched. */
 export function disposePreviewRenderer(): void {
   if (!shared) return;
+  disposeAllDetail();
   try {
     shared.dispose();
     shared.forceContextLoss();
@@ -178,10 +210,21 @@ void main() {
   vWorld = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
+/** Detail variant: the same world position plus the prepared patch coordinate. */
+const DETAIL_VERTEX = `
+varying vec3 vWorld;
+varying vec2 vUv;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
 /** Fragment shader specialized to the profile's light count (no fixed semantic maximum). */
-const fragmentShader = (lightCount: number): string => `
+const fragmentShader = (lightCount: number, detail = false): string => `
 precision highp float;
 varying vec3 vWorld;
+${detail ? "varying vec2 vUv;\nuniform sampler2D detail;" : ""}
 uniform vec3 baseSrgb;
 uniform float flatColor;
 uniform float ambient;
@@ -194,13 +237,15 @@ vec3 toSrgb(vec3 c) {
   return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308)));
 }
 void main() {
-  vec3 col = baseSrgb;
+  vec3 base = baseSrgb;
+${detail ? "  vec4 d = texture2D(detail, vUv);\n  if (d.a > 0.5) base = d.rgb;" : ""}
+  vec3 col = base;
   if (flatColor < 0.5) {
     vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
     if (dot(n, toCamera) < 0.0) n = -n;
     float f = ambient;
 ${lightCount > 0 ? `    for (int i = 0; i < ${lightCount}; i++) f += lights[i].w * max(0.0, dot(n, lights[i].xyz));` : ""}
-    col = toSrgb(clamp(toLinear(baseSrgb) * f, 0.0, 1.0));
+    col = toSrgb(clamp(toLinear(base) * f, 0.0, 1.0));
   }
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -241,6 +286,9 @@ export interface SceneCube {
   readonly color: readonly [number, number, number];
   /** World-space corners (physical units). */
   readonly corners: readonly Vec3[];
+  /** Prepared appearance detail for some faces of this cube (authoring extension). */
+  readonly detail?: readonly DetailFace[];
+  readonly detailState?: DetailState;
 }
 
 const hex = (c: string): [number, number, number] => [
@@ -293,12 +341,18 @@ export function gatherScene(owned: Owned): SceneCube[] {
         for (const y of [min[1], max[1]])
           for (const z of [min[2], max[2]])
             corners.push(applyMatrix(mesh.matrixWorld, x, y, z));
+      const faces = owned.detail?.cubes.get(
+        detailKey(inst.name, c.part, c.index),
+      );
       out.push({
         instance: inst.name,
         partition: c.partition,
         mesh,
         color: colors.get(c.material) ?? [255, 0, 255],
         corners,
+        ...(faces && owned.detail
+          ? { detail: faces, detailState: owned.detail }
+          : {}),
       });
     });
   }
@@ -389,6 +443,42 @@ export class PreviewError extends Error {
 export interface ViewJob {
   readonly azimuth: number;
   readonly elevation: number;
+}
+
+/** Cached nearest-filtered RGBA data texture of a prepared patch (uploaded once per owner, shared by every view). */
+function detailTexture(state: DetailState, patchId: string): unknown {
+  const have = state.gpu.get(patchId);
+  if (have) return have;
+  const T = three();
+  const p = state.wire.patches.find((x) => x.id === patchId);
+  if (!p)
+    throw new PreviewError(
+      "preview.detail-missing",
+      `appearance patch '${patchId}' is not part of this project`,
+    );
+  const limit = renderer().capabilities.maxTextureSize;
+  if (p.width > limit || p.height > limit)
+    throw new PreviewError(
+      "preview.too-large",
+      `appearance patch '${patchId}' is ${p.width}x${p.height} cells, above the renderer's texture limit of ${limit}`,
+    );
+  const t = new T.DataTexture(
+    p.rgba,
+    p.width,
+    p.height,
+    T.RGBAFormat,
+    T.UnsignedByteType,
+  );
+  t.minFilter = T.NearestFilter;
+  t.magFilter = T.NearestFilter;
+  t.generateMipmaps = false;
+  t.flipY = false;
+  t.needsUpdate = true;
+  t.onUpdate = () => {
+    state.stats.uploads++;
+  };
+  state.gpu.set(patchId, t);
+  return t;
 }
 
 /**
@@ -496,6 +586,41 @@ export function renderView(
       transparent: false,
     });
   };
+  /** Same lighting as the base material, with the patch color sampled before lighting. */
+  const makeDetailMaterial = (
+    color: readonly [number, number, number],
+    world: readonly WorldLight[],
+    texture: unknown,
+  ) => {
+    const lightArray = world.map(
+      (l) =>
+        new T.Vector4(
+          l.direction[0],
+          l.direction[1],
+          l.direction[2],
+          l.intensity,
+        ),
+    );
+    return new T.ShaderMaterial({
+      vertexShader: DETAIL_VERTEX,
+      fragmentShader: fragmentShader(world.length, true),
+      uniforms: {
+        baseSrgb: {
+          value: new T.Vector3(color[0] / 255, color[1] / 255, color[2] / 255),
+        },
+        flatColor: { value: lighting.unlit ? 1 : 0 },
+        ambient: { value: lighting.ambient },
+        ...(world.length > 0 ? { lights: { value: lightArray } } : {}),
+        toCamera: { value: toCamera },
+        detail: { value: texture },
+      },
+      blending: T.NoBlending,
+      side: T.DoubleSide,
+      depthTest: true,
+      depthWrite: true,
+      transparent: false,
+    });
+  };
   // The only limit is the real one: fragment uniform vectors of this GPU/driver (a few are
   // needed for the other uniforms).
   const gl = r.getContext();
@@ -510,6 +635,8 @@ export function renderView(
 
   let target: RenderTarget | undefined;
   const depthMaterials: { dispose(): void }[] = [];
+  const privateGeometries: { dispose(): void }[] = [];
+  const detailMaterials = new Map<string, ReturnType<typeof makeMaterial>>();
   try {
     for (const c of scene) {
       const rot = rotations.get(c.instance) ?? IDENTITY_ROT;
@@ -522,7 +649,41 @@ export function renderView(
         m = makeMaterial(c.color, world);
         materials.set(key, m);
       }
-      const mesh = new T.Mesh(c.mesh.geometry, m);
+      let geometry: unknown = c.mesh.geometry;
+      let material: unknown = m;
+      if (c.detail && c.detail.length > 0 && c.detailState) {
+        // Private geometry sharing positions/index/groups with the native cube plus a patch
+        // coordinate attribute; bound faces use a detail material, the others the base material.
+        const native = c.mesh.geometry as Geometry;
+        const g = new T.BufferGeometry();
+        g.setAttribute("position", native.attributes.position);
+        g.setIndex(native.index);
+        g.groups = (native.groups ?? []).map((x) => ({ ...x }));
+        const uv = new Float32Array(48);
+        const mats: unknown[] = [m, m, m, m, m, m];
+        for (const f of c.detail) {
+          f.uv.forEach((st, k) => {
+            uv[(f.faceIndex * 4 + k) * 2] = st[0];
+            uv[(f.faceIndex * 4 + k) * 2 + 1] = st[1];
+          });
+          const dk = `${key}|${f.patch}`;
+          let dm = detailMaterials.get(dk);
+          if (!dm) {
+            dm = makeDetailMaterial(
+              c.color,
+              world,
+              detailTexture(c.detailState, f.patch),
+            );
+            detailMaterials.set(dk, dm);
+          }
+          mats[f.faceIndex] = dm;
+        }
+        g.setAttribute("uv", new T.BufferAttribute(uv, 2));
+        privateGeometries.push(g);
+        geometry = g;
+        material = mats;
+      }
+      const mesh = new T.Mesh(geometry, material);
       mesh.matrixAutoUpdate = false;
       mesh.matrix.elements = [...c.mesh.matrixWorld.elements];
       mesh.matrixWorldNeedsUpdate = true;
@@ -673,6 +834,8 @@ export function renderView(
     r.setRenderTarget(null);
     target?.dispose();
     for (const m of materials.values()) m.dispose();
+    for (const m of detailMaterials.values()) m.dispose();
+    for (const g of privateGeometries) g.dispose();
     for (const m of depthMaterials) m.dispose();
   }
 }

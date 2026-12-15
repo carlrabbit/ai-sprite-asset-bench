@@ -1,0 +1,20 @@
+[
+  {"id":"medical_equipment","definition":"Non-consumable equipment dedicated to clinical or veterinary care."},
+  {"id":"medical_equipment.examination_equipment","parent":"medical_equipment","definition":"Equipment supporting examination or diagnosis."},
+  {"id":"medical_equipment.examination_equipment.examination_table","parent":"medical_equipment.examination_equipment","definition":"Clinical furniture for examination."},
+  {"id":"medical_equipment.examination_equipment.imaging_machine","parent":"medical_equipment.examination_equipment","definition":"Equipment producing medical diagnostic imagery."},
+  {"id":"medical_equipment.examination_equipment.microscope","parent":"medical_equipment.examination_equipment","definition":"Instrument for magnified observation."},
+  {"id":"medical_equipment.examination_equipment.diagnostic_instrument","parent":"medical_equipment.examination_equipment","definition":"Non-consumable clinical diagnostic device."},
+  {"id":"medical_equipment.treatment_equipment","parent":"medical_equipment","definition":"Equipment supporting treatment."},
+  {"id":"medical_equipment.treatment_equipment.hospital_bed","parent":"medical_equipment.treatment_equipment","definition":"Clinical adjustable patient bed."},
+  {"id":"medical_equipment.treatment_equipment.infusion_pump","parent":"medical_equipment.treatment_equipment","definition":"Device controlling medical infusion."},
+  {"id":"medical_equipment.treatment_equipment.ventilator","parent":"medical_equipment.treatment_equipment","definition":"Device supporting respiration."},
+  {"id":"medical_equipment.treatment_equipment.surgical_instrument","parent":"medical_equipment.treatment_equipment","definition":"Reusable instrument for surgical work."},
+  {"id":"medical_equipment.treatment_equipment.sterilizer","parent":"medical_equipment.treatment_equipment","definition":"Device sterilizing clinical equipment."},
+  {"id":"medical_equipment.treatment_equipment.treatment_chair","parent":"medical_equipment.treatment_equipment","definition":"Clinical chair supporting treatment."},
+  {"id":"medical_equipment.mobility_aid","parent":"medical_equipment","definition":"Equipment assisting personal mobility."},
+  {"id":"medical_equipment.mobility_aid.wheelchair","parent":"medical_equipment.mobility_aid","definition":"Wheeled seated mobility aid."},
+  {"id":"medical_equipment.mobility_aid.crutch","parent":"medical_equipment.mobility_aid","definition":"Handheld walking support."},
+  {"id":"medical_equipment.mobility_aid.walker","parent":"medical_equipment.mobility_aid","definition":"Framed walking support."},
+  {"id":"medical_equipment.mobility_aid.stretcher","parent":"medical_equipment.mobility_aid","definition":"Portable patient-carrying support."}
+]

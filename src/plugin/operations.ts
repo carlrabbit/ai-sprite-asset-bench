@@ -52,6 +52,13 @@ import {
   resolveDeclarationId,
 } from "../realize/plan";
 import {
+  applyDetail,
+  type DetailState,
+  disposeDetail,
+  liveDetailCount,
+  prepareDetail,
+} from "./detail";
+import {
   type Evaluation,
   evaluateAt,
   eventsFor,
@@ -138,6 +145,8 @@ export interface RealizeRequest {
   readonly replace?: boolean;
   /** Ownership key; defaults to `<kind>:<qualified declaration id>`. */
   readonly key?: string;
+  /** Optional versioned appearance-detail extension (see src/authoring/wire.ts); validated before any native mutation. */
+  readonly authoring?: unknown;
 }
 
 /** What time-based state the generated project actually represents. */
@@ -299,6 +308,8 @@ const contextFailure = (
 function record(key: string): Record_ | undefined {
   const r = registry.get(key);
   if (r && !isOpen(r.owned.project)) {
+    // Closed outside this plugin: forget the association and release the owner's detail data and GPU textures.
+    disposeDetail(r.owned.detail);
     registry.delete(key);
     return undefined;
   }
@@ -451,6 +462,13 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
       { key },
     );
   }
+  let detail: DetailState | undefined;
+  if (req.authoring !== undefined) {
+    const prepared = prepareDetail(req.authoring, plan);
+    if (!prepared.ok)
+      return fail("realize", "authoring.invalid", prepared.error, { key });
+    detail = prepared.state;
+  }
   const H = hostApi();
   const selectedBefore = H.getProject();
   const replan = (evaluated: EvaluatedAnchors): RealizationPlan | null => {
@@ -474,6 +492,14 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
   let built: Awaited<ReturnType<typeof buildProject>>;
   try {
     built = await buildProject(key, plan, key, replan, {
+      ...(detail
+        ? {
+            detail: (owned: Owned) => {
+              owned.detail = detail;
+              return applyDetail(owned, detail as DetailState, () => {});
+            },
+          }
+        : {}),
       ...(plan.motion.evaluated
         ? {
             finalize: (owned: Owned) => {
@@ -498,6 +524,7 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
     });
   } catch (e) {
     // The builder disposed of the candidate (or reported what it could not); put the selection back.
+    disposeDetail(detail);
     restoreSelection(selectedBefore);
     if (e instanceof MotionError)
       return fail("motion", e.code, e.message, { key });
@@ -520,6 +547,7 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
     );
   // Local check: a closed or vanished candidate is never reported as a realization.
   if (!isOpen(candidate)) {
+    disposeDetail(detail);
     restoreSelection(selectedBefore);
     return lost("before the previous project was replaced", false);
   }
@@ -529,6 +557,7 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
     if (problem) {
       // The previous project is still open and stays owned; dispose only the abandoned candidate.
       const cleanup = await closeProject(built.owned.project);
+      disposeDetail(detail);
       restoreSelection(selectedBefore);
       return fail(
         "lifecycle",
@@ -540,6 +569,7 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
         },
       );
     }
+    disposeDetail(previous.owned.detail);
     registry.delete(key);
     if (!isOpen(candidate)) {
       restoreSelection(selectedBefore);
@@ -559,7 +589,8 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
     activate(candidate, "showing the realized project");
   } catch (e) {
     if (!isOpen(candidate)) {
-      // Gone, not merely unselectable: forget the stale association.
+      // Gone, not merely unselectable: forget the stale association and release its detail data.
+      disposeDetail(built.owned.detail);
       registry.delete(key);
       restoreSelection(selectedBefore);
       return lost("when it was selected", Boolean(previous));
@@ -1289,6 +1320,7 @@ export function release(key: string): Promise<Outcome<object>> {
         `could not release '${key}': ${problem}; it stays open and owned`,
         { key },
       );
+    disposeDetail(r.owned.detail);
     registry.delete(key);
     return { ok: true as const };
   });
@@ -1359,7 +1391,24 @@ export function ownedKeys(): string[] {
 
 /** Forget every association (plugin unload). Open projects are never closed or modified. */
 export function clearOwnership(): void {
+  for (const r of registry.values()) disposeDetail(r.owned.detail);
   registry.clear();
+}
+
+export const detailLiveCount = (): number => liveDetailCount();
+
+/** Test seam: preparation and upload counters of an owner's appearance detail (null without detail). */
+export function detailInfo(key: string): {
+  prepared: number;
+  uploads: number;
+  nativeTextures: number;
+  faces: number;
+  gpuTextures: number;
+  disposed: boolean;
+} | null {
+  const d = registry.get(key)?.owned.detail;
+  if (!d) return null;
+  return { ...d.stats, gpuTextures: d.gpu.size, disposed: d.disposed };
 }
 
 // ---- validate / list_projects --------------------------------------------------------------------

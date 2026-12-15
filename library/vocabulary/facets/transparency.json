@@ -1,0 +1,5 @@
+[
+  {"id":"opaque","definition":"Does not transmit light visibly."},
+  {"id":"translucent","definition":"Transmits diffuse light without clear view through it."},
+  {"id":"transparent","definition":"Permits a clear view through it."}
+]

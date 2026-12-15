@@ -1,0 +1,49 @@
+{
+  "id": "detailing.wear",
+  "kind": "detailing",
+  "summary": "Localized seeded wear: probability falls off linearly from each center; either darkens or replaces the current color.",
+  "parameters": [
+    {
+      "name": "seed",
+      "type": "seed",
+      "required": true,
+      "description": "Explicit integer seed."
+    },
+    {
+      "name": "intensity",
+      "type": "number",
+      "required": true,
+      "min": 0,
+      "max": 1,
+      "description": "Peak probability 0..1 at a center."
+    },
+    {
+      "name": "centers_cm",
+      "type": "list",
+      "required": true,
+      "description": "List of [u, v, radius] in cm."
+    },
+    {
+      "name": "darken",
+      "type": "integer",
+      "min": 1,
+      "max": 255,
+      "description": "Subtract this from every channel of the current color (1..255). Use this or color."
+    },
+    {
+      "name": "color",
+      "type": "string",
+      "description": "#RRGGBB replacement color. Use this or darken."
+    }
+  ],
+  "context": [
+    {
+      "name": "grid",
+      "description": "The prepared lattice of the effect's own planar region."
+    }
+  ],
+  "provides": [
+    "surface_appearance"
+  ],
+  "implementation": "../../impl/index.ts#wear"
+}

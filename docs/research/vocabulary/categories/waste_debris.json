@@ -1,0 +1,15 @@
+[
+  {"id":"waste_debris","definition":"Discarded or broken physical material and recognizable debris."},
+  {"id":"waste_debris.waste","parent":"waste_debris","definition":"Discarded material no longer primarily classified as its original product."},
+  {"id":"waste_debris.waste.litter","parent":"waste_debris.waste","definition":"Small scattered discarded objects."},
+  {"id":"waste_debris.waste.refuse_bag","parent":"waste_debris.waste","definition":"Bag containing discarded waste."},
+  {"id":"waste_debris.waste.waste_pile","parent":"waste_debris.waste","definition":"Accumulated mixed refuse."},
+  {"id":"waste_debris.waste.organic_waste","parent":"waste_debris.waste","definition":"Discarded organic material."},
+  {"id":"waste_debris.waste.electronic_waste","parent":"waste_debris.waste","definition":"Discarded electronic material."},
+  {"id":"waste_debris.debris","parent":"waste_debris","definition":"Physical fragments or remnants."},
+  {"id":"waste_debris.debris.rubble","parent":"waste_debris.debris","definition":"Fragmented masonry or construction remains."},
+  {"id":"waste_debris.debris.broken_glass","parent":"waste_debris.debris","definition":"Detached glass fragments."},
+  {"id":"waste_debris.debris.metal_debris","parent":"waste_debris.debris","definition":"Detached discarded metal fragments."},
+  {"id":"waste_debris.debris.wood_debris","parent":"waste_debris.debris","definition":"Detached discarded wood fragments."},
+  {"id":"waste_debris.debris.wreckage","parent":"waste_debris.debris","definition":"Fragmented remains of vehicle or machinery."}
+]

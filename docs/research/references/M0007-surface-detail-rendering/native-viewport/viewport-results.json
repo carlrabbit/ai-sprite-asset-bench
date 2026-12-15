@@ -1,0 +1,2120 @@
+{
+ "steps": [
+  {
+   "name": "realized",
+   "ms": 412,
+   "extra": {
+    "cubes": 5
+   }
+  },
+  {
+   "name": "baseline screenshot",
+   "ms": 966
+  },
+  {
+   "name": "assigned",
+   "ms": 2784,
+   "extra": {
+    "flipX": false,
+    "flipY": false
+   }
+  },
+  {
+   "name": "sampled texture",
+   "ms": 2791
+  },
+  {
+   "name": "saved",
+   "ms": 2861,
+   "extra": {
+    "bytes": 11944
+   }
+  },
+  {
+   "name": "reopened",
+   "ms": 3024
+  },
+  {
+   "name": "detailed screenshots",
+   "ms": 4744
+  }
+ ],
+ "environment": {
+  "blockbench": "5.2.4",
+  "three": "129",
+  "window": [
+   1920,
+   1032
+  ],
+  "previewApi": {
+   "selected": true,
+   "setProjectionMode": "function",
+   "loadAnglePreset": "function",
+   "canvas": true,
+   "viewMode": "function"
+  }
+ },
+ "seamModeDuringExperiment": "off",
+ "before": {
+  "project": {
+   "name": "m0007-viewport",
+   "format": "free",
+   "uv": [
+    16,
+    16
+   ],
+   "textures": [
+    {
+     "name": "mat:wall.voxel#concrete",
+     "size": [
+      16,
+      16
+     ]
+    },
+    {
+     "name": "mat:wall.voxel#sign_blue",
+     "size": [
+      16,
+      16
+     ]
+    }
+   ],
+   "cubes": 5,
+   "viewMode": "textured"
+  },
+  "cubes": [
+   {
+    "name": "combined/body:left_wall#0",
+    "from": [
+     0,
+     0,
+     0
+    ],
+    "to": [
+     32,
+     16,
+     16
+    ],
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   },
+   {
+    "name": "combined/body:left_wall#1",
+    "from": [
+     0,
+     16,
+     0
+    ],
+    "to": [
+     16,
+     48,
+     16
+    ],
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   },
+   {
+    "name": "combined/body:left_wall#2",
+    "from": [
+     16,
+     32,
+     0
+    ],
+    "to": [
+     32,
+     48,
+     16
+    ],
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   },
+   {
+    "name": "combined/body:right_wall#0",
+    "from": [
+     32,
+     0,
+     0
+    ],
+    "to": [
+     64,
+     48,
+     16
+    ],
+    "origin": [
+     32,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   },
+   {
+    "name": "combined/body:sign#0",
+    "from": [
+     40,
+     16,
+     19.2
+    ],
+    "to": [
+     56,
+     32,
+     22.4
+    ],
+    "origin": [
+     40,
+     16,
+     19.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   }
+  ]
+ },
+ "baselineCamera": {
+  "view": "front",
+  "ortho": true,
+  "position": [
+   32,
+   24,
+   308
+  ],
+  "target": [
+   32,
+   24,
+   8
+  ],
+  "zoom": 0.36562500000000003,
+  "maxNdc": 0.78,
+  "rect": {
+   "x": 368,
+   "y": 104,
+   "w": 1236,
+   "h": 900
+  },
+  "dpr": 1
+ },
+ "baselineShot": {
+  "size": [
+   1236,
+   900
+  ],
+  "distinctColors": 171,
+  "warmPixels": 547673
+ },
+ "assign": {
+  "texture": {
+   "uuid": "36ff4e91-7b86-e4f8-1150-7bfd600ea894",
+   "size": [
+    400,
+    300
+   ],
+   "added": 1
+  },
+  "projectUv": [
+   16,
+   16
+  ],
+  "faces": [
+   {
+    "name": "combined/body:left_wall#0",
+    "from": [
+     0,
+     0,
+     0
+    ],
+    "to": [
+     32,
+     16,
+     16
+    ],
+    "frontIsZ16": true,
+    "rect": [
+     0,
+     10.666666666666666,
+     8,
+     16
+    ],
+    "previous": {
+     "texture": "377a4d41-51ff-85cd-5dfb-0a79599b692f",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "meshQuadIndex": 4,
+    "southVertices": [
+     {
+      "p": [
+       0,
+       16,
+       16
+      ],
+      "uv": [
+       0,
+       0.3333
+      ]
+     },
+     {
+      "p": [
+       32,
+       16,
+       16
+      ],
+      "uv": [
+       0.5,
+       0.3333
+      ]
+     },
+     {
+      "p": [
+       0,
+       0,
+       16
+      ],
+      "uv": [
+       0,
+       0
+      ]
+     },
+     {
+      "p": [
+       32,
+       0,
+       16
+      ],
+      "uv": [
+       0.5,
+       0
+      ]
+     }
+    ],
+    "southPlaneZ": [
+     16
+    ],
+    "orientation": {
+     "uIncreasesWithX": true,
+     "meshVIncreasesWithY": true
+    }
+   },
+   {
+    "name": "combined/body:left_wall#1",
+    "from": [
+     0,
+     16,
+     0
+    ],
+    "to": [
+     16,
+     48,
+     16
+    ],
+    "frontIsZ16": true,
+    "rect": [
+     0,
+     0,
+     4,
+     10.666666666666666
+    ],
+    "previous": {
+     "texture": "377a4d41-51ff-85cd-5dfb-0a79599b692f",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "meshQuadIndex": 4,
+    "southVertices": [
+     {
+      "p": [
+       0,
+       48,
+       16
+      ],
+      "uv": [
+       0,
+       1
+      ]
+     },
+     {
+      "p": [
+       16,
+       48,
+       16
+      ],
+      "uv": [
+       0.25,
+       1
+      ]
+     },
+     {
+      "p": [
+       0,
+       16,
+       16
+      ],
+      "uv": [
+       0,
+       0.3333
+      ]
+     },
+     {
+      "p": [
+       16,
+       16,
+       16
+      ],
+      "uv": [
+       0.25,
+       0.3333
+      ]
+     }
+    ],
+    "southPlaneZ": [
+     16
+    ],
+    "orientation": {
+     "uIncreasesWithX": true,
+     "meshVIncreasesWithY": true
+    }
+   },
+   {
+    "name": "combined/body:left_wall#2",
+    "from": [
+     16,
+     32,
+     0
+    ],
+    "to": [
+     32,
+     48,
+     16
+    ],
+    "frontIsZ16": true,
+    "rect": [
+     4,
+     0,
+     8,
+     5.333333333333333
+    ],
+    "previous": {
+     "texture": "377a4d41-51ff-85cd-5dfb-0a79599b692f",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "meshQuadIndex": 4,
+    "southVertices": [
+     {
+      "p": [
+       16,
+       48,
+       16
+      ],
+      "uv": [
+       0.25,
+       1
+      ]
+     },
+     {
+      "p": [
+       32,
+       48,
+       16
+      ],
+      "uv": [
+       0.5,
+       1
+      ]
+     },
+     {
+      "p": [
+       16,
+       32,
+       16
+      ],
+      "uv": [
+       0.25,
+       0.6667
+      ]
+     },
+     {
+      "p": [
+       32,
+       32,
+       16
+      ],
+      "uv": [
+       0.5,
+       0.6667
+      ]
+     }
+    ],
+    "southPlaneZ": [
+     16
+    ],
+    "orientation": {
+     "uIncreasesWithX": true,
+     "meshVIncreasesWithY": true
+    }
+   },
+   {
+    "name": "combined/body:right_wall#0",
+    "from": [
+     32,
+     0,
+     0
+    ],
+    "to": [
+     64,
+     48,
+     16
+    ],
+    "frontIsZ16": true,
+    "rect": [
+     8,
+     0,
+     16,
+     16
+    ],
+    "previous": {
+     "texture": "377a4d41-51ff-85cd-5dfb-0a79599b692f",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "meshQuadIndex": 4,
+    "southVertices": [
+     {
+      "p": [
+       0,
+       48,
+       16
+      ],
+      "uv": [
+       0.5,
+       1
+      ]
+     },
+     {
+      "p": [
+       32,
+       48,
+       16
+      ],
+      "uv": [
+       1,
+       1
+      ]
+     },
+     {
+      "p": [
+       0,
+       0,
+       16
+      ],
+      "uv": [
+       0.5,
+       0
+      ]
+     },
+     {
+      "p": [
+       32,
+       0,
+       16
+      ],
+      "uv": [
+       1,
+       0
+      ]
+     }
+    ],
+    "southPlaneZ": [
+     16
+    ],
+    "orientation": {
+     "uIncreasesWithX": true,
+     "meshVIncreasesWithY": true
+    }
+   }
+  ],
+  "needsFlipX": false,
+  "needsFlipY": false
+ },
+ "after": {
+  "project": {
+   "name": "m0007-viewport",
+   "format": "free",
+   "uv": [
+    16,
+    16
+   ],
+   "textures": [
+    {
+     "name": "mat:wall.voxel#concrete",
+     "size": [
+      16,
+      16
+     ]
+    },
+    {
+     "name": "mat:wall.voxel#sign_blue",
+     "size": [
+      16,
+      16
+     ]
+    },
+    {
+     "name": "m0007_native_detail",
+     "size": [
+      400,
+      300
+     ]
+    }
+   ],
+   "cubes": 5,
+   "viewMode": "textured"
+  },
+  "cubes": [
+   {
+    "name": "combined/body:left_wall#0",
+    "from": [
+     0,
+     0,
+     0
+    ],
+    "to": [
+     32,
+     16,
+     16
+    ],
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "m0007_native_detail",
+      "uv": [
+       0,
+       10.666666666666666,
+       8,
+       16
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   },
+   {
+    "name": "combined/body:left_wall#1",
+    "from": [
+     0,
+     16,
+     0
+    ],
+    "to": [
+     16,
+     48,
+     16
+    ],
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "m0007_native_detail",
+      "uv": [
+       0,
+       0,
+       4,
+       10.666666666666666
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   },
+   {
+    "name": "combined/body:left_wall#2",
+    "from": [
+     16,
+     32,
+     0
+    ],
+    "to": [
+     32,
+     48,
+     16
+    ],
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "m0007_native_detail",
+      "uv": [
+       4,
+       0,
+       8,
+       5.333333333333333
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   },
+   {
+    "name": "combined/body:right_wall#0",
+    "from": [
+     32,
+     0,
+     0
+    ],
+    "to": [
+     64,
+     48,
+     16
+    ],
+    "origin": [
+     32,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "m0007_native_detail",
+      "uv": [
+       8,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   },
+   {
+    "name": "combined/body:sign#0",
+    "from": [
+     40,
+     16,
+     19.2
+    ],
+    "to": [
+     56,
+     32,
+     22.4
+    ],
+    "origin": [
+     40,
+     16,
+     19.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   }
+  ]
+ },
+ "sampleColors": {
+  "10,10": "b0a090ff",
+  "60,100": "d0a040ff",
+  "60,150": "603020ff",
+  "150,150": "603020ff",
+  "199,257": "603020ff",
+  "200,258": "603020ff",
+  "200,257": "b0a090ff"
+ },
+ "save": {
+  "ok": true,
+  "path": "C:\\srcC\\ai-sprite-asset-bench\\.tmp\\cdp-tg5a0Q\\m0003-artifacts\\detailed-wall.bbmodel",
+  "bytes": 11944
+ },
+ "file": {
+  "bytes": 11944,
+  "modelFormat": "free",
+  "elements": [
+   {
+    "name": "combined/body:left_wall#0",
+    "type": "cube",
+    "from": [
+     0,
+     0,
+     0
+    ],
+    "to": [
+     32,
+     16,
+     16
+    ],
+    "southFace": {
+     "uv": [
+      0,
+      10.66667,
+      8,
+      16
+     ],
+     "texture": 2
+    }
+   },
+   {
+    "name": "combined/body:left_wall#1",
+    "type": "cube",
+    "from": [
+     0,
+     16,
+     0
+    ],
+    "to": [
+     16,
+     48,
+     16
+    ],
+    "southFace": {
+     "uv": [
+      0,
+      0,
+      4,
+      10.66667
+     ],
+     "texture": 2
+    }
+   },
+   {
+    "name": "combined/body:left_wall#2",
+    "type": "cube",
+    "from": [
+     16,
+     32,
+     0
+    ],
+    "to": [
+     32,
+     48,
+     16
+    ],
+    "southFace": {
+     "uv": [
+      4,
+      0,
+      8,
+      5.33333
+     ],
+     "texture": 2
+    }
+   },
+   {
+    "name": "combined/body:right_wall#0",
+    "type": "cube",
+    "from": [
+     32,
+     0,
+     0
+    ],
+    "to": [
+     64,
+     48,
+     16
+    ],
+    "southFace": {
+     "uv": [
+      8,
+      0,
+      16,
+      16
+     ],
+     "texture": 2
+    }
+   },
+   {
+    "name": "combined/body:sign#0",
+    "type": "cube",
+    "from": [
+     40,
+     16,
+     19.2
+    ],
+    "to": [
+     56,
+     32,
+     22.4
+    ],
+    "southFace": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": 1
+    }
+   }
+  ],
+  "textures": [
+   {
+    "name": "mat:wall.voxel#concrete",
+    "dataUrl": true,
+    "path": "",
+    "size": [
+     16,
+     16
+    ],
+    "firstPixel": [
+     176,
+     160,
+     144,
+     255
+    ]
+   },
+   {
+    "name": "mat:wall.voxel#sign_blue",
+    "dataUrl": true,
+    "path": "",
+    "size": [
+     16,
+     16
+    ],
+    "firstPixel": [
+     32,
+     64,
+     192,
+     255
+    ]
+   },
+   {
+    "name": "m0007_native_detail",
+    "dataUrl": true,
+    "path": "",
+    "size": [
+     400,
+     300
+    ],
+    "firstPixel": [
+     176,
+     160,
+     144,
+     255
+    ]
+   }
+  ],
+  "detailTextureIndex": 2,
+  "externalPaths": 0
+ },
+ "release": true,
+ "reopen": {
+  "ok": true,
+  "projectUuid": "d2f28845-2dfc-48e9-c36c-b719fc30b2ae",
+  "name": "detailed-wall",
+  "alreadyOpen": false
+ },
+ "reopened": {
+  "project": {
+   "name": "detailed-wall",
+   "format": "free",
+   "uv": [
+    16,
+    16
+   ],
+   "textures": [
+    {
+     "name": "mat:wall.voxel#concrete",
+     "size": [
+      16,
+      16
+     ]
+    },
+    {
+     "name": "mat:wall.voxel#sign_blue",
+     "size": [
+      16,
+      16
+     ]
+    },
+    {
+     "name": "m0007_native_detail",
+     "size": [
+      400,
+      300
+     ]
+    }
+   ],
+   "cubes": 5,
+   "viewMode": "textured"
+  },
+  "cubes": [
+   {
+    "name": "combined/body:left_wall#0",
+    "from": [
+     0,
+     0,
+     0
+    ],
+    "to": [
+     32,
+     16,
+     16
+    ],
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "m0007_native_detail",
+      "uv": [
+       0,
+       10.66667,
+       8,
+       16
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   },
+   {
+    "name": "combined/body:left_wall#1",
+    "from": [
+     0,
+     16,
+     0
+    ],
+    "to": [
+     16,
+     48,
+     16
+    ],
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "m0007_native_detail",
+      "uv": [
+       0,
+       0,
+       4,
+       10.66667
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   },
+   {
+    "name": "combined/body:left_wall#2",
+    "from": [
+     16,
+     32,
+     0
+    ],
+    "to": [
+     32,
+     48,
+     16
+    ],
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "m0007_native_detail",
+      "uv": [
+       4,
+       0,
+       8,
+       5.33333
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   },
+   {
+    "name": "combined/body:right_wall#0",
+    "from": [
+     32,
+     0,
+     0
+    ],
+    "to": [
+     64,
+     48,
+     16
+    ],
+    "origin": [
+     32,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "m0007_native_detail",
+      "uv": [
+       8,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#concrete",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   },
+   {
+    "name": "combined/body:sign#0",
+    "from": [
+     40,
+     16,
+     19.2
+    ],
+    "to": [
+     56,
+     32,
+     22.4
+    ],
+    "origin": [
+     40,
+     16,
+     19.2
+    ],
+    "rotation": [
+     0,
+     0,
+     0
+    ],
+    "faces": {
+     "north": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "east": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "south": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "west": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "up": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     },
+     "down": {
+      "texture": "mat:wall.voxel#sign_blue",
+      "uv": [
+       0,
+       0,
+       16,
+       16
+      ],
+      "rotation": 0
+     }
+    }
+   }
+  ],
+  "textureSize": [
+   400,
+   300
+  ],
+  "samples": {
+   "10,10": "b0a090ff",
+   "60,100": "d0a040ff",
+   "60,150": "603020ff",
+   "150,150": "603020ff",
+   "199,257": "603020ff",
+   "200,258": "603020ff",
+   "200,257": "b0a090ff"
+  }
+ },
+ "detailedCameras": {
+  "front": {
+   "view": "front",
+   "ortho": true,
+   "position": [
+    32,
+    24,
+    308
+   ],
+   "target": [
+    32,
+    24,
+    8
+   ],
+   "zoom": 0.36562500000000003,
+   "maxNdc": 0.78,
+   "rect": {
+    "x": 368,
+    "y": 104,
+    "w": 1236,
+    "h": 900
+   },
+   "dpr": 1
+  },
+  "back": {
+   "view": "back",
+   "ortho": true,
+   "position": [
+    32,
+    24,
+    -292
+   ],
+   "target": [
+    32,
+    24,
+    8
+   ],
+   "zoom": 0.36562500000000003,
+   "maxNdc": 0.78,
+   "rect": {
+    "x": 368,
+    "y": 104,
+    "w": 1236,
+    "h": 900
+   },
+   "dpr": 1
+  },
+  "oblique": {
+   "view": "oblique",
+   "ortho": true,
+   "position": [
+    215.712,
+    174,
+    191.712
+   ],
+   "target": [
+    32,
+    24,
+    8
+   ],
+   "zoom": 0.23595377899708644,
+   "maxNdc": 0.78,
+   "rect": {
+    "x": 368,
+    "y": 104,
+    "w": 1236,
+    "h": 900
+   },
+   "dpr": 1
+  }
+ },
+ "detailedShots": {
+  "front": {
+   "size": [
+    1236,
+    900
+   ],
+   "distinctColors": 178,
+   "warmPixels": 540093
+  },
+  "back": {
+   "size": [
+    1236,
+    900
+   ],
+   "distinctColors": 174,
+   "warmPixels": 602429
+  },
+  "oblique": {
+   "size": [
+    1236,
+    900
+   ],
+   "distinctColors": 277,
+   "warmPixels": 184344
+  }
+ },
+ "totalMs": 4776
+}

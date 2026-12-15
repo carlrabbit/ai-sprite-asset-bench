@@ -1,0 +1,38 @@
+{
+  "id": "model.frame.plain",
+  "kind": "parametric_model",
+  "summary": "Plain rectangular frame.",
+  "category": "fixtures",
+  "parameters": [
+    {
+      "name": "width_cm",
+      "type": "integer",
+      "required": true,
+      "min": 1
+    },
+    {
+      "name": "height_cm",
+      "type": "integer",
+      "required": true,
+      "min": 1
+    },
+    {
+      "name": "depth_cm",
+      "type": "integer",
+      "required": true,
+      "min": 1
+    },
+    {
+      "name": "border_cm",
+      "type": "integer",
+      "required": true,
+      "min": 1
+    },
+    {
+      "name": "material",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "implementation": "../../impl/index.ts#frame"
+}

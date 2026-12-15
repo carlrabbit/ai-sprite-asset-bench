@@ -5,10 +5,13 @@ Planning evidence only; not implementation authority. Selectively adopted from p
 | Subject | Research | Revalidate when |
 |---|---|---|
 | AI authoring, voxel maps and independent density | [Asset authoring](research/asset-authoring.md) | Authoring semantics are designed |
+| Modeling experiment findings (historical) | [Modeling authoring improvements](research/modeling-authoring-improvements.md) | New production evidence contradicts the findings |
 | Editor and native model | [Blockbench platform](research/blockbench-platform.md) | Host/API version chosen or upgraded |
 | Agent communication | [MCP integration](research/mcp-integration.md) | Integration architecture selected |
 | Layered sprite output and per-pixel depth | [Sprite production](research/sprite-production.md) | Export contract defined |
 | Reusable rigs/animations, FK/IK and compositions | [Animation and interactions](research/animation-and-interactions.md) | Animation architecture selected |
+| Physical modeling, in-house reusable library, design vocabulary and scannable metadata | [Physical modeling and reusable library](research/physical-modeling-and-reusable-library.md) | Spatial authoring, library/discovery or metadata format contracts are designed |
+| M0007 completed surface-detail rendering investigation | [Accepted results and native artifacts](research/references/M0007-surface-detail-rendering/README.md) | Appearance renderer integration, resource lifetime or host/API changes |
 | Dependency rights | [Licensing](research/licensing.md) | Dependency or redistribution plan changes |
 
-The agreed product direction and delegated detailed conventions are now promoted into [SPECS.md](SPECS.md), its linked DSL/production specifications and [ARCHITECTURE.md](ARCHITECTURE.md). These research notes preserve the rationale and historical alternatives; the authoritative contracts supersede earlier tentative syntax and open convention questions. Remaining host feasibility, performance and artistic quality are unverified. M0001 remains technical initialization only.
+The agreed product direction and delegated detailed conventions are now promoted into [SPECS.md](SPECS.md), its linked DSL/production specifications and [ARCHITECTURE.md](ARCHITECTURE.md). These research notes preserve the rationale and historical alternatives; the authoritative contracts supersede earlier tentative syntax and open convention questions. M0001 remains technical initialization only; M0001–M0006 delivery and M0007 accepted investigation are recorded in [MILESTONES.md](MILESTONES.md). The agreed physical authoring direction is promoted into [the M0008 specification](specs/physical-authoring.md); research is not implementation authority. Broader performance and artistic evidence remain unverified.

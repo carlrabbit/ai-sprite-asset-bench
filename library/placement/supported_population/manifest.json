@@ -1,0 +1,69 @@
+{
+  "id": "placement.supported_population",
+  "kind": "placement",
+  "summary": "Rows from the support corner of a supported region; items rest on the support face.",
+  "parameters": [
+    {
+      "name": "gap_cm",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Spacing between neighbors in cm."
+    },
+    {
+      "name": "inset_u_cm",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Inset from the U edges."
+    },
+    {
+      "name": "inset_v_cm",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Inset from the V edges."
+    },
+    {
+      "name": "group",
+      "type": "enum",
+      "allowed": [
+        "none",
+        "row"
+      ],
+      "default": "none",
+      "description": "'row': one candidate kind per row."
+    }
+  ],
+  "context": [
+    {
+      "name": "region",
+      "description": "The placement region: a box region with an authored support face (local Z = 0; items rest on it and extend toward +Z). A region without `support` is refused. Named by the invoking source's `region`.",
+      "requires": "support"
+    },
+    {
+      "name": "candidates",
+      "description": "Resolved models to choose from (fit bounds/envelope). Named by `candidates`."
+    },
+    {
+      "name": "count",
+      "description": "Requested count (omit to fill)."
+    },
+    {
+      "name": "orientations",
+      "description": "Permitted quarter-turn orientations in preference order."
+    },
+    {
+      "name": "reserved",
+      "description": "Exclusion/reserved boxes in region coordinates."
+    },
+    {
+      "name": "select",
+      "description": "Optional selection operation ({use, options}); default is the first eligible candidate."
+    }
+  ],
+  "provides": [
+    "storage_volume"
+  ],
+  "implementation": "../../impl/index.ts#supportedPlacement"
+}

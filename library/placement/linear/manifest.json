@@ -1,0 +1,86 @@
+{
+  "id": "placement.linear",
+  "kind": "placement",
+  "summary": "One row along a region axis, left to right on the placement lattice.",
+  "parameters": [
+    {
+      "name": "axis",
+      "type": "enum",
+      "allowed": [
+        "u",
+        "v"
+      ],
+      "default": "u",
+      "description": "Row direction."
+    },
+    {
+      "name": "inset_start_cm",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Gap before the first item along the axis."
+    },
+    {
+      "name": "inset_end_cm",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Gap after the last item."
+    },
+    {
+      "name": "inset_perp_cm",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Inset from both perpendicular edges."
+    },
+    {
+      "name": "align",
+      "type": "enum",
+      "allowed": [
+        "min",
+        "center",
+        "max"
+      ],
+      "default": "min",
+      "description": "Perpendicular alignment."
+    },
+    {
+      "name": "gap_cm",
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Spacing between neighbors in cm."
+    }
+  ],
+  "context": [
+    {
+      "name": "region",
+      "description": "The placement region (box region; support face at W = 0). Named by the invoking source's `region`."
+    },
+    {
+      "name": "candidates",
+      "description": "Resolved models to choose from (fit bounds/envelope). Named by `candidates`."
+    },
+    {
+      "name": "count",
+      "description": "Requested count (omit to fill)."
+    },
+    {
+      "name": "orientations",
+      "description": "Permitted quarter-turn orientations in preference order."
+    },
+    {
+      "name": "reserved",
+      "description": "Exclusion/reserved boxes in region coordinates."
+    },
+    {
+      "name": "select",
+      "description": "Optional selection operation ({use, options}); default is the first eligible candidate."
+    }
+  ],
+  "provides": [
+    "storage_volume"
+  ],
+  "implementation": "../../impl/index.ts#linearPlacement"
+}

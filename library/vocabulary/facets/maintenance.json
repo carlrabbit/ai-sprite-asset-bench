@@ -1,0 +1,9 @@
+[
+  {"id":"maintained","definition":"Shows evidence of regular care."},
+  {"id":"neglected","definition":"Shows evidence of insufficient routine care."},
+  {"id":"repaired","definition":"Shows evidence of repair restoring some function or integrity."},
+  {"id":"patched","definition":"Shows localized improvised repair or replacement."},
+  {"id":"restored","definition":"Shows evidence of substantial return toward an earlier condition."},
+  {"id":"refurbished","definition":"Shows evidence of renewed components or finishes."},
+  {"id":"abandoned","definition":"Shows visual/contextual evidence of discontinued use and care."}
+]
