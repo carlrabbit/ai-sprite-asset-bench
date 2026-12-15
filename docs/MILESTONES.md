@@ -7,5 +7,6 @@
 | [M0003](milestones/M0003-blockbench-realization.md) | DSL integration and native Blockbench asset realization | done | Merged cuboids, materials, articulated rigs/IK setup, static poses and compositions, temporary native projects and persistence; MCP, dynamic motion and sprite production excluded |
 | [M0004](milestones/M0004-mcp-preview.md) | MCP integration and deterministic visual preview | done | Local Bun stdio MCP + plugin bridge, DSL authoring knowledge, reusable installation/config, profile-based offscreen color previews and standard rest orientation; dynamic motion/depth/atlas production deferred |
 | [M0005](milestones/M0005-animation.md) | Animation and composition evaluation | done | Step 1 and Step 2 delivered; A2 and A3 corrections (exact reconstructed-boundary time policy, incremental response/raw-image budgets, truthful playback status, research-independent oracle); production publication follows later |
+| [M0006](milestones/M0006-sprite-production.md) | Engine-independent sprite production and publication | done | Model-owned independent partitions, native color/depth capture, profile frame sampling and registration, individual PNGs and semantic manifest, direct plugin/MCP filesystem publication; atlas packing belongs to the engine |
 
 Subsequent capabilities will be planned separately from the agreed product architecture.

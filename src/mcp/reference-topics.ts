@@ -155,10 +155,14 @@ const SEMANTIC_SECTIONS: Record<string, readonly string[]> = {
   composition: ["6. Composition"],
 };
 const PRODUCTION_SECTIONS = [
+  "Output and compatibility",
   "Shared production profiles and views",
   "Projection and registration",
   "Lighting reference space",
   "Orientation preview",
+  "Sampling and root motion",
+  "Color and depth",
+  "Sprite package and metadata",
 ];
 
 export const TOPIC_SUMMARIES: Record<
@@ -197,7 +201,7 @@ export const TOPIC_SUMMARIES: Record<
   production: {
     title: "Production profiles and orientation",
     summary:
-      "Profile grammar plus the camera, scale, view, lighting and orientation-preview contract that previews follow.",
+      "Profile grammar plus the camera, scale, view, lighting, sampling, depth and sprite-package (manifest) contract that preview and the produce tool follow.",
   },
   example: {
     title: "Worked example",
@@ -216,7 +220,7 @@ export const TOPIC_SUMMARIES: Record<
   "production-contract": {
     title: "Complete sprite production contract",
     summary:
-      "The whole sprite production contract (projection, registration, lighting, depth, atlas).",
+      "The whole sprite production contract (partitions, projection, registration, lighting, sampling, depth, package and manifest; atlas packing is the engine's).",
   },
   compiler: {
     title: "Compiler and diagnostics",

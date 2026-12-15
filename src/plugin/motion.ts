@@ -254,14 +254,16 @@ const sampleOf = (f: Frame): FrameSample => ({
   rotation: quatOf(f),
 });
 
-/** Read the evaluated native state of the project into plain data (physical coordinates). */
-export function readSample(
+/**
+ * Roots, anchors and clip clocks of every instance, read from the actual native world frames of
+ * the owned project (the same reader serves evaluated motion and static/pose states, so static
+ * production metadata never comes from a second FK/IK implementation).
+ */
+export function readInstances(
   owned: Owned,
-  session: MotionSession,
-  evaluation: Evaluation,
-): SceneSample {
-  const plan = evaluation.plan;
-  const instances = plan.instances.map((inst): SampledInstance => {
+  plan: RealizationPlan,
+): SampledInstance[] {
+  return plan.instances.map((inst): SampledInstance => {
     const nat = owned.instances.get(inst.name);
     if (!nat)
       throw new Error(`instance '${inst.name}' is not part of this project`);
@@ -301,6 +303,16 @@ export function readSample(
         : null,
     };
   });
+}
+
+/** Read the evaluated native state of the project into plain data (physical coordinates). */
+export function readSample(
+  owned: Owned,
+  session: MotionSession,
+  evaluation: Evaluation,
+): SceneSample {
+  const plan = evaluation.plan;
+  const instances = readInstances(owned, plan);
   const active = new Set(plan.motion.active);
   const constraints = plan.motion.constraints.map(
     (c, index): SampledConstraint => ({

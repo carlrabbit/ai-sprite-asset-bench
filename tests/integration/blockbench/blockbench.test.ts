@@ -36,12 +36,19 @@ test(
         label: "cdp",
         runBudgetMs: RUN_BUDGET_MS,
         // Test-owned disposable profile only: pre-grant the plugin's scoped loopback `net`
-        // permission (read once at editor startup) so the bridge can start non-interactively.
+        // permission (read once at editor startup) so the bridge can start non-interactively,
+        // and its `fs` permission for the run's own artifact directory (sprite production output).
+        // Nothing outside the run's profile is granted.
         prepare: async (profile) => {
           await writeFile(
             join(profile, "plugin_permissions.json"),
             JSON.stringify({
-              ai_sprite_asset_bench: { allowed: { net: true } },
+              ai_sprite_asset_bench: {
+                allowed: {
+                  net: true,
+                  fs: { directories: [join(profile, "m0003-artifacts")] },
+                },
+              },
             }),
           );
         },

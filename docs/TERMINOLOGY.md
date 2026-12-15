@@ -15,14 +15,15 @@
 - **Pose / animation:** reusable static transform/target values / time-dependent tracks and events targeting a rig contract.
 - **FK / IK:** forward kinematics (joint transforms) / inverse kinematics (solve a chain for an end-effector target).
 - **Composition:** multiple asset instances, placement, poses, synchronized clips and spatial constraints.
-- **Semantic layer / sublayer:** fixed named render grouping and optional finer partition, independent of the transform hierarchy.
+- **Semantic layer / sublayer:** model-owned fixed named render grouping and optional finer partition, independent of the transform hierarchy; production exports the resolved partitions without regrouping.
 - **Canonical orientation:** +Y up, +Z forward; humanoid anatomical left +X, right -X in rest pose.
 - **Production profile:** reusable projection, named/regular camera directions, elevation, sampling, scale, lighting reference space and output conventions.
 - **Azimuth / elevation:** camera angle about +Y from +Z toward +X / angle above horizontal; azimuth controls image rotation at exact vertical elevation.
 - **Orientation preview:** labeled canonical front/left/back/right rest-pose contact sheet for agent inspection, independent of production profile.
-- **Sprite frame / atlas:** a sampled color/coverage image and associated channels / a packed collection of frames with metadata.
+- **Sprite frame / atlas:** a sampled partition color/coverage image and associated channels / a packed collection of frames owned by the consuming engine's asset pipeline (not produced by this bench).
 - **Depth:** linear camera-axis position relative to a shared origin, not separately normalized per image.
 - **Blockbench:** target desktop modeling, animation and rendering environment.
 - **BBModel:** native Blockbench document; derived rather than authoritative authoring source.
 - **MCP:** Model Context Protocol; agent-facing integration separate from asset operations.
 - **Production rendering:** in-editor generation of artifacts for game consumption.
+- **Sprite package:** individual PNG files and a versioned semantic manifest for a selected target/profile, independent of any engine atlas or runtime format.
