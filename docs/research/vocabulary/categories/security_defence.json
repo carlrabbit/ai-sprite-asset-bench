@@ -1,0 +1,18 @@
+[
+  {"id":"security_defence","definition":"Physical security and defensive equipment or implements; no gameplay or operational semantics implied."},
+  {"id":"security_defence.security_equipment","parent":"security_defence","definition":"Physical security-control equipment."},
+  {"id":"security_defence.security_equipment.security_camera","parent":"security_defence.security_equipment","definition":"Camera designed for security monitoring."},
+  {"id":"security_defence.security_equipment.alarm_unit","parent":"security_defence.security_equipment","definition":"Equipment producing security or emergency alarms."},
+  {"id":"security_defence.security_equipment.access_reader","parent":"security_defence.security_equipment","definition":"Physical device reading access credentials."},
+  {"id":"security_defence.security_equipment.detector_gate","parent":"security_defence.security_equipment","definition":"Portal detecting carried objects or credentials."},
+  {"id":"security_defence.security_equipment.restraint","parent":"security_defence.security_equipment","definition":"Physical restraint equipment."},
+  {"id":"security_defence.defensive_equipment","parent":"security_defence","definition":"Physical personal or installed defensive objects."},
+  {"id":"security_defence.defensive_equipment.shield","parent":"security_defence.defensive_equipment","definition":"Portable or mounted protective barrier."},
+  {"id":"security_defence.defensive_equipment.body_armour","parent":"security_defence.defensive_equipment","definition":"Wearable armour protecting the body."},
+  {"id":"security_defence.defensive_equipment.protective_barrier","parent":"security_defence.defensive_equipment","definition":"Movable protective shield or barrier assembly."},
+  {"id":"security_defence.defensive_equipment.weapon","parent":"security_defence.defensive_equipment","definition":"Object whose primary physical design is as a weapon."},
+  {"id":"security_defence.defensive_equipment.weapon.melee_weapon","parent":"security_defence.defensive_equipment.weapon","definition":"Hand-held weapon designed for close physical use."},
+  {"id":"security_defence.defensive_equipment.weapon.projectile_weapon","parent":"security_defence.defensive_equipment.weapon","definition":"Weapon designed to launch a projectile."},
+  {"id":"security_defence.defensive_equipment.weapon.mounted_weapon","parent":"security_defence.defensive_equipment.weapon","definition":"Weapon designed as a mounted installation."},
+  {"id":"security_defence.defensive_equipment.ammunition_object","parent":"security_defence.defensive_equipment","definition":"Physical ammunition or projectile stock as a visual asset category."}
+]

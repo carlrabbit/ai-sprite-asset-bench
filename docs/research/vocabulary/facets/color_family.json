@@ -1,0 +1,18 @@
+[
+  {"id":"black","definition":"Near-black dominant or accent color."},
+  {"id":"white","definition":"Near-white dominant or accent color."},
+  {"id":"gray","definition":"Neutral gray color."},
+  {"id":"brown","definition":"Brown color."},
+  {"id":"beige","definition":"Light warm neutral color."},
+  {"id":"cream","definition":"Pale warm off-white color."},
+  {"id":"red","definition":"Red color."},
+  {"id":"orange","definition":"Orange color."},
+  {"id":"yellow","definition":"Yellow color."},
+  {"id":"green","definition":"Green color."},
+  {"id":"cyan","definition":"Cyan or turquoise color."},
+  {"id":"blue","definition":"Blue color."},
+  {"id":"purple","definition":"Purple or violet color."},
+  {"id":"pink","definition":"Pink color."},
+  {"id":"metallic","definition":"Metal-like visual coloration."},
+  {"id":"multicolored","definition":"No single family sufficiently describes the prominent colors."}
+]

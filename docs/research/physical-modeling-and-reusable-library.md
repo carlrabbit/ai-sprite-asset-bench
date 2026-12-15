@@ -285,23 +285,11 @@ Open: actual paths and package boundaries, identifier syntax and dependency reso
 
 ## In-house production design vocabulary
 
-The owner suggested categories such as wall, floor, street and canned food and descriptors such as cozy, plain and apocalyptic. The proposed faceted vocabulary keeps several independent aspects available for discovery and selection:
+The owner prefers a comprehensive vocabulary designed upfront, before the reusable library is populated, because additions to shared classifications can require reevaluation of existing models. This supersedes the earlier proposal to evolve a small vocabulary incrementally. Extensibility remains necessary, but authors should not invent canonical terms ad hoc. A proposed initial vocabulary is now maintained separately in [vocabulary research](vocabulary/README.md), for owner review.
 
-| Facet | Illustrative values |
-|---|---|
-| Reusable kind | model, parametric model, construction, detailing, placement, material, palette, assembly |
-| Physical category | architecture/wall, architecture/floor, furniture/shelf, goods/food/canned food |
-| Style | cozy, plain, rustic, industrial, futuristic |
-| Setting | apocalyptic, contemporary, rural, urban |
-| Condition | intact, worn, damaged, abandoned |
-| Material | wood, concrete, steel, glass |
-| Function / environment | storage, seating, refrigeration; indoor, outdoor |
-| Physical/technical metadata | dimensions, supported resolutions, placement regions, inputs, outputs, effects |
-| Domain-specific descriptive properties | typed properties such as sides: 2, shelf_count: 5, adjustable: true |
+The proposal includes 824 physical category nodes across 20 families, 20 descriptive facets with 546 canonical values, and structured spatial-role, effect and reusable-kind labels. Category identity, intrinsic characteristics, contextual suitability, technical spatial capabilities and typed domain-specific properties are distinct. Property bags and reusable-specific configuration parameters remain extensible; the proposal is not an exhaustive registry of every measurable property. Stable canonical definitions, selective retrieval, classification guidance and change-impact review are described alongside worked FRESH examples.
 
-Categories can use a modest hierarchy; independent facets are multi-valued where useful. An apocalyptic setting may contain cozy furniture, and a futuristic machine may be damaged. Evolve a small controlled vocabulary with actual productions rather than invent a comprehensive ontology. Do not embed subjective artistic tags in the core voxel representation. Physical compatibility and algorithm requirements should be structured, not mere descriptive tags. Decide whether dimensions, bounds, region information and supported resolutions can be derived from authoritative model declarations instead of manually duplicating them.
-
-Discovery asks what reusable content exists; selection asks which candidates meet physical/technical constraints and artistic preferences. Deterministic fit and applicability differ from flexible artistic preferences. Initially consider structured filters, category traversal and ordinary text search rather than embeddings or vector infrastructure. A production design profile may carry preferred style/condition/material, setting and palette through coarse-to-fine authoring; individual components may override preferences. No specific ranking, taxonomy or inheritance policy is settled.
+A comprehensive classification scope does not expand implementation scope. Physical compatibility still depends on resolved dimensions and spatial interfaces, not artistic tags. Discovery asks what exists; compatibility determines which candidates can be used, and preference matching selects artistically appropriate candidates. Exact discovery filtering, ranking, design-profile inheritance, manifests, aliases, index lifecycle and concrete APIs remain to be settled. The vocabulary is a research proposal, not approved production authority.
 
 ## Planner and implementer access
 
@@ -384,7 +372,7 @@ Proposed formats: existing DSL for model geometry; TypeScript for procedural alg
 | Modeling process | Agreed recursive hierarchy, flexible activities, component constraints, local context, lightweight revision and persistence; resolve concrete authoring interfaces and file contracts |
 | Reusables | Agreed kinds, recursive reuse, stable semantic IDs, typed property bags distinct from reusable-specific parameters, spatial interfaces and separate operation contracts; resolve exact schemas, dependency mechanics and semantic representation integration |
 | Procedural operations | Agreed candidate FRESH-driven spatial utilities, placement/selection strategies, constructions and discrete surface effects; design concrete algorithms and execution contracts, and settle individual milestone scope |
-| Discovery | Facets, hierarchy, derived versus authored metadata, compatibility/preferences, shared MCP and repository-facing access |
+| Discovery | Review the comprehensive initial [vocabulary proposal](vocabulary/README.md); settle derived versus authored metadata, compatibility/preferences, profile inheritance, and shared MCP and repository-facing access |
 | Formats | Standard JSON formatting scope, existing formatter interaction, manifest/index schemas and index freshness |
 | Publication | Physical and projected metadata, variant/frame/view transformations, depth/layer interaction |
 | Practical evolution and verification | First practical goal: remodel FRESH with the new framework, then continue actual asset production and iteratively improve or discard aspects. Plan the experiment after the necessary capabilities are designed and delivered. Dedicated quantitative authoring-economy measurement deferred; retain focused technical correctness verification of designed capabilities. |

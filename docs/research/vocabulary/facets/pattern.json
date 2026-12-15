@@ -1,0 +1,22 @@
+[
+  {"id":"solid","definition":"Substantially uniform color field."},
+  {"id":"striped","definition":"Repeated bands or lines."},
+  {"id":"checkerboard","definition":"Alternating grid of contrasting cells."},
+  {"id":"grid","definition":"Regular intersecting lines or cell boundaries."},
+  {"id":"brick_bond","definition":"Staggered masonry-like arrangement."},
+  {"id":"tiled","definition":"Repeated discrete tile-like units."},
+  {"id":"planked","definition":"Repeated elongated board-like units."},
+  {"id":"wood_grain","definition":"Directional wood-like material pattern."},
+  {"id":"marbled","definition":"Irregular vein-like stone or material pattern."},
+  {"id":"speckled","definition":"Small scattered contrasting marks."},
+  {"id":"mottled","definition":"Irregular patches of changing tone."},
+  {"id":"camouflage","definition":"Disruptive color patches suggesting concealment."},
+  {"id":"geometric","definition":"Repeated or deliberate geometric decoration."},
+  {"id":"floral","definition":"Flower or plant-inspired decoration."},
+  {"id":"organic","definition":"Irregular biologically inspired decoration."},
+  {"id":"lettered","definition":"Visible text or glyph pattern."},
+  {"id":"symbolic","definition":"Visible non-text symbols."},
+  {"id":"gradient","definition":"Gradual directional color change."},
+  {"id":"cracked","definition":"Visible crack-like line pattern."},
+  {"id":"weathering","definition":"Visible localized or distributed aging pattern."}
+]

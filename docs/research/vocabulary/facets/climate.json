@@ -1,0 +1,18 @@
+[
+  {"id":"temperate","definition":"Moderate seasonal climate."},
+  {"id":"tropical","definition":"Generally warm humid or seasonally wet climate."},
+  {"id":"subtropical","definition":"Warm climate transitional between tropical and temperate."},
+  {"id":"arid","definition":"Very low precipitation climate."},
+  {"id":"semi_arid","definition":"Relatively dry transitional climate."},
+  {"id":"mediterranean","definition":"Climate with dry summers and wetter winters."},
+  {"id":"continental","definition":"Climate with substantial seasonal temperature variation."},
+  {"id":"oceanic","definition":"Climate moderated by oceanic influence."},
+  {"id":"boreal","definition":"Cold northern forest climate."},
+  {"id":"polar","definition":"Very cold high-latitude climate."},
+  {"id":"alpine","definition":"High-altitude climate."},
+  {"id":"humid","definition":"Climate or environment with persistently high moisture."},
+  {"id":"dry","definition":"Climate or environment with persistently low moisture."},
+  {"id":"cold","definition":"Climate or environment characterized by low temperature."},
+  {"id":"hot","definition":"Climate or environment characterized by high temperature."},
+  {"id":"controlled","definition":"Artificially regulated climate."}
+]

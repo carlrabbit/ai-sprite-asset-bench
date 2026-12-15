@@ -1,0 +1,8 @@
+[
+  {"id":"frame","definition":"Rigid local position and orientation."},
+  {"id":"box","definition":"Bounded three-dimensional local region with positive physical extents."},
+  {"id":"planar_region","definition":"Bounded two-dimensional U/V domain associated with a physical surface."},
+  {"id":"face","definition":"Designated oriented face of a box or physical surface."},
+  {"id":"voxel_geometry","definition":"Physical occupied and empty cells on a component-local metric grid."},
+  {"id":"appearance_grid","definition":"Logical discrete planar appearance cells with no physical occupancy."}
+]
