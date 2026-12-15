@@ -24,6 +24,9 @@ const MAX_BYTES = 8 * 1024 * 1024;
 /** Snapshot-key namespace of workspace documents (reserved: library documents may not use it). */
 export const WORKSPACE_NS = "workspace/";
 
+/** Snapshot-key namespace of the generated model document. */
+const GENERATED_NS = "__authoring/";
+
 export interface SourceRoots {
   readonly library?: FileSource;
   /** The bounded authoring workspace, when the request has one. */
@@ -34,6 +37,15 @@ export interface SourceRoots {
 export const workspaceKey = (rel: string): string => `${WORKSPACE_NS}${rel}`;
 const isWorkspaceKey = (key: string): boolean => key.startsWith(WORKSPACE_NS);
 
+/** Library keys may not use the workspace namespace or the generated-document namespace. */
+function reserved(key: string): void {
+  if (isWorkspaceKey(key) || key.startsWith(GENERATED_NS))
+    throw new AuthoringError(
+      "voxels.reserved-key",
+      `library path '${key}' uses a reserved namespace ('${WORKSPACE_NS}', '${GENERATED_NS}')`,
+    );
+}
+
 /** The qualified document key of `rel`, resolved against the directory of `at` and confined to its root. */
 export function documentKey(at: SourceRef, rel: string): string {
   if (at.root === "workspace") {
@@ -41,11 +53,7 @@ export function documentKey(at: SourceRef, rel: string): string {
     return workspaceKey(inside);
   }
   const inside = joinConfined(at.dir, rel, "library root");
-  if (isWorkspaceKey(inside))
-    throw new AuthoringError(
-      "voxels.reserved-key",
-      `library path '${inside}' uses the reserved '${WORKSPACE_NS}' namespace`,
-    );
+  reserved(inside);
   return inside;
 }
 
@@ -99,7 +107,8 @@ export function readClosure(
       if (
         next === null ||
         (isWorkspaceKey(key) && !isWorkspaceKey(next)) ||
-        (!isWorkspaceKey(key) && isWorkspaceKey(next))
+        (!isWorkspaceKey(key) && isWorkspaceKey(next)) ||
+        next.startsWith(GENERATED_NS)
       )
         throw new AuthoringError(
           "voxels.invalid",

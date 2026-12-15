@@ -765,3 +765,96 @@ describe("R4: spatial interface semantics", () => {
     ).toBe(2);
   });
 });
+
+describe("path confinement happens before any file is read", () => {
+  const G = `material m\n    color #123456\n\ngeometry x\n    size 1 1 1\n    density 10\n    fill m all\n`;
+  /** A workspace that records every path the reader is asked for. */
+  const recording = (files: Record<string, string>) => {
+    const reads: string[] = [];
+    return {
+      reads,
+      files: {
+        read: (p: string) => {
+          reads.push(p);
+          return files[p] ?? null;
+        },
+        list: () => [],
+      },
+    };
+  };
+  const refs = (ws: ReturnType<typeof recording>, dir: string, ref: string) =>
+    author(registryOf(scratchLibrary({})), {
+      inline: { voxels: [{ key: "g", ref }], regions: [] } as never,
+      workspace: { files: ws.files, dir },
+    });
+
+  test("backslashes, absolute and drive-qualified paths are rejected with no reader call", () => {
+    for (const ref of [
+      "..\\..\\evil.voxel#x",
+      "sub\\g.voxel#x",
+      "/etc/g.voxel#x",
+      "C:/g.voxel#x",
+      "C:g.voxel#x",
+      "\\\\host\\share\\g.voxel#x",
+    ]) {
+      const ws = recording({ "g.voxel": G });
+      expect(() => refs(ws, "d", ref)).toThrow(/not a valid relative path/);
+      expect(ws.reads).toEqual([]);
+    }
+  });
+
+  test("a traversal out of the workspace is rejected with no reader call", () => {
+    const ws = recording({ "g.voxel": G });
+    expect(() => refs(ws, "d", "../../g.voxel#x")).toThrow(
+      /leaves the workspace root/,
+    );
+    expect(ws.reads).toEqual([]);
+  });
+
+  test("valid parent references that stay inside the root still resolve", () => {
+    const ws = recording({ "shared/g.voxel": G });
+    const a = refs(ws, "d/e", "../../shared/g.voxel#x");
+    expect(a.flat.pieces[0]?.voxels?.doc).toBe("workspace/shared/g.voxel");
+    expect(ws.reads).toEqual(["shared/g.voxel"]);
+  });
+
+  test("imports with backslashes or leaving the root are refused; valid parent imports work", () => {
+    const bad = (imp: string) => {
+      const ws = recording({
+        "a.voxel": `import "${imp}" as x\n\ngeometry g\n    size 1 1 1\n    density 10\n`,
+      });
+      expect(() => refs(ws, "", "a.voxel#g")).toThrow();
+      expect(ws.reads).toEqual(["a.voxel"]); // only the importing document was read
+    };
+    bad("..\\x.voxel");
+    bad("../x.voxel");
+    bad("C:/x.voxel");
+    const ws = recording({
+      "sub/a.voxel": `import "../mat.voxel" as m\n\ngeometry g\n    size 1 1 1\n    density 10\n    fill m.m all\n`,
+      "mat.voxel": "material m\n    color #123456\n",
+    });
+    const ok = refs(ws, "", "sub/a.voxel#g");
+    expect(Object.keys(ok.lowered.snapshot)).toContain("workspace/mat.voxel");
+  });
+
+  test("library keys may not use the workspace or generated namespaces; manifest paths are validated too", () => {
+    const reg = registryOf(scratchLibrary({}));
+    for (const ref of ["workspace/g.voxel#x", "__authoring/g.voxel#x"])
+      expect(() =>
+        author(reg, {
+          inline: { voxels: [{ key: "g", ref }], regions: [] } as never,
+        }),
+      ).toThrow(/reserved namespace/);
+    const lib = scratchLibrary({
+      "model/t_bad/manifest.json": json({
+        id: "model.t.bad",
+        kind: "fixed_model",
+        summary: "bad source path",
+        source: "..\\..\\..\\outside.json",
+      }),
+    });
+    expect(() => author(registryOf(lib), { use: "model.t.bad" })).toThrow(
+      /not a valid relative path/,
+    );
+  });
+});
