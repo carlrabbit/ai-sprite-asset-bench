@@ -28,6 +28,7 @@ FRESH is both the concrete design reference and the first practical asset-author
 - Separate physical placement and geometry modification from appearance-only surface detailing while sharing spatial regions, local frames and procedural selection. Appearance-only details do not contribute physical occupancy or change geometric depth or silhouette. They do not require a fine-resolution physical skin or volumetric subdivision. Preserve texture-free authoring; internal realization techniques remain open (owner agreed to this direction on 2026-12-15).
 - Organize modeling around a recursive physical component hierarchy, with flexible modeling activities, bounded local authoring assignments, reusable discovery before new geometry, explicit ownership of component constraints and lightweight revisions. Persist reproducible design information, not agent workflow history. Use the framework in practice, beginning with remodeling FRESH, and evolve or discard aspects based on actual use rather than requiring early comparative benchmarks (owner approved on 2026-12-15).
 - Keep general reusable production content, including complex base models and reusable detailing/construction/placement algorithms, in this repository. General means applicable to our in-house productions, not a separately marketed, versioned library. The owner explicitly rejected the overhead of a separate repository.
+- Reusables encapsulate solved modeling problems, can recursively consume other reusables and expose operation-specific contracts. Distinguish artistic facets, typed descriptive property bags, configurable parameters and spatial interfaces. Only expose parameters that meaningfully configure the reusable; generate physical geometry and corresponding spatial metadata together. Use stable semantic identifiers and reproducible evaluation against the same repository revision (owner agreed on 2026-12-15).
 - Keep DSL sources file-based. Make discovery and selection deliberate capabilities accessible both to a local implementer through MCP and to a planner through repository access. Do not make a running local host or MCP connection a prerequisite for planner discovery. This does not reverse the MCP-free constraint of the past modeling experiment; direct code and commands remain useful.
 - Use an in-house design vocabulary of object categories and artistic/physical properties. Optimize metadata for line-oriented planner searches; retain the property and its complete scalar or simple-list value together where practical. The owner endorsed the proposed direction, including opinionated JSON, but exact schemas, formatting and index mechanisms remain for design discussion.
 
@@ -151,11 +152,71 @@ library/
 experiments/
 ```
 
-Reusable kinds may include fixed and parametric base models, component assemblies, construction algorithms, detailing algorithms, placement algorithms, materials and palettes. A complex reusable may have an entire directory with DSL files, TypeScript, compact metadata, usage examples and representative previews. No separate package release or repository is necessary for in-house use. A repository revision pins content and infrastructure together.
+### Reusable kinds and recursive composition (agreed design, 2026-12-15)
+
+| Kind | Responsibility | FRESH example |
+|---|---|---|
+| Fixed model | Supply existing physical geometry and spatial interfaces | Ventilation unit |
+| Parametric model | Resolve configurable physical object | Gondola shelf |
+| Assembly | Coordinate reusable components and operations | Shop entrance or stocked shelving system |
+| Construction algorithm | Generate physical geometry and related metadata | Wall with openings |
+| Placement algorithm | Arrange eligible physical models in a spatial domain | Shelf population |
+| Detailing algorithm | Evaluate appearance-only surface effects | Weathering or cracks |
+
+Materials and palettes are reusable resources, not executable modeling capabilities. The kinds have distinct responsibilities; do not require one universal executable interface. A reusable may recursively consume other models, assemblies, resources and algorithms. A stocked shelving system can configure a shelf construction capability, select products, arrange instances in the generated compartments and apply price-label appearance effects. A consumer need not understand internal geometry construction.
+
+Fixed and parametric models resolve to the same usable physical representation. A generator owns the relationship between parameters, geometry, occupied extents, placement volumes, attachment frames and surface regions. Consumers should not have to recalculate generated spatial metadata. Keep parameters (configuration), variants (alternative resolved configuration or appearance) and instances (placement of a resolved model/variant) distinct. Higher-level parameterized variants may resolve into existing appearance variants and render partitions; they do not replace the existing evaluator's semantics.
+
+### Properties, facets, parameters and spatial contracts
+
+The owner identified that the earlier shelf-count and double-sided parameter examples conflated descriptive characteristics with configuration. The agreed distinction is:
+
+| Information | Purpose |
+|---|---|
+| Common identity/category and artistic facets | Discovery, e.g. industrial, plain, worn |
+| Common physical dimensions | Measurable resolved extents |
+| Typed descriptive property bag | Domain-specific characteristics, e.g. sides, shelf count, adjustable |
+| Reusable-specific parameter definitions and invocation values | Explicitly supported configuration inputs |
+| Spatial interfaces | Provided or required region/attachment capabilities and applicable effects |
+
+Do not add shelf-specific fields to the general schema or encode numeric values as tags such as `shelf_count_5`. Typed property values support equality, range and other meaningful comparisons. Qualitative tags remain useful for artistic and semantic classification. No central exhaustive registry of domain-specific properties is required; common names can evolve within categories through practical reuse.
+
+Illustrative fixed-model manifest fragment (not a settled schema; dimensions in XYZ order):
+
+```json
+{
+  "id": "furniture.shelf.commercial",
+  "category": "shelf",
+  "styles": ["plain", "industrial"],
+  "materials": ["steel"],
+  "dimensions_cm": [80, 160, 120],
+  "properties": {
+    "sides": 2,
+    "shelf_count": 5,
+    "adjustable": true
+  }
+}
+```
+
+A fixed model has no configuration parameters merely because it has properties. A gondola generator may always be double-sided; it need not expose a switch. A configurable shelf generator could accept shelf count, but may instead accept preferred compartment height and derive the count from the construction constraints. Prefer parameters expressing useful physical/design intent over implementation knobs. A small typed parameter vocabulary (lengths/dimensions, counts, booleans, enumerations, references, normalized factors and seeds where applicable) is sufficient initially; each reusable defines the parameters it actually supports, their meaning, units, defaults and execution constraints. No universal constraint language or arbitrary validation regime is selected.
+
+Derive resolved descriptive properties from the generator result where practical; do not independently maintain conflicting parameters, properties and geometry. For fixed models, genuinely authored characteristics can be described directly. A stocking algorithm consumes actual compartment volumes and support faces, not a redundant shelf-count property or a double-sided tag. Technical compatibility depends on physical fit and provided/required spatial interfaces, independently of artistic preferences. A placement algorithm requiring a bounded storage volume with a supporting face can apply to cupboards, racks and refrigerators without enumerating every category. Exact metadata schemas, property-name conventions, parameter types/encoding and compatibility matching belong to detailed contract and discovery design.
+
+### Operation-specific contracts
+
+Construction takes explicit physical parameters and relevant context and returns resolved physical geometry/components plus associated spatial metadata. Placement takes a region, eligible candidate models and relevant parameters and returns model references with local transforms; preserve independent component geometry rather than merging it into a global voxel grid. Detailing consumes surface-local samples, current/base appearance and parameters, producing appearance effects without changing physical occupancy, coverage or depth. These are semantic contracts, not final TypeScript signatures.
+
+Keep discovery, physical compatibility filtering, artistic selection and spatial arrangement distinguishable. A placement operation receives relevant candidates and spatial context instead of crawling the repository or interpreting the complete design vocabulary. Selection and arrangement may cooperate where fitting requires choosing alternatives. The concrete algorithms and selection rules are the next design topic.
+
+Use the voxel DSL for concrete authored geometry, rigs and appearances; TypeScript for procedural operations; structured JSON for discovery metadata, preferences and invocation data. Prefer producing compatible semantic model representations over arbitrary DSL string concatenation. Whether to extend the existing semantic model or introduce an intermediate authoring representation is open. Retain the existing evaluation, animation and native Blockbench production architecture wherever practical. The same repository revision, reusable, parameters, candidate inputs and seed where applicable should resolve reproducibly without depending on mutable editor state.
+
+### Library identity and organization
+
+A reusable can occupy a coherent directory with its manifest, DSL or TypeScript source, private helpers, examples and representative previews as needed. Simple models may require only a manifest and source. Use stable semantic identifiers independent of filesystem paths. Recursive dependencies resolve against the same repository revision; no separate package release, independent library versioning or package-management system is necessary for in-house use. Exact path conventions and manifest schemas remain open for discovery/metadata design.
 
 Distinguish general library content from production-specific assets and disposable experiments. Reuse should be encouraged through discovery before new authoring; promoting a production-specific asset to general library content should be deliberate, not automatic. Planner designs general algorithms; implementer delivers and verifies them; artistic authors consume them and may author new physical assets. Reuse correctness tests should be proportional; avoid aesthetic scoring, blanket regression workloads and arbitrary validation requirements.
 
-Open: actual paths and package boundaries, identifiers and references for multi-file reusables, ownership/promotion workflow, reuse dependencies, parameterization and variant contracts, source versus generated assets, and organization of production-specific work. Do not conflate file paths, category hierarchy and stable reusable identifiers.
+Open: actual paths and package boundaries, identifier syntax and dependency resolution mechanics, ownership/promotion workflow, concrete parameter and variant schemas, semantic model integration, source versus generated assets, and organization of production-specific work. Do not conflate file paths, category hierarchy and stable reusable identifiers.
 
 ## In-house production design vocabulary
 
@@ -171,6 +232,7 @@ The owner suggested categories such as wall, floor, street and canned food and d
 | Material | wood, concrete, steel, glass |
 | Function / environment | storage, seating, refrigeration; indoor, outdoor |
 | Physical/technical metadata | dimensions, supported resolutions, placement regions, inputs, outputs, effects |
+| Domain-specific descriptive properties | typed properties such as sides: 2, shelf_count: 5, adjustable: true |
 
 Categories can use a modest hierarchy; independent facets are multi-valued where useful. An apocalyptic setting may contain cozy furniture, and a futuristic machine may be damaged. Evolve a small controlled vocabulary with actual productions rather than invent a comprehensive ontology. Do not embed subjective artistic tags in the core voxel representation. Physical compatibility and algorithm requirements should be structured, not mere descriptive tags. Decide whether dimensions, bounds, region information and supported resolutions can be derived from authoritative model declarations instead of manually duplicating them.
 
@@ -255,8 +317,8 @@ Proposed formats: existing DSL for model geometry; TypeScript for procedural alg
 | Spatial representation | Agreed integer-centimeter coordinates, 100/10/1 cm cells, local component grids and region-based placement; resolve exact contracts and construction/realization semantics. General cross-resolution editing deferred. |
 | Surface detailing | Agreed planar physical-unit U/V domains, appearance-only effects and explicit application order; resolve exact effect/sampling contracts and native realization |
 | Modeling process | Agreed recursive hierarchy, flexible activities, component constraints, local context, lightweight revision and persistence; resolve concrete authoring interfaces and file contracts |
-| Reusables | Directory/package layout, IDs, dependency/parameter contracts, library versus production content |
-| Procedural operations | Planner-designed construction, placement and detailing contracts and specific algorithms; deterministic selection |
+| Reusables | Agreed kinds, recursive reuse, stable semantic IDs, typed property bags distinct from reusable-specific parameters, spatial interfaces and separate operation contracts; resolve exact schemas, dependency mechanics and semantic representation integration |
+| Procedural operations | Agreed distinct construction, placement and appearance-only detailing responsibilities, explicit reproducible inputs, and selection distinct from arrangement; design concrete algorithms and execution contracts |
 | Discovery | Facets, hierarchy, derived versus authored metadata, compatibility/preferences, shared MCP and repository-facing access |
 | Formats | Standard JSON formatting scope, existing formatter interaction, manifest/index schemas and index freshness |
 | Publication | Physical and projected metadata, variant/frame/view transformations, depth/layer interaction |
