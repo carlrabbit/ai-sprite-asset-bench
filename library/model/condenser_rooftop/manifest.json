@@ -1,0 +1,31 @@
+{
+  "id": "model.condenser.rooftop",
+  "kind": "fixed_model",
+  "summary": "Rooftop air-conditioning condenser with louvred front and top fan, 100 x 78 x 88 cm.",
+  "category": "appliances.climate_control.air_conditioner",
+  "intrinsic": {
+    "material": [
+      "steel"
+    ],
+    "function": [
+      "cooling",
+      "ventilation"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "outdoor",
+      "rooftop"
+    ]
+  },
+  "properties": {
+    "width_cm": 100,
+    "height_cm": 78,
+    "depth_cm": 88
+  },
+  "source": "source.json"
+}

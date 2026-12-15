@@ -1,0 +1,14 @@
+{
+  "intent": { "purpose": "slatted street bench facing +Z with iron end frames" },
+  "pieces": [
+    { "key": "frame_left", "min_cm": [10, 0, 5], "size_cm": [6, 44, 45], "material": "#2B2E33" },
+    { "key": "frame_right", "min_cm": [144, 0, 5], "size_cm": [6, 44, 45], "material": "#2B2E33" },
+    { "key": "post_left", "min_cm": [10, 44, 3], "size_cm": [6, 41, 4], "material": "#2B2E33" },
+    { "key": "post_right", "min_cm": [144, 44, 3], "size_cm": [6, 41, 4], "material": "#2B2E33" },
+    { "key": "seat_0", "min_cm": [0, 44, 8], "size_cm": [160, 4, 12], "material": "#9B754C" },
+    { "key": "seat_1", "min_cm": [0, 44, 22], "size_cm": [160, 4, 12], "material": "#9B754C" },
+    { "key": "seat_2", "min_cm": [0, 44, 36], "size_cm": [160, 4, 12], "material": "#9B754C" },
+    { "key": "back_0", "min_cm": [0, 60, 3], "size_cm": [160, 10, 3], "material": "#9B754C" },
+    { "key": "back_1", "min_cm": [0, 74, 3], "size_cm": [160, 10, 3], "material": "#9B754C" }
+  ]
+}

@@ -1,0 +1,213 @@
+{
+  "partitions": [
+    { "name": "shell", "priority": 0 },
+    { "name": "exterior", "priority": 1 },
+    { "name": "fixtures", "priority": 2 },
+    { "name": "stock", "priority": 3 },
+    { "name": "roof", "priority": 10 },
+    { "name": "roof_equipment", "priority": 11 }
+  ],
+  "intent": { "purpose": "FRESH neighborhood grocery: 10 x 8 m shop, 3.25 m clear height, 2 m front pavement; origin at the centre of the building footprint on the ground (Y = 0), front facade toward +Z" },
+  "regions": [
+    { "id": "floor_tiles", "kind": "planar_region", "role": "ground_surface", "position_cm": [-500, 0, 400], "quarter_turns": [3, 0, 0], "size_cm": [1000, 800], "step_cm": 10, "targets": ["floor"] },
+    { "id": "storeroom_floor", "kind": "planar_region", "role": "ground_surface", "position_cm": [180, 0, -190], "quarter_turns": [3, 0, 0], "size_cm": [300, 190], "step_cm": 10, "targets": ["floor"] },
+    { "id": "front_plinth", "kind": "planar_region", "role": "exterior_surface", "position_cm": [-500, 0, 400], "size_cm": [1000, 95], "step_cm": 1, "targets": ["wall_front"] },
+    { "id": "front_upper", "kind": "planar_region", "role": "exterior_surface", "position_cm": [-500, 95, 400], "size_cm": [1000, 300], "step_cm": 10, "targets": ["wall_front", "parapet_front"] },
+    { "id": "right_plinth", "kind": "planar_region", "role": "exterior_surface", "position_cm": [500, 0, 380], "quarter_turns": [0, 1, 0], "size_cm": [760, 95], "step_cm": 1, "targets": ["wall_right"] },
+    { "id": "right_upper", "kind": "planar_region", "role": "exterior_surface", "position_cm": [500, 95, 380], "quarter_turns": [0, 1, 0], "size_cm": [760, 230], "step_cm": 10, "targets": ["wall_right"] },
+    { "id": "left_plinth", "kind": "planar_region", "role": "exterior_surface", "position_cm": [-500, 0, -380], "quarter_turns": [0, 3, 0], "size_cm": [760, 95], "step_cm": 1, "targets": ["wall_left"] },
+    { "id": "left_upper", "kind": "planar_region", "role": "exterior_surface", "position_cm": [-500, 95, -380], "quarter_turns": [0, 3, 0], "size_cm": [760, 230], "step_cm": 10, "targets": ["wall_left"] },
+    { "id": "back_plinth", "kind": "planar_region", "role": "exterior_surface", "position_cm": [500, 0, -400], "quarter_turns": [0, 2, 0], "size_cm": [1000, 95], "step_cm": 1, "targets": ["wall_back"] },
+    { "id": "back_upper", "kind": "planar_region", "role": "exterior_surface", "position_cm": [500, 95, -400], "quarter_turns": [0, 2, 0], "size_cm": [1000, 230], "step_cm": 10, "targets": ["wall_back"] },
+    { "id": "sign_face", "kind": "planar_region", "role": "signage_surface", "position_cm": [-280, 245, 410], "size_cm": [560, 80], "step_cm": 1, "targets": ["sign"] },
+    { "id": "roof_top", "kind": "planar_region", "role": "roof_surface", "position_cm": [-480, 345, 380], "quarter_turns": [3, 0, 0], "size_cm": [960, 760], "step_cm": 10, "targets": ["roof_deck"] },
+    { "id": "pavement_top", "kind": "planar_region", "role": "ground_surface", "position_cm": [-600, 0, 600], "quarter_turns": [3, 0, 0], "size_cm": [1200, 200], "step_cm": 10, "targets": ["pavement"] },
+    { "id": "apron_top", "kind": "planar_region", "role": "ground_surface", "position_cm": [500, 0, 400], "quarter_turns": [3, 0, 0], "size_cm": [120, 800], "step_cm": 10, "targets": ["apron"] },
+    { "id": "equipment_pad", "kind": "box", "role": "installation_volume", "position_cm": [160, 345, -40], "quarter_turns": [3, 0, 0], "size_cm": [320, 100, 90], "support": true },
+    { "id": "vent_pad", "kind": "box", "role": "installation_volume", "position_cm": [-420, 345, -200], "quarter_turns": [3, 0, 0], "size_cm": [200, 150, 60], "support": true },
+    { "id": "lights_front", "kind": "box", "role": "installation_volume", "position_cm": [-410, 317, 257], "quarter_turns": [3, 0, 0], "size_cm": [820, 14, 8] },
+    { "id": "lights_mid", "kind": "box", "role": "installation_volume", "position_cm": [-410, 317, 7], "quarter_turns": [3, 0, 0], "size_cm": [820, 14, 8] },
+    { "id": "lights_back", "kind": "box", "role": "installation_volume", "position_cm": [-410, 317, -243], "quarter_turns": [3, 0, 0], "size_cm": [820, 14, 8] }
+  ],
+  "children": [
+    { "key": "floor", "use": "model.block", "parameters": { "size_cm": [1000, 10, 800], "material": "#B9B2A2" }, "position_cm": [-500, -10, -400], "partition": "shell" },
+
+    { "key": "wall_front", "use": "model.wall.plain", "parameters": { "width_cm": 1000, "height_cm": 325, "thickness_cm": 20, "material": "#DDD2B8", "openings": [
+      { "id": "window_left", "min_cm": [60, 80], "size_cm": [340, 150], "role": "window_opening" },
+      { "id": "door", "min_cm": [440, 0], "size_cm": [120, 220], "role": "door_opening" },
+      { "id": "window_right", "min_cm": [600, 80], "size_cm": [340, 150], "role": "window_opening" } ] },
+      "position_cm": [-500, 0, 380], "partition": "shell", "intent": { "purpose": "street facade with a central entrance flanked by two display windows" } },
+    { "key": "wall_back", "use": "model.wall.plain", "parameters": { "width_cm": 1000, "height_cm": 325, "thickness_cm": 20, "material": "#DDD2B8", "openings": [
+      { "id": "service_door", "min_cm": [220, 0], "size_cm": [80, 210], "role": "door_opening" },
+      { "id": "window_high", "min_cm": [440, 200], "size_cm": [120, 80], "role": "window_opening" } ] },
+      "position_cm": [500, 0, -380], "quarter_turns": [0, 2, 0], "partition": "shell" },
+    { "key": "wall_right", "use": "model.wall.plain", "parameters": { "width_cm": 760, "height_cm": 325, "thickness_cm": 20, "material": "#DDD2B8", "openings": [
+      { "id": "window", "min_cm": [300, 100], "size_cm": [160, 110], "role": "window_opening" } ] },
+      "position_cm": [480, 0, 380], "quarter_turns": [0, 1, 0], "partition": "shell" },
+    { "key": "wall_left", "use": "model.wall.plain", "parameters": { "width_cm": 760, "height_cm": 325, "thickness_cm": 20, "material": "#DDD2B8", "openings": [
+      { "id": "window", "min_cm": [200, 100], "size_cm": [160, 110], "role": "window_opening" } ] },
+      "position_cm": [-480, 0, -380], "quarter_turns": [0, 3, 0], "partition": "shell" },
+
+    { "key": "store_wall_south", "use": "model.wall.plain", "parameters": { "width_cm": 300, "height_cm": 250, "thickness_cm": 10, "material": "#E4DCC8", "openings": [
+      { "id": "door", "min_cm": [20, 0], "size_cm": [90, 210], "role": "door_opening" } ] },
+      "position_cm": [180, 0, -190], "partition": "shell", "intent": { "purpose": "storeroom partition toward the sales floor, cut off at 2.5 m so it does not hide the interior" } },
+    { "key": "store_wall_west", "use": "model.wall.plain", "parameters": { "width_cm": 190, "height_cm": 250, "thickness_cm": 10, "material": "#E4DCC8" },
+      "position_cm": [180, 0, -380], "quarter_turns": [0, 3, 0], "partition": "shell" },
+
+    { "key": "door_front", "use": "model.door.glass", "parameters": { "width_cm": 120, "height_cm": 220, "depth_cm": 20, "frame_cm": 8, "frame_material": "#1F5C3A" }, "position_cm": [-60, 0, 380], "partition": "shell" },
+    { "key": "window_front_left", "use": "model.window.shopfront", "parameters": { "width_cm": 340, "height_cm": 150, "depth_cm": 20, "panes": 2, "frame_material": "#1F5C3A", "sill_material": "#CFC8B6" }, "position_cm": [-440, 80, 380], "partition": "shell" },
+    { "key": "window_front_right", "use": "model.window.shopfront", "parameters": { "width_cm": 340, "height_cm": 150, "depth_cm": 20, "panes": 2, "frame_material": "#1F5C3A", "sill_material": "#CFC8B6" }, "position_cm": [100, 80, 380], "partition": "shell" },
+    { "key": "window_right", "use": "model.window.shopfront", "parameters": { "width_cm": 160, "height_cm": 110, "depth_cm": 20, "panes": 1, "frame_material": "#1F5C3A", "sill_material": "#CFC8B6" }, "position_cm": [480, 100, 80], "quarter_turns": [0, 1, 0], "partition": "shell" },
+    { "key": "window_left", "use": "model.window.shopfront", "parameters": { "width_cm": 160, "height_cm": 110, "depth_cm": 20, "panes": 1, "frame_material": "#1F5C3A", "sill_material": "#CFC8B6" }, "position_cm": [-480, 100, -180], "quarter_turns": [0, 3, 0], "partition": "shell" },
+    { "key": "window_back", "use": "model.window.shopfront", "parameters": { "width_cm": 120, "height_cm": 80, "depth_cm": 20, "panes": 1, "frame_material": "#1F5C3A", "sill_material": "#CFC8B6" }, "position_cm": [60, 200, -380], "quarter_turns": [0, 2, 0], "partition": "shell" },
+    { "key": "door_service", "use": "model.door.glass", "parameters": { "width_cm": 80, "height_cm": 210, "depth_cm": 20, "frame_cm": 8, "frame_material": "#5A5F66", "glass_material": "#7E8A93" }, "position_cm": [280, 0, -380], "quarter_turns": [0, 2, 0], "partition": "shell" },
+    { "key": "door_store", "use": "model.door.glass", "parameters": { "width_cm": 90, "height_cm": 210, "depth_cm": 10, "frame_cm": 6, "frame_material": "#6B5A48", "glass_material": "#9B754C" }, "position_cm": [200, 0, -190], "partition": "shell" },
+
+    { "key": "awning", "use": "model.awning.striped", "parameters": { "width_cm": 960, "projection_cm": 100, "valance_cm": 20, "base_material": "#F2EDDD" }, "position_cm": [-480, 215, 400], "partition": "exterior", "intent": { "purpose": "striped shop awning over windows and entrance" } },
+    { "key": "sign", "use": "model.block", "parameters": { "size_cm": [560, 80, 10], "material": "#1F4D33" }, "position_cm": [-280, 245, 400], "partition": "exterior", "intent": { "purpose": "FRESH fascia sign: lettering and a border, apple emblem mounted at its left" } },
+    { "key": "emblem", "inline": { "voxels": [{ "key": "apple", "ref": "emblem.voxel#apple" }], "intent": { "purpose": "FRESH apple emblem, production-specific brand mark" } }, "position_cm": [-171, 245, 410], "partition": "exterior" },
+    { "key": "downpipe", "use": "model.downpipe.vertical", "parameters": { "height_cm": 340 }, "position_cm": [500, 0, 335], "partition": "exterior" },
+
+    { "key": "pavement", "use": "model.block", "parameters": { "size_cm": [1200, 25, 200], "material": "#A3A09A" }, "position_cm": [-600, -25, 400], "partition": "exterior" },
+    { "key": "apron", "use": "model.block", "parameters": { "size_cm": [120, 25, 800], "material": "#9A978F" }, "position_cm": [500, -25, -400], "partition": "exterior" },
+    { "key": "back_step", "use": "model.block", "parameters": { "size_cm": [140, 25, 60], "material": "#9A978F" }, "position_cm": [180, -25, -460], "partition": "exterior" },
+
+    { "key": "produce_out_left", "use": "assembly.table.produce_stocked", "parameters": { "seed": 3, "count": 4, "crates": [
+      { "use": "model.produce.crate", "variant": "apple_red" }, { "use": "model.produce.crate", "variant": "apple_green" }, { "use": "model.produce.crate", "variant": "lemon" } ] }, "position_cm": [-470, 0, 420], "intent": { "purpose": "outdoor fruit display under the awning" } },
+    { "key": "produce_out_right", "use": "assembly.table.produce_stocked", "parameters": { "seed": 8, "count": 4, "crates": [
+      { "use": "model.produce.crate", "variant": "orange" }, { "use": "model.produce.crate", "variant": "tomato" }, { "use": "model.produce.crate", "variant": "lettuce" } ] }, "position_cm": [-310, 0, 420], "intent": { "purpose": "outdoor vegetable display under the awning" } },
+    { "key": "planter", "use": "model.planter.box", "position_cm": [80, 0, 415], "partition": "exterior" },
+    { "key": "bench", "use": "model.bench.park", "position_cm": [230, 0, 405], "partition": "exterior" },
+    { "key": "bin_general", "use": "model.bin.waste", "parameters": { "body_color": "#3F7A35", "lid_color": "#2B2E33" }, "position_cm": [420, 0, 420], "partition": "exterior" },
+    { "key": "bin_recycling", "use": "model.bin.waste", "parameters": { "body_color": "#2F6FB5", "lid_color": "#E8D44D" }, "position_cm": [490, 0, 420], "partition": "exterior" },
+    { "key": "bin_service_a", "use": "model.bin.waste", "parameters": { "body_color": "#4A4F55", "lid_color": "#2B2E33" }, "position_cm": [520, 0, 100], "partition": "exterior" },
+    { "key": "bin_service_b", "use": "model.bin.waste", "parameters": { "body_color": "#3F7A35", "lid_color": "#2B2E33" }, "position_cm": [520, 0, 180], "partition": "exterior" },
+    { "key": "hand_truck", "use": "model.hand_truck", "position_cm": [535, 0, 280], "partition": "exterior" },
+    { "key": "service_pallet", "use": "assembly.pallet.loaded", "parameters": { "count": 6, "seed": 4, "loads": [{ "use": "model.carton.shipping" }, { "use": "model.goods.crate" }] }, "position_cm": [510, 0, -280], "quarter_turns": [0, 1, 0] },
+
+    { "key": "roof_deck", "use": "model.wall.plain", "parameters": { "width_cm": 960, "height_cm": 760, "thickness_cm": 20, "material": "#6D7074", "openings": [
+      { "id": "skylight", "min_cm": [330, 280], "size_cm": [300, 200], "role": "ventilation_opening" } ] },
+      "position_cm": [-480, 325, 380], "quarter_turns": [3, 0, 0], "partition": "roof", "intent": { "purpose": "flat roof deck inside the parapet; removable with the rest of the roof" } },
+    { "key": "parapet_front", "use": "model.wall.plain", "parameters": { "width_cm": 1000, "height_cm": 75, "thickness_cm": 20, "material": "#DDD2B8" }, "position_cm": [-500, 325, 380], "partition": "roof" },
+    { "key": "parapet_back", "use": "model.wall.plain", "parameters": { "width_cm": 1000, "height_cm": 75, "thickness_cm": 20, "material": "#DDD2B8" }, "position_cm": [500, 325, -380], "quarter_turns": [0, 2, 0], "partition": "roof" },
+    { "key": "parapet_right", "use": "model.wall.plain", "parameters": { "width_cm": 760, "height_cm": 75, "thickness_cm": 20, "material": "#DDD2B8", "openings": [
+      { "id": "scupper", "min_cm": [32, 5], "size_cm": [30, 25], "role": "passage_opening" } ] }, "position_cm": [480, 325, 380], "quarter_turns": [0, 1, 0], "partition": "roof" },
+    { "key": "parapet_left", "use": "model.wall.plain", "parameters": { "width_cm": 760, "height_cm": 75, "thickness_cm": 20, "material": "#DDD2B8" }, "position_cm": [-480, 325, -380], "quarter_turns": [0, 3, 0], "partition": "roof" },
+    { "key": "skylight", "use": "model.skylight.hip", "parameters": { "width_cm": 300, "depth_cm": 200, "curb_cm": 30 }, "position_cm": [-150, 345, -100], "partition": "roof" },
+    { "key": "lights_front", "place": { "use": "placement.linear", "region": "lights_front", "candidates": [{ "use": "model.light.strip" }], "count": 6, "orientations": [[1, 0, 0]], "options": { "gap_cm": 20 }, "partition": "roof" } },
+    { "key": "lights_mid", "place": { "use": "placement.linear", "region": "lights_mid", "candidates": [{ "use": "model.light.strip" }], "count": 6, "orientations": [[1, 0, 0]], "options": { "gap_cm": 20 }, "partition": "roof" } },
+    { "key": "lights_back", "place": { "use": "placement.linear", "region": "lights_back", "candidates": [{ "use": "model.light.strip" }], "count": 6, "orientations": [[1, 0, 0]], "options": { "gap_cm": 20 }, "partition": "roof" } },
+    { "key": "condensers", "place": { "use": "placement.linear", "region": "equipment_pad", "candidates": [{ "use": "model.condenser.rooftop" }], "count": 3, "orientations": [[1, 0, 0]], "options": { "gap_cm": 10 }, "partition": "roof_equipment" } },
+    { "key": "vents", "place": { "use": "placement.grid", "region": "vent_pad", "candidates": [{ "use": "model.vent.stack" }], "count": 6, "orientations": [[1, 0, 0]], "options": { "pitch_cm": [60, 60], "inset_u_cm": 10, "inset_v_cm": 10 }, "partition": "roof_equipment" } },
+
+    { "key": "bay_1", "use": "assembly.shelf.wall_stocked", "parameters": { "count": 10, "goods": [
+      { "use": "model.goods.bottle" }, { "use": "model.goods.bottle", "parameters": { "body_color": "#C98A2B", "label_color": "#F1E6C8" } }, { "use": "model.goods.bottle", "parameters": { "body_color": "#2F6FB5" } } ] }, "position_cm": [-480, 0, 100], "quarter_turns": [0, 1, 0] },
+    { "key": "bay_2", "use": "assembly.shelf.wall_stocked", "parameters": { "count": 7, "goods": [
+      { "use": "model.goods.box" }, { "use": "model.goods.box", "parameters": { "body_color": "#F1E6C8", "panel_color": "#2F7D4A" } }, { "use": "model.goods.box", "parameters": { "body_color": "#D9534F", "panel_color": "#F2D43D" } } ] }, "position_cm": [-480, 0, -20], "quarter_turns": [0, 1, 0] },
+    { "key": "bay_3", "use": "assembly.shelf.wall_stocked", "parameters": { "count": 8, "goods": [
+      { "use": "model.goods.bag" }, { "use": "model.goods.bag", "parameters": { "body_color": "#2F6FB5", "accent_color": "#DCE9F5" } }, { "use": "model.goods.jar", "parameters": { "contents_color": "#C98A2B" } } ] }, "position_cm": [-480, 0, -140], "quarter_turns": [0, 1, 0] },
+
+    { "key": "fridge_1", "use": "assembly.fridge.stocked", "parameters": { "count": 9, "goods": [
+      { "use": "model.goods.carton" }, { "use": "model.goods.carton", "parameters": { "body_color": "#F4E8D0", "band_color": "#C03020" } } ] }, "position_cm": [-440, 0, -380] },
+    { "key": "fridge_2", "use": "assembly.fridge.stocked", "parameters": { "count": 9, "goods": [
+      { "use": "model.goods.carton", "parameters": { "body_color": "#F2A33A", "band_color": "#E8E2D0" } }, { "use": "model.goods.carton", "parameters": { "body_color": "#8FBF6A", "band_color": "#2F7D4A" } }, { "use": "model.goods.bottle", "parameters": { "body_color": "#E8E2D0", "cap_color": "#C03020" } } ] }, "position_cm": [-320, 0, -380] },
+    { "key": "fridge_3", "use": "assembly.fridge.stocked", "parameters": { "count": 8, "goods": [
+      { "use": "model.goods.jar", "parameters": { "contents_color": "#E8D8A0", "lid_color": "#C03020" } }, { "use": "model.goods.box", "parameters": { "body_color": "#EFE7D2", "panel_color": "#E58A2B" } } ] }, "position_cm": [-200, 0, -380] },
+
+    { "key": "cooler_1", "use": "model.cooler.upright", "position_cm": [480, 0, -150], "quarter_turns": [0, 3, 0], "partition": "fixtures" },
+    { "key": "cooler_2", "use": "model.cooler.upright", "position_cm": [480, 0, -70], "quarter_turns": [0, 3, 0], "partition": "fixtures" },
+    { "key": "cooler_3", "use": "model.cooler.upright", "position_cm": [480, 0, 10], "quarter_turns": [0, 3, 0], "partition": "fixtures" },
+
+    { "key": "gondola_a1", "use": "assembly.gondola.stocked", "parameters": { "count_a": 9, "count_b": 8,
+      "goods_a": [{ "use": "model.goods.can", "parameters": { "label_color": "#C03020" } }, { "use": "model.goods.can", "parameters": { "label_color": "#2F7D4A" } }, { "use": "model.goods.can", "parameters": { "label_color": "#E8C23A" } }],
+      "goods_b": [{ "use": "model.goods.jar", "parameters": { "contents_color": "#B5452B" } }, { "use": "model.goods.jar", "parameters": { "contents_color": "#C98A2B" } }, { "use": "model.goods.jar", "parameters": { "contents_color": "#6A8F3A" } }, { "use": "model.goods.jar", "parameters": { "contents_color": "#7B2D5B" } }] },
+      "position_cm": [-330, 0, -190], "intent": { "purpose": "canned goods and preserves aisle" } },
+    { "key": "gondola_a2", "use": "assembly.gondola.stocked", "parameters": { "count_a": 6, "count_b": 7,
+      "goods_a": [{ "use": "model.goods.box" }, { "use": "model.goods.box", "parameters": { "body_color": "#7FB3D5", "panel_color": "#1F5FBF" } }, { "use": "model.goods.box", "parameters": { "body_color": "#F1E6C8", "panel_color": "#2F7D4A" } }, { "use": "model.goods.box", "parameters": { "body_color": "#D9534F", "panel_color": "#F2D43D" } }],
+      "goods_b": [{ "use": "model.goods.bag" }, { "use": "model.goods.bag", "parameters": { "body_color": "#2F6FB5", "accent_color": "#DCE9F5" } }, { "use": "model.goods.bag", "parameters": { "body_color": "#4E8F3F" } }, { "use": "model.goods.bag", "parameters": { "body_color": "#C03020" } }] },
+      "position_cm": [-210, 0, -190], "intent": { "purpose": "cereal and snack aisle" } },
+    { "key": "gondola_a3", "use": "assembly.gondola.stocked", "parameters": { "count_a": 9, "count_b": 10,
+      "goods_a": [{ "use": "model.goods.can", "parameters": { "label_color": "#2F6FB5" } }, { "use": "model.goods.can", "parameters": { "label_color": "#E58A2B" } }, { "use": "model.goods.can", "parameters": { "label_color": "#C03020" } }, { "use": "model.goods.can", "parameters": { "label_color": "#2F7D4A" } }],
+      "goods_b": [{ "use": "model.goods.bottle", "parameters": { "body_color": "#C98A2B", "label_color": "#F1E6C8" } }, { "use": "model.goods.bottle", "parameters": { "body_color": "#2F6FB5" } }, { "use": "model.goods.bottle" }] },
+      "position_cm": [-90, 0, -190] },
+    { "key": "gondola_b1", "use": "assembly.gondola.stocked", "parameters": { "count_a": 7, "count_b": 6,
+      "goods_a": [{ "use": "model.goods.bag" }, { "use": "model.goods.bag", "parameters": { "body_color": "#2F6FB5", "accent_color": "#DCE9F5" } }, { "use": "model.goods.bag", "parameters": { "body_color": "#4E8F3F" } }],
+      "goods_b": [{ "use": "model.goods.box" }, { "use": "model.goods.box", "parameters": { "body_color": "#F1E6C8", "panel_color": "#2F7D4A" } }, { "use": "model.goods.box", "parameters": { "body_color": "#D9534F", "panel_color": "#F2D43D" } }] },
+      "position_cm": [-330, 0, -10] },
+    { "key": "gondola_b2", "use": "assembly.gondola.stocked", "parameters": { "count_a": 9, "count_b": 10,
+      "goods_a": [{ "use": "model.goods.jar", "parameters": { "contents_color": "#B5452B" } }, { "use": "model.goods.jar", "parameters": { "contents_color": "#6A8F3A" } }, { "use": "model.goods.jar", "parameters": { "contents_color": "#7B2D5B" } }],
+      "goods_b": [{ "use": "model.goods.can", "parameters": { "label_color": "#E8C23A" } }, { "use": "model.goods.can", "parameters": { "label_color": "#2F6FB5" } }, { "use": "model.goods.can", "parameters": { "label_color": "#C03020" } }] },
+      "position_cm": [-210, 0, -10] },
+    { "key": "gondola_b3", "use": "assembly.gondola.stocked", "parameters": { "count_a": 6, "count_b": 8,
+      "goods_a": [{ "use": "model.goods.box", "parameters": { "body_color": "#EFE7D2", "panel_color": "#E58A2B" } }, { "use": "model.goods.bag", "parameters": { "body_color": "#C03020" } }],
+      "goods_b": [{ "use": "model.goods.carton", "parameters": { "body_color": "#F4E8D0", "band_color": "#C03020" } }, { "use": "model.goods.carton", "parameters": { "body_color": "#8FBF6A", "band_color": "#2F7D4A" } }, { "use": "model.goods.carton" }] },
+      "position_cm": [-90, 0, -10] },
+
+    { "key": "produce_in_left", "use": "assembly.table.produce_stocked", "parameters": { "seed": 12, "count": 4, "crates": [
+      { "use": "model.produce.crate", "variant": "apple_red" }, { "use": "model.produce.crate", "variant": "apple_green" }, { "use": "model.produce.crate", "variant": "orange" }] }, "position_cm": [-300, 0, 310], "quarter_turns": [0, 2, 0], "intent": { "purpose": "indoor produce display facing the sales floor, stocked from behind" } },
+    { "key": "produce_in_right", "use": "assembly.table.produce_stocked", "parameters": { "seed": 21, "count": 4, "crates": [
+      { "use": "model.produce.crate", "variant": "tomato" }, { "use": "model.produce.crate", "variant": "lettuce" }, { "use": "model.produce.crate", "variant": "lemon" }] }, "position_cm": [-140, 0, 310], "quarter_turns": [0, 2, 0] },
+    { "key": "produce_island", "use": "assembly.table.produce_stocked", "parameters": { "seed": 5, "count": 4, "crates": [
+      { "use": "model.produce.crate", "variant": "orange" }, { "use": "model.produce.crate", "variant": "lemon" }, { "use": "model.produce.crate", "variant": "apple_green" }] }, "position_cm": [100, 0, 70], "intent": { "purpose": "promotional island in the central aisle" } },
+
+    { "key": "basket_stand", "inline": {
+      "pieces": [{ "key": "body", "min_cm": [0, 0, 0], "size_cm": [80, 70, 70], "material": "#3C4046" }, { "key": "top", "min_cm": [0, 70, 0], "size_cm": [80, 2, 70], "material": "#9A9EA4" }],
+      "regions": [{ "id": "deck", "kind": "box", "role": "placement_volume", "position_cm": [0, 72, 70], "quarter_turns": [3, 0, 0], "size_cm": [80, 70, 40], "support": true }],
+      "intent": { "purpose": "basket station next to the entrance" } }, "position_cm": [-200, 0, 310], "partition": "fixtures" },
+    { "key": "baskets", "place": { "use": "placement.supported_population", "region": "basket_stand:deck", "candidates": [{ "use": "model.basket.shopping" }], "count": 4, "orientations": [[1, 0, 0]], "options": { "gap_cm": 2 }, "partition": "stock" } },
+    { "key": "entrance_mat", "use": "model.block", "parameters": { "size_cm": [140, 2, 100], "material": "#3A3D42" }, "position_cm": [-70, 0, 280], "partition": "fixtures" },
+    { "key": "checkout", "use": "model.counter.checkout", "position_cm": [320, 0, 320], "quarter_turns": [0, 2, 0], "partition": "fixtures", "intent": { "purpose": "single checkout; customers queue on the -Z side, cashier stands against the front wall" } },
+    { "key": "belt_goods", "place": { "use": "placement.supported_population", "region": "checkout:belt_zone", "candidates": [{ "use": "model.goods.box" }, { "use": "model.goods.can" }, { "use": "model.goods.bottle" }, { "use": "model.goods.bag" }], "count": 4, "orientations": [[1, 0, 0]], "options": { "gap_cm": 4 }, "select": { "use": "selection.uniform", "options": { "seed": 17 } }, "partition": "stock" } },
+
+    { "key": "storeroom_shelf_back", "use": "assembly.shelf.wall_stocked", "parameters": { "count": 2, "goods": [{ "use": "model.carton.shipping" }, { "use": "model.goods.crate" }] }, "position_cm": [300, 0, -380] },
+    { "key": "storeroom_shelf_east", "use": "assembly.shelf.wall_stocked", "parameters": { "count": 2, "goods": [{ "use": "model.carton.shipping" }, { "use": "model.goods.crate" }] }, "position_cm": [480, 0, -330], "quarter_turns": [0, 3, 0] },
+    { "key": "storeroom_cartons", "inline": { "children": [
+      { "key": "c0", "use": "model.carton.shipping", "position_cm": [0, 0, 0] },
+      { "key": "c1", "use": "model.carton.shipping", "position_cm": [42, 0, 0] },
+      { "key": "c2", "use": "model.carton.shipping", "position_cm": [0, 30, 0] },
+      { "key": "c3", "use": "model.carton.shipping", "position_cm": [0, 0, 32] } ] },
+      "position_cm": [190, 0, -330], "partition": "stock" },
+    { "key": "store_hand_truck", "use": "model.hand_truck", "position_cm": [240, 0, -250], "quarter_turns": [0, 1, 0], "partition": "fixtures" }
+  ],
+  "effects": [
+    { "region": "floor_tiles", "use": "detailing.pattern", "parameters": { "kind": "checker", "tile_cm": [50, 50], "colors": ["#EDE7D6", "#CFC8B5"] } },
+    { "region": "floor_tiles", "use": "detailing.variation", "parameters": { "seed": 3, "amplitude": 6, "feature_cm": [10, 10] } },
+    { "region": "floor_tiles", "use": "detailing.wear", "parameters": { "centers_cm": [[500, 40, 80], [500, 120, 70], [560, 200, 60], [440, 200, 60]], "intensity": 0.5, "seed": 9, "darken": 28 } },
+    { "region": "storeroom_floor", "use": "detailing.pattern", "parameters": { "kind": "fill", "color": "#B3B0A7" } },
+    { "region": "storeroom_floor", "use": "detailing.variation", "parameters": { "seed": 4, "amplitude": 10, "feature_cm": [10, 10] } },
+
+    { "region": "front_plinth", "use": "detailing.pattern", "parameters": { "kind": "brick", "brick_cm": [24, 8], "mortar_cm": 1, "colors": ["#9A5A44", "#C8BFAE"] } },
+    { "region": "front_plinth", "use": "detailing.variation", "parameters": { "seed": 7, "amplitude": 14, "feature_cm": [24, 8] } },
+    { "region": "front_upper", "use": "detailing.variation", "parameters": { "seed": 5, "amplitude": 6, "feature_cm": [10, 10] } },
+    { "region": "right_plinth", "use": "detailing.pattern", "parameters": { "kind": "brick", "brick_cm": [24, 8], "mortar_cm": 1, "colors": ["#9A5A44", "#C8BFAE"] } },
+    { "region": "right_plinth", "use": "detailing.variation", "parameters": { "seed": 8, "amplitude": 14, "feature_cm": [24, 8] } },
+    { "region": "right_upper", "use": "detailing.variation", "parameters": { "seed": 6, "amplitude": 6, "feature_cm": [10, 10] } },
+    { "region": "left_plinth", "use": "detailing.pattern", "parameters": { "kind": "brick", "brick_cm": [24, 8], "mortar_cm": 1, "colors": ["#9A5A44", "#C8BFAE"] } },
+    { "region": "left_plinth", "use": "detailing.variation", "parameters": { "seed": 9, "amplitude": 14, "feature_cm": [24, 8] } },
+    { "region": "left_upper", "use": "detailing.variation", "parameters": { "seed": 10, "amplitude": 6, "feature_cm": [10, 10] } },
+    { "region": "back_plinth", "use": "detailing.pattern", "parameters": { "kind": "brick", "brick_cm": [24, 8], "mortar_cm": 1, "colors": ["#8E5440", "#B9B0A0"] } },
+    { "region": "back_plinth", "use": "detailing.variation", "parameters": { "seed": 11, "amplitude": 14, "feature_cm": [24, 8] } },
+    { "region": "back_upper", "use": "detailing.variation", "parameters": { "seed": 12, "amplitude": 8, "feature_cm": [10, 10] } },
+    { "region": "back_upper", "use": "detailing.wear", "parameters": { "centers_cm": [[200, 40, 60], [600, 100, 80]], "intensity": 0.6, "seed": 13, "darken": 22 } },
+
+    { "region": "awning:top_surface", "use": "detailing.pattern", "parameters": { "kind": "stripes", "axis": "u", "width_cm": 20, "period_cm": 40, "color": "#2F6B45" } },
+    { "region": "awning:valance_surface", "use": "detailing.pattern", "parameters": { "kind": "stripes", "axis": "u", "width_cm": 20, "period_cm": 40, "color": "#2F6B45" } },
+
+    { "region": "sign_face", "use": "detailing.pattern", "parameters": { "kind": "fill", "color": "#F4EBCB", "rect_cm": [0, 0, 560, 3] } },
+    { "region": "sign_face", "use": "detailing.pattern", "parameters": { "kind": "fill", "color": "#F4EBCB", "rect_cm": [0, 77, 560, 80] } },
+    { "region": "sign_face", "use": "detailing.pattern", "parameters": { "kind": "fill", "color": "#F4EBCB", "rect_cm": [0, 3, 3, 77] } },
+    { "region": "sign_face", "use": "detailing.pattern", "parameters": { "kind": "fill", "color": "#F4EBCB", "rect_cm": [557, 3, 560, 77] } },
+    { "region": "sign_face", "use": "detailing.text", "parameters": { "text": "FRESH", "origin_cm": [219, 12], "scale": 8, "color": "#F4EBCB" } },
+
+    { "region": "roof_top", "use": "detailing.pattern", "parameters": { "kind": "stripes", "axis": "u", "width_cm": 10, "period_cm": 100, "color": "#5E6165" } },
+    { "region": "roof_top", "use": "detailing.variation", "parameters": { "seed": 14, "amplitude": 10, "feature_cm": [10, 10] } },
+    { "region": "roof_top", "use": "detailing.wear", "parameters": { "centers_cm": [[800, 440, 80], [600, 330, 90], [250, 300, 70]], "intensity": 0.5, "seed": 15, "darken": 30 } },
+
+    { "region": "pavement_top", "use": "detailing.pattern", "parameters": { "kind": "checker", "tile_cm": [60, 60], "colors": ["#A9A69F", "#9C9992"] } },
+    { "region": "pavement_top", "use": "detailing.variation", "parameters": { "seed": 16, "amplitude": 8, "feature_cm": [10, 10] } },
+    { "region": "pavement_top", "use": "detailing.crack", "parameters": { "start": [30, 4], "direction": "+v", "length": 14, "width": 1, "color": "#6E6B64", "seed": 4, "max_branches": 2, "branch_probability": 0.2 } },
+    { "region": "pavement_top", "use": "detailing.wear", "parameters": { "centers_cm": [[600, 100, 80], [200, 60, 70]], "intensity": 0.5, "seed": 17, "darken": 24 } },
+    { "region": "apron_top", "use": "detailing.pattern", "parameters": { "kind": "checker", "tile_cm": [60, 60], "colors": ["#A1A09A", "#94928B"] } },
+    { "region": "apron_top", "use": "detailing.variation", "parameters": { "seed": 18, "amplitude": 8, "feature_cm": [10, 10] } }
+  ]
+}

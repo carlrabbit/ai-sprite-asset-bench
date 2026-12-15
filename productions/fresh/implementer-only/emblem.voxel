@@ -1,0 +1,29 @@
+// FRESH brand apple emblem (production-local). 80 x 80 x 6 cm at 1 cm cells; bottom of the apple at y = 0.
+material apple_red
+    color #C0302A
+material apple_hi
+    color #E4604F
+material stem_brown
+    color #6B4A2B
+material leaf_green
+    color #3F8E4A
+
+geometry apple
+    size 80 80 6
+    density 100
+    fill apple_red from 28 0 0 to 51 5 5
+    fill apple_red from 20 6 0 to 59 11 5
+    fill apple_red from 14 12 0 to 65 19 5
+    fill apple_red from 8 20 0 to 71 35 5
+    fill apple_red from 6 36 0 to 73 51 5
+    fill apple_red from 8 52 0 to 71 59 5
+    fill apple_red from 12 60 0 to 35 65 5
+    fill apple_red from 44 60 0 to 67 65 5
+    fill apple_red from 18 66 0 to 32 69 5
+    fill apple_red from 47 66 0 to 61 69 5
+    fill apple_hi from 14 40 5 to 19 55 5
+    fill apple_hi from 18 56 5 to 24 62 5
+    fill stem_brown from 38 60 0 to 41 74 5
+    fill leaf_green from 44 68 0 to 50 69 5
+    fill leaf_green from 47 70 0 to 54 71 5
+    fill leaf_green from 50 72 0 to 57 73 5

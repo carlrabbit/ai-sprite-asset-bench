@@ -1,0 +1,33 @@
+{
+  "id": "model.counter.checkout",
+  "kind": "fixed_model",
+  "summary": "Grocery checkout counter, 180 x 90 x 70 cm: conveyor belt zone, register and card terminal.",
+  "category": "furniture.service_furniture.counter",
+  "intrinsic": {
+    "material": [
+      "wood"
+    ],
+    "function": [
+      "work_surface"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "properties": {
+    "width_cm": 180,
+    "height_cm": 100,
+    "depth_cm": 70
+  },
+  "provides": [
+    "placement_volume",
+    "storage_volume"
+  ],
+  "source": "source.json"
+}

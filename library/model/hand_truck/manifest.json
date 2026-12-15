@@ -1,0 +1,31 @@
+{
+  "id": "model.hand_truck",
+  "kind": "fixed_model",
+  "summary": "Two-wheel upright hand truck for cartons, 40 x 120 x 45 cm.",
+  "category": "machinery.handling_equipment",
+  "intrinsic": {
+    "material": [
+      "steel"
+    ],
+    "function": [
+      "transport",
+      "lifting"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "logistics",
+      "grocery"
+    ],
+    "environment": [
+      "outdoor",
+      "indoor"
+    ]
+  },
+  "properties": {
+    "width_cm": 40,
+    "height_cm": 120,
+    "depth_cm": 45
+  },
+  "source": "source.json"
+}

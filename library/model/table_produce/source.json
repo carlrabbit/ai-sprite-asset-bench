@@ -1,0 +1,17 @@
+{
+  "intent": { "purpose": "produce display table with a raised back and front lip; the surface region holds crates" },
+  "pieces": [
+    { "key": "leg_fl", "min_cm": [2, 0, 72], "size_cm": [6, 75, 6], "material": "#6B5A48" },
+    { "key": "leg_fr", "min_cm": [142, 0, 72], "size_cm": [6, 75, 6], "material": "#6B5A48" },
+    { "key": "leg_bl", "min_cm": [2, 0, 2], "size_cm": [6, 75, 6], "material": "#6B5A48" },
+    { "key": "leg_br", "min_cm": [142, 0, 2], "size_cm": [6, 75, 6], "material": "#6B5A48" },
+    { "key": "top", "min_cm": [0, 75, 0], "size_cm": [150, 5, 80], "material": "#9B754C" },
+    { "key": "riser", "min_cm": [0, 80, 0], "size_cm": [150, 12, 3], "material": "#9B754C" },
+    { "key": "lip_front", "min_cm": [0, 80, 77], "size_cm": [150, 4, 3], "material": "#9B754C" },
+    { "key": "lip_left", "min_cm": [0, 80, 3], "size_cm": [3, 4, 74], "material": "#9B754C" },
+    { "key": "lip_right", "min_cm": [147, 80, 3], "size_cm": [3, 4, 74], "material": "#9B754C" }
+  ],
+  "regions": [
+    { "id": "surface", "kind": "box", "role": "display_volume", "position_cm": [3, 80, 77], "quarter_turns": [3, 0, 0], "size_cm": [144, 74, 32], "support": true }
+  ]
+}

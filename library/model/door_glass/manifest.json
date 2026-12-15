@@ -1,0 +1,18 @@
+{
+  "id": "model.door.glass",
+  "kind": "parametric_model",
+  "summary": "Framed glass shop door with threshold, kick plate and pull handle, sized to a wall opening.",
+  "category": "architecture.opening_assembly.door",
+  "intrinsic": { "material": ["glass", "steel"], "finish": ["painted"], "transparency": ["transparent"] },
+  "suitability": { "sector": ["commercial", "grocery"], "environment": ["urban"] },
+  "parameters": [
+    { "name": "width_cm", "type": "integer", "default": 120, "min": 60, "max": 300, "description": "Outer width; equals the wall opening width." },
+    { "name": "height_cm", "type": "integer", "default": 220, "min": 150, "max": 400, "description": "Outer height; equals the wall opening height." },
+    { "name": "depth_cm", "type": "integer", "default": 20, "min": 10, "max": 60, "description": "Frame depth; equals the wall thickness." },
+    { "name": "frame_cm", "type": "integer", "default": 8, "min": 2, "max": 20, "description": "Frame member width." },
+    { "name": "frame_material", "type": "string", "default": "#2B2E33", "description": "Frame and kick plate color." },
+    { "name": "glass_material", "type": "string", "default": "#8DB4BF", "description": "Opaque glass color." }
+  ],
+  "provides": ["door_opening"],
+  "implementation": "../../impl/retail.ts#doorGlass"
+}

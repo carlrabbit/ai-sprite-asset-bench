@@ -1,0 +1,153 @@
+{
+  "intent": {
+    "purpose": "wall bay with five stocked tiers"
+  },
+  "children": [
+    {
+      "key": "shelf",
+      "use": "model.shelf.standard",
+      "parameters": {
+        "width_cm": 120,
+        "depth_cm": 40,
+        "height_cm": 200,
+        "tiers": 5
+      },
+      "partition": "fixtures"
+    },
+    {
+      "key": "stock_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "shelf:compartment_0",
+        "candidates": "$goods",
+        "count": "$count",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 61,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "shelf:compartment_1",
+        "candidates": "$goods",
+        "count": "$count",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 73,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "shelf:compartment_2",
+        "candidates": "$goods",
+        "count": "$count",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 89,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "shelf:compartment_3",
+        "candidates": "$goods",
+        "count": "$count",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 97,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_4",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "shelf:compartment_4",
+        "candidates": "$goods",
+        "count": "$count",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 103,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    }
+  ]
+}

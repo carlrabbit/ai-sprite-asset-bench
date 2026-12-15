@@ -1,0 +1,30 @@
+{
+  "intent": { "purpose": "upright glass-door drinks cooler; the door surface shows bottles as appearance only" },
+  "pieces": [
+    { "key": "body", "min_cm": [0, 0, 0], "size_cm": [70, 185, 70], "material": "#E9ECEF" },
+    { "key": "header", "min_cm": [0, 185, 0], "size_cm": [70, 15, 70], "material": "#E9ECEF" },
+    { "key": "header_sign", "min_cm": [2, 187, 70], "size_cm": [66, 11, 1], "material": "#1F5FBF" },
+    { "key": "door_glass", "min_cm": [5, 15, 70], "size_cm": [60, 160, 2], "material": "#1D2B33" },
+    { "key": "handle", "min_cm": [60, 60, 72], "size_cm": [3, 80, 3], "material": "#B9BDC2" },
+    { "key": "kick", "min_cm": [4, 0, 66], "size_cm": [62, 15, 4], "material": "#3C4046" }
+  ],
+  "regions": [
+    { "id": "door_surface", "kind": "planar_region", "role": "panel_surface", "position_cm": [5, 15, 72], "size_cm": [60, 160], "step_cm": 10 }
+  ],
+  "effects": [
+    {
+      "region": "door_surface",
+      "use": "detailing.pattern",
+      "parameters": {
+        "kind": "rows",
+        "symbols": { "r": "#C03020", "g": "#3E8E4A", "o": "#E58A2B", "b": "#2F6FB5", "y": "#E8D44D", "-": "#2A3A44" },
+        "rows": [
+          "rgobyr", "rgobyr", "------", "------",
+          "bygrob", "bygrob", "------", "------",
+          "oybgrr", "oybgrr", "------", "------",
+          "grybob", "grybob", "------", "------"
+        ]
+      }
+    }
+  ]
+}

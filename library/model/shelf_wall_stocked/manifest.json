@@ -1,0 +1,50 @@
+{
+  "id": "assembly.shelf.wall_stocked",
+  "kind": "assembly",
+  "summary": "Single-sided tall shelf bay 120 x 200 x 40 cm with five tiers stocked from a candidate list.",
+  "category": "furniture.shelving",
+  "intrinsic": {
+    "material": [
+      "wood"
+    ],
+    "function": [
+      "storage",
+      "display"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "goods",
+      "type": "list",
+      "default": [
+        {
+          "use": "model.goods.can"
+        }
+      ],
+      "description": "Candidates: list of {use, parameters?, variant?}."
+    },
+    {
+      "name": "count",
+      "type": "integer",
+      "default": 8,
+      "description": "Items per tier.",
+      "min": 0,
+      "max": 40
+    }
+  ],
+  "uses": [
+    "model.shelf.standard",
+    "placement.supported_population",
+    "selection.grouped"
+  ],
+  "source": "source.json"
+}

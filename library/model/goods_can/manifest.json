@@ -1,0 +1,57 @@
+{
+  "id": "model.goods.can",
+  "kind": "parametric_model",
+  "summary": "Canned food: octagonal metal can with a colored label band.",
+  "category": "goods.food.preserved_food.canned_food",
+  "intrinsic": {
+    "material": [
+      "steel"
+    ],
+    "finish": [
+      "printed"
+    ],
+    "function": [
+      "packaging",
+      "storage"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "diameter_cm",
+      "type": "integer",
+      "default": 8,
+      "description": "Can diameter.",
+      "min": 4,
+      "max": 16
+    },
+    {
+      "name": "height_cm",
+      "type": "integer",
+      "default": 11,
+      "description": "Can height.",
+      "min": 4,
+      "max": 24
+    },
+    {
+      "name": "label_color",
+      "type": "string",
+      "default": "#C03020",
+      "description": "Label band color."
+    },
+    {
+      "name": "metal_color",
+      "type": "string",
+      "default": "#B9BDC2",
+      "description": "Lid and base color."
+    }
+  ],
+  "implementation": "../../impl/retail.ts#goodsCan"
+}

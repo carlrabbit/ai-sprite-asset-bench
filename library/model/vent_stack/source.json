@@ -1,0 +1,9 @@
+{
+  "intent": { "purpose": "roof plumbing or extract vent: flanged pipe with a capped hood" },
+  "pieces": [
+    { "key": "flange", "min_cm": [4, 0, 4], "size_cm": [22, 4, 22], "material": "#6C7075" },
+    { "key": "pipe", "min_cm": [10, 4, 10], "size_cm": [10, 36, 10], "material": "#B7BBC0" },
+    { "key": "hood", "min_cm": [6, 40, 6], "size_cm": [18, 4, 18], "material": "#9A9EA4" },
+    { "key": "cap", "min_cm": [10, 44, 10], "size_cm": [10, 4, 10], "material": "#6C7075" }
+  ]
+}

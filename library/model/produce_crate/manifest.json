@@ -1,0 +1,35 @@
+{
+  "id": "model.produce.crate",
+  "kind": "parametric_model",
+  "summary": "Slatted produce crate with heaped fruit or vegetables, 50 x 20 x 30 cm; the variant selects the produce.",
+  "category": "containers.rigid_container.crate",
+  "intrinsic": {
+    "material": [
+      "wood",
+      "food_matter"
+    ],
+    "function": [
+      "display",
+      "storage"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "grocery",
+      "agricultural"
+    ],
+    "environment": [
+      "indoor",
+      "outdoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "geometry_ref",
+      "type": "string",
+      "default": "crates.voxel#crate_apple_red",
+      "description": "Concrete voxel geometry reference (path#name) of the filled crate; variants preset it."
+    }
+  ],
+  "source": "source.json"
+}

@@ -1,0 +1,10 @@
+{
+  "intent": { "purpose": "two-wheel waste bin with hinged lid; body and lid colors set by parameters" },
+  "pieces": [
+    { "key": "body", "min_cm": [2, 6, 2], "size_cm": [56, 78, 56], "material": "$body_color" },
+    { "key": "lid", "min_cm": [0, 84, 0], "size_cm": [60, 8, 60], "material": "$lid_color" },
+    { "key": "grip", "min_cm": [14, 92, 4], "size_cm": [32, 3, 4], "material": "$lid_color" },
+    { "key": "wheel_left", "min_cm": [2, 0, 48], "size_cm": [8, 10, 10], "material": "#222426" },
+    { "key": "wheel_right", "min_cm": [50, 0, 48], "size_cm": [8, 10, 10], "material": "#222426" }
+  ]
+}

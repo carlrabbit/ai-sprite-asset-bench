@@ -1,0 +1,30 @@
+{
+  "id": "model.basket.shopping",
+  "kind": "fixed_model",
+  "summary": "Hand shopping basket, 36 x 24 x 26 cm, with fold-over handle.",
+  "category": "containers.rigid_container.basket",
+  "intrinsic": {
+    "material": [
+      "plastic"
+    ],
+    "function": [
+      "transport",
+      "storage"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "properties": {
+    "width_cm": 36,
+    "height_cm": 24,
+    "depth_cm": 26
+  },
+  "source": "source.json"
+}

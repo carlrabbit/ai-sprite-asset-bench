@@ -1,0 +1,120 @@
+{
+  "intent": {
+    "purpose": "chilled display fully stocked"
+  },
+  "children": [
+    {
+      "key": "fridge",
+      "use": "model.fridge.multideck",
+      "partition": "fixtures"
+    },
+    {
+      "key": "stock_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "fridge:compartment_0",
+        "candidates": "$goods",
+        "count": "$count",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 5,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "fridge:compartment_1",
+        "candidates": "$goods",
+        "count": "$count",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 7,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "fridge:compartment_2",
+        "candidates": "$goods",
+        "count": "$count",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 13,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    },
+    {
+      "key": "stock_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "fridge:compartment_3",
+        "candidates": "$goods",
+        "count": "$count",
+        "orientations": [
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "options": {
+          "gap_cm": 1
+        },
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 17,
+            "group_size": 4
+          }
+        },
+        "partition": "stock"
+      }
+    }
+  ]
+}

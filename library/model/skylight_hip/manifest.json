@@ -1,0 +1,67 @@
+{
+  "id": "model.skylight.hip",
+  "kind": "parametric_model",
+  "summary": "Stepped hip skylight on a curb, sized to a roof opening.",
+  "category": "architecture.opening_assembly.window.skylight",
+  "intrinsic": {
+    "material": [
+      "glass",
+      "steel"
+    ],
+    "transparency": [
+      "transparent"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "rooftop",
+      "outdoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "width_cm",
+      "type": "integer",
+      "default": 300,
+      "description": "Footprint width; equals the roof opening width.",
+      "min": 100,
+      "max": 800
+    },
+    {
+      "name": "depth_cm",
+      "type": "integer",
+      "default": 200,
+      "description": "Footprint depth; equals the roof opening depth.",
+      "min": 100,
+      "max": 800
+    },
+    {
+      "name": "curb_cm",
+      "type": "integer",
+      "default": 30,
+      "description": "Curb height.",
+      "min": 10,
+      "max": 100
+    },
+    {
+      "name": "frame_material",
+      "type": "string",
+      "default": "#2B2E33",
+      "description": "Curb and ridge color."
+    },
+    {
+      "name": "glass_material",
+      "type": "string",
+      "default": "#8DB4BF",
+      "description": "Opaque glass color."
+    }
+  ],
+  "provides": [
+    "window_opening"
+  ],
+  "implementation": "../../impl/retail.ts#skylightHip"
+}

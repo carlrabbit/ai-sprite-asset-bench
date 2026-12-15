@@ -1,0 +1,56 @@
+{
+  "id": "model.goods.bag",
+  "kind": "parametric_model",
+  "summary": "Flat snack bag with crimped top and front window.",
+  "category": "containers.flexible_container.bag",
+  "intrinsic": {
+    "material": [
+      "plastic"
+    ],
+    "finish": [
+      "printed"
+    ],
+    "function": [
+      "packaging"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "grocery"
+    ],
+    "environment": [
+      "indoor"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "width_cm",
+      "type": "integer",
+      "default": 18,
+      "description": "Bag width.",
+      "min": 8,
+      "max": 40
+    },
+    {
+      "name": "height_cm",
+      "type": "integer",
+      "default": 24,
+      "description": "Bag height.",
+      "min": 8,
+      "max": 50
+    },
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#E58A2B",
+      "description": "Bag color."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#F3E3A0",
+      "description": "Crimp and window color."
+    }
+  ],
+  "implementation": "../../impl/retail.ts#goodsBag"
+}

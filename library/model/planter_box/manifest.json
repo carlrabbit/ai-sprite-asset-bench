@@ -1,0 +1,32 @@
+{
+  "id": "model.planter.box",
+  "kind": "fixed_model",
+  "summary": "Timber planter box with shrubs and flowers, 120 x 88 x 50 cm.",
+  "category": "agriculture.cultivation_system.planter",
+  "intrinsic": {
+    "material": [
+      "wood",
+      "plant_matter"
+    ],
+    "function": [
+      "decoration",
+      "cultivation"
+    ]
+  },
+  "suitability": {
+    "sector": [
+      "commercial",
+      "grocery"
+    ],
+    "environment": [
+      "outdoor",
+      "urban"
+    ]
+  },
+  "properties": {
+    "width_cm": 120,
+    "height_cm": 88,
+    "depth_cm": 50
+  },
+  "source": "source.json"
+}

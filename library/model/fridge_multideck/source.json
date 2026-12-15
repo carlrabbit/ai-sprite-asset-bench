@@ -1,0 +1,22 @@
+{
+  "intent": { "purpose": "open-front multideck chiller along a wall; four chilled compartments are placement volumes" },
+  "pieces": [
+    { "key": "plinth", "min_cm": [0, 0, 0], "size_cm": [120, 20, 80], "material": "#3C4046" },
+    { "key": "header", "min_cm": [0, 191, 0], "size_cm": [120, 9, 80], "material": "#E9ECEF" },
+    { "key": "led", "min_cm": [3, 185, 77], "size_cm": [114, 3, 3], "material": "#9AD7FF" },
+    { "key": "backlight", "min_cm": [3, 23, 6], "size_cm": [114, 162, 1], "material": "#B9D3E0" }
+  ],
+  "children": [
+    {
+      "key": "cases",
+      "use": "construction.shelving",
+      "parameters": { "width_cm": 120, "depth_cm": 80, "height_cm": 191, "side_cm": 3, "back_cm": 6, "board_cm": 3, "board_bottoms_cm": [20, 62, 104, 146, 188], "material": "#D5DADD" },
+      "expose": [
+        { "region": "compartment_0", "as": "compartment_0" },
+        { "region": "compartment_1", "as": "compartment_1" },
+        { "region": "compartment_2", "as": "compartment_2" },
+        { "region": "compartment_3", "as": "compartment_3" }
+      ]
+    }
+  ]
+}
