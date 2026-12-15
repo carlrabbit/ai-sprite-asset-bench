@@ -4,7 +4,10 @@
 // combinations are refused, never resized or rounded. Model-specific geometry only: no placement,
 // selection or appearance algorithms live here (those stay framework operations).
 
-import { frame as frameConstruction, shelving } from "../../src/authoring/ops/construct";
+import {
+  frame as frameConstruction,
+  shelving,
+} from "../../src/authoring/ops/construct";
 import {
   applyFrame,
   boxOf,
@@ -25,18 +28,35 @@ import {
 const int = (v: unknown, d: number, what: string, min = 1): number => {
   const n = requireInt(v ?? d, what);
   if (n < min)
-    throw new AuthoringError("retail.range", `${what} must be at least ${min}; got ${n}`);
+    throw new AuthoringError(
+      "retail.range",
+      `${what} must be at least ${min}; got ${n}`,
+    );
   return n;
 };
 const str = (v: unknown, d: string): string => (typeof v === "string" ? v : d);
-const P = (key: string, min: V3, size: V3, material: string, cellCm?: CellCm): Piece => ({
+const P = (
+  key: string,
+  min: V3,
+  size: V3,
+  material: string,
+  cellCm?: CellCm,
+): Piece => ({
   key,
   box: boxOf(min, size),
   material,
   ...(cellCm ? { cellCm } : {}),
 });
 /** Planar region on an upward (+Y) face: U = +X, V = -Z. */
-const upRegion = (id: string, role: string, x: number, y: number, zFront: number, w: number, d: number): RegionSpec => ({
+const upRegion = (
+  id: string,
+  role: string,
+  x: number,
+  y: number,
+  zFront: number,
+  w: number,
+  d: number,
+): RegionSpec => ({
   id,
   kind: "planar_region",
   role,
@@ -45,7 +65,15 @@ const upRegion = (id: string, role: string, x: number, y: number, zFront: number
   stepCm: 1,
 });
 /** Planar region on a front (+Z) face: U = +X, V = +Y. */
-const frontRegion = (id: string, role: string, x: number, y: number, z: number, w: number, h: number): RegionSpec => ({
+const frontRegion = (
+  id: string,
+  role: string,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+): RegionSpec => ({
   id,
   kind: "planar_region",
   role,
@@ -54,7 +82,12 @@ const frontRegion = (id: string, role: string, x: number, y: number, z: number, 
   stepCm: 1,
 });
 /** Rigidly transform a geometry (quarter-turn frame): boxes re-normalized, regions composed. */
-function transformed(g: ComponentGeometry, f: Frame, prefix: string, regionPrefix: string): ComponentGeometry {
+function transformed(
+  g: ComponentGeometry,
+  f: Frame,
+  prefix: string,
+  regionPrefix: string,
+): ComponentGeometry {
   const pieces = g.pieces.map((p) => {
     const a = applyFrame(f, p.box.min);
     const b = applyFrame(f, p.box.max);
@@ -62,12 +95,24 @@ function transformed(g: ComponentGeometry, f: Frame, prefix: string, regionPrefi
       ...p,
       key: `${prefix}${p.key}`,
       box: {
-        min: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.min(a[2], b[2])] as V3,
-        max: [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2])] as V3,
+        min: [
+          Math.min(a[0], b[0]),
+          Math.min(a[1], b[1]),
+          Math.min(a[2], b[2]),
+        ] as V3,
+        max: [
+          Math.max(a[0], b[0]),
+          Math.max(a[1], b[1]),
+          Math.max(a[2], b[2]),
+        ] as V3,
       },
     };
   });
-  const regions = g.regions.map((r) => ({ ...r, id: `${regionPrefix}${r.id}`, frame: compose(f, r.frame) }));
+  const regions = g.regions.map((r) => ({
+    ...r,
+    id: `${regionPrefix}${r.id}`,
+    frame: compose(f, r.frame),
+  }));
   return { pieces, regions };
 }
 
@@ -139,7 +184,14 @@ export function windowShopfront(p: Record<string, unknown>): ComponentGeometry {
     );
   const pane = (iw - (panes - 1) * mw) / panes;
   for (let i = 1; i < panes; i++)
-    pieces.push(P(`mullion_${i}`, [rim + i * pane + (i - 1) * mw, rim, z0 - 1], [mw, ih, 4], frameMat));
+    pieces.push(
+      P(
+        `mullion_${i}`,
+        [rim + i * pane + (i - 1) * mw, rim, z0 - 1],
+        [mw, ih, 4],
+        frameMat,
+      ),
+    );
   pieces.push(P("sill", [-4, -4, D - 2], [W + 8, 4, 10], sillMat));
   return {
     pieces,
@@ -166,7 +218,15 @@ export function awningStriped(p: Record<string, unknown>): ComponentGeometry {
     pieces,
     regions: [
       upRegion("top_surface", "exterior_surface", 0, drop + 6, proj, W, proj),
-      frontRegion("valance_surface", "exterior_surface", 0, 0, proj, W, drop + 6),
+      frontRegion(
+        "valance_surface",
+        "exterior_surface",
+        0,
+        0,
+        proj,
+        W,
+        drop + 6,
+      ),
     ],
     properties: { width_cm: W, projection_cm: proj },
   };
@@ -196,7 +256,12 @@ export function gondolaDouble(p: Record<string, unknown>): ComponentGeometry {
   return {
     pieces: [...a.pieces, ...b.pieces],
     regions: [...a.regions, ...b.regions],
-    properties: { width_cm: W, depth_cm: 2 * sd, height_cm: H, compartments_per_side: tiers },
+    properties: {
+      width_cm: W,
+      depth_cm: 2 * sd,
+      height_cm: H,
+      compartments_per_side: tiers,
+    },
   };
 }
 
@@ -255,7 +320,12 @@ export function goodsBox(p: Record<string, unknown>): ComponentGeometry {
   return {
     pieces: [
       P("body", [0, 0, 0], [w, h, d], body),
-      P("panel", [2, Math.floor(h / 3), d], [w - 4, Math.max(3, Math.floor(h / 3)), 1], panel),
+      P(
+        "panel",
+        [2, Math.floor(h / 3), d],
+        [w - 4, Math.max(3, Math.floor(h / 3)), 1],
+        panel,
+      ),
     ],
     regions: [],
     properties: { width_cm: w, height_cm: h, depth_cm: d },
@@ -308,13 +378,17 @@ export function goodsBag(p: Record<string, unknown>): ComponentGeometry {
     pieces: [
       P("body", [0, 0, 0], [w, h - 3, 5], body),
       P("crimp", [1, h - 3, 1], [w - 2, 3, 3], accent),
-      P("window", [3, 5, 5], [w - 6, Math.max(3, Math.floor(h / 3)), 1], accent),
+      P(
+        "window",
+        [3, 5, 5],
+        [w - 6, Math.max(3, Math.floor(h / 3)), 1],
+        accent,
+      ),
     ],
     regions: [],
     properties: { width_cm: w, height_cm: h },
   };
 }
-
 
 /** Stepped hip skylight on a curb, sized to a roof opening (width x depth footprint). */
 export function skylightHip(p: Record<string, unknown>): ComponentGeometry {
@@ -326,7 +400,10 @@ export function skylightHip(p: Record<string, unknown>): ComponentGeometry {
   const t = 8;
   const step = 24;
   if (W <= 4 * step || D <= 4 * step)
-    throw new AuthoringError("retail.skylight", `${W} x ${D} cm is too small for the stepped glass`);
+    throw new AuthoringError(
+      "retail.skylight",
+      `${W} x ${D} cm is too small for the stepped glass`,
+    );
   return {
     pieces: [
       P("curb_front", [0, 0, D - t], [W, curb, t], frameMat),
@@ -334,9 +411,24 @@ export function skylightHip(p: Record<string, unknown>): ComponentGeometry {
       P("curb_left", [0, 0, t], [t, curb, D - 2 * t], frameMat),
       P("curb_right", [W - t, 0, t], [t, curb, D - 2 * t], frameMat),
       P("glass_0", [t, curb, t], [W - 2 * t, 4, D - 2 * t], glassMat),
-      P("glass_1", [t + step, curb + 4, t + step], [W - 2 * (t + step), 4, D - 2 * (t + step)], glassMat),
-      P("glass_2", [t + 2 * step, curb + 8, t + 2 * step], [W - 2 * (t + 2 * step), 4, D - 2 * (t + 2 * step)], glassMat),
-      P("ridge", [t + 2 * step, curb + 12, t + 2 * step], [W - 2 * (t + 2 * step), 2, D - 2 * (t + 2 * step)], frameMat),
+      P(
+        "glass_1",
+        [t + step, curb + 4, t + step],
+        [W - 2 * (t + step), 4, D - 2 * (t + step)],
+        glassMat,
+      ),
+      P(
+        "glass_2",
+        [t + 2 * step, curb + 8, t + 2 * step],
+        [W - 2 * (t + 2 * step), 4, D - 2 * (t + 2 * step)],
+        glassMat,
+      ),
+      P(
+        "ridge",
+        [t + 2 * step, curb + 12, t + 2 * step],
+        [W - 2 * (t + 2 * step), 2, D - 2 * (t + 2 * step)],
+        frameMat,
+      ),
     ],
     regions: [],
     properties: { width_cm: W, depth_cm: D, height_cm: curb + 14 },
@@ -344,7 +436,9 @@ export function skylightHip(p: Record<string, unknown>): ComponentGeometry {
 }
 
 /** Vertical downpipe with wall brackets every 100 cm. */
-export function downpipeVertical(p: Record<string, unknown>): ComponentGeometry {
+export function downpipeVertical(
+  p: Record<string, unknown>,
+): ComponentGeometry {
   const H = int(p.height_cm, 300, "height_cm", 50);
   const d = int(p.diameter_cm, 8, "diameter_cm", 4);
   const pipe = str(p.pipe_material, "#8C9196");

@@ -111,4 +111,4 @@ Provide `productions/fresh/implementer-only/README.md` describing model organiza
 
 ## Completion note (filled after implementation)
 
-Pending. Record delivered asset, new reusable content, actual production/verification results, consequential decisions/deviations, concrete deficiencies and limits, and deferred release checks. No token, time or comparative performance benchmark.
+PARTIAL. Delivered: complete FRESH source model (`productions/fresh/implementer-only/`), shared profile, ~35 new general reusables and updated catalog (64 records, check ok). Offline checks pass (resolve deterministic, openings, stock support, overlap, circulation); see the README. NOT delivered: AC-06 native package and roof-on/roof-off previews, because no Blockbench bridge was available to the agent (external blocker: owner must start the dedicated dev profile with plugin and bridge and allow a `.tmp` output folder). Deferred: native realize/produce/release, package validation, previews. Friction is listed in the README. No benchmark.
