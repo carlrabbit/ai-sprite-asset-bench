@@ -3,7 +3,7 @@
 > Planner-seeded completeness inventory. The milestone is authoritative; this is not a validation matrix.
 
 **Milestone:** docs/milestones/M0006-sprite-production.md
-**Updated:** 2026-12-15 (all eight obligations done; review corrections F1-F4 applied, see the milestone completion note)
+**Updated:** 2026-12-15 (all eight obligations accepted; review corrections F1-F6 applied, final acceptance 2026-12-15; see the milestone completion note)
 
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|
@@ -13,7 +13,7 @@
 | AC-04 | Publish the versioned engine-independent manifest and individual PNG files with complete deterministic source identities, references, timing, layer priorities, root/anchor transforms, projected anchors, spatial metadata and events according to the updated production contract. | done | manifest.json schema 1 plus color/depth PNGs, timing, priorities, root/anchors, projections, events. |
 | AC-05 | Deliver a transport-independent local production operation and real MCP tool over the existing plugin/bridge/server boundary, using an explicit output destination, compact artifact result and actionable diagnostics. | done | produce operation, bridge protocol 3, MCP tool, plugin permission action; real SDK stdio call verified. |
 | AC-06 | Keep production resource use incremental and preserve caller-owned files, native editor state, ownership and playback on success/failure, including permission refusal and incomplete publication. | done | One sprite at a time; exclusive-create, manifest last, abort removes own files; time/selection restored; verified incl. permission refusal and late failure. |
-| AC-07 | Establish focused, economical verification of actual native depth/partition rendering, file/manifest consumption, motion registration and the real MCP production route using the existing unit and selectable host integration facilities. | done | 14 unit tests + production group (3 scenarios); check:static and production+preview groups pass. |
+| AC-07 | Establish focused, economical verification of actual native depth/partition rendering, file/manifest consumption, motion registration and the real MCP production route using the existing unit and selectable host integration facilities. | done | Final static check: 291 unit tests pass; focused production group (3 scenarios) passes in 5.1 s, one 14.7 s host run, zero cleanup failures. Initial production+preview evidence reused. |
 | DOC-01 | Document the delivered source-to-package workflow, exact manifest schema, depth decoding/registration, permission and output behavior, limitations and verification; reconcile current product and embedded agent reference authority and execution records. | done | README, AUTHORING, MCP, ARCHITECTURE, SPECS, ENGINEERING, MILESTONES, production spec and embedded reference topics updated. |
 
 ## Amendments
