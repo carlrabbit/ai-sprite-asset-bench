@@ -1,0 +1,16 @@
+{
+  "id": "model.bench.outdoor_160",
+  "kind": "fixed_model",
+  "category": "furniture.seating.bench",
+  "summary": "Timber slats, dark steel legs and back, front +Z, seat top Y=45; usable seated domain above seat.",
+  "intrinsic": {
+    "material": ["wood", "steel"]
+  },
+  "properties": {
+    "width_cm": 160,
+    "height_cm": 85,
+    "depth_cm": 55
+  },
+  "provides": ["seating_volume"],
+  "source": "source.json"
+}

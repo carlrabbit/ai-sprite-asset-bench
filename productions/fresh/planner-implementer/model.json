@@ -2,7 +2,7 @@
   "intent": {
     "purpose": "FRESH neighborhood grocery: compact, commercially maintained store with contemporary refurbishment",
     "orientation": "Storefront +Z; building centered on XZ; finished floor Y=0",
-    "design_status": "Architecture, empty fixtures and actual merchandise population authored; pending detailed reusable geometry, exterior props and appearance refinements."
+    "design_status": "Complete planner-authored architecture, fixtures, merchandise, exterior props and configured appearance; awaiting readiness review and implementer geometry."
   },
   "partitions": [
     {
@@ -314,6 +314,135 @@
             },
             "position_cm": [-500, -20, -550]
           }
+        ],
+        "regions": [
+          {
+            "id": "pavement_surface",
+            "kind": "planar_region",
+            "role": "ground_surface",
+            "position_cm": [-500, 0, 600],
+            "size_cm": [1000, 200],
+            "step_cm": 10,
+            "quarter_turns": [3, 0, 0],
+            "targets": ["front_pavement"]
+          },
+          {
+            "id": "delivery_surface",
+            "kind": "planar_region",
+            "role": "ground_surface",
+            "position_cm": [-500, 0, -400],
+            "size_cm": [360, 150],
+            "step_cm": 10,
+            "quarter_turns": [3, 0, 0],
+            "targets": ["delivery_apron"]
+          },
+          {
+            "id": "pavement_crack_local",
+            "kind": "planar_region",
+            "role": "ground_surface",
+            "position_cm": [190, 0, 590],
+            "size_cm": [140, 120],
+            "step_cm": 1,
+            "quarter_turns": [3, 0, 0],
+            "targets": ["front_pavement"]
+          },
+          {
+            "id": "delivery_crack_local",
+            "kind": "planar_region",
+            "role": "ground_surface",
+            "position_cm": [-390, 0, -410],
+            "size_cm": [120, 120],
+            "step_cm": 1,
+            "quarter_turns": [3, 0, 0],
+            "targets": ["delivery_apron"]
+          }
+        ],
+        "effects": [
+          {
+            "region": "pavement_surface",
+            "use": "detailing.pattern",
+            "parameters": {
+              "kind": "checker",
+              "tile_cm": [50, 50],
+              "colors": ["#B6B3A9", "#B0AEA4"]
+            }
+          },
+          {
+            "region": "pavement_surface",
+            "use": "detailing.variation",
+            "parameters": {
+              "seed": 20103,
+              "amplitude": 4,
+              "feature_cm": [50, 50]
+            }
+          },
+          {
+            "region": "pavement_surface",
+            "use": "detailing.wear",
+            "parameters": {
+              "seed": 20104,
+              "intensity": 0.18,
+              "centers_cm": [
+                [500, 120, 100],
+                [900, 90, 60]
+              ],
+              "darken": 12
+            }
+          },
+          {
+            "region": "delivery_surface",
+            "use": "detailing.variation",
+            "parameters": {
+              "seed": 20105,
+              "amplitude": 6,
+              "feature_cm": [30, 30]
+            }
+          },
+          {
+            "region": "delivery_surface",
+            "use": "detailing.wear",
+            "parameters": {
+              "seed": 20106,
+              "intensity": 0.28,
+              "centers_cm": [
+                [170, 50, 80],
+                [270, 110, 50]
+              ],
+              "darken": 15
+            }
+          },
+          {
+            "region": "pavement_crack_local",
+            "use": "detailing.crack",
+            "parameters": {
+              "start": [28, 28],
+              "direction": "+u",
+              "length": 70,
+              "width": 3,
+              "turn_probability": 0.25,
+              "branch_probability": 0.04,
+              "branch_max_length": 12,
+              "max_branches": 2,
+              "seed": 20107,
+              "color": "#817F76"
+            }
+          },
+          {
+            "region": "delivery_crack_local",
+            "use": "detailing.crack",
+            "parameters": {
+              "start": [20, 50],
+              "direction": "+u",
+              "length": 52,
+              "width": 3,
+              "turn_probability": 0.2,
+              "branch_probability": 0.04,
+              "branch_max_length": 8,
+              "max_branches": 2,
+              "seed": 20108,
+              "color": "#858277"
+            }
+          }
         ]
       }
     },
@@ -334,6 +463,70 @@
               "cell_cm": 10
             },
             "position_cm": [-500, -20, -400]
+          }
+        ],
+        "regions": [
+          {
+            "id": "sales_tiles",
+            "kind": "planar_region",
+            "role": "ground_surface",
+            "position_cm": [-480, 0, 380],
+            "size_cm": [960, 760],
+            "step_cm": 10,
+            "quarter_turns": [3, 0, 0],
+            "targets": ["floor_slab"]
+          },
+          {
+            "id": "stockroom_finish",
+            "kind": "planar_region",
+            "role": "ground_surface",
+            "position_cm": [-480, 0, -140],
+            "size_cm": [320, 240],
+            "step_cm": 10,
+            "quarter_turns": [3, 0, 0],
+            "targets": ["floor_slab"]
+          }
+        ],
+        "effects": [
+          {
+            "region": "sales_tiles",
+            "use": "detailing.pattern",
+            "parameters": {
+              "kind": "checker",
+              "tile_cm": [60, 60],
+              "colors": ["#C2BDB1", "#BCB8AC"]
+            }
+          },
+          {
+            "region": "sales_tiles",
+            "use": "detailing.wear",
+            "parameters": {
+              "seed": 20101,
+              "intensity": 0.16,
+              "centers_cm": [
+                [480, 60, 130],
+                [790, 110, 80],
+                [430, 410, 100]
+              ],
+              "darken": 9
+            }
+          },
+          {
+            "region": "stockroom_finish",
+            "use": "detailing.pattern",
+            "parameters": {
+              "kind": "fill",
+              "color": "#AAA79C"
+            }
+          },
+          {
+            "region": "stockroom_finish",
+            "use": "detailing.variation",
+            "parameters": {
+              "seed": 20102,
+              "amplitude": 5,
+              "feature_cm": [40, 40]
+            }
           }
         ]
       }
@@ -709,6 +902,46 @@
             "role": "mounting_frame",
             "position_cm": [480, 240, 0],
             "quarter_turns": [0, 1, 0]
+          },
+          {
+            "id": "front_plaster_finish",
+            "kind": "planar_region",
+            "role": "exterior_surface",
+            "position_cm": [-500, 50, 400],
+            "size_cm": [1000, 280],
+            "step_cm": 10,
+            "quarter_turns": [0, 0, 0],
+            "targets": ["front"]
+          },
+          {
+            "id": "rear_plaster_finish",
+            "kind": "planar_region",
+            "role": "exterior_surface",
+            "position_cm": [500, 50, -400],
+            "size_cm": [1000, 280],
+            "step_cm": 10,
+            "quarter_turns": [0, 2, 0],
+            "targets": ["rear"]
+          },
+          {
+            "id": "west_plaster_finish",
+            "kind": "planar_region",
+            "role": "exterior_surface",
+            "position_cm": [-500, 50, -380],
+            "size_cm": [760, 280],
+            "step_cm": 10,
+            "quarter_turns": [0, 3, 0],
+            "targets": ["west"]
+          },
+          {
+            "id": "east_plaster_finish",
+            "kind": "planar_region",
+            "role": "exterior_surface",
+            "position_cm": [500, 50, 380],
+            "size_cm": [760, 280],
+            "step_cm": 10,
+            "quarter_turns": [0, 1, 0],
+            "targets": ["east"]
           }
         ],
         "effects": [
@@ -746,6 +979,94 @@
               "kind": "fill",
               "rect_cm": [0, 0, 760, 50],
               "color": "#655E54"
+            }
+          },
+          {
+            "region": "front_plaster_finish",
+            "use": "detailing.variation",
+            "parameters": {
+              "seed": 20110,
+              "amplitude": 5,
+              "feature_cm": [40, 40]
+            }
+          },
+          {
+            "region": "front_plaster_finish",
+            "use": "detailing.wear",
+            "parameters": {
+              "seed": 20120,
+              "intensity": 0.12,
+              "centers_cm": [
+                [40, 20, 60],
+                [960, 20, 60]
+              ],
+              "darken": 13
+            }
+          },
+          {
+            "region": "rear_plaster_finish",
+            "use": "detailing.variation",
+            "parameters": {
+              "seed": 20111,
+              "amplitude": 5,
+              "feature_cm": [40, 40]
+            }
+          },
+          {
+            "region": "rear_plaster_finish",
+            "use": "detailing.wear",
+            "parameters": {
+              "seed": 20121,
+              "intensity": 0.12,
+              "centers_cm": [
+                [40, 20, 60],
+                [960, 20, 60]
+              ],
+              "darken": 13
+            }
+          },
+          {
+            "region": "west_plaster_finish",
+            "use": "detailing.variation",
+            "parameters": {
+              "seed": 20112,
+              "amplitude": 5,
+              "feature_cm": [40, 40]
+            }
+          },
+          {
+            "region": "west_plaster_finish",
+            "use": "detailing.wear",
+            "parameters": {
+              "seed": 20122,
+              "intensity": 0.12,
+              "centers_cm": [
+                [40, 20, 60],
+                [720, 20, 60]
+              ],
+              "darken": 13
+            }
+          },
+          {
+            "region": "east_plaster_finish",
+            "use": "detailing.variation",
+            "parameters": {
+              "seed": 20113,
+              "amplitude": 5,
+              "feature_cm": [40, 40]
+            }
+          },
+          {
+            "region": "east_plaster_finish",
+            "use": "detailing.wear",
+            "parameters": {
+              "seed": 20123,
+              "intensity": 0.12,
+              "centers_cm": [
+                [40, 20, 60],
+                [720, 20, 60]
+              ],
+              "darken": 13
             }
           }
         ]
@@ -1049,6 +1370,51 @@
             "role": "mounting_frame",
             "position_cm": [-430, 318, -300],
             "quarter_turns": [0, 0, 0]
+          },
+          {
+            "id": "membrane",
+            "kind": "planar_region",
+            "role": "roof_surface",
+            "position_cm": [-480, 360, 380],
+            "size_cm": [960, 760],
+            "step_cm": 10,
+            "quarter_turns": [3, 0, 0],
+            "targets": ["deck"]
+          }
+        ],
+        "effects": [
+          {
+            "region": "membrane",
+            "use": "detailing.variation",
+            "parameters": {
+              "seed": 20130,
+              "amplitude": 5,
+              "feature_cm": [80, 80]
+            }
+          },
+          {
+            "region": "membrane",
+            "use": "detailing.pattern",
+            "parameters": {
+              "kind": "stripes",
+              "axis": "u",
+              "width_cm": 10,
+              "period_cm": 120,
+              "color": "#737971"
+            }
+          },
+          {
+            "region": "membrane",
+            "use": "detailing.wear",
+            "parameters": {
+              "seed": 20131,
+              "intensity": 0.15,
+              "centers_cm": [
+                [880, 710, 70],
+                [650, 380, 90]
+              ],
+              "darken": 10
+            }
           }
         ]
       }
@@ -1152,6 +1518,19 @@
             "intent": {
               "purpose": "Matching exterior luminaire."
             }
+          },
+          {
+            "key": "hours_panel",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [25, 35, 2],
+              "material": "#E8DCB8",
+              "cell_cm": 1
+            },
+            "position_cm": [-495, 115, 400],
+            "intent": {
+              "purpose": "Small cream decorative notice on exposed outer pier; not literal business hours."
+            }
           }
         ],
         "regions": [
@@ -1186,6 +1565,16 @@
             "role": "mounting_frame",
             "position_cm": [395, 270, 410],
             "quarter_turns": [0, 0, 0]
+          },
+          {
+            "id": "hours_notice",
+            "kind": "planar_region",
+            "role": "signage_surface",
+            "position_cm": [-495, 115, 402],
+            "size_cm": [25, 35],
+            "step_cm": 1,
+            "quarter_turns": [0, 0, 0],
+            "targets": ["hours_panel"]
           }
         ],
         "effects": [
@@ -1209,6 +1598,27 @@
                 "r": "#C9654B",
                 "g": "#B5C879"
               }
+            }
+          },
+          {
+            "region": "hours_notice",
+            "use": "detailing.pattern",
+            "parameters": {
+              "kind": "fill",
+              "rect_cm": [1, 25, 24, 34],
+              "color": "#315C46"
+            }
+          },
+          {
+            "region": "hours_notice",
+            "use": "detailing.pattern",
+            "parameters": {
+              "kind": "stripes",
+              "rect_cm": [2, 4, 23, 22],
+              "axis": "v",
+              "width_cm": 2,
+              "period_cm": 6,
+              "color": "#727D71"
             }
           }
         ]
@@ -5940,6 +6350,96 @@
       },
       "intent": {
         "purpose": "shipping carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "outside_bench",
+      "use": "model.bench.outdoor_160",
+      "position_cm": [-480, 0, 440],
+      "partition": "site",
+      "intent": {
+        "purpose": "West of entrance, facing street."
+      }
+    },
+    {
+      "key": "outside_planter",
+      "use": "model.planter.rectangular_80",
+      "position_cm": [-280, 0, 440],
+      "partition": "site",
+      "intent": {
+        "purpose": "West pavement, between bench and entrance."
+      }
+    },
+    {
+      "key": "outside_bin",
+      "use": "model.bin.outdoor_lidded_50",
+      "position_cm": [420, 0, 440],
+      "partition": "site",
+      "intent": {
+        "purpose": "East pavement near storefront; not in entry route."
+      }
+    },
+    {
+      "key": "delivery_pallet",
+      "use": "model.pallet.wooden_120",
+      "position_cm": [-260, 0, -550],
+      "partition": "site",
+      "intent": {
+        "purpose": "Rear apron beside delivery route."
+      }
+    },
+    {
+      "key": "planter_shrubs",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "outside_planter:soil",
+        "candidates": [
+          {
+            "use": "model.plant.compact_shrub"
+          }
+        ],
+        "count": 2,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "options": {
+          "gap_cm": 4,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3
+        },
+        "partition": "site"
+      },
+      "intent": {
+        "purpose": "Two separate compact shrubs growing from soil."
+      }
+    },
+    {
+      "key": "delivery_cartons",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "delivery_pallet:cargo",
+        "candidates": [
+          {
+            "use": "model.goods.shipping_carton"
+          }
+        ],
+        "count": 3,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "options": {
+          "gap_cm": 4,
+          "inset_u_cm": 4,
+          "inset_v_cm": 4
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "Three reserve cartons on rear pallet."
       }
     }
   ]

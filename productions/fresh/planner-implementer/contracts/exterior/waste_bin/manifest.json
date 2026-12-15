@@ -1,0 +1,15 @@
+{
+  "id": "model.bin.outdoor_lidded_50",
+  "kind": "fixed_model",
+  "category": "containers.waste_container.waste_bin",
+  "summary": "Dark green rectangular street bin, recessed opening beneath rain cap, darker base.",
+  "intrinsic": {
+    "material": ["steel", "plastic"]
+  },
+  "properties": {
+    "width_cm": 50,
+    "height_cm": 95,
+    "depth_cm": 50
+  },
+  "source": "source.json"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "model.plant.compact_shrub",
+  "kind": "fixed_model",
+  "category": "vegetation.shrub",
+  "summary": "Compact multi-stem broadleaf shrub, three green shades in irregular canopy masses; no planter included.",
+  "intrinsic": {
+    "material": ["plant_matter", "wood"]
+  },
+  "properties": {
+    "width_cm": 30,
+    "height_cm": 55,
+    "depth_cm": 30
+  },
+  "source": "source.json"
+}
