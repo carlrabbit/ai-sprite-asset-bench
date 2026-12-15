@@ -1,0 +1,29 @@
+{
+  "id": "model.goods.yogurt_cup",
+  "kind": "parametric_model",
+  "category": "goods.food.fresh_food.dairy",
+  "summary": "Tapered short cup, wide top with foil lid; contrasting side wrap, flat base.",
+  "intrinsic": {
+    "material": ["plastic"]
+  },
+  "properties": {
+    "width_cm": 9,
+    "height_cm": 9,
+    "depth_cm": 9
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#E5DCCC",
+      "description": "Primary sRGB #RRGGBB; color only, no geometry change."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#A85267",
+      "description": "Secondary sRGB #RRGGBB; label or natural detail, no geometry change."
+    }
+  ],
+  "source": "source.json"
+}

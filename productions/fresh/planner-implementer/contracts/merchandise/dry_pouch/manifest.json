@@ -1,0 +1,29 @@
+{
+  "id": "model.goods.dry_pouch",
+  "kind": "parametric_model",
+  "category": "goods.food.preserved_food.dried_food",
+  "summary": "Upright filled pouch, wider lower body and tapered heat-sealed top, contrasting band on front.",
+  "intrinsic": {
+    "material": ["plastic"]
+  },
+  "properties": {
+    "width_cm": 15,
+    "height_cm": 22,
+    "depth_cm": 10
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#A99361",
+      "description": "Primary sRGB #RRGGBB; color only, no geometry change."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#E0D4A5",
+      "description": "Secondary sRGB #RRGGBB; label or natural detail, no geometry change."
+    }
+  ],
+  "source": "source.json"
+}

@@ -2,41 +2,53 @@
   "intent": {
     "purpose": "FRESH neighborhood grocery: compact, commercially maintained store with contemporary refurbishment",
     "orientation": "Storefront +Z; building centered on XZ; finished floor Y=0",
-    "design_status": "Architecture and empty interior fixture assembly authored; pending detailed reusable geometry, merchandise population, exterior props and appearance refinements."
+    "design_status": "Architecture, empty fixtures and actual merchandise population authored; pending detailed reusable geometry, exterior props and appearance refinements."
   },
   "partitions": [
     {
       "name": "site",
       "priority": 0
-    },     {
+    },
+    {
       "name": "floor",
       "priority": 1
-    },     {
+    },
+    {
       "name": "shell",
       "priority": 2
-    },     {
+    },
+    {
       "name": "fixtures",
       "priority": 3
-    },     {
+    },
+    {
+      "name": "stock",
+      "priority": 4
+    },
+    {
       "name": "roof",
       "priority": 5
-    },     {
+    },
+    {
       "name": "roof_equipment",
       "priority": 6
-    }],
+    }
+  ],
   "regions": [
     {
       "id": "ground_registration",
       "kind": "frame",
       "role": "registration_frame",
       "position_cm": [0, 0, 0]
-    },     {
+    },
+    {
       "id": "stockroom",
       "kind": "box",
       "role": "envelope",
       "position_cm": [-480, 0, -380],
       "size_cm": [320, 330, 240]
-    },     {
+    },
+    {
       "id": "gondola_west",
       "kind": "box",
       "role": "display_volume",
@@ -44,7 +56,8 @@
       "size_cm": [110, 180, 180],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },     {
+    },
+    {
       "id": "gondola_east",
       "kind": "box",
       "role": "display_volume",
@@ -52,7 +65,8 @@
       "size_cm": [110, 180, 180],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },     {
+    },
+    {
       "id": "west_wall_bays",
       "kind": "box",
       "role": "display_volume",
@@ -60,7 +74,8 @@
       "size_cm": [50, 310, 220],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },     {
+    },
+    {
       "id": "east_wall_bays",
       "kind": "box",
       "role": "display_volume",
@@ -68,7 +83,8 @@
       "size_cm": [50, 450, 220],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },     {
+    },
+    {
       "id": "rear_refrigeration",
       "kind": "box",
       "role": "installation_volume",
@@ -76,7 +92,8 @@
       "size_cm": [550, 80, 240],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },     {
+    },
+    {
       "id": "produce",
       "kind": "box",
       "role": "display_volume",
@@ -84,7 +101,8 @@
       "size_cm": [130, 80, 130],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },     {
+    },
+    {
       "id": "checkout",
       "kind": "box",
       "role": "installation_volume",
@@ -92,7 +110,8 @@
       "size_cm": [180, 50, 130],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },     {
+    },
+    {
       "id": "stockroom_west_rack",
       "kind": "box",
       "role": "storage_volume",
@@ -100,7 +119,8 @@
       "size_cm": [50, 190, 230],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },     {
+    },
+    {
       "id": "stockroom_rear_rack",
       "kind": "box",
       "role": "storage_volume",
@@ -108,109 +128,127 @@
       "size_cm": [70, 50, 230],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },     {
+    },
+    {
       "id": "central_aisle",
       "kind": "box",
       "role": "aisle_volume",
       "position_cm": [-190, 0, -130],
       "size_cm": [280, 230, 510]
-    },     {
+    },
+    {
       "id": "rear_central_approach",
       "kind": "box",
       "role": "aisle_volume",
       "position_cm": [-150, 0, -300],
       "size_cm": [240, 230, 170]
-    },     {
+    },
+    {
       "id": "west_aisle",
       "kind": "box",
       "role": "aisle_volume",
       "position_cm": [-430, 0, -30],
       "size_cm": [130, 230, 180]
-    },     {
+    },
+    {
       "id": "east_aisle",
       "kind": "box",
       "role": "aisle_volume",
       "position_cm": [200, 0, -270],
       "size_cm": [230, 230, 420]
-    },     {
+    },
+    {
       "id": "rear_cross_aisle",
       "kind": "box",
       "role": "aisle_volume",
       "position_cm": [-430, 0, -130],
       "size_cm": [860, 230, 100]
-    },     {
+    },
+    {
       "id": "front_cross_aisle",
       "kind": "box",
       "role": "aisle_volume",
       "position_cm": [-430, 0, 150],
       "size_cm": [860, 230, 100]
-    },     {
+    },
+    {
       "id": "entrance_inside",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-120, 0, 250],
       "size_cm": [240, 230, 130]
-    },     {
+    },
+    {
       "id": "entrance_threshold",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-90, 0, 380],
       "size_cm": [180, 230, 20]
-    },     {
+    },
+    {
       "id": "entrance_outside",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-120, 0, 400],
       "size_cm": [240, 230, 200]
-    },     {
+    },
+    {
       "id": "checkout_staff",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [270, 0, 300],
       "size_cm": [180, 210, 80]
-    },     {
+    },
+    {
       "id": "checkout_queue",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [270, 0, 180],
       "size_cm": [160, 210, 70]
-    },     {
+    },
+    {
       "id": "stockroom_delivery_route",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-400, 0, -380],
       "size_cm": [140, 230, 150]
-    },     {
+    },
+    {
       "id": "stockroom_cross_route",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-400, 0, -330],
       "size_cm": [230, 230, 100]
-    },     {
+    },
+    {
       "id": "stockroom_sales_route",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-280, 0, -230],
       "size_cm": [110, 230, 90]
-    },     {
+    },
+    {
       "id": "stockroom_threshold",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-275, 0, -140],
       "size_cm": [100, 220, 10]
-    },     {
+    },
+    {
       "id": "delivery_approach",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-400, 0, -550],
       "size_cm": [140, 230, 150]
-    },     {
+    },
+    {
       "id": "delivery_threshold",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-390, 0, -400],
       "size_cm": [120, 230, 20]
-    },     {
+    },
+    {
       "id": "pavement_west",
       "kind": "box",
       "role": "placement_volume",
@@ -218,7 +256,8 @@
       "size_cm": [300, 140, 130],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },     {
+    },
+    {
       "id": "pavement_east",
       "kind": "box",
       "role": "placement_volume",
@@ -226,7 +265,8 @@
       "size_cm": [300, 140, 130],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },     {
+    },
+    {
       "id": "roof_equipment",
       "kind": "box",
       "role": "installation_volume",
@@ -234,7 +274,8 @@
       "size_cm": [300, 380, 100],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },     {
+    },
+    {
       "id": "chiller_row",
       "kind": "box",
       "role": "installation_volume",
@@ -242,7 +283,8 @@
       "size_cm": [365, 80, 240],
       "quarter_turns": [3, 0, 0],
       "support": true
-    }],
+    }
+  ],
   "children": [
     {
       "key": "site",
@@ -261,7 +303,8 @@
               "cell_cm": 10
             },
             "position_cm": [-500, -20, 400]
-          },           {
+          },
+          {
             "key": "delivery_apron",
             "use": "construction.slab",
             "parameters": {
@@ -270,9 +313,11 @@
               "cell_cm": 10
             },
             "position_cm": [-500, -20, -550]
-          }]
+          }
+        ]
       }
-    },     {
+    },
+    {
       "key": "foundation",
       "partition": "floor",
       "inline": {
@@ -289,9 +334,11 @@
               "cell_cm": 10
             },
             "position_cm": [-500, -20, -400]
-          }]
+          }
+        ]
       }
-    },     {
+    },
+    {
       "key": "exterior_walls",
       "partition": "shell",
       "inline": {
@@ -314,20 +361,24 @@
                   "min_cm": [50, 70],
                   "size_cm": [300, 180],
                   "role": "window_opening"
-                },                 {
+                },
+                {
                   "id": "entry",
                   "min_cm": [400, 0],
                   "size_cm": [200, 250],
                   "role": "door_opening"
-                },                 {
+                },
+                {
                   "id": "east_window",
                   "min_cm": [650, 70],
                   "size_cm": [300, 180],
                   "role": "window_opening"
-                }]
+                }
+              ]
             },
             "position_cm": [-500, 0, 380]
-          },           {
+          },
+          {
             "key": "rear",
             "use": "construction.wall",
             "parameters": {
@@ -342,21 +393,25 @@
                   "min_cm": [760, 0],
                   "size_cm": [140, 240],
                   "role": "door_opening"
-                },                 {
+                },
+                {
                   "id": "vent_east",
                   "min_cm": [150, 260],
                   "size_cm": [100, 40],
                   "role": "ventilation_opening"
-                },                 {
+                },
+                {
                   "id": "vent_center",
                   "min_cm": [400, 260],
                   "size_cm": [100, 40],
                   "role": "ventilation_opening"
-                }]
+                }
+              ]
             },
             "position_cm": [500, 0, -380],
             "quarter_turns": [0, 2, 0]
-          },           {
+          },
+          {
             "key": "west",
             "use": "construction.wall",
             "parameters": {
@@ -371,16 +426,19 @@
                   "min_cm": [80, 260],
                   "size_cm": [80, 40],
                   "role": "ventilation_opening"
-                },                 {
+                },
+                {
                   "id": "clerestory",
                   "min_cm": [430, 240],
                   "size_cm": [200, 60],
                   "role": "window_opening"
-                }]
+                }
+              ]
             },
             "position_cm": [-480, 0, -380],
             "quarter_turns": [0, 3, 0]
-          },           {
+          },
+          {
             "key": "east",
             "use": "construction.wall",
             "parameters": {
@@ -395,16 +453,19 @@
                   "min_cm": [80, 240],
                   "size_cm": [180, 60],
                   "role": "window_opening"
-                },                 {
+                },
+                {
                   "id": "clerestory_rear",
                   "min_cm": [380, 240],
                   "size_cm": [200, 60],
                   "role": "window_opening"
-                }]
+                }
+              ]
             },
             "position_cm": [480, 0, 380],
             "quarter_turns": [0, 1, 0]
-          },           {
+          },
+          {
             "key": "front_west_window",
             "use": "model.window.commercial_glazed",
             "parameters": {
@@ -423,7 +484,8 @@
             "intent": {
               "purpose": "Inset commercial glazing; opaque glass color with restrained highlights."
             }
-          },           {
+          },
+          {
             "key": "front_entry",
             "use": "model.door.telescopic_open",
             "attach": {
@@ -433,7 +495,8 @@
             "intent": {
               "purpose": "Static open door; preserve authored threshold and approach clearance."
             }
-          },           {
+          },
+          {
             "key": "front_east_window",
             "use": "model.window.commercial_glazed",
             "parameters": {
@@ -452,7 +515,8 @@
             "intent": {
               "purpose": "Inset commercial glazing; opaque glass color with restrained highlights."
             }
-          },           {
+          },
+          {
             "key": "rear_delivery",
             "use": "model.door.rollup_service_open",
             "attach": {
@@ -462,7 +526,8 @@
             "intent": {
               "purpose": "Static open door; preserve authored threshold and approach clearance."
             }
-          },           {
+          },
+          {
             "key": "rear_vent_east",
             "use": "model.vent.louvered_grille",
             "parameters": {
@@ -478,7 +543,8 @@
             "intent": {
               "purpose": "Cover ventilation opening with metal louvers."
             }
-          },           {
+          },
+          {
             "key": "rear_vent_center",
             "use": "model.vent.louvered_grille",
             "parameters": {
@@ -494,7 +560,8 @@
             "intent": {
               "purpose": "Cover ventilation opening with metal louvers."
             }
-          },           {
+          },
+          {
             "key": "west_stockroom_vent",
             "use": "model.vent.louvered_grille",
             "parameters": {
@@ -510,7 +577,8 @@
             "intent": {
               "purpose": "Cover ventilation opening with metal louvers."
             }
-          },           {
+          },
+          {
             "key": "west_clerestory",
             "use": "model.window.commercial_glazed",
             "parameters": {
@@ -529,7 +597,8 @@
             "intent": {
               "purpose": "Inset commercial glazing; opaque glass color with restrained highlights."
             }
-          },           {
+          },
+          {
             "key": "east_clerestory_front",
             "use": "model.window.commercial_glazed",
             "parameters": {
@@ -548,7 +617,8 @@
             "intent": {
               "purpose": "Inset commercial glazing; opaque glass color with restrained highlights."
             }
-          },           {
+          },
+          {
             "key": "east_clerestory_rear",
             "use": "model.window.commercial_glazed",
             "parameters": {
@@ -567,7 +637,8 @@
             "intent": {
               "purpose": "Inset commercial glazing; opaque glass color with restrained highlights."
             }
-          }],
+          }
+        ],
         "regions": [
           {
             "id": "front_west_window_mount",
@@ -575,61 +646,71 @@
             "role": "mounting_frame",
             "position_cm": [-450, 70, 380],
             "quarter_turns": [0, 0, 0]
-          },           {
+          },
+          {
             "id": "front_entry_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-100, 0, 380],
             "quarter_turns": [0, 0, 0]
-          },           {
+          },
+          {
             "id": "front_east_window_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [150, 70, 380],
             "quarter_turns": [0, 0, 0]
-          },           {
+          },
+          {
             "id": "rear_delivery_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-260, 0, -380],
             "quarter_turns": [0, 2, 0]
-          },           {
+          },
+          {
             "id": "rear_vent_east_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [350, 260, -380],
             "quarter_turns": [0, 2, 0]
-          },           {
+          },
+          {
             "id": "rear_vent_center_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [100, 260, -380],
             "quarter_turns": [0, 2, 0]
-          },           {
+          },
+          {
             "id": "west_stockroom_vent_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-480, 260, -300],
             "quarter_turns": [0, 3, 0]
-          },           {
+          },
+          {
             "id": "west_clerestory_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-480, 240, 50],
             "quarter_turns": [0, 3, 0]
-          },           {
+          },
+          {
             "id": "east_clerestory_front_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [480, 240, 300],
             "quarter_turns": [0, 1, 0]
-          },           {
+          },
+          {
             "id": "east_clerestory_rear_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [480, 240, 0],
             "quarter_turns": [0, 1, 0]
-          }],
+          }
+        ],
         "effects": [
           {
             "region": "front:front_surface",
@@ -639,7 +720,8 @@
               "rect_cm": [0, 0, 1000, 50],
               "color": "#655E54"
             }
-          },           {
+          },
+          {
             "region": "rear:front_surface",
             "use": "detailing.pattern",
             "parameters": {
@@ -647,7 +729,8 @@
               "rect_cm": [0, 0, 1000, 50],
               "color": "#655E54"
             }
-          },           {
+          },
+          {
             "region": "west:front_surface",
             "use": "detailing.pattern",
             "parameters": {
@@ -655,7 +738,8 @@
               "rect_cm": [0, 0, 760, 50],
               "color": "#655E54"
             }
-          },           {
+          },
+          {
             "region": "east:front_surface",
             "use": "detailing.pattern",
             "parameters": {
@@ -663,9 +747,11 @@
               "rect_cm": [0, 0, 760, 50],
               "color": "#655E54"
             }
-          }]
+          }
+        ]
       }
-    },     {
+    },
+    {
       "key": "stockroom_walls",
       "partition": "shell",
       "inline": {
@@ -688,10 +774,12 @@
                   "min_cm": [200, 0],
                   "size_cm": [110, 230],
                   "role": "door_opening"
-                }]
+                }
+              ]
             },
             "position_cm": [-480, 0, -140]
-          },           {
+          },
+          {
             "key": "east",
             "use": "construction.wall",
             "parameters": {
@@ -703,7 +791,8 @@
             },
             "position_cm": [-160, 0, -140],
             "quarter_turns": [0, 1, 0]
-          },           {
+          },
+          {
             "key": "stockroom_door",
             "use": "model.door.interior_sliding_open",
             "attach": {
@@ -713,7 +802,8 @@
             "intent": {
               "purpose": "Open stockroom door with leaf parked against stockroom-side solid wall."
             }
-          }],
+          }
+        ],
         "regions": [
           {
             "id": "stockroom_door_mount",
@@ -721,9 +811,11 @@
             "role": "mounting_frame",
             "position_cm": [-280, 0, -140],
             "quarter_turns": [0, 0, 0]
-          }]
+          }
+        ]
       }
-    },     {
+    },
+    {
       "key": "roof_structure",
       "partition": "roof",
       "inline": {
@@ -746,11 +838,13 @@
                   "min_cm": [420, 280],
                   "size_cm": [160, 200],
                   "role": "window_opening"
-                }]
+                }
+              ]
             },
             "position_cm": [-500, 330, 400],
             "quarter_turns": [3, 0, 0]
-          },           {
+          },
+          {
             "key": "parapet_front",
             "use": "construction.slab",
             "parameters": {
@@ -759,7 +853,8 @@
               "cell_cm": 10
             },
             "position_cm": [-500, 360, 380]
-          },           {
+          },
+          {
             "key": "parapet_rear",
             "use": "construction.wall",
             "parameters": {
@@ -774,10 +869,12 @@
                   "min_cm": [950, 0],
                   "size_cm": [20, 10],
                   "role": "service_opening"
-                }]
+                }
+              ]
             },
             "position_cm": [-500, 360, -400]
-          },           {
+          },
+          {
             "key": "parapet_west",
             "use": "construction.slab",
             "parameters": {
@@ -786,7 +883,8 @@
               "cell_cm": 10
             },
             "position_cm": [-500, 360, -380]
-          },           {
+          },
+          {
             "key": "parapet_east",
             "use": "construction.slab",
             "parameters": {
@@ -795,7 +893,8 @@
               "cell_cm": 10
             },
             "position_cm": [480, 360, -380]
-          },           {
+          },
+          {
             "key": "skylight",
             "use": "model.window.roof_skylight",
             "attach": {
@@ -805,7 +904,8 @@
             "intent": {
               "purpose": "Raised curb bridges roof opening perimeter; glazing occupies its opening only."
             }
-          },           {
+          },
+          {
             "key": "ceiling_west",
             "use": "model.light.linear_ceiling",
             "attach": {
@@ -815,7 +915,8 @@
             "intent": {
               "purpose": "Underside of roof; removed with roof so no suspended lights remain."
             }
-          },           {
+          },
+          {
             "key": "ceiling_east",
             "use": "model.light.linear_ceiling",
             "attach": {
@@ -825,7 +926,8 @@
             "intent": {
               "purpose": "Underside of roof; removed with roof so no suspended lights remain."
             }
-          },           {
+          },
+          {
             "key": "ceiling_front",
             "use": "model.light.linear_ceiling",
             "attach": {
@@ -835,7 +937,8 @@
             "intent": {
               "purpose": "Underside of roof; removed with roof so no suspended lights remain."
             }
-          },           {
+          },
+          {
             "key": "ceiling_rear",
             "use": "model.light.linear_ceiling",
             "attach": {
@@ -845,7 +948,8 @@
             "intent": {
               "purpose": "Underside of roof; removed with roof so no suspended lights remain."
             }
-          },           {
+          },
+          {
             "key": "ceiling_stock",
             "use": "model.light.linear_ceiling",
             "attach": {
@@ -855,7 +959,8 @@
             "intent": {
               "purpose": "Underside of roof; removed with roof so no suspended lights remain."
             }
-          },           {
+          },
+          {
             "key": "rainwater_hopper",
             "position_cm": [450, 330, -420],
             "inline": {
@@ -869,33 +974,39 @@
                   "size_cm": [20, 20, 20],
                   "material": "#737D77",
                   "cell_cm": 10
-                },                 {
+                },
+                {
                   "key": "hopper_base",
                   "min_cm": [0, 20, 0],
                   "size_cm": [20, 2, 20],
                   "material": "#737D77",
                   "cell_cm": 1
-                },                 {
+                },
+                {
                   "key": "left",
                   "min_cm": [0, 22, 0],
                   "size_cm": [2, 18, 20],
                   "material": "#737D77",
                   "cell_cm": 1
-                },                 {
+                },
+                {
                   "key": "right",
                   "min_cm": [18, 22, 0],
                   "size_cm": [2, 18, 20],
                   "material": "#737D77",
                   "cell_cm": 1
-                },                 {
+                },
+                {
                   "key": "outside",
                   "min_cm": [2, 22, 0],
                   "size_cm": [16, 18, 2],
                   "material": "#737D77",
                   "cell_cm": 1
-                }]
+                }
+              ]
             }
-          }],
+          }
+        ],
         "regions": [
           {
             "id": "skylight_mount",
@@ -903,39 +1014,46 @@
             "role": "mounting_frame",
             "position_cm": [-90, 360, -90],
             "quarter_turns": [0, 0, 0]
-          },           {
+          },
+          {
             "id": "ceiling_west_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-400, 318, -40],
             "quarter_turns": [0, 0, 0]
-          },           {
+          },
+          {
             "id": "ceiling_east_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [250, 318, -40],
             "quarter_turns": [0, 0, 0]
-          },           {
+          },
+          {
             "id": "ceiling_front_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-60, 318, 230],
             "quarter_turns": [0, 0, 0]
-          },           {
+          },
+          {
             "id": "ceiling_rear_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [100, 318, -260],
             "quarter_turns": [0, 0, 0]
-          },           {
+          },
+          {
             "id": "ceiling_stock_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-430, 318, -300],
             "quarter_turns": [0, 0, 0]
-          }]
+          }
+        ]
       }
-    },     {
+    },
+    {
       "key": "facade",
       "partition": "shell",
       "inline": {
@@ -952,7 +1070,8 @@
               "cell_cm": 10
             },
             "position_cm": [-450, 260, 400]
-          },           {
+          },
+          {
             "key": "canopy",
             "use": "construction.slab",
             "parameters": {
@@ -961,7 +1080,8 @@
               "cell_cm": 10
             },
             "position_cm": [-340, 250, 400]
-          },           {
+          },
+          {
             "key": "canopy_edge",
             "use": "construction.slab",
             "parameters": {
@@ -970,7 +1090,8 @@
               "cell_cm": 10
             },
             "position_cm": [-340, 240, 480]
-          },           {
+          },
+          {
             "key": "bracket_0",
             "use": "construction.slab",
             "parameters": {
@@ -979,7 +1100,8 @@
               "cell_cm": 10
             },
             "position_cm": [-320, 240, 400]
-          },           {
+          },
+          {
             "key": "bracket_1",
             "use": "construction.slab",
             "parameters": {
@@ -988,7 +1110,8 @@
               "cell_cm": 10
             },
             "position_cm": [-160, 240, 400]
-          },           {
+          },
+          {
             "key": "bracket_2",
             "use": "construction.slab",
             "parameters": {
@@ -997,7 +1120,8 @@
               "cell_cm": 10
             },
             "position_cm": [160, 240, 400]
-          },           {
+          },
+          {
             "key": "bracket_3",
             "use": "construction.slab",
             "parameters": {
@@ -1006,7 +1130,8 @@
               "cell_cm": 10
             },
             "position_cm": [320, 240, 400]
-          },           {
+          },
+          {
             "key": "fascia_light_west",
             "use": "model.light.exterior_wall",
             "attach": {
@@ -1016,7 +1141,8 @@
             "intent": {
               "purpose": "Exterior luminaire at fascia end, outside wordmark."
             }
-          },           {
+          },
+          {
             "key": "fascia_light_east",
             "use": "model.light.exterior_wall",
             "attach": {
@@ -1026,7 +1152,8 @@
             "intent": {
               "purpose": "Matching exterior luminaire."
             }
-          }],
+          }
+        ],
         "regions": [
           {
             "id": "wordmark",
@@ -1036,7 +1163,8 @@
             "size_cm": [320, 60],
             "step_cm": 1,
             "targets": ["fascia"]
-          },           {
+          },
+          {
             "id": "emblem",
             "kind": "planar_region",
             "role": "signage_surface",
@@ -1044,19 +1172,22 @@
             "size_cm": [60, 60],
             "step_cm": 10,
             "targets": ["fascia"]
-          },           {
+          },
+          {
             "id": "fascia_light_west_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-425, 270, 410],
             "quarter_turns": [0, 0, 0]
-          },           {
+          },
+          {
             "id": "fascia_light_east_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [395, 270, 410],
             "quarter_turns": [0, 0, 0]
-          }],
+          }
+        ],
         "effects": [
           {
             "region": "wordmark",
@@ -1067,7 +1198,8 @@
               "scale": 7,
               "color": "#E8DCB8"
             }
-          },           {
+          },
+          {
             "region": "emblem",
             "use": "detailing.pattern",
             "parameters": {
@@ -1078,9 +1210,11 @@
                 "g": "#B5C879"
               }
             }
-          }]
+          }
+        ]
       }
-    },     {
+    },
+    {
       "key": "rear_services",
       "partition": "shell",
       "inline": {
@@ -1098,7 +1232,8 @@
             "intent": {
               "purpose": "Rear wall, terminates at roof underside; roof connection belongs to roof."
             }
-          },           {
+          },
+          {
             "key": "delivery_light",
             "use": "model.light.exterior_wall",
             "attach": {
@@ -1108,7 +1243,8 @@
             "intent": {
               "purpose": "Above delivery opening, clear of threshold."
             }
-          }],
+          }
+        ],
         "regions": [
           {
             "id": "downpipe_mount",
@@ -1116,15 +1252,18 @@
             "role": "mounting_frame",
             "position_cm": [470, 0, -400],
             "quarter_turns": [0, 2, 0]
-          },           {
+          },
+          {
             "id": "delivery_light_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-270, 260, -400],
             "quarter_turns": [0, 2, 0]
-          }]
+          }
+        ]
       }
-    },     {
+    },
+    {
       "key": "rooftop_equipment",
       "partition": "roof_equipment",
       "inline": {
@@ -1142,7 +1281,8 @@
             "intent": {
               "purpose": "Service equipment within roof installation volume."
             }
-          },           {
+          },
+          {
             "key": "condenser_front",
             "use": "model.hvac.rooftop_condenser",
             "attach": {
@@ -1152,7 +1292,8 @@
             "intent": {
               "purpose": "Service equipment within roof installation volume."
             }
-          },           {
+          },
+          {
             "key": "vent_rear",
             "use": "model.hvac.roof_vent",
             "attach": {
@@ -1162,7 +1303,8 @@
             "intent": {
               "purpose": "Service equipment within roof installation volume."
             }
-          },           {
+          },
+          {
             "key": "vent_front",
             "use": "model.hvac.roof_vent",
             "attach": {
@@ -1172,7 +1314,8 @@
             "intent": {
               "purpose": "Service equipment within roof installation volume."
             }
-          }],
+          }
+        ],
         "regions": [
           {
             "id": "condenser_rear_mount",
@@ -1180,27 +1323,32 @@
             "role": "mounting_frame",
             "position_cm": [140, 360, -240],
             "quarter_turns": [0, 0, 0]
-          },           {
+          },
+          {
             "id": "condenser_front_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [140, 360, -100],
             "quarter_turns": [0, 0, 0]
-          },           {
+          },
+          {
             "id": "vent_rear_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [330, 360, -200],
             "quarter_turns": [0, 0, 0]
-          },           {
+          },
+          {
             "id": "vent_front_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [330, 360, 0],
             "quarter_turns": [0, 0, 0]
-          }]
+          }
+        ]
       }
-    },     {
+    },
+    {
       "key": "gondola_west_row",
       "place": {
         "use": "placement.linear",
@@ -1208,10 +1356,12 @@
         "candidates": [
           {
             "use": "model.shelf.retail_gondola_90"
-          }],
+          }
+        ],
         "count": 2,
         "orientations": [
-          [1, 0, 1]],
+          [1, 0, 1]
+        ],
         "step_cm": 1,
         "require_all": true,
         "options": {
@@ -1224,7 +1374,8 @@
       "intent": {
         "purpose": "Two joined 90 cm gondola bays; +Z model face toward central aisle (+X); dry staples and packaged groceries."
       }
-    },     {
+    },
+    {
       "key": "gondola_east_row",
       "place": {
         "use": "placement.linear",
@@ -1232,10 +1383,12 @@
         "candidates": [
           {
             "use": "model.shelf.retail_gondola_90"
-          }],
+          }
+        ],
         "count": 2,
         "orientations": [
-          [1, 0, 3]],
+          [1, 0, 3]
+        ],
         "step_cm": 1,
         "require_all": true,
         "options": {
@@ -1248,7 +1401,8 @@
       "intent": {
         "purpose": "Two joined 90 cm gondola bays; +Z model face toward central aisle (-X); snacks, household and pantry stock."
       }
-    },     {
+    },
+    {
       "key": "west_perimeter",
       "place": {
         "use": "placement.linear",
@@ -1267,10 +1421,12 @@
               "material": "#C8CDC3",
               "cell_cm": 1
             }
-          }],
+          }
+        ],
         "count": 3,
         "orientations": [
-          [1, 0, 1]],
+          [1, 0, 1]
+        ],
         "step_cm": 1,
         "require_all": true,
         "options": {
@@ -1282,7 +1438,8 @@
       "intent": {
         "purpose": "Three pale commercial wall bays facing sales area (+X); dry goods."
       }
-    },     {
+    },
+    {
       "key": "east_perimeter",
       "place": {
         "use": "placement.linear",
@@ -1301,10 +1458,12 @@
               "material": "#C8CDC3",
               "cell_cm": 1
             }
-          }],
+          }
+        ],
         "count": 4,
         "orientations": [
-          [1, 0, 3]],
+          [1, 0, 3]
+        ],
         "step_cm": 1,
         "require_all": true,
         "options": {
@@ -1318,7 +1477,8 @@
       "intent": {
         "purpose": "Four pale commercial wall bays facing sales area (-X); bottles and boxed goods."
       }
-    },     {
+    },
+    {
       "key": "chilled_displays",
       "place": {
         "use": "placement.linear",
@@ -1326,10 +1486,12 @@
         "candidates": [
           {
             "use": "model.refrigeration.open_display_180"
-          }],
+          }
+        ],
         "count": 2,
         "orientations": [
-          [1, 0, 0]],
+          [1, 0, 0]
+        ],
         "step_cm": 1,
         "require_all": true,
         "options": {
@@ -1341,7 +1503,8 @@
       "intent": {
         "purpose": "Two open-front chilled displays, doors omitted by design; dairy and cold drinks."
       }
-    },     {
+    },
+    {
       "key": "freezer",
       "use": "model.refrigeration.open_chest_180",
       "position_cm": [270, 0, -380],
@@ -1350,7 +1513,8 @@
       "intent": {
         "purpose": "Open-top commercial freezer at east end of rear equipment line; visible frozen packs."
       }
-    },     {
+    },
+    {
       "key": "produce_stand",
       "use": "model.display.produce_stepped_130",
       "position_cm": [-330, 0, 330],
@@ -1359,7 +1523,8 @@
       "intent": {
         "purpose": "Stepped produce display facing front cross-aisle (-Z); warm timber."
       }
-    },     {
+    },
+    {
       "key": "checkout",
       "use": "model.counter.retail_checkout_180",
       "position_cm": [450, 0, 300],
@@ -1368,7 +1533,8 @@
       "intent": {
         "purpose": "Checkout customer side faces -Z, staffed from +Z; register at local right end, bagging at opposite end."
       }
-    },     {
+    },
+    {
       "key": "stockroom_west",
       "place": {
         "use": "placement.linear",
@@ -1383,10 +1549,12 @@
               "tiers": 4,
               "material": "material.oak"
             }
-          }],
+          }
+        ],
         "count": 2,
         "orientations": [
-          [1, 0, 1]],
+          [1, 0, 1]
+        ],
         "step_cm": 1,
         "require_all": true,
         "options": {
@@ -1398,7 +1566,8 @@
       "intent": {
         "purpose": "Two existing oak stockroom shelf units facing +X."
       }
-    },     {
+    },
+    {
       "key": "stockroom_rear",
       "place": {
         "use": "placement.linear",
@@ -1413,10 +1582,12 @@
               "tiers": 4,
               "material": "material.oak"
             }
-          }],
+          }
+        ],
         "count": 1,
         "orientations": [
-          [1, 0, 0]],
+          [1, 0, 0]
+        ],
         "step_cm": 1,
         "require_all": true,
         "options": {
@@ -1427,5 +1598,4349 @@
       "intent": {
         "purpose": "One existing oak stockroom shelf unit facing +Z."
       }
-    }]
+    },
+    {
+      "key": "stock_gondola_west_row_0_front_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.0:front_0",
+        "candidates": [
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#B64938",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#638A59",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#C98F40",
+              "accent_color": "#E8DCB8"
+            }
+          }
+        ],
+        "count": 10,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10100,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "can; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_0_front_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.0:front_1",
+        "candidates": [
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#B64938",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#638A59",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#C98F40",
+              "accent_color": "#E8DCB8"
+            }
+          }
+        ],
+        "count": 12,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10101,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "can; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_0_front_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.0:front_2",
+        "candidates": [
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#B76243",
+              "accent_color": "#E4D9A6"
+            }
+          },
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#8C9250",
+              "accent_color": "#E4D9A6"
+            }
+          },
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#CD9A4A",
+              "accent_color": "#E4D9A6"
+            }
+          }
+        ],
+        "count": 8,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10102,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "condiment jar; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_0_front_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.0:front_3",
+        "candidates": [
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#A99361",
+              "accent_color": "#E0D4A5"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#B67F49",
+              "accent_color": "#F0DBAA"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#738F85",
+              "accent_color": "#E7DCC1"
+            }
+          }
+        ],
+        "count": 5,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10103,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry pouch; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_0_rear_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.0:rear_0",
+        "candidates": [
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#D2A043",
+              "accent_color": "#EEE0B7"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#A94F42",
+              "accent_color": "#E9D9B3"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#6B8C68",
+              "accent_color": "#E9D9B3"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10104,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_0_rear_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.0:rear_1",
+        "candidates": [
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#A99361",
+              "accent_color": "#E0D4A5"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#B67F49",
+              "accent_color": "#F0DBAA"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#738F85",
+              "accent_color": "#E7DCC1"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10105,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry pouch; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_0_rear_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.0:rear_2",
+        "candidates": [
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#B64938",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#638A59",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#C98F40",
+              "accent_color": "#E8DCB8"
+            }
+          }
+        ],
+        "count": 10,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10106,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "can; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_0_rear_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.0:rear_3",
+        "candidates": [
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#B76243",
+              "accent_color": "#E4D9A6"
+            }
+          },
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#8C9250",
+              "accent_color": "#E4D9A6"
+            }
+          },
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#CD9A4A",
+              "accent_color": "#E4D9A6"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10107,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "condiment jar; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_1_front_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.1:front_0",
+        "candidates": [
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#D2A043",
+              "accent_color": "#EEE0B7"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#A94F42",
+              "accent_color": "#E9D9B3"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#6B8C68",
+              "accent_color": "#E9D9B3"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10108,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_1_front_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.1:front_1",
+        "candidates": [
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#D2A043",
+              "accent_color": "#EEE0B7"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#A94F42",
+              "accent_color": "#E9D9B3"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#6B8C68",
+              "accent_color": "#E9D9B3"
+            }
+          }
+        ],
+        "count": 5,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10109,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_1_front_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.1:front_2",
+        "candidates": [
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#A99361",
+              "accent_color": "#E0D4A5"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#B67F49",
+              "accent_color": "#F0DBAA"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#738F85",
+              "accent_color": "#E7DCC1"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10110,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry pouch; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_1_front_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.1:front_3",
+        "candidates": [
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#CF7840",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#AA5550",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#6C8DAB",
+              "accent_color": "#ECE4CA"
+            }
+          }
+        ],
+        "count": 4,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10111,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "snack bag; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_1_rear_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.1:rear_0",
+        "candidates": [
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#B64938",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#638A59",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#C98F40",
+              "accent_color": "#E8DCB8"
+            }
+          }
+        ],
+        "count": 8,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10112,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "can; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_1_rear_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.1:rear_1",
+        "candidates": [
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#B76243",
+              "accent_color": "#E4D9A6"
+            }
+          },
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#8C9250",
+              "accent_color": "#E4D9A6"
+            }
+          },
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#CD9A4A",
+              "accent_color": "#E4D9A6"
+            }
+          }
+        ],
+        "count": 8,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10113,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "condiment jar; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_west_row_1_rear_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_west_row.1:rear_2",
+        "candidates": [
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#A99361",
+              "accent_color": "#E0D4A5"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#B67F49",
+              "accent_color": "#F0DBAA"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#738F85",
+              "accent_color": "#E7DCC1"
+            }
+          }
+        ],
+        "count": 5,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10114,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry pouch; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_0_front_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.0:front_0",
+        "candidates": [
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#B8C6D9",
+              "accent_color": "#F1EEE0"
+            }
+          },
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#D8B8B8",
+              "accent_color": "#F1EEE0"
+            }
+          }
+        ],
+        "count": 5,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10115,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "tissue pack; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_0_front_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.0:front_1",
+        "candidates": [
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#CF7840",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#AA5550",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#6C8DAB",
+              "accent_color": "#ECE4CA"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10116,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "snack bag; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_0_front_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.0:front_2",
+        "candidates": [
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#CF7840",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#AA5550",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#6C8DAB",
+              "accent_color": "#ECE4CA"
+            }
+          }
+        ],
+        "count": 8,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10117,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "snack bag; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_0_front_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.0:front_3",
+        "candidates": [
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#CF7840",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#AA5550",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#6C8DAB",
+              "accent_color": "#ECE4CA"
+            }
+          }
+        ],
+        "count": 5,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10118,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "snack bag; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_0_rear_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.0:rear_0",
+        "candidates": [
+          {
+            "use": "model.goods.detergent_bottle",
+            "parameters": {
+              "body_color": "#729DB6",
+              "accent_color": "#E9E8D9"
+            }
+          },
+          {
+            "use": "model.goods.detergent_bottle",
+            "parameters": {
+              "body_color": "#86A36B",
+              "accent_color": "#E9E8D9"
+            }
+          },
+          {
+            "use": "model.goods.detergent_bottle",
+            "parameters": {
+              "body_color": "#D3AA4F",
+              "accent_color": "#F0E3CA"
+            }
+          }
+        ],
+        "count": 5,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10119,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "detergent bottle; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_0_rear_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.0:rear_1",
+        "candidates": [
+          {
+            "use": "model.goods.detergent_bottle",
+            "parameters": {
+              "body_color": "#729DB6",
+              "accent_color": "#E9E8D9"
+            }
+          },
+          {
+            "use": "model.goods.detergent_bottle",
+            "parameters": {
+              "body_color": "#86A36B",
+              "accent_color": "#E9E8D9"
+            }
+          },
+          {
+            "use": "model.goods.detergent_bottle",
+            "parameters": {
+              "body_color": "#D3AA4F",
+              "accent_color": "#F0E3CA"
+            }
+          }
+        ],
+        "count": 4,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10120,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "detergent bottle; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_0_rear_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.0:rear_2",
+        "candidates": [
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#B8C6D9",
+              "accent_color": "#F1EEE0"
+            }
+          },
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#D8B8B8",
+              "accent_color": "#F1EEE0"
+            }
+          }
+        ],
+        "count": 4,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10121,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "tissue pack; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_0_rear_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.0:rear_3",
+        "candidates": [
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#B8C6D9",
+              "accent_color": "#F1EEE0"
+            }
+          },
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#D8B8B8",
+              "accent_color": "#F1EEE0"
+            }
+          }
+        ],
+        "count": 3,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10122,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "tissue pack; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_1_front_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.1:front_0",
+        "candidates": [
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#A99361",
+              "accent_color": "#E0D4A5"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#B67F49",
+              "accent_color": "#F0DBAA"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#738F85",
+              "accent_color": "#E7DCC1"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10123,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry pouch; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_1_front_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.1:front_1",
+        "candidates": [
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#CF7840",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#AA5550",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#6C8DAB",
+              "accent_color": "#ECE4CA"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10124,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "snack bag; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_1_front_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.1:front_2",
+        "candidates": [
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#CF7840",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#AA5550",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#6C8DAB",
+              "accent_color": "#ECE4CA"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10125,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "snack bag; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_1_front_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.1:front_3",
+        "candidates": [
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#CF7840",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#AA5550",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#6C8DAB",
+              "accent_color": "#ECE4CA"
+            }
+          }
+        ],
+        "count": 3,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10126,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "snack bag; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_1_rear_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.1:rear_0",
+        "candidates": [
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#B8C6D9",
+              "accent_color": "#F1EEE0"
+            }
+          },
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#D8B8B8",
+              "accent_color": "#F1EEE0"
+            }
+          }
+        ],
+        "count": 5,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10127,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "tissue pack; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_1_rear_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.1:rear_1",
+        "candidates": [
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#D2A043",
+              "accent_color": "#EEE0B7"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#A94F42",
+              "accent_color": "#E9D9B3"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#6B8C68",
+              "accent_color": "#E9D9B3"
+            }
+          }
+        ],
+        "count": 5,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10128,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_gondola_east_row_1_rear_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "gondola_east_row.1:rear_2",
+        "candidates": [
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#CF7840",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#AA5550",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#6C8DAB",
+              "accent_color": "#ECE4CA"
+            }
+          }
+        ],
+        "count": 4,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10129,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "snack bag; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_0_compartment_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.0:compartment_0",
+        "candidates": [
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#D2A043",
+              "accent_color": "#EEE0B7"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#A94F42",
+              "accent_color": "#E9D9B3"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#6B8C68",
+              "accent_color": "#E9D9B3"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10130,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_0_compartment_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.0:compartment_1",
+        "candidates": [
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#A99361",
+              "accent_color": "#E0D4A5"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#B67F49",
+              "accent_color": "#F0DBAA"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#738F85",
+              "accent_color": "#E7DCC1"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10131,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry pouch; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_0_compartment_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.0:compartment_2",
+        "candidates": [
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#D2A043",
+              "accent_color": "#EEE0B7"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#A94F42",
+              "accent_color": "#E9D9B3"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#6B8C68",
+              "accent_color": "#E9D9B3"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10132,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_0_compartment_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.0:compartment_3",
+        "candidates": [
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#A99361",
+              "accent_color": "#E0D4A5"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#B67F49",
+              "accent_color": "#F0DBAA"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#738F85",
+              "accent_color": "#E7DCC1"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10133,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry pouch; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_0_compartment_4",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.0:compartment_4",
+        "candidates": [
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#B64938",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#638A59",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#C98F40",
+              "accent_color": "#E8DCB8"
+            }
+          }
+        ],
+        "count": 10,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10134,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "can; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_1_compartment_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.1:compartment_0",
+        "candidates": [
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#B64938",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#638A59",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#C98F40",
+              "accent_color": "#E8DCB8"
+            }
+          }
+        ],
+        "count": 12,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10135,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "can; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_1_compartment_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.1:compartment_1",
+        "candidates": [
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#B64938",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#638A59",
+              "accent_color": "#E8DCB8"
+            }
+          },
+          {
+            "use": "model.goods.can",
+            "parameters": {
+              "body_color": "#C98F40",
+              "accent_color": "#E8DCB8"
+            }
+          }
+        ],
+        "count": 12,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10136,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "can; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_1_compartment_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.1:compartment_2",
+        "candidates": [
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#B76243",
+              "accent_color": "#E4D9A6"
+            }
+          },
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#8C9250",
+              "accent_color": "#E4D9A6"
+            }
+          },
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#CD9A4A",
+              "accent_color": "#E4D9A6"
+            }
+          }
+        ],
+        "count": 9,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10137,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "condiment jar; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_1_compartment_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.1:compartment_3",
+        "candidates": [
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#B76243",
+              "accent_color": "#E4D9A6"
+            }
+          },
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#8C9250",
+              "accent_color": "#E4D9A6"
+            }
+          },
+          {
+            "use": "model.goods.condiment_jar",
+            "parameters": {
+              "body_color": "#CD9A4A",
+              "accent_color": "#E4D9A6"
+            }
+          }
+        ],
+        "count": 9,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10138,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "condiment jar; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_1_compartment_4",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.1:compartment_4",
+        "candidates": [
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#A99361",
+              "accent_color": "#E0D4A5"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#B67F49",
+              "accent_color": "#F0DBAA"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#738F85",
+              "accent_color": "#E7DCC1"
+            }
+          }
+        ],
+        "count": 4,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10139,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry pouch; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_2_compartment_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.2:compartment_0",
+        "candidates": [
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#CF7840",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#AA5550",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#6C8DAB",
+              "accent_color": "#ECE4CA"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10140,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "snack bag; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_2_compartment_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.2:compartment_1",
+        "candidates": [
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#CF7840",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#AA5550",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#6C8DAB",
+              "accent_color": "#ECE4CA"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10141,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "snack bag; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_2_compartment_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.2:compartment_2",
+        "candidates": [
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#D2A043",
+              "accent_color": "#EEE0B7"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#A94F42",
+              "accent_color": "#E9D9B3"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#6B8C68",
+              "accent_color": "#E9D9B3"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10142,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_west_perimeter_2_compartment_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "west_perimeter.2:compartment_3",
+        "candidates": [
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#A99361",
+              "accent_color": "#E0D4A5"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#B67F49",
+              "accent_color": "#F0DBAA"
+            }
+          },
+          {
+            "use": "model.goods.dry_pouch",
+            "parameters": {
+              "body_color": "#738F85",
+              "accent_color": "#E7DCC1"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10143,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry pouch; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_0_compartment_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.0:compartment_0",
+        "candidates": [
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#6B9E99",
+              "accent_color": "#E3E9D7"
+            }
+          },
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#A8794E",
+              "accent_color": "#E7D7B3"
+            }
+          },
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#8A9FC1",
+              "accent_color": "#E3E9D7"
+            }
+          }
+        ],
+        "count": 12,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10144,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "drink bottle; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_0_compartment_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.0:compartment_1",
+        "candidates": [
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#6B9E99",
+              "accent_color": "#E3E9D7"
+            }
+          },
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#A8794E",
+              "accent_color": "#E7D7B3"
+            }
+          },
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#8A9FC1",
+              "accent_color": "#E3E9D7"
+            }
+          }
+        ],
+        "count": 12,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10145,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "drink bottle; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_0_compartment_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.0:compartment_2",
+        "candidates": [
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#D28A35",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#8EA455",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#B9654F",
+              "accent_color": "#F0E7CA"
+            }
+          }
+        ],
+        "count": 10,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10146,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "juice carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_0_compartment_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.0:compartment_3",
+        "candidates": [
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#6B9E99",
+              "accent_color": "#E3E9D7"
+            }
+          },
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#A8794E",
+              "accent_color": "#E7D7B3"
+            }
+          },
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#8A9FC1",
+              "accent_color": "#E3E9D7"
+            }
+          }
+        ],
+        "count": 12,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10147,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "drink bottle; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_0_compartment_4",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.0:compartment_4",
+        "candidates": [
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#D28A35",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#8EA455",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#B9654F",
+              "accent_color": "#F0E7CA"
+            }
+          }
+        ],
+        "count": 8,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10148,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "juice carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_1_compartment_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.1:compartment_0",
+        "candidates": [
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#D28A35",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#8EA455",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#B9654F",
+              "accent_color": "#F0E7CA"
+            }
+          }
+        ],
+        "count": 10,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10149,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "juice carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_1_compartment_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.1:compartment_1",
+        "candidates": [
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#D28A35",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#8EA455",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#B9654F",
+              "accent_color": "#F0E7CA"
+            }
+          }
+        ],
+        "count": 10,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10150,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "juice carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_1_compartment_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.1:compartment_2",
+        "candidates": [
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#6B9E99",
+              "accent_color": "#E3E9D7"
+            }
+          },
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#A8794E",
+              "accent_color": "#E7D7B3"
+            }
+          },
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#8A9FC1",
+              "accent_color": "#E3E9D7"
+            }
+          }
+        ],
+        "count": 12,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10151,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "drink bottle; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_1_compartment_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.1:compartment_3",
+        "candidates": [
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#6B9E99",
+              "accent_color": "#E3E9D7"
+            }
+          },
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#A8794E",
+              "accent_color": "#E7D7B3"
+            }
+          },
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#8A9FC1",
+              "accent_color": "#E3E9D7"
+            }
+          }
+        ],
+        "count": 12,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10152,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "drink bottle; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_1_compartment_4",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.1:compartment_4",
+        "candidates": [
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#D28A35",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#8EA455",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#B9654F",
+              "accent_color": "#F0E7CA"
+            }
+          }
+        ],
+        "count": 8,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10153,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "juice carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_2_compartment_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.2:compartment_0",
+        "candidates": [
+          {
+            "use": "model.goods.detergent_bottle",
+            "parameters": {
+              "body_color": "#729DB6",
+              "accent_color": "#E9E8D9"
+            }
+          },
+          {
+            "use": "model.goods.detergent_bottle",
+            "parameters": {
+              "body_color": "#86A36B",
+              "accent_color": "#E9E8D9"
+            }
+          },
+          {
+            "use": "model.goods.detergent_bottle",
+            "parameters": {
+              "body_color": "#D3AA4F",
+              "accent_color": "#F0E3CA"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10154,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "detergent bottle; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_2_compartment_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.2:compartment_1",
+        "candidates": [
+          {
+            "use": "model.goods.detergent_bottle",
+            "parameters": {
+              "body_color": "#729DB6",
+              "accent_color": "#E9E8D9"
+            }
+          },
+          {
+            "use": "model.goods.detergent_bottle",
+            "parameters": {
+              "body_color": "#86A36B",
+              "accent_color": "#E9E8D9"
+            }
+          },
+          {
+            "use": "model.goods.detergent_bottle",
+            "parameters": {
+              "body_color": "#D3AA4F",
+              "accent_color": "#F0E3CA"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10155,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "detergent bottle; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_2_compartment_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.2:compartment_2",
+        "candidates": [
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#B8C6D9",
+              "accent_color": "#F1EEE0"
+            }
+          },
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#D8B8B8",
+              "accent_color": "#F1EEE0"
+            }
+          }
+        ],
+        "count": 4,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10156,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "tissue pack; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_2_compartment_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.2:compartment_3",
+        "candidates": [
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#B8C6D9",
+              "accent_color": "#F1EEE0"
+            }
+          },
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#D8B8B8",
+              "accent_color": "#F1EEE0"
+            }
+          }
+        ],
+        "count": 4,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10157,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "tissue pack; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_2_compartment_4",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.2:compartment_4",
+        "candidates": [
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#B8C6D9",
+              "accent_color": "#F1EEE0"
+            }
+          },
+          {
+            "use": "model.goods.tissue_pack",
+            "parameters": {
+              "body_color": "#D8B8B8",
+              "accent_color": "#F1EEE0"
+            }
+          }
+        ],
+        "count": 2,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10158,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "tissue pack; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_3_compartment_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.3:compartment_0",
+        "candidates": [
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#D2A043",
+              "accent_color": "#EEE0B7"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#A94F42",
+              "accent_color": "#E9D9B3"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#6B8C68",
+              "accent_color": "#E9D9B3"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10159,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_3_compartment_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.3:compartment_1",
+        "candidates": [
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#D2A043",
+              "accent_color": "#EEE0B7"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#A94F42",
+              "accent_color": "#E9D9B3"
+            }
+          },
+          {
+            "use": "model.goods.dry_carton",
+            "parameters": {
+              "body_color": "#6B8C68",
+              "accent_color": "#E9D9B3"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10160,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dry carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_3_compartment_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.3:compartment_2",
+        "candidates": [
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#CF7840",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#AA5550",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#6C8DAB",
+              "accent_color": "#ECE4CA"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10161,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "snack bag; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_east_perimeter_3_compartment_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "east_perimeter.3:compartment_3",
+        "candidates": [
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#CF7840",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#AA5550",
+              "accent_color": "#F2D898"
+            }
+          },
+          {
+            "use": "model.goods.snack_bag",
+            "parameters": {
+              "body_color": "#6C8DAB",
+              "accent_color": "#ECE4CA"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10162,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "snack bag; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_chilled_displays_0_tier_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "chilled_displays.0:tier_0",
+        "candidates": [
+          {
+            "use": "model.goods.dairy_carton",
+            "parameters": {
+              "body_color": "#DCE3D7",
+              "accent_color": "#6C91B4"
+            }
+          },
+          {
+            "use": "model.goods.dairy_carton",
+            "parameters": {
+              "body_color": "#E4E5D8",
+              "accent_color": "#71966D"
+            }
+          }
+        ],
+        "count": 16,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10163,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dairy carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_chilled_displays_0_tier_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "chilled_displays.0:tier_1",
+        "candidates": [
+          {
+            "use": "model.goods.dairy_carton",
+            "parameters": {
+              "body_color": "#DCE3D7",
+              "accent_color": "#6C91B4"
+            }
+          },
+          {
+            "use": "model.goods.dairy_carton",
+            "parameters": {
+              "body_color": "#E4E5D8",
+              "accent_color": "#71966D"
+            }
+          }
+        ],
+        "count": 16,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10164,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "dairy carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_chilled_displays_0_tier_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "chilled_displays.0:tier_2",
+        "candidates": [
+          {
+            "use": "model.goods.yogurt_cup",
+            "parameters": {
+              "body_color": "#E5DCCC",
+              "accent_color": "#A85267"
+            }
+          },
+          {
+            "use": "model.goods.yogurt_cup",
+            "parameters": {
+              "body_color": "#E6E7D7",
+              "accent_color": "#779D65"
+            }
+          },
+          {
+            "use": "model.goods.yogurt_cup",
+            "parameters": {
+              "body_color": "#E5E5D7",
+              "accent_color": "#7494B0"
+            }
+          }
+        ],
+        "count": 16,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10165,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "yogurt cup; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_chilled_displays_0_tier_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "chilled_displays.0:tier_3",
+        "candidates": [
+          {
+            "use": "model.goods.yogurt_cup",
+            "parameters": {
+              "body_color": "#E5DCCC",
+              "accent_color": "#A85267"
+            }
+          },
+          {
+            "use": "model.goods.yogurt_cup",
+            "parameters": {
+              "body_color": "#E6E7D7",
+              "accent_color": "#779D65"
+            }
+          },
+          {
+            "use": "model.goods.yogurt_cup",
+            "parameters": {
+              "body_color": "#E5E5D7",
+              "accent_color": "#7494B0"
+            }
+          }
+        ],
+        "count": 10,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10166,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "yogurt cup; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_chilled_displays_1_tier_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "chilled_displays.1:tier_0",
+        "candidates": [
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#D28A35",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#8EA455",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#B9654F",
+              "accent_color": "#F0E7CA"
+            }
+          }
+        ],
+        "count": 16,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10167,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "juice carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_chilled_displays_1_tier_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "chilled_displays.1:tier_1",
+        "candidates": [
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#6B9E99",
+              "accent_color": "#E3E9D7"
+            }
+          },
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#A8794E",
+              "accent_color": "#E7D7B3"
+            }
+          },
+          {
+            "use": "model.goods.drink_bottle",
+            "parameters": {
+              "body_color": "#8A9FC1",
+              "accent_color": "#E3E9D7"
+            }
+          }
+        ],
+        "count": 16,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10168,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "drink bottle; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_chilled_displays_1_tier_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "chilled_displays.1:tier_2",
+        "candidates": [
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#D28A35",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#8EA455",
+              "accent_color": "#F0E7CA"
+            }
+          },
+          {
+            "use": "model.goods.juice_carton",
+            "parameters": {
+              "body_color": "#B9654F",
+              "accent_color": "#F0E7CA"
+            }
+          }
+        ],
+        "count": 16,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10169,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "juice carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_chilled_displays_1_tier_3",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "chilled_displays.1:tier_3",
+        "candidates": [
+          {
+            "use": "model.goods.yogurt_cup",
+            "parameters": {
+              "body_color": "#E5DCCC",
+              "accent_color": "#A85267"
+            }
+          },
+          {
+            "use": "model.goods.yogurt_cup",
+            "parameters": {
+              "body_color": "#E6E7D7",
+              "accent_color": "#779D65"
+            }
+          },
+          {
+            "use": "model.goods.yogurt_cup",
+            "parameters": {
+              "body_color": "#E5E5D7",
+              "accent_color": "#7494B0"
+            }
+          }
+        ],
+        "count": 10,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10170,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "yogurt cup; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_freezer_bin_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "freezer:bin_0",
+        "candidates": [
+          {
+            "use": "model.goods.frozen_box",
+            "parameters": {
+              "body_color": "#648FAD",
+              "accent_color": "#E4DCC3"
+            }
+          },
+          {
+            "use": "model.goods.frozen_box",
+            "parameters": {
+              "body_color": "#648C66",
+              "accent_color": "#E4DCC3"
+            }
+          },
+          {
+            "use": "model.goods.frozen_box",
+            "parameters": {
+              "body_color": "#B36B4F",
+              "accent_color": "#E4DCC3"
+            }
+          }
+        ],
+        "count": 6,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10171,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "frozen box; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_freezer_bin_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "freezer:bin_1",
+        "candidates": [
+          {
+            "use": "model.goods.frozen_box",
+            "parameters": {
+              "body_color": "#648FAD",
+              "accent_color": "#E4DCC3"
+            }
+          },
+          {
+            "use": "model.goods.frozen_box",
+            "parameters": {
+              "body_color": "#648C66",
+              "accent_color": "#E4DCC3"
+            }
+          },
+          {
+            "use": "model.goods.frozen_box",
+            "parameters": {
+              "body_color": "#B36B4F",
+              "accent_color": "#E4DCC3"
+            }
+          }
+        ],
+        "count": 5,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10172,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "frozen box; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_produce_stand_front_left",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "produce_stand:front_left",
+        "candidates": [
+          {
+            "use": "model.goods.apple",
+            "parameters": {
+              "body_color": "#B94F3E",
+              "accent_color": "#6D8752"
+            }
+          },
+          {
+            "use": "model.goods.apple",
+            "parameters": {
+              "body_color": "#CE6950",
+              "accent_color": "#6D8752"
+            }
+          }
+        ],
+        "count": 12,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.uniform",
+          "options": {
+            "seed": 10173
+          }
+        },
+        "options": {
+          "gap_cm": 1,
+          "inset_u_cm": 2,
+          "inset_v_cm": 2,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "apple; natural color variation."
+      }
+    },
+    {
+      "key": "stock_produce_stand_front_right",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "produce_stand:front_right",
+        "candidates": [
+          {
+            "use": "model.goods.orange",
+            "parameters": {
+              "body_color": "#DB9241",
+              "accent_color": "#F0AE5D"
+            }
+          },
+          {
+            "use": "model.goods.orange",
+            "parameters": {
+              "body_color": "#D8A044",
+              "accent_color": "#F0BE75"
+            }
+          }
+        ],
+        "count": 10,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.uniform",
+          "options": {
+            "seed": 10174
+          }
+        },
+        "options": {
+          "gap_cm": 1,
+          "inset_u_cm": 2,
+          "inset_v_cm": 2,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "orange; natural color variation."
+      }
+    },
+    {
+      "key": "stock_produce_stand_rear_left",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "produce_stand:rear_left",
+        "candidates": [
+          {
+            "use": "model.goods.pepper",
+            "parameters": {
+              "body_color": "#78914E",
+              "accent_color": "#4C6941"
+            }
+          },
+          {
+            "use": "model.goods.pepper",
+            "parameters": {
+              "body_color": "#C85D43",
+              "accent_color": "#4C6941"
+            }
+          }
+        ],
+        "count": 10,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.uniform",
+          "options": {
+            "seed": 10175
+          }
+        },
+        "options": {
+          "gap_cm": 1,
+          "inset_u_cm": 2,
+          "inset_v_cm": 2,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "pepper; natural color variation."
+      }
+    },
+    {
+      "key": "stock_produce_stand_rear_right",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "produce_stand:rear_right",
+        "candidates": [
+          {
+            "use": "model.goods.cabbage",
+            "parameters": {
+              "body_color": "#91A766",
+              "accent_color": "#BCCB8C"
+            }
+          },
+          {
+            "use": "model.goods.cabbage",
+            "parameters": {
+              "body_color": "#829B5E",
+              "accent_color": "#C4CF96"
+            }
+          }
+        ],
+        "count": 3,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.uniform",
+          "options": {
+            "seed": 10176
+          }
+        },
+        "options": {
+          "gap_cm": 1,
+          "inset_u_cm": 2,
+          "inset_v_cm": 2,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "cabbage; natural color variation."
+      }
+    },
+    {
+      "key": "stock_stockroom_west_0_compartment_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "stockroom_west.0:compartment_0",
+        "candidates": [
+          {
+            "use": "model.goods.shipping_carton",
+            "parameters": {
+              "body_color": "#B28D60",
+              "accent_color": "#D5B787"
+            }
+          },
+          {
+            "use": "model.goods.shipping_carton",
+            "parameters": {
+              "body_color": "#AA8358",
+              "accent_color": "#C6A477"
+            }
+          }
+        ],
+        "count": 1,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10177,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "shipping carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_stockroom_west_0_compartment_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "stockroom_west.0:compartment_1",
+        "candidates": [
+          {
+            "use": "model.goods.crate"
+          }
+        ],
+        "count": 3,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "options": {
+          "gap_cm": 3,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "Reuse baseline small retail carton for spare stock."
+      }
+    },
+    {
+      "key": "stock_stockroom_west_0_compartment_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "stockroom_west.0:compartment_2",
+        "candidates": [
+          {
+            "use": "model.goods.shipping_carton",
+            "parameters": {
+              "body_color": "#B28D60",
+              "accent_color": "#D5B787"
+            }
+          },
+          {
+            "use": "model.goods.shipping_carton",
+            "parameters": {
+              "body_color": "#AA8358",
+              "accent_color": "#C6A477"
+            }
+          }
+        ],
+        "count": 1,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10178,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "shipping carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_stockroom_west_1_compartment_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "stockroom_west.1:compartment_0",
+        "candidates": [
+          {
+            "use": "model.goods.shipping_carton",
+            "parameters": {
+              "body_color": "#B28D60",
+              "accent_color": "#D5B787"
+            }
+          },
+          {
+            "use": "model.goods.shipping_carton",
+            "parameters": {
+              "body_color": "#AA8358",
+              "accent_color": "#C6A477"
+            }
+          }
+        ],
+        "count": 1,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10179,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "shipping carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_stockroom_west_1_compartment_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "stockroom_west.1:compartment_1",
+        "candidates": [
+          {
+            "use": "model.goods.crate"
+          }
+        ],
+        "count": 3,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "options": {
+          "gap_cm": 3,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "Reuse baseline small retail carton for spare stock."
+      }
+    },
+    {
+      "key": "stock_stockroom_west_1_compartment_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "stockroom_west.1:compartment_2",
+        "candidates": [
+          {
+            "use": "model.goods.shipping_carton",
+            "parameters": {
+              "body_color": "#B28D60",
+              "accent_color": "#D5B787"
+            }
+          },
+          {
+            "use": "model.goods.shipping_carton",
+            "parameters": {
+              "body_color": "#AA8358",
+              "accent_color": "#C6A477"
+            }
+          }
+        ],
+        "count": 1,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10180,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "shipping carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_stockroom_rear_0_compartment_0",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "stockroom_rear.0:compartment_0",
+        "candidates": [
+          {
+            "use": "model.goods.shipping_carton",
+            "parameters": {
+              "body_color": "#B28D60",
+              "accent_color": "#D5B787"
+            }
+          },
+          {
+            "use": "model.goods.shipping_carton",
+            "parameters": {
+              "body_color": "#AA8358",
+              "accent_color": "#C6A477"
+            }
+          }
+        ],
+        "count": 1,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10181,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "shipping carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    },
+    {
+      "key": "stock_stockroom_rear_0_compartment_1",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "stockroom_rear.0:compartment_1",
+        "candidates": [
+          {
+            "use": "model.goods.crate"
+          }
+        ],
+        "count": 3,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "options": {
+          "gap_cm": 3,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "Reuse baseline small retail carton for spare stock."
+      }
+    },
+    {
+      "key": "stock_stockroom_rear_0_compartment_2",
+      "place": {
+        "use": "placement.supported_population",
+        "region": "stockroom_rear.0:compartment_2",
+        "candidates": [
+          {
+            "use": "model.goods.shipping_carton",
+            "parameters": {
+              "body_color": "#B28D60",
+              "accent_color": "#D5B787"
+            }
+          },
+          {
+            "use": "model.goods.shipping_carton",
+            "parameters": {
+              "body_color": "#AA8358",
+              "accent_color": "#C6A477"
+            }
+          }
+        ],
+        "count": 1,
+        "orientations": [
+          [1, 0, 0]
+        ],
+        "step_cm": 1,
+        "require_all": true,
+        "select": {
+          "use": "selection.grouped",
+          "options": {
+            "seed": 10182,
+            "group_size": 3
+          }
+        },
+        "options": {
+          "gap_cm": 2,
+          "inset_u_cm": 3,
+          "inset_v_cm": 3,
+          "group": "none"
+        },
+        "partition": "stock"
+      },
+      "intent": {
+        "purpose": "shipping carton; coherent adjacent packaging colors with visible unstocked space."
+      }
+    }
+  ]
 }

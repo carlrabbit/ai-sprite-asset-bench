@@ -1,0 +1,29 @@
+{
+  "id": "model.goods.can",
+  "kind": "parametric_model",
+  "category": "goods.food.preserved_food.canned_food",
+  "summary": "Stepped octagonal can, silver top/bottom rims, flat color label belt and small contrasting front motif. No tiny illegible text.",
+  "intrinsic": {
+    "material": ["steel", "paper"]
+  },
+  "properties": {
+    "width_cm": 9,
+    "height_cm": 12,
+    "depth_cm": 9
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#B64938",
+      "description": "Primary sRGB #RRGGBB; color only, no geometry change."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#E8DCB8",
+      "description": "Secondary sRGB #RRGGBB; label or natural detail, no geometry change."
+    }
+  ],
+  "source": "source.json"
+}

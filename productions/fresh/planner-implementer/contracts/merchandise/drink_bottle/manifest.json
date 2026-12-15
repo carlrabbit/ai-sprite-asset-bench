@@ -1,0 +1,29 @@
+{
+  "id": "model.goods.drink_bottle",
+  "kind": "parametric_model",
+  "category": "goods.beverage",
+  "summary": "Stepped octagonal bottle, narrowed neck and cap, opaque colored liquid and contrasting mid-body label. No translucency.",
+  "intrinsic": {
+    "material": ["plastic"]
+  },
+  "properties": {
+    "width_cm": 8,
+    "height_cm": 27,
+    "depth_cm": 8
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#6B9E99",
+      "description": "Primary sRGB #RRGGBB; color only, no geometry change."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#E3E9D7",
+      "description": "Secondary sRGB #RRGGBB; label or natural detail, no geometry change."
+    }
+  ],
+  "source": "source.json"
+}

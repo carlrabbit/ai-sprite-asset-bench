@@ -1,0 +1,29 @@
+{
+  "id": "model.goods.cabbage",
+  "kind": "parametric_model",
+  "category": "goods.food.fresh_food.vegetable",
+  "summary": "Individual broad rounded cabbage, stepped layered leaves with contrasting pale/green patches.",
+  "intrinsic": {
+    "material": ["food_matter"]
+  },
+  "properties": {
+    "width_cm": 17,
+    "height_cm": 15,
+    "depth_cm": 17
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#91A766",
+      "description": "Primary sRGB #RRGGBB; color only, no geometry change."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#BCCB8C",
+      "description": "Secondary sRGB #RRGGBB; label or natural detail, no geometry change."
+    }
+  ],
+  "source": "source.json"
+}

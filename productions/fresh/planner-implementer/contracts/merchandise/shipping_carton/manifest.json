@@ -1,0 +1,29 @@
+{
+  "id": "model.goods.shipping_carton",
+  "kind": "parametric_model",
+  "category": "containers.rigid_container.carton",
+  "summary": "Closed brown corrugated shipping carton, tape strip on top, simple dark handling marks; not a retail food product.",
+  "intrinsic": {
+    "material": ["cardboard"]
+  },
+  "properties": {
+    "width_cm": 30,
+    "height_cm": 24,
+    "depth_cm": 24
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#B28D60",
+      "description": "Primary sRGB #RRGGBB; color only, no geometry change."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#D5B787",
+      "description": "Secondary sRGB #RRGGBB; label or natural detail, no geometry change."
+    }
+  ],
+  "source": "source.json"
+}
