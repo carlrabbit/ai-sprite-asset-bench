@@ -29,6 +29,7 @@ FRESH is both the concrete design reference and the first practical asset-author
 - Organize modeling around a recursive physical component hierarchy, with flexible modeling activities, bounded local authoring assignments, reusable discovery before new geometry, explicit ownership of component constraints and lightweight revisions. Persist reproducible design information, not agent workflow history. Use the framework in practice, beginning with remodeling FRESH, and evolve or discard aspects based on actual use rather than requiring early comparative benchmarks (owner approved on 2026-12-15).
 - Keep general reusable production content, including complex base models and reusable detailing/construction/placement algorithms, in this repository. General means applicable to our in-house productions, not a separately marketed, versioned library. The owner explicitly rejected the overhead of a separate repository.
 - Reusables encapsulate solved modeling problems, can recursively consume other reusables and expose operation-specific contracts. Distinguish artistic facets, typed descriptive property bags, configurable parameters and spatial interfaces. Only expose parameters that meaningfully configure the reusable; generate physical geometry and corresponding spatial metadata together. Use stable semantic identifiers and reproducible evaluation against the same repository revision (owner agreed on 2026-12-15).
+- Compose small deterministic spatial, selection, construction, placement and detailing operations. Use a FRESH-driven candidate capability inventory, with individual algorithm designs and milestone scope to be settled separately. Surface detailing is voxel-oriented: discrete metric appearance cells and textual or procedural patterns, not authored bitmap/texture files. Bitmap pattern sources are an optional future extension; internal render realization remains open (owner approved on 2026-12-15).
 - Keep DSL sources file-based. Make discovery and selection deliberate capabilities accessible both to a local implementer through MCP and to a planner through repository access. Do not make a running local host or MCP connection a prerequisite for planner discovery. This does not reverse the MCP-free constraint of the past modeling experiment; direct code and commands remain useful.
 - Use an in-house design vocabulary of object categories and artistic/physical properties. Optimize metadata for line-oriented planner searches; retain the property and its complete scalar or simple-list value together where practical. The owner endorsed the proposed direction, including opinionated JSON, but exact schemas, formatting and index mechanisms remain for design discussion.
 
@@ -124,15 +125,79 @@ A detail region is a logical domain on or associated with a physical surface, no
 
 The conceptual production flow resolves physical geometry and base material, evaluates appearance detail against the owning surface, and produces lit, visibility-correct color with the existing geometric depth and coverage. A detail is not an unconditional overlay on the completed sprite: a cupboard must still occlude the wall behind it, and openings and removed physical components must not acquire floating details. The detail belongs to the target surface/partition and follows its transforms and visibility. This is a semantic direction, not a mandate for a particular shader or render-pass implementation.
 
-Potential surface-operation inputs include surface-local position, orientation/normal, existing material, parameters and deterministic seed. Outputs describe appearance rather than occupied cells. For initial scope, use planar surface regions with continuous two-dimensional local coordinates in physical units (U/V), not coordinates restarted per voxel. Surface functions consume local position, base/current appearance and parameters, with deterministic variation where needed. Compose effects in explicit application order (e.g. brick pattern, weathering, cracks). More complex surface mapping, exact sample/effect contracts, sampling/filtering at production pixel resolution and native Blockbench realization remain detailed design work. Texture-free authoring remains the direction; whether internally generated textures, shaders, a CPU sampling path or other realization mechanisms are appropriate is not settled. No user-authored texture pipeline or new export channel is selected.
+Potential surface-operation inputs include surface-local position, orientation/normal, existing material, parameters and deterministic seed. Outputs describe appearance rather than occupied cells. For initial scope, use planar surface regions with a shared two-dimensional local coordinate frame in physical units (U/V), continuous across underlying physical voxel boundaries, and a discrete metric appearance-cell grid within that frame. Coordinates do not restart per voxel. A 10 cm physical wall grid can carry 1 cm appearance cells without physical subdivision. These cells have no thickness, occupancy, independent depth or coverage; they modify existing surface appearance only. Surface operations consume local position, base/current appearance and parameters, with deterministic variation where needed. Compose effects in explicit application order (e.g. brick pattern, weathering, cracks). More complex surface mapping, exact cell-grid alignment, sample/effect contracts, sampling/filtering at production pixel resolution and native Blockbench realization remain detailed design work. No authored bitmap or texture files, image-loading pipeline or font engine are required initially. Imported bitmaps may later be an optional pattern source, not a foundational representation. Internally generated textures, shaders, CPU sampling or other realization mechanisms remain open; no new export channel is selected.
 
 FRESH provides concrete examples in the preserved source: checkerboard floor tiles and the worn path in `shell.voxel`, plaster stains and pavement markings, lettering in `facade.voxel`, and the striped awning. These are candidates for appearance operations without physical refinement. A pavement seam or brick chip may instead be physical if its depth or silhouette matters; window frames, fittings and equipment remain physical. At 32 px/m a 1 cm feature spans only 0.32 pixels on a face parallel to the image plane, so the appearance sampling problem differs from the physical grid problem. This is an analytical motivation, not measured render or token savings.
 
 This resolves the conceptual distinction and initial spatial/appearance design while leaving exact operation interfaces, sampling and rendering mechanism for subsequent design. General cross-resolution physical editing is out of initial scope. Do not require all details to become fine voxels or require a universal fine-resolution surface layer.
 
-## Procedural selection and publication
+## Procedural modeling capabilities (agreed direction, 2026-12-15)
 
-Ordinary deterministic TypeScript algorithms are a candidate for packing, rows, fitting and other spatial selection. Shader-inspired functions may be useful for position-dependent material variation, noise and surface detail; GPU execution is not assumed. Potential inputs include region frame/extents, resolution, normal/orientation, eligible candidates, occupancy, seed and parameters. Outputs might be instances/transforms, independently generated physical geometry or appearance-only surface effects; arbitrary cross-resolution physical editing is excluded from initial scope. Define compatible input and output contracts, deterministic seed/ordering semantics, composition and conflicts before implementation. A crack generator is a planner-designed product capability implemented and verified by an implementer, not something an asset author should reinvent in every experiment.
+Prefer small, composable, deterministic TypeScript operations to a monolithic asset generator or general optimization solver. Shared spatial operations work on regions and frames, not physical voxel subdivision. Reusable algorithms consume relevant explicit inputs and deterministic seeds where applicable; they do not depend on editor state or crawl the whole repository. An asset author configures and composes planner-designed capabilities; the implementer delivers and technically verifies them. The inventory below is the agreed candidate starting point for remodeling FRESH, not a commitment that every entry is a prerequisite or a complete algorithm specification. Exact algorithms, contracts, implementation order and economical correctness evidence belong to individual milestone planning.
+
+### Shared spatial utilities
+
+Transform between local frames, align to support faces or attachment frames, fit objects to bounded regions, subdivide logical regions, inset by margins, reserve space and repeat positions. These are shared TypeScript functions and need not each be separately discoverable library entries. Logical subdivision never implies allocation or subdivision of physical voxels.
+
+### Selection and placement
+
+Selection receives eligible candidates after discovery and compatibility filtering. Keep selection distinct from spatial arrangement while permitting cooperation when choosing alternatives to fit. Initial selection strategies: uniform, weighted (explicit weights) and grouped (coherent groups, e.g. one product kind per shelf row rather than a random kind at every position). Reproducible selection and arrangement use explicit candidate inputs and seeds.
+
+| Candidate placement capability | FRESH application | Intended behavior |
+|---|---|---|
+| Linear arrangement | Shelving runs | Repeat along a local axis, respecting object dimensions, spacing and alignment; requested count or fill available length |
+| Grid arrangement | Interior fixtures | Arrange along two axes while preserving object dimensions, spacing and explicitly reserved aisles |
+| Boundary arrangement | Wall shelves, refrigeration | Align along selected eligible boundaries, respecting reserved openings and other constraints |
+| Supported population | Stocking compartments | Arrange products in predictable rows on a designated supporting face; account for width, depth, height, eligible orientations and allocated space |
+| Seeded distribution | Roof equipment, clutter | Vary positions within bounds and exclusions with reproducible, bounded placement attempts |
+
+Placement returns independent model references and local transforms, not a merged global voxel grid. Respect applicable margins, placement increments, support and exclusion regions and already allocated space as required by the operation. Do not silently resize models to fit. Return useful information about unplaced items or insufficient capacity rather than retrying indefinitely. Exact failure and partial-result semantics, candidate ordering, orientation and fit algorithms are open. Prefer simple predictable heuristics; optimal three-dimensional packing, automatic room layout and navigation are out of initial scope. No blanket collision solver or global validation requirement is introduced.
+
+### Construction
+
+Generate physical geometry together with relevant spatial metadata using parameters expressing meaningful design intent. Candidate general constructions for FRESH:
+
+| Capability | Application |
+|---|---|
+| Rectangular solid or slab | Foundation, floors, panels |
+| Wall with openings | Building shell and corresponding opening regions |
+| Frame | Door and window frames |
+| Shelving structure | Boards, supports, bounded compartments and supporting faces |
+| Rectangular enclosure | Cabinets, crates and machine housings |
+
+Retain existing DSL fill, repeat, mirror and template operations for concrete geometry. Do not introduce a specialized generator for every object category, or general cross-resolution physical editing.
+
+### Voxel-oriented surface details
+
+The owner clarified that the primary authoring representation must remain voxel-oriented rather than conventional bitmap/texture authoring. Treat details as two-dimensional discrete appearance cells in the target surface's metric U/V domain. These are not physical voxels. Point, fill, repeat, replace, pattern and procedural generation are candidate operations analogous to familiar voxel DSL concepts. Both authored textual patterns and procedural algorithms produce or evaluate the same logical discrete appearance representation. A dense grid is not required: individual cells, rectangular regions, repeated patterns or procedural evaluation may be economical representations. Exact DSL syntax and storage remain open.
+
+| Candidate detail capability | Intended effect and FRESH use |
+|---|---|
+| Regular patterns | Repeated discrete checkerboard floor tiles, brick/mortar patterns and awning stripes; share periodic-pattern utilities where useful |
+| Material variation | Controlled deterministic cell color variation for plaster, concrete, paint, metal or wood; expose meaningful intensity and physical feature size rather than unnecessary internal noise knobs |
+| Localized wear and weathering | Position-dependent moisture, dirt, scuffing and paint wear using a target region and intended intensity distribution |
+| Branching cracks | Connected discrete cell paths with controlled directional changes and branches; appearance-only unless a separately constructed physical damage variant is requested |
+| Lettering and symbols | Reusable textual discrete-cell alphabet, glyphs and authored logo patterns arranged on a signboard at a selected physical cell size |
+
+For example, a letter can be represented as a textual 5-by-7 pattern (X is a marked appearance cell, dot is unchanged):
+
+```text
+XXXXX
+X....
+X....
+XXXX.
+X....
+X....
+X....
+```
+
+No bitmap files, font rendering engine or external image assets are needed for lettering. Logos and other authored shapes use the same pattern mechanism. Bitmap import may later be added as another source of discrete patterns, but is not part of initial scope. Internal generated textures needed for efficient native rendering are a separate technical question and not a requirement for maintained asset files.
+
+For cracks, prepare a reproducible connected cell pattern in physical surface coordinates, with useful parameters such as intended length, width, branching intensity and seed where appropriate. For more complex effects, distinguish preparation (e.g. seeded paths or stain distribution, glyph layout) from evaluation at a surface cell/sample. Generate prepared patterns once per configured operation rather than independently for each sample or view. Simple periodic patterns may not need separate preparation. Keep the same pattern across viewing directions and frames, following the owning component's transforms. No requirement for two separate public functions for every operation.
+
+Apply effects in explicit author-defined order, passing the current appearance to the next operation; do not introduce a general material graph, complex blending system or arbitrary shader graphs. Preserve base geometry, visibility, depth and coverage. Non-planar mapping is deferred. The exact realization and sampling/filtering remain open.
+
+## Procedural publication
 
 Preserve physical placement regions and attachment frames through composition, variants and publication. Where appropriate, project them into sprite pixels using the actual production camera, resolution, registration origin and crop offset; directional and animated outputs can differ by view/frame. A projected volume is not generally representable by one 2D rectangle; preserve relevant depth/physical data to avoid ambiguous placement and occlusion. Determine whether publication should emit projected points, polygons, corners, depth ranges or a derived form, and how existing production channels and layer contracts interact. Existing sprite production work (PR #6) is not amended by this research.
 
@@ -204,9 +269,9 @@ Derive resolved descriptive properties from the generator result where practical
 
 ### Operation-specific contracts
 
-Construction takes explicit physical parameters and relevant context and returns resolved physical geometry/components plus associated spatial metadata. Placement takes a region, eligible candidate models and relevant parameters and returns model references with local transforms; preserve independent component geometry rather than merging it into a global voxel grid. Detailing consumes surface-local samples, current/base appearance and parameters, producing appearance effects without changing physical occupancy, coverage or depth. These are semantic contracts, not final TypeScript signatures.
+Construction takes explicit physical parameters and relevant context and returns resolved physical geometry/components plus associated spatial metadata. Placement takes a region, eligible candidate models and relevant parameters and returns model references with local transforms; preserve independent component geometry rather than merging it into a global voxel grid. Detailing consumes discrete surface-local appearance cells/samples, current/base appearance and parameters, producing appearance effects without changing physical occupancy, coverage or depth; preparation is separate where useful. These are semantic contracts, not final TypeScript signatures.
 
-Keep discovery, physical compatibility filtering, artistic selection and spatial arrangement distinguishable. A placement operation receives relevant candidates and spatial context instead of crawling the repository or interpreting the complete design vocabulary. Selection and arrangement may cooperate where fitting requires choosing alternatives. The concrete algorithms and selection rules are the next design topic.
+Keep discovery, physical compatibility filtering, artistic selection and spatial arrangement distinguishable. A placement operation receives relevant candidates and spatial context instead of crawling the repository or interpreting the complete design vocabulary. Selection and arrangement may cooperate where fitting requires choosing alternatives. The candidate capabilities and guiding semantics are recorded in the procedural modeling section; exact algorithm designs and execution contracts remain for milestone planning.
 
 Use the voxel DSL for concrete authored geometry, rigs and appearances; TypeScript for procedural operations; structured JSON for discovery metadata, preferences and invocation data. Prefer producing compatible semantic model representations over arbitrary DSL string concatenation. Whether to extend the existing semantic model or introduce an intermediate authoring representation is open. Retain the existing evaluation, animation and native Blockbench production architecture wherever practical. The same repository revision, reusable, parameters, candidate inputs and seed where applicable should resolve reproducibly without depending on mutable editor state.
 
@@ -315,10 +380,10 @@ Proposed formats: existing DSL for model geometry; TypeScript for procedural alg
 | Area | To settle before implementation |
 |---|---|
 | Spatial representation | Agreed integer-centimeter coordinates, 100/10/1 cm cells, local component grids and region-based placement; resolve exact contracts and construction/realization semantics. General cross-resolution editing deferred. |
-| Surface detailing | Agreed planar physical-unit U/V domains, appearance-only effects and explicit application order; resolve exact effect/sampling contracts and native realization |
+| Surface detailing | Agreed planar physical-unit U/V domains with discrete appearance cells, textual/procedural patterns, explicit application order and preparation where useful; bitmap imports deferred, exact effect/sampling contracts and native realization open |
 | Modeling process | Agreed recursive hierarchy, flexible activities, component constraints, local context, lightweight revision and persistence; resolve concrete authoring interfaces and file contracts |
 | Reusables | Agreed kinds, recursive reuse, stable semantic IDs, typed property bags distinct from reusable-specific parameters, spatial interfaces and separate operation contracts; resolve exact schemas, dependency mechanics and semantic representation integration |
-| Procedural operations | Agreed distinct construction, placement and appearance-only detailing responsibilities, explicit reproducible inputs, and selection distinct from arrangement; design concrete algorithms and execution contracts |
+| Procedural operations | Agreed candidate FRESH-driven spatial utilities, placement/selection strategies, constructions and discrete surface effects; design concrete algorithms and execution contracts, and settle individual milestone scope |
 | Discovery | Facets, hierarchy, derived versus authored metadata, compatibility/preferences, shared MCP and repository-facing access |
 | Formats | Standard JSON formatting scope, existing formatter interaction, manifest/index schemas and index freshness |
 | Publication | Physical and projected metadata, variant/frame/view transformations, depth/layer interaction |
