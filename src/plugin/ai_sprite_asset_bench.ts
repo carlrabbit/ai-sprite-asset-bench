@@ -22,6 +22,7 @@ import {
   clearOwnership,
   describe,
   detailInfo,
+  detailLiveCount,
   evaluate,
   listProjects,
   open,
@@ -96,6 +97,8 @@ export interface ProductApi {
   };
   /** Test seam: appearance-detail counters of an owned project. */
   detailInfo: typeof detailInfo;
+  /** Test seam: number of owners currently holding prepared appearance detail. */
+  detailLiveCount: typeof detailLiveCount;
   /** Whether the private preview renderer currently exists (released on unload). */
   previewRendererActive: typeof previewRendererActive;
   /** Test seam: narrow the response/raw-image budgets (null restores them); not product behavior. */
@@ -242,6 +245,7 @@ const api: ProductApi = {
   },
   previewRendererActive,
   detailInfo,
+  detailLiveCount,
   setBudgetsForTest,
   showDialog: showRealizeDialog,
   async realizeFromForm(form) {

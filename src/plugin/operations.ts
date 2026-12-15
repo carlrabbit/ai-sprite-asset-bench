@@ -55,6 +55,7 @@ import {
   applyDetail,
   type DetailState,
   disposeDetail,
+  liveDetailCount,
   prepareDetail,
 } from "./detail";
 import {
@@ -1390,6 +1391,8 @@ export function clearOwnership(): void {
   for (const r of registry.values()) disposeDetail(r.owned.detail);
   registry.clear();
 }
+
+export const detailLiveCount = (): number => liveDetailCount();
 
 /** Test seam: preparation and upload counters of an owner's appearance detail (null without detail). */
 export function detailInfo(key: string): {

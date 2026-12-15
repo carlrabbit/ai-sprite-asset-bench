@@ -215,7 +215,7 @@ function solveUv(
         if (ok) return;
       }
   throw new Error(
-    `no UV orientation reproduces the corner mapping of ${face} on '${cube.name}'`,
+    `no UV orientation reproduces the corner mapping of ${face} on '${cube.name}' (wanted ${JSON.stringify(desired)}, mesh has ${JSON.stringify([0, 1, 2, 3].map((k) => [uv.getX(index * 4 + k), uv.getY(index * 4 + k)]))}, texture ${tw}x${th})`,
   );
 }
 
@@ -226,13 +226,10 @@ export async function applyDetail(
   stage: (name: string) => void,
 ): Promise<void> {
   const H: HostApi = hostApi();
-  const project = owned.project as unknown as {
-    texture_width: number;
-    texture_height: number;
-  };
   const colors = new Map(owned.plan.materials.map((m) => [m.id, m.color]));
   const patches = new Map(state.wire.patches.map((p) => [p.id, p]));
   const made = new Map<string, string>();
+  const sizes = new Map<string, readonly [number, number]>();
   const resolved: {
     cube: NativeCube;
     fm: FaceMap;
@@ -270,13 +267,21 @@ export async function applyDetail(
       .fromDataURL(url)
       .add(false);
     await textureLoaded(tex, tk);
+    // Per-texture UV space = the texture's own pixels (Blockbench scales uv by texture aspect otherwise).
+    const sized = tex as unknown as {
+      width: number;
+      height: number;
+      uv_width: number;
+      uv_height: number;
+    };
+    sized.uv_width = sized.width;
+    sized.uv_height = sized.height;
+    sizes.set(tk, [sized.width, sized.height]);
     owned.textures.set(`detail:${tk}`, tex);
     made.set(tk, tex.uuid);
     state.stats.nativeTextures++;
     stage(`detail-texture:${state.stats.nativeTextures}`);
   }
-  const tw = project.texture_width;
-  const th = project.texture_height;
   for (const { cube, fm, group, key } of resolved) {
     const desired = group.corners.map((c) => {
       const st = fm.corners.get(c);
@@ -289,6 +294,10 @@ export async function applyDetail(
     cube.faces[fm.face]!.texture = made.get(
       `${fm.patch}:${fm.material}`,
     ) as string;
+    const [tw, th] = sizes.get(`${fm.patch}:${fm.material}`) as readonly [
+      number,
+      number,
+    ];
     solveUv(cube, fm.face, group.index, desired, tw, th);
     const list = state.cubes.get(key) ?? [];
     list.push({
