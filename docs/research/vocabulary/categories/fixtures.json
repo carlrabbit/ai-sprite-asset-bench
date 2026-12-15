@@ -7,7 +7,7 @@
   {"id":"fixtures.lighting.pendant_light","parent":"fixtures.lighting","definition":"Light fixture suspended from above."},
   {"id":"fixtures.lighting.light_bulb","parent":"fixtures.lighting","definition":"Replaceable light-emitting component."},
   {"id":"fixtures.lighting.lantern","parent":"fixtures.lighting","definition":"Portable or fixed enclosed light fixture."},
-  {"id":"fixtures.lighting.torch_light","parent":"fixtures.lighting","definition":"Portable hand-held electric light."},
+  {"id":"fixtures.lighting.flashlight","parent":"fixtures.lighting","definition":"Portable hand-held electric light."},
   {"id":"fixtures.lighting.candle","parent":"fixtures.lighting","definition":"Solid fuel light source with wick."},
   {"id":"fixtures.sanitary","parent":"fixtures","definition":"Fitted plumbing and hygiene fixtures."},
   {"id":"fixtures.sanitary.sink","parent":"fixtures.sanitary","definition":"Basin for washing or receiving water."},

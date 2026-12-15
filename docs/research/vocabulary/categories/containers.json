@@ -36,5 +36,10 @@
   {"id":"containers.specialized_container.suitcase","parent":"containers.specialized_container","definition":"Portable enclosure for personal belongings during travel."},
   {"id":"containers.specialized_container.cooler_box","parent":"containers.specialized_container","definition":"Portable insulated storage enclosure without active cooling."},
   {"id":"containers.specialized_container.specimen_container","parent":"containers.specialized_container","definition":"Container for physical samples."},
-  {"id":"containers.specialized_container.gas_cylinder","parent":"containers.specialized_container","definition":"Pressure-rated cylindrical gas container."}
+  {"id":"containers.specialized_container.gas_cylinder","parent":"containers.specialized_container","definition":"Pressure-rated cylindrical gas container."},
+  {"id":"containers.waste_container","parent":"containers","definition":"Container specifically collecting or holding waste."},
+  {"id":"containers.waste_container.waste_bin","parent":"containers.waste_container","definition":"Waste collection receptacle."},
+  {"id":"containers.waste_container.dumpster","parent":"containers.waste_container","definition":"Large waste collection container."},
+  {"id":"containers.waste_container.recycling_bin","parent":"containers.waste_container","definition":"Receptacle intended for separated recyclable material."},
+  {"id":"containers.waste_container.roll_off_container","parent":"containers.waste_container","definition":"Open-top bulk waste container transported by truck."}
 ]

@@ -1,11 +1,7 @@
 [
-  {"id":"makeshift","definition":"Assembled as a temporary or expedient solution."},
   {"id":"basic","definition":"Minimal adequate construction standard."},
-  {"id":"utilitarian","definition":"Robust practical construction without emphasis on refinement."},
   {"id":"standard","definition":"Ordinary expected construction standard."},
   {"id":"high_quality","definition":"Visible care, precision or durability above ordinary standard."},
   {"id":"premium","definition":"Refined high-standard construction and finishing."},
-  {"id":"luxury","definition":"Exceptional refinement or decorative expenditure."},
-  {"id":"bespoke","definition":"Individually crafted to a specific design."},
-  {"id":"experimental","definition":"Prototype-like or deliberately nonstandard construction."}
+  {"id":"luxury","definition":"Exceptional refinement or decorative expenditure."}
 ]

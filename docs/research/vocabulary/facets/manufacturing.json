@@ -18,7 +18,6 @@
   {"id":"assembled","definition":"Constructed by combining independently formed components."},
   {"id":"masonry","definition":"Constructed by arranging and joining masonry units."},
   {"id":"prefabricated","definition":"Constructed from previously fabricated modules."},
-  {"id":"mass_produced","definition":"Produced through repeated standardized manufacturing."},
   {"id":"additively_manufactured","definition":"Built progressively by adding material."},
   {"id":"recycled","definition":"Made using recovered material."},
   {"id":"repurposed","definition":"Adapted from a previous physical object or purpose."},

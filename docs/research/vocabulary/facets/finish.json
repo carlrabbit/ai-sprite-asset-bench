@@ -10,11 +10,8 @@
   {"id":"satin","definition":"Moderate soft-sheen finish."},
   {"id":"glossy","definition":"High-sheen finish."},
   {"id":"brushed","definition":"Directional brushed surface finish."},
-  {"id":"cast","definition":"Surface retaining evidence of casting."},
-  {"id":"forged","definition":"Surface retaining evidence of forging."},
-  {"id":"machined","definition":"Surface retaining evidence of machine shaping."},
   {"id":"painted","definition":"Surface covered by paint."},
-  {"id":"stained","definition":"Surface deliberately colored with a stain finish."},
+  {"id":"stain_finished","definition":"Surface deliberately colored with a stain finish."},
   {"id":"varnished","definition":"Surface covered by transparent protective finish."},
   {"id":"lacquered","definition":"Surface finished with lacquer-like coating."},
   {"id":"enameled","definition":"Surface covered by enamel-like coating."},
@@ -23,7 +20,7 @@
   {"id":"galvanized","definition":"Metal surface with protective zinc-like coating."},
   {"id":"anodized","definition":"Metal surface with anodized finish."},
   {"id":"powder_coated","definition":"Surface with baked powder coating appearance."},
-  {"id":"laminated","definition":"Surface covered by bonded sheet layer."},
+  {"id":"laminate_faced","definition":"Surface covered by bonded sheet layer."},
   {"id":"veneered","definition":"Surface covered by thin decorative wood-like layer."},
   {"id":"upholstered","definition":"Surface covered with padded textile or leather."},
   {"id":"wrapped","definition":"Surface enclosed in flexible covering."},
@@ -32,8 +29,7 @@
   {"id":"embossed","definition":"Surface with raised or pressed decoration."},
   {"id":"perforated","definition":"Surface intentionally punctured with repeated openings."},
   {"id":"textured","definition":"Surface intentionally patterned or textured."},
-  {"id":"translucent","definition":"Surface designed to transmit diffuse light."},
-  {"id":"transparent","definition":"Surface designed to permit viewing through it."},
   {"id":"reflective","definition":"Surface intended to reflect surroundings strongly."},
-  {"id":"weathered","definition":"Surface with deliberately represented environmental aging."}
+  {"id":"metallic","definition":"Visible metallic sheen from bare metal or a metallic coating."},
+  {"id":"distressed","definition":"Surface deliberately treated to appear aged or worn; actual wear is condition."}
 ]

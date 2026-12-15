@@ -7,7 +7,7 @@
   {"id":"materials_resources.raw_resource.clay_stock","parent":"materials_resources.raw_resource","definition":"Collected raw clay."},
   {"id":"materials_resources.raw_resource.sand_stock","parent":"materials_resources.raw_resource","definition":"Collected loose sand."},
   {"id":"materials_resources.raw_resource.gravel_stock","parent":"materials_resources.raw_resource","definition":"Collected loose aggregate."},
-  {"id":"materials_resources.raw_resource.fibre_stock","parent":"materials_resources.raw_resource","definition":"Collected natural or synthetic fibre."},
+  {"id":"materials_resources.raw_resource.fiber_stock","parent":"materials_resources.raw_resource","definition":"Collected natural or synthetic fiber."},
   {"id":"materials_resources.raw_resource.biomass_stock","parent":"materials_resources.raw_resource","definition":"Collected biological material stock."},
   {"id":"materials_resources.construction_stock","parent":"materials_resources","definition":"Discrete processed building or fabrication material."},
   {"id":"materials_resources.construction_stock.brick","parent":"materials_resources.construction_stock","definition":"Individual manufactured masonry unit."},

@@ -29,7 +29,7 @@
   {"id":"machinery.handling_equipment.hoist","parent":"machinery.handling_equipment","definition":"Equipment raising or lowering loads."},
   {"id":"machinery.handling_equipment.winch","parent":"machinery.handling_equipment","definition":"Machine pulling or winding flexible line."},
   {"id":"machinery.handling_equipment.pallet_jack","parent":"machinery.handling_equipment","definition":"Wheeled equipment lifting and moving pallets manually or with assistance."},
-  {"id":"machinery.handling_equipment.lift","parent":"machinery.handling_equipment","definition":"Machine carrying people or goods between elevations."},
+  {"id":"machinery.handling_equipment.elevator","parent":"machinery.handling_equipment","definition":"Machine carrying people or goods between elevations."},
   {"id":"machinery.handling_equipment.escalator","parent":"machinery.handling_equipment","definition":"Moving staircase equipment."},
   {"id":"machinery.robotics","parent":"machinery","definition":"Mechanically actuated automated physical devices."},
   {"id":"machinery.robotics.robotic_arm","parent":"machinery.robotics","definition":"Articulated manipulator mounted to a base."},

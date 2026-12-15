@@ -34,7 +34,7 @@
   {"id":"organisms.aquatic_animal","parent":"organisms","definition":"Aquatic animal not assigned to a more specific existing class here."},
   {"id":"organisms.aquatic_animal.fish","parent":"organisms.aquatic_animal","definition":"Living fish-like aquatic organism."},
   {"id":"organisms.aquatic_animal.crustacean","parent":"organisms.aquatic_animal","definition":"Crustacean aquatic organism."},
-  {"id":"organisms.aquatic_animal.mollusc","parent":"organisms.aquatic_animal","definition":"Mollusc aquatic organism."},
+  {"id":"organisms.aquatic_animal.mollusk","parent":"organisms.aquatic_animal","definition":"Mollusk aquatic organism."},
   {"id":"organisms.invertebrate","parent":"organisms","definition":"Other animal without vertebral skeleton."},
   {"id":"organisms.invertebrate.insect","parent":"organisms.invertebrate","definition":"Insect-like organism."},
   {"id":"organisms.invertebrate.arachnid","parent":"organisms.invertebrate","definition":"Arachnid-like organism."},

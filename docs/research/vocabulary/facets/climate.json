@@ -9,10 +9,5 @@
   {"id":"oceanic","definition":"Climate moderated by oceanic influence."},
   {"id":"boreal","definition":"Cold northern forest climate."},
   {"id":"polar","definition":"Very cold high-latitude climate."},
-  {"id":"alpine","definition":"High-altitude climate."},
-  {"id":"humid","definition":"Climate or environment with persistently high moisture."},
-  {"id":"dry","definition":"Climate or environment with persistently low moisture."},
-  {"id":"cold","definition":"Climate or environment characterized by low temperature."},
-  {"id":"hot","definition":"Climate or environment characterized by high temperature."},
-  {"id":"controlled","definition":"Artificially regulated climate."}
+  {"id":"alpine","definition":"High-altitude climate."}
 ]

@@ -24,7 +24,7 @@
   {"id":"vegetation.herbaceous_plant.crop.grain_crop","parent":"vegetation.herbaceous_plant.crop","definition":"Cultivated cereal or grain plant."},
   {"id":"vegetation.herbaceous_plant.crop.vegetable_crop","parent":"vegetation.herbaceous_plant.crop","definition":"Cultivated vegetable plant."},
   {"id":"vegetation.herbaceous_plant.crop.root_crop","parent":"vegetation.herbaceous_plant.crop","definition":"Cultivated plant grown for edible roots or tubers."},
-  {"id":"vegetation.herbaceous_plant.crop.fibre_crop","parent":"vegetation.herbaceous_plant.crop","definition":"Cultivated plant grown for usable fibres."},
+  {"id":"vegetation.herbaceous_plant.crop.fiber_crop","parent":"vegetation.herbaceous_plant.crop","definition":"Cultivated plant grown for usable fibers."},
   {"id":"vegetation.fungus","parent":"vegetation","definition":"Fungal organism or visible fungal growth."},
   {"id":"vegetation.fungus.mushroom","parent":"vegetation.fungus","definition":"Fungus modeled by its visible fruiting body."},
   {"id":"vegetation.fungus.fungal_patch","parent":"vegetation.fungus","definition":"Visible surface-colonizing fungal growth."},

@@ -21,6 +21,7 @@
   {"id":"electronics.communication.satellite_terminal","parent":"electronics.communication","definition":"Device communicating through satellite links."},
   {"id":"electronics.instrumentation","parent":"electronics","definition":"Electronic sensing and measuring equipment."},
   {"id":"electronics.instrumentation.camera","parent":"electronics.instrumentation","definition":"Device capturing images."},
+  {"id":"electronics.instrumentation.camera.security_camera","parent":"electronics.instrumentation.camera","definition":"Camera designed for security monitoring."},
   {"id":"electronics.instrumentation.sensor","parent":"electronics.instrumentation","definition":"Device sensing a physical condition."},
   {"id":"electronics.instrumentation.scanner","parent":"electronics.instrumentation","definition":"Device acquiring encoded or physical information."},
   {"id":"electronics.instrumentation.scale","parent":"electronics.instrumentation","definition":"Device measuring mass or weight."},

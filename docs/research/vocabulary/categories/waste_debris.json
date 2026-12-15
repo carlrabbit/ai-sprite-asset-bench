@@ -11,10 +11,5 @@
   {"id":"waste_debris.debris.broken_glass","parent":"waste_debris.debris","definition":"Detached glass fragments."},
   {"id":"waste_debris.debris.metal_debris","parent":"waste_debris.debris","definition":"Detached discarded metal fragments."},
   {"id":"waste_debris.debris.wood_debris","parent":"waste_debris.debris","definition":"Detached discarded wood fragments."},
-  {"id":"waste_debris.debris.wreckage","parent":"waste_debris.debris","definition":"Fragmented remains of vehicle or machinery."},
-  {"id":"waste_debris.waste_fixture","parent":"waste_debris","definition":"Object specifically collecting or holding waste."},
-  {"id":"waste_debris.waste_fixture.rubbish_bin","parent":"waste_debris.waste_fixture","definition":"Waste collection receptacle."},
-  {"id":"waste_debris.waste_fixture.dumpster","parent":"waste_debris.waste_fixture","definition":"Large waste collection container."},
-  {"id":"waste_debris.waste_fixture.recycling_bin","parent":"waste_debris.waste_fixture","definition":"Receptacle intended for separated recyclable material."},
-  {"id":"waste_debris.waste_fixture.skip","parent":"waste_debris.waste_fixture","definition":"Open bulk waste container."}
+  {"id":"waste_debris.debris.wreckage","parent":"waste_debris.debris","definition":"Fragmented remains of vehicle or machinery."}
 ]

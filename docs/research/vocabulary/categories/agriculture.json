@@ -17,10 +17,9 @@
   {"id":"agriculture.husbandry_equipment.milking_equipment","parent":"agriculture.husbandry_equipment","definition":"Equipment for milking animals."},
   {"id":"agriculture.husbandry_equipment.incubator","parent":"agriculture.husbandry_equipment","definition":"Equipment maintaining conditions for eggs or young organisms."},
   {"id":"agriculture.farm_implement","parent":"agriculture","definition":"Independent agricultural implement."},
-  {"id":"agriculture.farm_implement.plough","parent":"agriculture.farm_implement","definition":"Implement turning or loosening soil."},
+  {"id":"agriculture.farm_implement.plow","parent":"agriculture.farm_implement","definition":"Implement turning or loosening soil."},
   {"id":"agriculture.farm_implement.seed_drill","parent":"agriculture.farm_implement","definition":"Implement distributing seeds into soil."},
   {"id":"agriculture.farm_implement.cultivator","parent":"agriculture.farm_implement","definition":"Implement working cultivated soil."},
   {"id":"agriculture.farm_implement.sprayer","parent":"agriculture.farm_implement","definition":"Implement applying liquid to crops."},
-  {"id":"agriculture.farm_implement.baler","parent":"agriculture.farm_implement","definition":"Implement compressing crop material into bales."},
-  {"id":"agriculture.farm_implement.farm_fence_component","parent":"agriculture.farm_implement","definition":"Specialized livestock or crop enclosure component."}
+  {"id":"agriculture.farm_implement.baler","parent":"agriculture.farm_implement","definition":"Implement compressing crop material into bales."}
 ]

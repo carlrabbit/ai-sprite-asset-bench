@@ -6,8 +6,5 @@
   {"id":"heavily_worn","definition":"Extensive wear without dominant structural destruction."},
   {"id":"damaged","definition":"Distinct localized or substantial damage."},
   {"id":"broken","definition":"One or more primary parts visibly fail or are separated."},
-  {"id":"ruined","definition":"Primary structure substantially destroyed or degraded."},
-  {"id":"incomplete","definition":"Intentionally represented with missing intended components."},
-  {"id":"under_construction","definition":"Physical object represented before completion."},
-  {"id":"decomposed","definition":"Biological or organic material visibly undergoing substantial decay."}
+  {"id":"ruined","definition":"Primary structure substantially destroyed or degraded."}
 ]

@@ -17,6 +17,5 @@
   {"id":"lettered","definition":"Visible text or glyph pattern."},
   {"id":"symbolic","definition":"Visible non-text symbols."},
   {"id":"gradient","definition":"Gradual directional color change."},
-  {"id":"cracked","definition":"Visible crack-like line pattern."},
-  {"id":"weathering","definition":"Visible localized or distributed aging pattern."}
+  {"id":"cracked","definition":"Visible crack-like line pattern."}
 ]

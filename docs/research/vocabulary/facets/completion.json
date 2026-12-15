@@ -1,0 +1,5 @@
+[
+  {"id":"complete","definition":"All intended components present and construction finished."},
+  {"id":"incomplete","definition":"Intentionally represented with missing intended components."},
+  {"id":"under_construction","definition":"Physical object represented before completion."}
+]

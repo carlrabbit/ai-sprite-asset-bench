@@ -5,6 +5,5 @@
   {"id":"patched","definition":"Shows localized improvised repair or replacement."},
   {"id":"restored","definition":"Shows evidence of substantial return toward an earlier condition."},
   {"id":"refurbished","definition":"Shows evidence of renewed components or finishes."},
-  {"id":"abandoned","definition":"Shows visual/contextual evidence of discontinued use and care."},
-  {"id":"unmaintained","definition":"No maintenance is expected or represented."}
+  {"id":"abandoned","definition":"Shows visual/contextual evidence of discontinued use and care."}
 ]
