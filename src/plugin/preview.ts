@@ -24,6 +24,7 @@ import {
   type Rot3,
   type WorldLight,
 } from "../preview/lighting";
+import { depthTolerance } from "../preview/production";
 import {
   composeSheet,
   layoutSheet,
@@ -216,13 +217,15 @@ varying vec3 vWorld;
 uniform vec3 toCamera;
 uniform vec3 origin;
 uniform vec2 range;
+uniform float tol;
 void main() {
   float d = dot(vWorld / ${HOST_SCALE.toFixed(1)} - origin, toCamera);
-  float q = floor(((d - range.x) / (range.y - range.x)) * 65535.0 + 0.5);
-  if (!(q >= 0.0 && q <= 65535.0)) {
+  // Physical range test first (mirrors depthSample): 4.00001 in [-4, 4] must not round into 65535.
+  if (!(d >= range.x - tol && d <= range.y + tol)) {
     gl_FragColor = vec4(0.0, 0.0, 1.0, 1.0);
     return;
   }
+  float q = clamp(floor(((d - range.x) / (range.y - range.x)) * 65535.0 + 0.5), 0.0, 65535.0);
   float hi = floor(q / 256.0);
   float lo = q - hi * 256.0;
   gl_FragColor = vec4(hi / 255.0, lo / 255.0, 0.0, 1.0);
@@ -402,6 +405,8 @@ export function renderView(
   padding: number,
   rawBudget = Number.POSITIVE_INFINITY,
   depthSpec?: DepthSpec,
+  /** Simultaneous full-size buffers to reserve; production includes its PNG encoding copies. */
+  bufferCount?: number,
 ): ViewRender {
   const T = three();
   const origin: Vec3 = [0, 0, 0];
@@ -423,7 +428,7 @@ export function renderView(
   // Two RGBA buffers of this size exist at once while a view is read back (the target readback and
   // the retained copy), so both must fit what is left of the raw image budget; decided from the
   // crop dimensions, before any buffer exists.
-  const buffers = depthSpec ? 4 : 2;
+  const buffers = bufferCount ?? (depthSpec ? 4 : 2);
   if (buffers * rgbaBytes(crop.width, crop.height) > rawBudget)
     throw new PreviewError(
       "preview.response-too-large",
@@ -586,6 +591,17 @@ export function renderView(
           toCamera: { value: toCamera },
           origin: { value: new T.Vector3(origin[0], origin[1], origin[2]) },
           range: { value: new T.Vector2(depthSpec.min, depthSpec.max) },
+          tol: {
+            value: depthTolerance(
+              depthSpec.min,
+              depthSpec.max,
+              corners.reduce(
+                (m, p) =>
+                  Math.max(m, Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2])),
+                0,
+              ),
+            ),
+          },
         },
         blending: T.NoBlending,
         side: T.DoubleSide,

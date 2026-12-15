@@ -171,6 +171,28 @@ production oblique
     channels
         color
         depth
+production edge_out
+    projection orthographic
+    elevation 0
+    views
+        front 0
+    pixels_per_unit 4
+    fps 2.5
+    depth_range -4 2.99999
+    channels
+        color
+        depth
+production edge_on
+    projection orthographic
+    elevation 0
+    views
+        front 0
+    pixels_per_unit 4
+    fps 2.5
+    depth_range -4 3
+    channels
+        color
+        depth
 production occluded_far
     projection orthographic
     elevation 0

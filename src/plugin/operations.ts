@@ -31,6 +31,7 @@ import {
   MANIFEST_BYTE_LIMIT,
   MANIFEST_SCHEMA_VERSION,
   type Manifest,
+  ManifestBudget,
   type ManifestEvent,
   type ManifestSprite,
   oneCycle,
@@ -82,7 +83,6 @@ import {
   PackageWriter,
   ProductionError,
   prepareDestination,
-  spriteBuffers,
 } from "./production";
 import {
   activate,
@@ -2197,6 +2197,12 @@ function produceNow(req: ProduceRequest): ProduceResult {
     layers: layers.length,
     instances: plan0.instances.length,
     anchors,
+    layerIdChars: layers.reduce((n, l) => n + l.id.length, 0),
+    nameChars: plan0.instances.reduce(
+      (n, i) =>
+        n + i.name.length + i.anchors.reduce((m, a) => m + a.name.length, 0),
+      0,
+    ),
   });
   if (!Number.isSafeInteger(sprites) || estimate > MANIFEST_BYTE_LIMIT)
     return bad(
@@ -2211,13 +2217,12 @@ function produceNow(req: ProduceRequest): ProduceResult {
     }
   }
   const depth = prod.depthCompatible;
-  const buffers = spriteBuffers(depth);
-
   // ---- events (pure)
   let events: ManifestEvent[] = [];
   if (session && duration !== null) {
     try {
-      const all = eventsFor(session, plan0, 0, duration);
+      // The enumeration itself is bounded by the manifest's byte limit (estimated, then actual).
+      const all = eventsFor(session, plan0, 0, duration, MANIFEST_BYTE_LIMIT);
       events = (motion.mode === "clip" ? oneCycle(all) : all).map((o) => ({
         instanceId: o.instance,
         timeSeconds: o.time,
@@ -2245,6 +2250,26 @@ function produceNow(req: ProduceRequest): ProduceResult {
   const bases = basesOf(prod);
   const widths = pathWidths(schedule.count, dirs, layers.length);
   const instances = newInstances(r.model, plan0);
+  // Serialized manifest bytes, accumulated from the actual fragments (identifiers and escaped
+  // event payloads included); the fixed parts now, each frame's entries as they are produced.
+  const manifestBudget = new ManifestBudget();
+  const tooLarge = (): ProductionError =>
+    new ProductionError(
+      "production.too-large",
+      `the manifest of '${req.key}' would exceed ${Math.round(MANIFEST_BYTE_LIMIT / 1048576)} MiB of serialized metadata (${Math.round(manifestBudget.used / 1048576)} MiB so far); lower the profile's fps, use fewer directions or produce a shorter clip`,
+    );
+  if (
+    !manifestBudget.add({
+      layers,
+      events,
+      instances,
+      directions: prod.views,
+      lights: prod.lights,
+    })
+  ) {
+    const e = tooLarge();
+    return bad(e.code, e.message);
+  }
   const frames: FramePlan[] = [];
   const allSprites: ManifestSprite[] = [];
   const warnings: RealizeDiagnostic[] = [...plan0.warnings];
@@ -2257,6 +2282,8 @@ function produceNow(req: ProduceRequest): ProduceResult {
   const restoreViewports = captureViewports();
   let error: unknown;
   let restoreError: unknown;
+  // True only once the native model was evaluated again at the prior time (restoration succeeded).
+  let restored = false;
   try {
     inProject(r.owned.project, `producing '${req.key}'`, () => {
       try {
@@ -2285,6 +2312,15 @@ function produceNow(req: ProduceRequest): ProduceResult {
           frames.push(frame);
           allSprites.push(...captureFrame(ctx, frame));
           addSamples(instances, sampled, i, bases, prod.pixelsPerUnit);
+          const added = allSprites.slice(-dirs * layers.length);
+          if (
+            !manifestBudget.add({
+              frame,
+              added,
+              samples: instances.map((n) => n.samples[n.samples.length - 1]),
+            })
+          )
+            throw tooLarge();
         }
       } catch (e) {
         error = e;
@@ -2294,6 +2330,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
       if (session) {
         try {
           evaluateAt(r.owned, session, priorTime as number);
+          restored = true;
         } catch (e) {
           restoreError = e;
         }
@@ -2318,7 +2355,9 @@ function produceNow(req: ProduceRequest): ProduceResult {
       withLeftover(left, { key: req.key }),
     );
   }
-  if (session) unreliable.delete(r.owned);
+  // An existing unreliable marker is cleared only by a successful native restoration; a failure
+  // before any evaluation (project selection) leaves it as it was.
+  if (session && restored) unreliable.delete(r.owned);
   if (error !== undefined) {
     const left = removeOutput();
     const tail = left.length

@@ -3,7 +3,7 @@
 > Planner-seeded completeness inventory. The milestone is authoritative; this is not a validation matrix.
 
 **Milestone:** docs/milestones/M0006-sprite-production.md
-**Updated:** 2026-12-14 (all eight obligations done)
+**Updated:** 2026-12-15 (all eight obligations done; review corrections F1-F4 applied, see the milestone completion note)
 
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|

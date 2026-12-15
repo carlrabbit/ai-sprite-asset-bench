@@ -7,10 +7,14 @@ import {
   depthFromBytes,
   depthInRange,
   depthOf,
+  depthSample,
+  depthTolerance,
   dequantizeDepth,
   encodePngBytes,
   estimateManifestBytes,
   frameSchedule,
+  jsonBytes,
+  ManifestBudget,
   oneCycle,
   pathWidths,
   projectedPerDirection,
@@ -156,10 +160,36 @@ describe("paths and metadata helpers", () => {
       layers: 3,
       instances: 1,
       anchors: 2,
+      layerIdChars: 30,
+      nameChars: 20,
     };
     const b = estimateManifestBytes(base);
     expect(estimateManifestBytes({ ...base, frames: 20 })).toBeGreaterThan(b);
     expect(estimateManifestBytes({ ...base, layers: 6 })).toBeGreaterThan(b);
+    expect(
+      estimateManifestBytes({ ...base, layerIdChars: 3000 }),
+    ).toBeGreaterThan(b);
+  });
+  test("depth is range-checked physically before quantization", () => {
+    const tol = depthTolerance(-4, 4, 4);
+    // 4.00001 quantizes to 65535 but lies outside [-4, 4] by more than the shader's float slack.
+    expect(quantizeDepth(4.00001, -4, 4)).toBe(65535);
+    expect(depthSample(4.00001, -4, 4, tol)).toBeNull();
+    expect(depthSample(-4.00001, -4, 4, tol)).toBeNull();
+    // The exact ends and float noise below the tolerance are valid samples of that end.
+    expect(depthSample(4, -4, 4, tol)).toBe(65535);
+    expect(depthSample(4 + tol / 2, -4, 4, tol)).toBe(65535);
+    expect(depthSample(-4 - tol / 2, -4, 4, tol)).toBe(0);
+    expect(depthSample(Number.NaN, -4, 4, tol)).toBeNull();
+    expect(tol).toBeLessThan(1e-5);
+  });
+  test("the manifest budget counts actual serialized bytes with escapes", () => {
+    const plain = { name: "e", payload: "aaaa" };
+    const escaped = { name: "e", payload: '"\\\n'.repeat(2) };
+    expect(jsonBytes(escaped)).toBeGreaterThan(jsonBytes(plain));
+    const budget = new ManifestBudget(jsonBytes(plain) + 1);
+    expect(budget.add(plain)).toBe(true);
+    expect(budget.add(plain)).toBe(false);
   });
 });
 

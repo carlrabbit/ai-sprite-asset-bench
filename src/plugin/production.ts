@@ -244,10 +244,32 @@ export class PackageWriter {
     }
   }
 
-  write(rel: string, bytes: Uint8Array): void {
-    const p = this.abs(rel);
-    this.dest.fs.writeFileSync(p, bytes, { flag: "wx" });
+  /**
+   * Exclusive create + write. If the write fails after the file came into being (partial content),
+   * the file is this call's own: it is remembered so `abort` removes it or reports it as left over.
+   * EEXIST means the file was someone else's and is never tracked.
+   */
+  private create(p: string, data: Uint8Array | string): void {
+    try {
+      this.dest.fs.writeFileSync(p, data, { flag: "wx" });
+    } catch (e) {
+      if (code(e) !== "EEXIST" && this.exists(p)) this.files.push(p);
+      throw e;
+    }
     this.files.push(p);
+  }
+
+  private exists(p: string): boolean {
+    try {
+      this.dest.fs.statSync(p);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  write(rel: string, bytes: Uint8Array): void {
+    this.create(this.abs(rel), bytes);
     this.bytes += bytes.length;
   }
 
@@ -256,8 +278,7 @@ export class PackageWriter {
     const { fs } = this.dest;
     const final = this.abs(MANIFEST_FILE);
     const tmp = `${final}.partial`;
-    fs.writeFileSync(tmp, json, { flag: "wx" });
-    this.files.push(tmp);
+    this.create(tmp, json);
     fs.renameSync(tmp, final);
     this.files[this.files.length - 1] = final;
     this.bytes += json.length;
@@ -342,7 +363,7 @@ export interface CaptureContext {
   readonly bases: readonly CameraBasis[];
   readonly widths: PathWidths;
   readonly writer: PackageWriter;
-  /** Raw-memory budget for ONE sprite's simultaneous buffers (sprites are written as captured). */
+  /** Raw-memory budget for ONE sprite's simultaneous buffers, PNG encoding included (written as captured). */
   readonly rawBudget: number;
 }
 
@@ -416,6 +437,7 @@ export function captureFrame(
           0,
           c.rawBudget,
           depth,
+          spriteBuffers(depth !== undefined),
         );
       } catch (e) {
         if (e instanceof PreviewError)

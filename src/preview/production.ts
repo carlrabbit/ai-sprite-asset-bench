@@ -103,6 +103,33 @@ export function quantizeDepth(d: number, min: number, max: number): number {
 }
 export const depthInRange = (q: number): boolean =>
   Number.isFinite(q) && q >= 0 && q <= DEPTH_MAX_Q;
+
+/**
+ * Slack the fragment shader's single-precision depth may legitimately deviate from the exact
+ * value: a few ulps of the largest magnitude involved (range ends and scene coordinates, physical
+ * units). Smaller than any meaningful range violation, larger than the float error.
+ */
+export const depthTolerance = (
+  min: number,
+  max: number,
+  sceneExtent: number,
+): number => 2 ** -21 * Math.max(1, Math.abs(min), Math.abs(max), sceneExtent);
+
+/**
+ * The physical depth test, BEFORE quantization: a depth outside [min - tol, max + tol] is out of
+ * range even when it would round to a valid integer (4.00001 in [-4, 4] quantizes to 65535). A
+ * depth within the tolerance of an end is that end's sample. Returns null when out of range.
+ * The fragment shader mirrors this exactly.
+ */
+export function depthSample(
+  d: number,
+  min: number,
+  max: number,
+  tol: number,
+): number | null {
+  if (!Number.isFinite(d) || d < min - tol || d > max + tol) return null;
+  return Math.min(DEPTH_MAX_Q, Math.max(0, quantizeDepth(d, min, max)));
+}
 export const dequantizeDepth = (q: number, min: number, max: number): number =>
   min + (q * (max - min)) / DEPTH_MAX_Q;
 /** Storage bytes of a covered depth sample: R high byte, G low byte (B 0, A 255 added by the caller). */
@@ -406,12 +433,37 @@ export const layerId = (instance: string, partition: string): string =>
  * metadata alone would exceed what can be held is refused before any image is rendered.
  */
 export const MANIFEST_BYTE_LIMIT = 2 ** 28;
+
+/** Serialized size (JSON string units) of a manifest fragment, escapes included. */
+export const jsonBytes = (value: unknown): number =>
+  JSON.stringify(value).length;
+
+/**
+ * Running total of the manifest's serialized size. Fixed parts are added before the first image,
+ * every frame's entries as soon as they exist, so the bound is on the actual bytes (identifiers,
+ * escaped event payloads) and not on counts.
+ */
+export class ManifestBudget {
+  used = 0;
+  constructor(readonly limit: number = MANIFEST_BYTE_LIMIT) {}
+  /** Adds the fragment (plus a separator); false once the limit is exceeded. */
+  add(value: unknown): boolean {
+    this.used += jsonBytes(value) + 1;
+    return this.used <= this.limit;
+  }
+}
+
+/** Early refusal estimate before any image exists; the running ManifestBudget is the real bound. */
 export function estimateManifestBytes(shape: {
   frames: number;
   directions: number;
   layers: number;
   instances: number;
   anchors: number;
+  /** Total characters of every layer id (each appears once per frame and direction). */
+  layerIdChars: number;
+  /** Characters of instance ids plus anchor names (repeated once per frame). */
+  nameChars: number;
 }): number {
   const perSprite = 260;
   const perAnchor = 190 + shape.directions * 36;
@@ -419,8 +471,9 @@ export function estimateManifestBytes(shape: {
   return (
     shape.frames *
     (90 +
-      shape.directions * shape.layers * perSprite +
+      shape.directions * (shape.layers * perSprite + shape.layerIdChars) +
       shape.instances * perInstance +
-      shape.anchors * perAnchor)
+      shape.anchors * perAnchor +
+      shape.nameChars)
   );
 }

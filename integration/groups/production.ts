@@ -152,21 +152,21 @@ async function expectClosedPackage(pkg: Package): Promise<void> {
       refs.add(dp);
       const depth = await pkg.png(dp);
       expect([depth.width, depth.height]).toEqual([s.width, s.height]);
+      // Binary coverage, identical in both channels; uncovered samples are all zero and covered
+      // depth samples have B = 0: one aggregate count of violating pixels per sprite.
+      let violations = 0;
       for (let i = 0; i < s.width * s.height; i++) {
-        const ca = color.data[i * 4 + 3] as number;
-        const da = depth.data[i * 4 + 3] as number;
-        // Binary coverage, identical in both channels; uncovered samples are all zero.
-        expect(ca === 0 || ca === 255).toBe(true);
-        expect(da).toBe(ca);
-        if (ca === 0) {
-          expect(Array.from(color.data.subarray(i * 4, i * 4 + 4))).toEqual([
-            0, 0, 0, 0,
-          ]);
-          expect(Array.from(depth.data.subarray(i * 4, i * 4 + 4))).toEqual([
-            0, 0, 0, 0,
-          ]);
-        } else expect(depth.data[i * 4 + 2]).toBe(0);
+        const c = color.data.subarray(i * 4, i * 4 + 4);
+        const d = depth.data.subarray(i * 4, i * 4 + 4);
+        const ca = c[3] as number;
+        const ok =
+          ca === (d[3] as number) &&
+          (ca === 0
+            ? c.every((v) => v === 0) && d.every((v) => v === 0)
+            : ca === 255 && d[2] === 0);
+        if (!ok) violations++;
       }
+      expect(violations, `${dp} coverage/zero/B invariants`).toBe(0);
     } else expect(s.depthPath).toBeNull();
   }
   // No file other than the manifest and the referenced images exists in the package.
@@ -440,6 +440,28 @@ export async function production(ctx: GroupContext): Promise<void> {
         expect(bad.failure.incompleteOutput).toBeUndefined();
       }
       expect(await exists(badDir)).toBe(false);
+
+      // Physical range test before quantization: the nearest surface (z=3) lies 1e-5 beyond the
+      // range end, which would still round to q=65535, and is rejected; exactly on the end it is
+      // the end sample.
+      const edgeOut = await op<ProduceResult>(page, "produce", {
+        key,
+        profile: "edge_out",
+        outputDir: join(root, "stack-edge-out"),
+      });
+      expect(edgeOut.ok).toBe(false);
+      if (!edgeOut.ok)
+        expect(edgeOut.failure.code).toBe("production.depth-out-of-range");
+      expect(await exists(join(root, "stack-edge-out"))).toBe(false);
+      const edgeDir = join(root, "stack-edge-on");
+      await produceOk(ctx, { key, profile: "edge_on", outputDir: edgeDir });
+      const edgePkg = await readPackage(edgeDir);
+      const edgeBody = sprite(edgePkg.manifest, "stack/body", 0, 0);
+      expect(
+        Array.from(
+          pixelAt(await edgePkg.png(edgeBody.depthPath as string), 1, 1),
+        ),
+      ).toEqual([255, 255, 0, 255]);
 
       // Existing destinations are never touched; relative, missing-parent and unknown-profile are refused.
       const taken = join(root, "taken");
@@ -929,6 +951,112 @@ export async function production(ctx: GroupContext): Promise<void> {
         );
         expect(state.selected).toBe(otherUuid);
         expect(state.time).toMatchObject({ time: 0.2, valid: true });
+
+        // An existing unreliable marker survives a production that fails before any evaluation
+        // (project selection) and is cleared only by a successful native restoration.
+        const lateMotion = (): Promise<{ valid: boolean }> =>
+          page.evaluate(
+            async (k) =>
+              (
+                (await (
+                  globalThis as unknown as {
+                    AiSpriteAssetBench: {
+                      describe(k: string): Promise<{
+                        description: {
+                          summary: { motion: { valid: boolean } };
+                        };
+                      }>;
+                    };
+                  }
+                ).AiSpriteAssetBench.describe(k)) as {
+                  description: { summary: { motion: { valid: boolean } } };
+                }
+              ).description.summary.motion,
+            lateKey,
+          );
+        await page.evaluate(() => {
+          const c = (
+            globalThis as unknown as { Canvas: Record<string, unknown> }
+          ).Canvas as { updateAll: (...a: unknown[]) => unknown };
+          const original = c.updateAll;
+          (globalThis as Record<string, unknown>).__restoreCanvas = () => {
+            c.updateAll = original;
+          };
+          c.updateAll = () => {
+            throw new Error("injected host failure");
+          };
+        });
+        try {
+          const broken = await op<{ ok: boolean; failure?: { code: string } }>(
+            page,
+            "setTime",
+            { key: lateKey, time: 0.4 },
+          );
+          expect(broken.ok).toBe(false);
+          expect(broken.failure?.code).toBe("motion.restore-failed");
+        } finally {
+          await page.evaluate(() =>
+            (
+              globalThis as unknown as { __restoreCanvas?: () => void }
+            ).__restoreCanvas?.(),
+          );
+        }
+        expect((await lateMotion()).valid).toBe(false);
+        const lateUuid = await page.evaluate(
+          async (k) =>
+            (
+              (await (
+                globalThis as unknown as {
+                  AiSpriteAssetBench: {
+                    describe(k: string): Promise<{
+                      description: { summary: { projectUuid: string } };
+                    }>;
+                  };
+                }
+              ).AiSpriteAssetBench.describe(k)) as {
+                description: { summary: { projectUuid: string } };
+              }
+            ).description.summary.projectUuid,
+          lateKey,
+        );
+        await page.evaluate((u) => {
+          const p = ModelProject.all.find((x) => x.uuid === u) as unknown as {
+            select: () => unknown;
+          };
+          const original = p.select;
+          (globalThis as Record<string, unknown>).__restoreSelect = () => {
+            p.select = original;
+          };
+          p.select = () => {
+            throw new Error("injected selection failure");
+          };
+        }, lateUuid);
+        try {
+          const unselectable = await op<ProduceResult>(page, "produce", {
+            key: lateKey,
+            profile: "sprites",
+            outputDir: join(root, "mcp out", "no selection"),
+          });
+          expect(unselectable.ok).toBe(false);
+          if (!unselectable.ok)
+            expect(unselectable.failure.message).toContain(
+              "injected selection failure",
+            );
+        } finally {
+          await page.evaluate(() =>
+            (
+              globalThis as unknown as { __restoreSelect?: () => void }
+            ).__restoreSelect?.(),
+          );
+        }
+        expect((await lateMotion()).valid).toBe(false); // marker untouched
+        const recovering = await op<ProduceResult>(page, "produce", {
+          key: lateKey,
+          profile: "sprites",
+          outputDir: join(root, "mcp out", "recovering"),
+        });
+        expect(recovering.ok).toBe(false); // the approach leaves the range at frame 1 ...
+        expect((await lateMotion()).valid).toBe(true); // ... but the restoration healed the state
 
         // The editor is healthy: a small production succeeds right after the failure.
         const again = await callOk(c, "produce", {
