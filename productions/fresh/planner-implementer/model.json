@@ -121,8 +121,15 @@
       "id": "central_aisle",
       "kind": "box",
       "role": "aisle_volume",
-      "position_cm": [-190,0,-300],
-      "size_cm": [280,230,680]
+      "position_cm": [-190,0,-130],
+      "size_cm": [280,230,510]
+    },
+    {
+      "id": "rear_central_approach",
+      "kind": "box",
+      "role": "aisle_volume",
+      "position_cm": [-150,0,-300],
+      "size_cm": [240,230,170]
     },
     {
       "id": "west_aisle",
@@ -174,11 +181,25 @@
       "size_cm": [160,210,70]
     },
     {
-      "id": "stockroom_through_route",
+      "id": "stockroom_delivery_route",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-400,0,-380],
-      "size_cm": [230,230,240]
+      "size_cm": [140,230,150]
+    },
+    {
+      "id": "stockroom_cross_route",
+      "kind": "box",
+      "role": "access_volume",
+      "position_cm": [-400,0,-330],
+      "size_cm": [230,230,100]
+    },
+    {
+      "id": "stockroom_sales_route",
+      "kind": "box",
+      "role": "access_volume",
+      "position_cm": [-280,0,-230],
+      "size_cm": [110,230,90]
     },
     {
       "id": "delivery_approach",
