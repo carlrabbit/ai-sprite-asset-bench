@@ -8,6 +8,18 @@ How can the bench support economical AI authoring of physical objects and reusab
 
 The grocery-shop experiments in PRs #7, #8 and Codex commit [9241b93](https://github.com/carlrabbit/ai-sprite-asset-bench/commit/9241b932b1f8abf707ec760d83404adb43779091) showed native offscreen rendering and compilation are feasible, but the owner considered the expensive visual-analysis and manual placement workflow unsuitable for routine production. Detailed observations are preserved independently in [planning PR #9](https://github.com/carlrabbit/ai-sprite-asset-bench/pull/9), research commit [0eea33f](https://github.com/carlrabbit/ai-sprite-asset-bench/commit/0eea33f325e2e17c68913dba16c2523b8473e36b). This follow-up supersedes the earlier *tentative* strict spatial separation between modeling and level composition as a direction for discussion, not existing product authority. No implementation or performance experiment for the new architecture has been performed.
 
+## Reference design for the discussions
+
+Use Claude's original FRESH grocery shop from PR #7 as the running physical design reference. The [preserved reference snapshot](references/fresh-grocery-shop/README.md) includes all twelve original DSL documents, original observations, final render job and two native preview PNGs. The snapshot is research, not a library of approved reusables. It remains unchanged even if the experimental branch is deleted.
+
+![FRESH grocery shop with roof removed — original native preview, 45° elevation and 32 px/m](references/fresh-grocery-shop/previews/final/roof-off-e45-p32.png)
+
+The actual reference contains a 10 × 8 m building shell, openings, furniture, stock, roof equipment, patterned floors, signage, exterior props and removable-roof appearances. It gives the discussion a concrete basis: start with building envelopes and metric grids; resolve construction and refinement; examine reusable components; discuss nested placement, population and discovery through the shelves; then address surface detail, variants and publication. Asset organization, catalog discovery and scannable metadata apply throughout.
+
+The original gondola is a single 16/m geometry containing both shelves and products; six copies form two runs in the shop. A candidate redesign separates an empty shelf with bounded compartments, reusable products, a population algorithm and room-local arrangement. The original mixed densities and fractional dimensions provide a useful case for deciding grid alignment rather than assuming old values can be transferred unchanged. See the [component mapping and shelf case](references/fresh-grocery-shop/README.md).
+
+Later, an independently authorized reconstruction could compare the current workflow with the new one on the same reference design. Comparable artistic usefulness and lower authoring effort are the goal, not exact pixel reproduction or a new mandatory regression workload. No implementation ordering or acceptance threshold is established here.
+
 ## Direction agreed in discussion
 
 - Scope initial modeling to real physical objects and their assemblies; defer game-level layout and game-specific semantics. Avoid artificially separating geometry modeling, detailing, variants and spatial composition into incompatible underlying systems. Larger level composition may eventually consume the same spatial semantics without requiring the bench to implement a level editor.
