@@ -4,7 +4,7 @@ A neighbourhood grocery ("FRESH") authored end to end by one agent: design, deco
 
 - Agent: Claude Sonnet 5.5 (`claude-sonnet-5-5`), Claude Code.
 - Framework: M0008 main `134988a`; accepted planning baseline `71e684b`.
-- **Status: sources complete and resolving; native production (AC-06) NOT done** — see Limitations.
+- **Status: complete.** Sources resolve; native realization, publication and package verification done via the A1 owned-host route (starting revision of the A1 resume: `20072b7`).
 
 ## Layout
 
@@ -41,15 +41,20 @@ bun run asset -- catalog generate
 bun run asset -- catalog check
 ```
 
-Native (needs the dedicated Blockbench dev profile with plugin and bridge, `AI_SPRITE_BRIDGE_PORT`/`AI_SPRITE_BRIDGE_TOKEN` set, and a fresh folder under `.tmp/` allowed in the editor):
+Native (A1 owned disposable host; no pre-existing editor or endpoint needed). `bun run build`, then a disposable, untracked `.tmp/fresh-owned-host.test.ts` copied verbatim from `docs/milestones/seeds/fresh-owned-host-startup.md` (not committed, no framework change) was run:
 
 ```
-bun run asset -- realize --key fresh-m0009 <workspace/spec flags as above>
-bun run asset -- produce --key fresh-m0009 --profile workspace/profiles/fresh.voxel#fresh_game --out .tmp/<new-unique-dir>
-bun run asset -- release --key fresh-m0009
+$env:FRESH_VARIANT = "implementer-only"
+bun test ./.tmp/fresh-owned-host.test.ts --timeout 1300000
 ```
 
-Package would be at `.tmp/<new-unique-dir>` (untracked); previews go in `previews/` (not yet created).
+It launches the installed Blockbench in a fresh `.tmp/cdp-*` profile with a profile-local net/fs permission file, loads the plugin, starts a bridge on an ephemeral port with a random token (never printed), and runs the ordinary CLI: `realize --key fresh-implementer-only-<rand>` with the model/profile flags above, `produce --profile workspace/profiles/fresh.voxel#fresh_game --out <new dir>`, `release`. Result: realize ok, produce ok, release ok, whole run 60 s, graceful owned shutdown, 0 cleanup failures. The package was copied out before teardown to `.tmp/fresh-package-fylnBd/package` (ignored, untracked; 49 files = manifest + 24 color + 24 depth PNGs). An idle dev-profile Blockbench I had started earlier in the session was stopped by process id; the normal profile was never touched.
+
+## Package (actual manifest)
+
+One static frame; directions front 0 / left 90 / back 180 / right 270 in order; orthographic, elevation 45, 32 px/m, depth -30..30, channels color+depth; layers shell 0, exterior 1, fixtures 2, stock 3, roof 10, roof_equipment 11 (6 layers x 4 views = 24 sprites). Opaque pixels are non-zero in every sprite (front: shell 82474, exterior 40568, fixtures 33551, stock 12930, roof 63360, roof_equipment 3646).
+
+Previews (from the package, same front view and the same common crop of 391x324 px at 3x nearest upscale): `previews/front-full.png` (all layers) and `previews/front-roof-off.png` (roof and roof_equipment omitted at recomposition; nothing else changed). Roof-off reveals 57920 interior pixels the roof covered (floor, shelving, fridges, checkout, storeroom).
 
 ## Focused checks (offline, all passed)
 
@@ -59,7 +64,7 @@ Package would be at `.tmp/<new-unique-dir>` (untracked); previews go in `preview
 - Overlap scan: only intended 1-2 cm sill/bracket embeds remain.
 - Circulation (10 cm grid, 20 cm person radius): entrance, queue, cashier, produce, aisles, fridges, bays, coolers, storeroom and back door reachable; 0 unreachable free interior cells. (Target "storeroom east shelf front" lies on a shelf cell, a probe artefact.)
 - tsc and Biome clean on `retail.ts` (copy linted; repo Biome excludes `library/`).
-- Not run: native package validation, depth/alpha decoding, roof-on/roof-off recomposition.
+- Package checks (disposable script `.tmp/verify.ts` over the copied package, using `tests/support/png.ts`; not committed): sizes match the manifest for all 48 PNGs; alpha only 0/255; depth is RG16 with B=0, and uncovered pixels have depth 0; recomposition rule highest q, then priority, then layer id. All passed, no failures.
 
 ## Friction
 
@@ -73,6 +78,7 @@ Package would be at `.tmp/<new-unique-dir>` (untracked); previews go in `preview
 
 ## Limitations
 
-- AC-06 not delivered: no bridge was available (no `AI_SPRITE_BRIDGE_*` variables, no listener, only the user's normal Blockbench profile, which is off-limits). The owner must start the dev profile + bridge and allow an output folder under `.tmp/`; then run the native commands above.
-- Realization time and cube count (~2600 pieces) untested natively.
+- Front view at elevation 45 shows the interior only partly through the front wall even with the roof off; the roof-off value is mainly in the top-down part of the image.
+- Realization with about 2600 pieces took well under the 60 s total run; no resource limit was hit.
 - Roof equipment tops out at 4.25 m, a little lower than the historical store.
+- Friction 7 above (GUI-only folder permission) is moot on the A1 route, where a profile-local permission file is written programmatically.
