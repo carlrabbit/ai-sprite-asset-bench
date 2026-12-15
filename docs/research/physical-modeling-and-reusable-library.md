@@ -499,10 +499,10 @@ The initial four subsystem milestones were an overly fragmented planning proposa
 |---|---|---|
 | M0007 | Surface-detail rendering investigation (complete) | M0001–M0006 |
 | [M0008](../milestones/M0008-physical-asset-authoring.md) | Complete physical asset authoring framework | M0001–M0006 and M0007 accepted evidence |
-| M0009 (future) | FRESH — implementer-only | M0008 delivered; plan actual starting conditions |
+| [M0009](../milestones/M0009-fresh-implementer-only.md) (ready) | FRESH — implementer-only | M0008 accepted; actual starting conditions and shared production profile in the milestone |
 | M0010 (future) | FRESH — planner–implementer | M0009 experience and any separately planned corrections |
 
-M0008 combines physical representation, reusable contracts, library/discovery, construction/placement/selection, surface detailing, programmatic authoring access and publication integration in one implementation contract and obligation ledger. Concrete planning conventions and algorithm guidance are in its [design seed](../milestones/seeds/M0008-physical-authoring-design.md). The [physical authoring specification](../specs/physical-authoring.md) promotes the agreed direction to operative product authority; research remains evidence. The two FRESH variants are separate production milestones and no full-store modeling or numerical benchmark is M0008 acceptance. Further extraction channels and other future capabilities remain need-driven. M0009/M0010 not yet ready.
+M0008 combines physical representation, reusable contracts, library/discovery, construction/placement/selection, surface detailing, programmatic authoring access and publication integration in one implementation contract and obligation ledger. Concrete planning conventions and algorithm guidance are in its [design seed](../milestones/seeds/M0008-physical-authoring-design.md). The [physical authoring specification](../specs/physical-authoring.md) promotes the agreed direction to operative product authority; research remains evidence. The two FRESH variants are separate production milestones and no full-store modeling or numerical benchmark is M0008 acceptance. Further extraction channels and other future capabilities remain need-driven. M0009 is ready under its linked milestone; M0010 is not yet ready.
 
 ## Historical decision surface and future evolution
 
