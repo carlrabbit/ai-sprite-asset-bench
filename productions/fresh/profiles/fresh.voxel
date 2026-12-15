@@ -1,0 +1,17 @@
+production fresh_game
+    projection orthographic
+    elevation 45
+    views
+        front 0
+        left 90
+        back 180
+        right 270
+    pixels_per_unit 32
+    fps 1
+    depth_range -30 30
+    lighting_space world
+    ambient 0.6
+    light direction 0.55 0.75 0.45 intensity 0.5
+    channels
+        color
+        depth
