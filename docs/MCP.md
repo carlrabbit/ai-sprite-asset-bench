@@ -137,3 +137,7 @@ bun run test:integration:blockbench production preview                          
 bun run test:integration:blockbench mcp                                                  # real SDK client + server + bridge + installation layout
 bun run check:static                                                                     # build, typecheck, lint, unit tests
 ```
+
+## Direct (non-MCP) authoring
+
+The same editor bridge serves the repository command `bun run asset` (see [Physical authoring guide](PHYSICAL-AUTHORING.md)): start the bridge (steps 1-3 above) and set `AI_SPRITE_BRIDGE_PORT` / `AI_SPRITE_BRIDGE_TOKEN` in the shell. Realize requests may carry an optional `authoring` extension (prepared appearance patches and face bindings); the MCP tools are unchanged and still supported.

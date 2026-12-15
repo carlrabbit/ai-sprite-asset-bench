@@ -1,5 +1,7 @@
 # Initial controlled modeling vocabulary — agreed research baseline
 
+> **Historical copy.** The active vocabulary is `library/vocabulary/` (promoted unchanged by M0008).
+
 Status: initial vocabulary accepted by owner on 2026-12-15 for future implementation planning; research only. This is a broad but deliberately economical initial vocabulary for the intended in-house physical asset library, not production schema or implementation authority. The owner wants the vocabulary designed upfront to reduce later library-wide reclassification. This baseline supersedes the earlier incremental-vocabulary suggestion. It does not expand the initial modeling scope beyond physical objects and assemblies, authorize a level editor, or require implementing every classified object. Speculative objects describe plausible or fictional physical forms, not game mechanics.
 
 ## Inventory

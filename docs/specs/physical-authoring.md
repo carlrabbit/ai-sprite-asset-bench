@@ -1,6 +1,6 @@
 # Physical asset authoring contract
 
-**Status:** owner-agreed direction promoted for M0008 planning, 2026-12-15. Target capability, not a claim of delivery. Detailed technical recommendations in the [M0008 design seed](../milestones/seeds/M0008-physical-authoring-design.md) may be improved by the implementer without changing these observable contracts. The existing [DSL](dsl-semantics.md) and [sprite production](sprite-production.md) contracts remain authoritative at their boundaries.
+**Status:** owner-agreed direction promoted for M0008 planning, 2026-12-15. Delivered by M0008 (2026-12-15); see the [authoring guide](../PHYSICAL-AUTHORING.md) and the milestone completion note for deviations and limits. Detailed technical recommendations in the [M0008 design seed](../milestones/seeds/M0008-physical-authoring-design.md) may be improved by the implementer without changing these observable contracts. The existing [DSL](dsl-semantics.md) and [sprite production](sprite-production.md) contracts remain authoritative at their boundaries.
 
 ## Authoring and physical resolution
 

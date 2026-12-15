@@ -71,4 +71,33 @@ Work only on the assigned planning/implementation PR branch from the accepted M0
 
 ## Completion note
 
-Pending implementation.
+**Status: complete (2026-12-15).** All 12 obligations (AC-01..AC-11, DOC-01) delivered, including amendment A1; ledger in `.execution/M0008-physical-asset-authoring.md`. Implemented by Claude Sonnet 5.5.
+
+### Delivered behavior
+
+- `src/authoring`: metric resolver (recursive components, composed integer-cm frames, per-component 100/10/1 cm grids, envelopes, regions, attach, authored partitions), shared spatial kernel, constructions, placement/selection, effects, wire contract and pure face mapping; lowering to a generated DSL document compiled by the real compiler.
+- `library/`: promoted vocabulary, 32 manifests, trusted `impl/index.ts`, generated `catalog.jsonl`; miniature shop assembly (`assembly.shop.miniature`).
+- `src/plugin/detail.ts` + `preview.ts`/`realizer.ts`/`operations.ts`: candidate B — opaque generated native face textures/UVs and pre-lighting data textures in the shared offscreen renderer; owner-scoped cache disposed on replace, release, failure, ownership clearing and renderer disposal; `authoring` request extension validated before any native mutation.
+- `bun run asset`: vocabulary, discover, describe, compatible, resolve/inspect, catalog generate/check/format (pure); realize, preview, produce, release through the authenticated bridge. JSON, exit 0/1/2.
+- Docs: [Physical authoring guide](../PHYSICAL-AUTHORING.md), library READMEs, architecture/engineering/MCP/spec updates.
+
+### Deviations and decisions
+
+- Wire carries only patches and (asset, part, face, patch) bindings; regions/projections/effects stay Bun-side (smaller protocol, no plugin-side geometry re-derivation). One patch per planar region; alpha 0 means inherit the base material.
+- Authoring lowers to a generated DSL doc (`__authoring/model.voxel`) with a default production profile `<asset>_production` (views front 0/left 90/back 180/right 270) instead of a new realization route.
+- Library layout: all model kinds under `library/model/<name>`; trusted implementations re-exported through `library/impl/index.ts`.
+- Wall front/back regions use step 1 cm. Wear with several centers uses the maximum falloff.
+- Host finding: with per-texture UV size Blockbench scales face UVs by texture aspect; generated textures set `uv_width/uv_height` to their pixel size and UVs are solved against the real mesh attribute.
+- Lint reports 61 warnings (mostly `noNonNullAssertion` in new code); no errors.
+
+### Verification (all on Windows 11, Blockbench 5.2.4, Bun 1.4.5)
+
+- `bun run check:static`: build, typecheck (6 projects), lint (0 errors), `catalog check` (32 records), 382 unit tests pass (3.2 s).
+- One owned host launch: `bun run test:integration:blockbench authoring production preview persistence` — 1 pass, 6798 expectations, 28 s, graceful shutdown, cleanup failures 0. The `authoring` group covers the A1 calibration fixture (full 400x300 color + depth raster oracles, A/B order, back/turned depth q28672/q29491, lit-before-lighting formula, split partitions, preview == produced), H2 owner isolation with native +X face sampling, upload counters and save/reopen, the real CLI subprocess through the bridge, and failure/replace/release scoping with an injected texture failure.
+- Not run (by design): aggregate `bun run check`, infrastructure tests, exhaustive rendering matrices.
+
+### Limitations and deferred release checks
+
+- Legacy `geometry: [{key, ref}]` references are parsed but not lowered; bindings assume one box per piece; placement candidates are resolved models only; no nonplanar mapping or bitmap sources (per contract).
+- Windows 11 only; no release/consumer-engine qualification, performance sweeps at very large patch counts, or FRESH experiment (subsequent work).
+- Release checks deferred: installation of the built distribution with the authoring bundle in a clean profile, and a visual review of the shop preview by a human.

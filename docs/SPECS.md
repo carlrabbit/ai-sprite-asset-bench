@@ -1,6 +1,6 @@
 # Product specifications
 
-**Planning baseline:** updated 2026-12-14. Product direction agreed by the owner; detailed conventions established by delegated planning. M0002 delivered the host-independent DSL and M0003 delivered native static realization; M0004 delivered MCP integration and deterministic color preview ([MCP](MCP.md)). M0005 delivered animation and composition evaluation; M0006 delivered engine-independent sprite production. M0007 completed a surface-detail investigation; M0008 targets the complete physical asset authoring framework.
+**Planning baseline:** updated 2026-12-14. Product direction agreed by the owner; detailed conventions established by delegated planning. M0002 delivered the host-independent DSL and M0003 delivered native static realization; M0004 delivered MCP integration and deterministic color preview ([MCP](MCP.md)). M0005 delivered animation and composition evaluation; M0006 delivered engine-independent sprite production. M0007 completed a surface-detail investigation; M0008 delivered the complete physical asset authoring framework ([guide](PHYSICAL-AUTHORING.md)).
 
 ## Purpose and scope
 
@@ -19,7 +19,7 @@
 
 | Contract | Responsibility |
 |---|---|
-| [Physical asset authoring](specs/physical-authoring.md) | Metric recursive modeling, reusable library/discovery, construction/placement/detailing, integration with existing production (M0008 target) |
+| [Physical asset authoring](specs/physical-authoring.md) | Metric recursive modeling, reusable library/discovery, construction/placement/detailing, integration with existing production (delivered by M0008) |
 | [DSL grammar](specs/dsl-grammar.md) | Lexical and structural grammar, declarations, imports |
 | [DSL semantics](specs/dsl-semantics.md) | Resolution, units, volumes, rigs, variants, animation and compositions |
 | [Sprite production](specs/sprite-production.md) | Sampling, layer compatibility, color/depth, registration and metadata |
