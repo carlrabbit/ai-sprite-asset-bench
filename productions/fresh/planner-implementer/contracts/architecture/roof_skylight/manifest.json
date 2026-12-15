@@ -1,0 +1,16 @@
+{
+  "id": "model.window.roof_skylight",
+  "kind": "fixed_model",
+  "summary": "Low raised curb skylight with segmented opaque stylized glazing.",
+  "category": "architecture.opening_assembly.window.skylight",
+  "intrinsic": {
+    "material": ["aluminum", "glass"]
+  },
+  "properties": {
+    "width_cm": 180,
+    "height_cm": 35,
+    "depth_cm": 220
+  },
+  "provides": ["mounting_frame"],
+  "source": "source.json"
+}

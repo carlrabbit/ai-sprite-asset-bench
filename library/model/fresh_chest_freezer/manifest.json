@@ -1,0 +1,24 @@
+{
+  "id": "model.refrigeration.open_chest_180",
+  "kind": "fixed_model",
+  "summary": "Open-top retail chest freezer with two supported merchandise bins.",
+  "category": "appliances.refrigeration.freezer",
+  "intrinsic": {
+    "material": [
+      "steel",
+      "plastic"
+    ],
+    "style": [
+      "plain"
+    ]
+  },
+  "properties": {
+    "width_cm": 180,
+    "height_cm": 100,
+    "depth_cm": 80
+  },
+  "provides": [
+    "containment_volume"
+  ],
+  "implementation": "../../impl/fresh.ts#freezer"
+}

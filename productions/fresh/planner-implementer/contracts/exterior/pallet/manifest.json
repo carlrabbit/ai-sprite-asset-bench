@@ -1,0 +1,16 @@
+{
+  "id": "model.pallet.wooden_120",
+  "kind": "fixed_model",
+  "category": "containers.transport_support.pallet",
+  "summary": "Wooden delivery pallet with slats, runners and fork gaps; flat top Y=15, supported cargo region.",
+  "intrinsic": {
+    "material": ["wood"]
+  },
+  "properties": {
+    "width_cm": 120,
+    "height_cm": 15,
+    "depth_cm": 80
+  },
+  "provides": ["storage_volume", "support_face"],
+  "source": "source.json"
+}

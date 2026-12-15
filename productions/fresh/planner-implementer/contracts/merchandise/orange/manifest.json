@@ -1,0 +1,29 @@
+{
+  "id": "model.goods.orange",
+  "kind": "parametric_model",
+  "category": "goods.food.fresh_food.fruit",
+  "summary": "Individual rounded stepped orange with subtle highlight and small stem mark; not an apple recolor.",
+  "intrinsic": {
+    "material": ["food_matter"]
+  },
+  "properties": {
+    "width_cm": 10,
+    "height_cm": 10,
+    "depth_cm": 10
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#DB9241",
+      "description": "Primary sRGB #RRGGBB; color only, no geometry change."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#F0AE5D",
+      "description": "Secondary sRGB #RRGGBB; label or natural detail, no geometry change."
+    }
+  ],
+  "source": "source.json"
+}

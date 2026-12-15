@@ -1,0 +1,16 @@
+{
+  "id": "model.door.rollup_service_open",
+  "kind": "fixed_model",
+  "summary": "Open commercial roll-up delivery door with overhead cassette and side tracks.",
+  "category": "architecture.opening_assembly.door",
+  "intrinsic": {
+    "material": ["steel"]
+  },
+  "properties": {
+    "width_cm": 140,
+    "height_cm": 260,
+    "depth_cm": 40
+  },
+  "provides": ["mounting_frame", "door_opening"],
+  "source": "source.json"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "model.goods.pepper",
+  "kind": "parametric_model",
+  "category": "goods.food.fresh_food.vegetable",
+  "summary": "Individual bell pepper with lobed stepped body, green stem and slightly narrowed bottom.",
+  "intrinsic": {
+    "material": ["food_matter"]
+  },
+  "properties": {
+    "width_cm": 10,
+    "height_cm": 13,
+    "depth_cm": 10
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#78914E",
+      "description": "Primary sRGB #RRGGBB; color only, no geometry change."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#4C6941",
+      "description": "Secondary sRGB #RRGGBB; label or natural detail, no geometry change."
+    }
+  ],
+  "source": "source.json"
+}

@@ -11,4 +11,6 @@
 | [M0007](research/references/M0007-surface-detail-rendering/README.md) | Blockbench surface-detail rendering research | done | Accepted disposable native offscreen comparison and viewport/embedded persistence investigation; candidate B selected; archived evidence only, no spike implementation merged |
 | [M0008](milestones/M0008-physical-asset-authoring.md) | Complete physical asset authoring framework | done | Combined metric modeling, reusables/discovery, construction/placement/selection, appearance-cell detailing, native B realization, direct authoring and production integration; completed through A3 and final path-confinement correction; all 12 obligations accepted (2026-12-15) |
 
-Subsequent planned production milestones: M0009 FRESH implementer-only; M0010 FRESH planner–implementer. Neither is ready; concrete conditions and any intervening corrections will be planned separately.
+| [M0010](milestones/M0010-fresh-planner-implementer.md) | FRESH planner–implementer production | ready | Independent production from accepted M0008; planner-authored global design, assembly and reusable contracts; implementer geometry, integration, native publication and focused verification |
+
+M0009 FRESH implementer-only proceeds on its independent planning PR from the same M0008 baseline; its implementation and results are not part of this branch.

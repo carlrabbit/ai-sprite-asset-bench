@@ -1,0 +1,16 @@
+{
+  "id": "model.planter.rectangular_80",
+  "kind": "fixed_model",
+  "category": "containers.rigid_container.pot",
+  "summary": "Rectangular gray concrete planter, open top, real soil surface at Y=45, outer walls 5 cm.",
+  "intrinsic": {
+    "material": ["concrete", "soil"]
+  },
+  "properties": {
+    "width_cm": 80,
+    "height_cm": 55,
+    "depth_cm": 50
+  },
+  "provides": ["growing_volume"],
+  "source": "source.json"
+}

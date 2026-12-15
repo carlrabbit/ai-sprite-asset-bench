@@ -1,0 +1,29 @@
+{
+  "id": "model.goods.condiment_jar",
+  "kind": "parametric_model",
+  "category": "goods.food.prepared_food.condiment",
+  "summary": "Squat stepped octagonal jar, colored opaque contents and contrasting label, dark or metal cap.",
+  "intrinsic": {
+    "material": ["glass", "steel", "paper"]
+  },
+  "properties": {
+    "width_cm": 10,
+    "height_cm": 15,
+    "depth_cm": 10
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#B76243",
+      "description": "Primary sRGB #RRGGBB; color only, no geometry change."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#E4D9A6",
+      "description": "Secondary sRGB #RRGGBB; label or natural detail, no geometry change."
+    }
+  ],
+  "source": "source.json"
+}

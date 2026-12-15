@@ -1,0 +1,64 @@
+{
+  "id": "model.window.commercial_glazed",
+  "kind": "parametric_model",
+  "category": "architecture.opening_assembly.window",
+  "summary": "Commercial glazing with repeated vertical panes and optional transom; opaque stylized glazing.",
+  "intrinsic": {
+    "material": ["aluminum", "glass"],
+    "style": ["plain"]
+  },
+  "parameters": [
+    {
+      "name": "width_cm",
+      "type": "integer",
+      "required": true,
+      "min": 80,
+      "max": 400,
+      "description": "Exact opening width."
+    },
+    {
+      "name": "height_cm",
+      "type": "integer",
+      "required": true,
+      "min": 40,
+      "max": 250,
+      "description": "Exact opening height."
+    },
+    {
+      "name": "depth_cm",
+      "type": "integer",
+      "required": true,
+      "min": 10,
+      "max": 30,
+      "description": "Exact frame depth."
+    },
+    {
+      "name": "bays",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 4,
+      "description": "Number of vertical panes."
+    },
+    {
+      "name": "transom",
+      "type": "boolean",
+      "default": false,
+      "description": "Upper horizontal transom band, approximately 30 cm high for tall windows."
+    },
+    {
+      "name": "frame_material",
+      "type": "string",
+      "default": "#414B49",
+      "description": "sRGB #RRGGBB or material reference."
+    },
+    {
+      "name": "glass_material",
+      "type": "string",
+      "default": "#719496",
+      "description": "sRGB #RRGGBB or material reference."
+    }
+  ],
+  "provides": ["mounting_frame"],
+  "implementation": "model.ts#build"
+}

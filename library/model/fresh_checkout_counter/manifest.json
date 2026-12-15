@@ -1,0 +1,26 @@
+{
+  "id": "model.counter.retail_checkout_180",
+  "kind": "fixed_model",
+  "summary": "Compact retail checkout with register, scanner, payment terminal and bagging ledge.",
+  "category": "furniture.service_furniture.counter",
+  "intrinsic": {
+    "material": [
+      "steel",
+      "plastic",
+      "wood"
+    ],
+    "style": [
+      "plain"
+    ]
+  },
+  "properties": {
+    "width_cm": 180,
+    "height_cm": 125,
+    "depth_cm": 50
+  },
+  "provides": [
+    "tabletop_support",
+    "placement_volume"
+  ],
+  "implementation": "../../impl/fresh.ts#checkout"
+}

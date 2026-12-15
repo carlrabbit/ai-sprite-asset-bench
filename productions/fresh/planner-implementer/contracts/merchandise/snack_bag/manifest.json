@@ -1,0 +1,29 @@
+{
+  "id": "model.goods.snack_bag",
+  "kind": "parametric_model",
+  "category": "goods.food.prepared_food.snack",
+  "summary": "Puffed upright packet, narrow sealed edges and stepped shoulder; strong two-color front graphic.",
+  "intrinsic": {
+    "material": ["plastic"]
+  },
+  "properties": {
+    "width_cm": 16,
+    "height_cm": 24,
+    "depth_cm": 8
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#CF7840",
+      "description": "Primary sRGB #RRGGBB; color only, no geometry change."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#F2D898",
+      "description": "Secondary sRGB #RRGGBB; label or natural detail, no geometry change."
+    }
+  ],
+  "source": "source.json"
+}

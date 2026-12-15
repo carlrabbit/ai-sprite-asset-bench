@@ -1,0 +1,29 @@
+{
+  "id": "model.goods.tissue_pack",
+  "kind": "parametric_model",
+  "category": "goods.household_supply.tissue_product",
+  "summary": "Rectangular soft pack with stepped corners, horizontal orientation, large simple color band.",
+  "intrinsic": {
+    "material": ["paper", "plastic"]
+  },
+  "properties": {
+    "width_cm": 22,
+    "height_cm": 13,
+    "depth_cm": 16
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#B8C6D9",
+      "description": "Primary sRGB #RRGGBB; color only, no geometry change."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#F1EEE0",
+      "description": "Secondary sRGB #RRGGBB; label or natural detail, no geometry change."
+    }
+  ],
+  "source": "source.json"
+}

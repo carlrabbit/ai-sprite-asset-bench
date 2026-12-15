@@ -1,0 +1,29 @@
+{
+  "id": "model.goods.frozen_box",
+  "kind": "parametric_model",
+  "category": "goods.food.preserved_food.frozen_food",
+  "summary": "Flat frozen-food carton, bold top panel with colored product icon, thinner side stripe; no stacked boxes inside model.",
+  "intrinsic": {
+    "material": ["cardboard"]
+  },
+  "properties": {
+    "width_cm": 20,
+    "height_cm": 6,
+    "depth_cm": 16
+  },
+  "parameters": [
+    {
+      "name": "body_color",
+      "type": "string",
+      "default": "#648FAD",
+      "description": "Primary sRGB #RRGGBB; color only, no geometry change."
+    },
+    {
+      "name": "accent_color",
+      "type": "string",
+      "default": "#E4DCC3",
+      "description": "Secondary sRGB #RRGGBB; label or natural detail, no geometry change."
+    }
+  ],
+  "source": "source.json"
+}

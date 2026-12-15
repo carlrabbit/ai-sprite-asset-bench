@@ -1,0 +1,25 @@
+{
+  "id": "model.refrigeration.open_display_180",
+  "kind": "fixed_model",
+  "summary": "Open-front commercial refrigerated display with four stock tiers.",
+  "category": "appliances.refrigeration.refrigerated_display",
+  "intrinsic": {
+    "material": [
+      "steel",
+      "plastic"
+    ],
+    "style": [
+      "plain"
+    ]
+  },
+  "properties": {
+    "width_cm": 180,
+    "height_cm": 210,
+    "depth_cm": 80
+  },
+  "provides": [
+    "display_volume",
+    "shelf_support"
+  ],
+  "implementation": "../../impl/fresh.ts#chiller"
+}
