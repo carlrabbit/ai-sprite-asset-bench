@@ -10,3 +10,7 @@ Authoritative settings are the actual effects in model.json. This explains visua
 - Merchandise: vivid but grouped label colors, independently stockable geometry. Do not scatter dirt or damage over packaging.
 
 Surface effects are appearance-only and must preserve underlying geometry, alpha and depth. Coarse tile/seam bands are stylized at 32 px/m; do not inflate appearance into thick added geometry. Validate actual application, ordering and non-clipping using the existing pipeline; if overlapping finish regions or coarse/fine interaction does not yield intended result, correct specific authored regions or operations, not framework. Inspect native output via supported repository publication, not GUI automation or screenshots.
+
+## Patch economy
+
+The existing appearance implementation chooses the finest touching effect step for an entire cuboid face. The two paving slabs are each divided into five disjoint flush pieces; only the 140×120 cm front crack and 120×120 cm delivery crack pieces receive centimeter-resolution effects. The same coarse finish region targets all pieces in its original domain, preserving phase across boundaries. Plinth regions explicitly use 10 cm steps rather than the wall operation's default 1 cm exterior region. This is a source-level economy decision, not a framework modification or measured performance result. Verify seams, appearance and actual bounds in the ordinary resolve/publication run.

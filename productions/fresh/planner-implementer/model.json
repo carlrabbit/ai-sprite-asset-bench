@@ -295,24 +295,104 @@
         },
         "children": [
           {
-            "key": "front_pavement",
+            "key": "front_pavement_segment_0",
             "use": "construction.slab",
             "parameters": {
-              "size_cm": [1000, 20, 200],
+              "size_cm": [690, 20, 200],
               "material": "#B6B3A9",
               "cell_cm": 10
             },
             "position_cm": [-500, -20, 400]
           },
           {
-            "key": "delivery_apron",
+            "key": "front_pavement_segment_1",
             "use": "construction.slab",
             "parameters": {
-              "size_cm": [360, 20, 150],
+              "size_cm": [170, 20, 200],
+              "material": "#B6B3A9",
+              "cell_cm": 10
+            },
+            "position_cm": [330, -20, 400]
+          },
+          {
+            "key": "front_pavement_segment_2",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [140, 20, 70],
+              "material": "#B6B3A9",
+              "cell_cm": 10
+            },
+            "position_cm": [190, -20, 400]
+          },
+          {
+            "key": "front_pavement_crack",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [140, 20, 120],
+              "material": "#B6B3A9",
+              "cell_cm": 10
+            },
+            "position_cm": [190, -20, 470]
+          },
+          {
+            "key": "front_pavement_segment_4",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [140, 20, 10],
+              "material": "#B6B3A9",
+              "cell_cm": 10
+            },
+            "position_cm": [190, -20, 590]
+          },
+          {
+            "key": "delivery_apron_segment_0",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [110, 20, 150],
               "material": "#B6B3A9",
               "cell_cm": 10
             },
             "position_cm": [-500, -20, -550]
+          },
+          {
+            "key": "delivery_apron_segment_1",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [130, 20, 150],
+              "material": "#B6B3A9",
+              "cell_cm": 10
+            },
+            "position_cm": [-270, -20, -550]
+          },
+          {
+            "key": "delivery_apron_segment_2",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [120, 20, 20],
+              "material": "#B6B3A9",
+              "cell_cm": 10
+            },
+            "position_cm": [-390, -20, -550]
+          },
+          {
+            "key": "delivery_apron_crack",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [120, 20, 120],
+              "material": "#B6B3A9",
+              "cell_cm": 10
+            },
+            "position_cm": [-390, -20, -530]
+          },
+          {
+            "key": "delivery_apron_segment_4",
+            "use": "construction.slab",
+            "parameters": {
+              "size_cm": [120, 20, 10],
+              "material": "#B6B3A9",
+              "cell_cm": 10
+            },
+            "position_cm": [-390, -20, -410]
           }
         ],
         "regions": [
@@ -324,7 +404,7 @@
             "size_cm": [1000, 200],
             "step_cm": 10,
             "quarter_turns": [3, 0, 0],
-            "targets": ["front_pavement"]
+            "targets": ["front_pavement_segment_0", "front_pavement_segment_1", "front_pavement_segment_2", "front_pavement_crack", "front_pavement_segment_4"]
           },
           {
             "id": "delivery_surface",
@@ -334,7 +414,7 @@
             "size_cm": [360, 150],
             "step_cm": 10,
             "quarter_turns": [3, 0, 0],
-            "targets": ["delivery_apron"]
+            "targets": ["delivery_apron_segment_0", "delivery_apron_segment_1", "delivery_apron_segment_2", "delivery_apron_crack", "delivery_apron_segment_4"]
           },
           {
             "id": "pavement_crack_local",
@@ -344,7 +424,7 @@
             "size_cm": [140, 120],
             "step_cm": 1,
             "quarter_turns": [3, 0, 0],
-            "targets": ["front_pavement"]
+            "targets": ["front_pavement_crack"]
           },
           {
             "id": "delivery_crack_local",
@@ -354,7 +434,7 @@
             "size_cm": [120, 120],
             "step_cm": 1,
             "quarter_turns": [3, 0, 0],
-            "targets": ["delivery_apron"]
+            "targets": ["delivery_apron_crack"]
           }
         ],
         "effects": [
@@ -942,42 +1022,78 @@
             "step_cm": 10,
             "quarter_turns": [0, 1, 0],
             "targets": ["east"]
+          },
+          {
+            "id": "front_plinth",
+            "kind": "planar_region",
+            "role": "exterior_surface",
+            "position_cm": [-500, 0, 400],
+            "size_cm": [1000, 50],
+            "step_cm": 10,
+            "quarter_turns": [0, 0, 0],
+            "targets": ["front"]
+          },
+          {
+            "id": "rear_plinth",
+            "kind": "planar_region",
+            "role": "exterior_surface",
+            "position_cm": [500, 0, -400],
+            "size_cm": [1000, 50],
+            "step_cm": 10,
+            "quarter_turns": [0, 2, 0],
+            "targets": ["rear"]
+          },
+          {
+            "id": "west_plinth",
+            "kind": "planar_region",
+            "role": "exterior_surface",
+            "position_cm": [-500, 0, -380],
+            "size_cm": [760, 50],
+            "step_cm": 10,
+            "quarter_turns": [0, 3, 0],
+            "targets": ["west"]
+          },
+          {
+            "id": "east_plinth",
+            "kind": "planar_region",
+            "role": "exterior_surface",
+            "position_cm": [500, 0, 380],
+            "size_cm": [760, 50],
+            "step_cm": 10,
+            "quarter_turns": [0, 1, 0],
+            "targets": ["east"]
           }
         ],
         "effects": [
           {
-            "region": "front:front_surface",
+            "region": "front_plinth",
             "use": "detailing.pattern",
             "parameters": {
               "kind": "fill",
-              "rect_cm": [0, 0, 1000, 50],
               "color": "#655E54"
             }
           },
           {
-            "region": "rear:front_surface",
+            "region": "rear_plinth",
             "use": "detailing.pattern",
             "parameters": {
               "kind": "fill",
-              "rect_cm": [0, 0, 1000, 50],
               "color": "#655E54"
             }
           },
           {
-            "region": "west:front_surface",
+            "region": "west_plinth",
             "use": "detailing.pattern",
             "parameters": {
               "kind": "fill",
-              "rect_cm": [0, 0, 760, 50],
               "color": "#655E54"
             }
           },
           {
-            "region": "east:front_surface",
+            "region": "east_plinth",
             "use": "detailing.pattern",
             "parameters": {
               "kind": "fill",
-              "rect_cm": [0, 0, 760, 50],
               "color": "#655E54"
             }
           },
