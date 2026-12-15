@@ -2,45 +2,41 @@
   "intent": {
     "purpose": "FRESH neighborhood grocery: compact, commercially maintained store with contemporary refurbishment",
     "orientation": "Storefront +Z; building centered on XZ; finished floor Y=0",
-    "design_status": "Architecture and opening/equipment assembly authored; pending reusable contracts under contracts/architecture, interior furnishings, materials and detailing."
+    "design_status": "Architecture and empty interior fixture assembly authored; pending detailed reusable geometry, merchandise population, exterior props and appearance refinements."
   },
   "partitions": [
     {
       "name": "site",
       "priority": 0
-    },
-    {
+    },     {
       "name": "floor",
       "priority": 1
-    },
-    {
+    },     {
       "name": "shell",
       "priority": 2
-    },
-    {
+    },     {
+      "name": "fixtures",
+      "priority": 3
+    },     {
       "name": "roof",
       "priority": 5
-    },
-    {
+    },     {
       "name": "roof_equipment",
       "priority": 6
-    }
-  ],
+    }],
   "regions": [
     {
       "id": "ground_registration",
       "kind": "frame",
       "role": "registration_frame",
       "position_cm": [0, 0, 0]
-    },
-    {
+    },     {
       "id": "stockroom",
       "kind": "box",
       "role": "envelope",
       "position_cm": [-480, 0, -380],
       "size_cm": [320, 330, 240]
-    },
-    {
+    },     {
       "id": "gondola_west",
       "kind": "box",
       "role": "display_volume",
@@ -48,8 +44,7 @@
       "size_cm": [110, 180, 180],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },
-    {
+    },     {
       "id": "gondola_east",
       "kind": "box",
       "role": "display_volume",
@@ -57,8 +52,7 @@
       "size_cm": [110, 180, 180],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },
-    {
+    },     {
       "id": "west_wall_bays",
       "kind": "box",
       "role": "display_volume",
@@ -66,8 +60,7 @@
       "size_cm": [50, 310, 220],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },
-    {
+    },     {
       "id": "east_wall_bays",
       "kind": "box",
       "role": "display_volume",
@@ -75,8 +68,7 @@
       "size_cm": [50, 450, 220],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },
-    {
+    },     {
       "id": "rear_refrigeration",
       "kind": "box",
       "role": "installation_volume",
@@ -84,8 +76,7 @@
       "size_cm": [550, 80, 240],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },
-    {
+    },     {
       "id": "produce",
       "kind": "box",
       "role": "display_volume",
@@ -93,8 +84,7 @@
       "size_cm": [130, 80, 130],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },
-    {
+    },     {
       "id": "checkout",
       "kind": "box",
       "role": "installation_volume",
@@ -102,8 +92,7 @@
       "size_cm": [180, 50, 130],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },
-    {
+    },     {
       "id": "stockroom_west_rack",
       "kind": "box",
       "role": "storage_volume",
@@ -111,8 +100,7 @@
       "size_cm": [50, 190, 230],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },
-    {
+    },     {
       "id": "stockroom_rear_rack",
       "kind": "box",
       "role": "storage_volume",
@@ -120,127 +108,109 @@
       "size_cm": [70, 50, 230],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },
-    {
+    },     {
       "id": "central_aisle",
       "kind": "box",
       "role": "aisle_volume",
       "position_cm": [-190, 0, -130],
       "size_cm": [280, 230, 510]
-    },
-    {
+    },     {
       "id": "rear_central_approach",
       "kind": "box",
       "role": "aisle_volume",
       "position_cm": [-150, 0, -300],
       "size_cm": [240, 230, 170]
-    },
-    {
+    },     {
       "id": "west_aisle",
       "kind": "box",
       "role": "aisle_volume",
       "position_cm": [-430, 0, -30],
       "size_cm": [130, 230, 180]
-    },
-    {
+    },     {
       "id": "east_aisle",
       "kind": "box",
       "role": "aisle_volume",
       "position_cm": [200, 0, -270],
       "size_cm": [230, 230, 420]
-    },
-    {
+    },     {
       "id": "rear_cross_aisle",
       "kind": "box",
       "role": "aisle_volume",
       "position_cm": [-430, 0, -130],
       "size_cm": [860, 230, 100]
-    },
-    {
+    },     {
       "id": "front_cross_aisle",
       "kind": "box",
       "role": "aisle_volume",
       "position_cm": [-430, 0, 150],
       "size_cm": [860, 230, 100]
-    },
-    {
+    },     {
       "id": "entrance_inside",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-120, 0, 250],
       "size_cm": [240, 230, 130]
-    },
-    {
+    },     {
       "id": "entrance_threshold",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-90, 0, 380],
       "size_cm": [180, 230, 20]
-    },
-    {
+    },     {
       "id": "entrance_outside",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-120, 0, 400],
       "size_cm": [240, 230, 200]
-    },
-    {
+    },     {
       "id": "checkout_staff",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [270, 0, 300],
       "size_cm": [180, 210, 80]
-    },
-    {
+    },     {
       "id": "checkout_queue",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [270, 0, 180],
       "size_cm": [160, 210, 70]
-    },
-    {
+    },     {
       "id": "stockroom_delivery_route",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-400, 0, -380],
       "size_cm": [140, 230, 150]
-    },
-    {
+    },     {
       "id": "stockroom_cross_route",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-400, 0, -330],
       "size_cm": [230, 230, 100]
-    },
-    {
+    },     {
       "id": "stockroom_sales_route",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-280, 0, -230],
       "size_cm": [110, 230, 90]
-    },
-    {
+    },     {
       "id": "stockroom_threshold",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-275, 0, -140],
       "size_cm": [100, 220, 10]
-    },
-    {
+    },     {
       "id": "delivery_approach",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-400, 0, -550],
       "size_cm": [140, 230, 150]
-    },
-    {
+    },     {
       "id": "delivery_threshold",
       "kind": "box",
       "role": "access_volume",
       "position_cm": [-390, 0, -400],
       "size_cm": [120, 230, 20]
-    },
-    {
+    },     {
       "id": "pavement_west",
       "kind": "box",
       "role": "placement_volume",
@@ -248,8 +218,7 @@
       "size_cm": [300, 140, 130],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },
-    {
+    },     {
       "id": "pavement_east",
       "kind": "box",
       "role": "placement_volume",
@@ -257,8 +226,7 @@
       "size_cm": [300, 140, 130],
       "quarter_turns": [3, 0, 0],
       "support": true
-    },
-    {
+    },     {
       "id": "roof_equipment",
       "kind": "box",
       "role": "installation_volume",
@@ -266,8 +234,15 @@
       "size_cm": [300, 380, 100],
       "quarter_turns": [3, 0, 0],
       "support": true
-    }
-  ],
+    },     {
+      "id": "chiller_row",
+      "kind": "box",
+      "role": "installation_volume",
+      "position_cm": [-100, 0, -300],
+      "size_cm": [365, 80, 240],
+      "quarter_turns": [3, 0, 0],
+      "support": true
+    }],
   "children": [
     {
       "key": "site",
@@ -286,8 +261,7 @@
               "cell_cm": 10
             },
             "position_cm": [-500, -20, 400]
-          },
-          {
+          },           {
             "key": "delivery_apron",
             "use": "construction.slab",
             "parameters": {
@@ -296,11 +270,9 @@
               "cell_cm": 10
             },
             "position_cm": [-500, -20, -550]
-          }
-        ]
+          }]
       }
-    },
-    {
+    },     {
       "key": "foundation",
       "partition": "floor",
       "inline": {
@@ -317,11 +289,9 @@
               "cell_cm": 10
             },
             "position_cm": [-500, -20, -400]
-          }
-        ]
+          }]
       }
-    },
-    {
+    },     {
       "key": "exterior_walls",
       "partition": "shell",
       "inline": {
@@ -344,24 +314,20 @@
                   "min_cm": [50, 70],
                   "size_cm": [300, 180],
                   "role": "window_opening"
-                },
-                {
+                },                 {
                   "id": "entry",
                   "min_cm": [400, 0],
                   "size_cm": [200, 250],
                   "role": "door_opening"
-                },
-                {
+                },                 {
                   "id": "east_window",
                   "min_cm": [650, 70],
                   "size_cm": [300, 180],
                   "role": "window_opening"
-                }
-              ]
+                }]
             },
             "position_cm": [-500, 0, 380]
-          },
-          {
+          },           {
             "key": "rear",
             "use": "construction.wall",
             "parameters": {
@@ -376,25 +342,21 @@
                   "min_cm": [760, 0],
                   "size_cm": [140, 240],
                   "role": "door_opening"
-                },
-                {
+                },                 {
                   "id": "vent_east",
                   "min_cm": [150, 260],
                   "size_cm": [100, 40],
                   "role": "ventilation_opening"
-                },
-                {
+                },                 {
                   "id": "vent_center",
                   "min_cm": [400, 260],
                   "size_cm": [100, 40],
                   "role": "ventilation_opening"
-                }
-              ]
+                }]
             },
             "position_cm": [500, 0, -380],
             "quarter_turns": [0, 2, 0]
-          },
-          {
+          },           {
             "key": "west",
             "use": "construction.wall",
             "parameters": {
@@ -409,19 +371,16 @@
                   "min_cm": [80, 260],
                   "size_cm": [80, 40],
                   "role": "ventilation_opening"
-                },
-                {
+                },                 {
                   "id": "clerestory",
                   "min_cm": [430, 240],
                   "size_cm": [200, 60],
                   "role": "window_opening"
-                }
-              ]
+                }]
             },
             "position_cm": [-480, 0, -380],
             "quarter_turns": [0, 3, 0]
-          },
-          {
+          },           {
             "key": "east",
             "use": "construction.wall",
             "parameters": {
@@ -436,19 +395,16 @@
                   "min_cm": [80, 240],
                   "size_cm": [180, 60],
                   "role": "window_opening"
-                },
-                {
+                },                 {
                   "id": "clerestory_rear",
                   "min_cm": [380, 240],
                   "size_cm": [200, 60],
                   "role": "window_opening"
-                }
-              ]
+                }]
             },
             "position_cm": [480, 0, 380],
             "quarter_turns": [0, 1, 0]
-          },
-          {
+          },           {
             "key": "front_west_window",
             "use": "model.window.commercial_glazed",
             "parameters": {
@@ -467,8 +423,7 @@
             "intent": {
               "purpose": "Inset commercial glazing; opaque glass color with restrained highlights."
             }
-          },
-          {
+          },           {
             "key": "front_entry",
             "use": "model.door.telescopic_open",
             "attach": {
@@ -478,8 +433,7 @@
             "intent": {
               "purpose": "Static open door; preserve authored threshold and approach clearance."
             }
-          },
-          {
+          },           {
             "key": "front_east_window",
             "use": "model.window.commercial_glazed",
             "parameters": {
@@ -498,8 +452,7 @@
             "intent": {
               "purpose": "Inset commercial glazing; opaque glass color with restrained highlights."
             }
-          },
-          {
+          },           {
             "key": "rear_delivery",
             "use": "model.door.rollup_service_open",
             "attach": {
@@ -509,8 +462,7 @@
             "intent": {
               "purpose": "Static open door; preserve authored threshold and approach clearance."
             }
-          },
-          {
+          },           {
             "key": "rear_vent_east",
             "use": "model.vent.louvered_grille",
             "parameters": {
@@ -526,8 +478,7 @@
             "intent": {
               "purpose": "Cover ventilation opening with metal louvers."
             }
-          },
-          {
+          },           {
             "key": "rear_vent_center",
             "use": "model.vent.louvered_grille",
             "parameters": {
@@ -543,8 +494,7 @@
             "intent": {
               "purpose": "Cover ventilation opening with metal louvers."
             }
-          },
-          {
+          },           {
             "key": "west_stockroom_vent",
             "use": "model.vent.louvered_grille",
             "parameters": {
@@ -560,8 +510,7 @@
             "intent": {
               "purpose": "Cover ventilation opening with metal louvers."
             }
-          },
-          {
+          },           {
             "key": "west_clerestory",
             "use": "model.window.commercial_glazed",
             "parameters": {
@@ -580,8 +529,7 @@
             "intent": {
               "purpose": "Inset commercial glazing; opaque glass color with restrained highlights."
             }
-          },
-          {
+          },           {
             "key": "east_clerestory_front",
             "use": "model.window.commercial_glazed",
             "parameters": {
@@ -600,8 +548,7 @@
             "intent": {
               "purpose": "Inset commercial glazing; opaque glass color with restrained highlights."
             }
-          },
-          {
+          },           {
             "key": "east_clerestory_rear",
             "use": "model.window.commercial_glazed",
             "parameters": {
@@ -620,8 +567,7 @@
             "intent": {
               "purpose": "Inset commercial glazing; opaque glass color with restrained highlights."
             }
-          }
-        ],
+          }],
         "regions": [
           {
             "id": "front_west_window_mount",
@@ -629,71 +575,61 @@
             "role": "mounting_frame",
             "position_cm": [-450, 70, 380],
             "quarter_turns": [0, 0, 0]
-          },
-          {
+          },           {
             "id": "front_entry_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-100, 0, 380],
             "quarter_turns": [0, 0, 0]
-          },
-          {
+          },           {
             "id": "front_east_window_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [150, 70, 380],
             "quarter_turns": [0, 0, 0]
-          },
-          {
+          },           {
             "id": "rear_delivery_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-260, 0, -380],
             "quarter_turns": [0, 2, 0]
-          },
-          {
+          },           {
             "id": "rear_vent_east_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [350, 260, -380],
             "quarter_turns": [0, 2, 0]
-          },
-          {
+          },           {
             "id": "rear_vent_center_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [100, 260, -380],
             "quarter_turns": [0, 2, 0]
-          },
-          {
+          },           {
             "id": "west_stockroom_vent_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-480, 260, -300],
             "quarter_turns": [0, 3, 0]
-          },
-          {
+          },           {
             "id": "west_clerestory_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-480, 240, 50],
             "quarter_turns": [0, 3, 0]
-          },
-          {
+          },           {
             "id": "east_clerestory_front_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [480, 240, 300],
             "quarter_turns": [0, 1, 0]
-          },
-          {
+          },           {
             "id": "east_clerestory_rear_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [480, 240, 0],
             "quarter_turns": [0, 1, 0]
-          }
-        ],
+          }],
         "effects": [
           {
             "region": "front:front_surface",
@@ -703,8 +639,7 @@
               "rect_cm": [0, 0, 1000, 50],
               "color": "#655E54"
             }
-          },
-          {
+          },           {
             "region": "rear:front_surface",
             "use": "detailing.pattern",
             "parameters": {
@@ -712,8 +647,7 @@
               "rect_cm": [0, 0, 1000, 50],
               "color": "#655E54"
             }
-          },
-          {
+          },           {
             "region": "west:front_surface",
             "use": "detailing.pattern",
             "parameters": {
@@ -721,8 +655,7 @@
               "rect_cm": [0, 0, 760, 50],
               "color": "#655E54"
             }
-          },
-          {
+          },           {
             "region": "east:front_surface",
             "use": "detailing.pattern",
             "parameters": {
@@ -730,11 +663,9 @@
               "rect_cm": [0, 0, 760, 50],
               "color": "#655E54"
             }
-          }
-        ]
+          }]
       }
-    },
-    {
+    },     {
       "key": "stockroom_walls",
       "partition": "shell",
       "inline": {
@@ -757,12 +688,10 @@
                   "min_cm": [200, 0],
                   "size_cm": [110, 230],
                   "role": "door_opening"
-                }
-              ]
+                }]
             },
             "position_cm": [-480, 0, -140]
-          },
-          {
+          },           {
             "key": "east",
             "use": "construction.wall",
             "parameters": {
@@ -774,8 +703,7 @@
             },
             "position_cm": [-160, 0, -140],
             "quarter_turns": [0, 1, 0]
-          },
-          {
+          },           {
             "key": "stockroom_door",
             "use": "model.door.interior_sliding_open",
             "attach": {
@@ -785,8 +713,7 @@
             "intent": {
               "purpose": "Open stockroom door with leaf parked against stockroom-side solid wall."
             }
-          }
-        ],
+          }],
         "regions": [
           {
             "id": "stockroom_door_mount",
@@ -794,11 +721,9 @@
             "role": "mounting_frame",
             "position_cm": [-280, 0, -140],
             "quarter_turns": [0, 0, 0]
-          }
-        ]
+          }]
       }
-    },
-    {
+    },     {
       "key": "roof_structure",
       "partition": "roof",
       "inline": {
@@ -821,13 +746,11 @@
                   "min_cm": [420, 280],
                   "size_cm": [160, 200],
                   "role": "window_opening"
-                }
-              ]
+                }]
             },
             "position_cm": [-500, 330, 400],
             "quarter_turns": [3, 0, 0]
-          },
-          {
+          },           {
             "key": "parapet_front",
             "use": "construction.slab",
             "parameters": {
@@ -836,8 +759,7 @@
               "cell_cm": 10
             },
             "position_cm": [-500, 360, 380]
-          },
-          {
+          },           {
             "key": "parapet_rear",
             "use": "construction.wall",
             "parameters": {
@@ -852,12 +774,10 @@
                   "min_cm": [950, 0],
                   "size_cm": [20, 10],
                   "role": "service_opening"
-                }
-              ]
+                }]
             },
             "position_cm": [-500, 360, -400]
-          },
-          {
+          },           {
             "key": "parapet_west",
             "use": "construction.slab",
             "parameters": {
@@ -866,8 +786,7 @@
               "cell_cm": 10
             },
             "position_cm": [-500, 360, -380]
-          },
-          {
+          },           {
             "key": "parapet_east",
             "use": "construction.slab",
             "parameters": {
@@ -876,8 +795,7 @@
               "cell_cm": 10
             },
             "position_cm": [480, 360, -380]
-          },
-          {
+          },           {
             "key": "skylight",
             "use": "model.window.roof_skylight",
             "attach": {
@@ -887,8 +805,7 @@
             "intent": {
               "purpose": "Raised curb bridges roof opening perimeter; glazing occupies its opening only."
             }
-          },
-          {
+          },           {
             "key": "ceiling_west",
             "use": "model.light.linear_ceiling",
             "attach": {
@@ -898,8 +815,7 @@
             "intent": {
               "purpose": "Underside of roof; removed with roof so no suspended lights remain."
             }
-          },
-          {
+          },           {
             "key": "ceiling_east",
             "use": "model.light.linear_ceiling",
             "attach": {
@@ -909,8 +825,7 @@
             "intent": {
               "purpose": "Underside of roof; removed with roof so no suspended lights remain."
             }
-          },
-          {
+          },           {
             "key": "ceiling_front",
             "use": "model.light.linear_ceiling",
             "attach": {
@@ -920,8 +835,7 @@
             "intent": {
               "purpose": "Underside of roof; removed with roof so no suspended lights remain."
             }
-          },
-          {
+          },           {
             "key": "ceiling_rear",
             "use": "model.light.linear_ceiling",
             "attach": {
@@ -931,8 +845,7 @@
             "intent": {
               "purpose": "Underside of roof; removed with roof so no suspended lights remain."
             }
-          },
-          {
+          },           {
             "key": "ceiling_stock",
             "use": "model.light.linear_ceiling",
             "attach": {
@@ -942,8 +855,7 @@
             "intent": {
               "purpose": "Underside of roof; removed with roof so no suspended lights remain."
             }
-          },
-          {
+          },           {
             "key": "rainwater_hopper",
             "position_cm": [450, 330, -420],
             "inline": {
@@ -957,39 +869,33 @@
                   "size_cm": [20, 20, 20],
                   "material": "#737D77",
                   "cell_cm": 10
-                },
-                {
+                },                 {
                   "key": "hopper_base",
                   "min_cm": [0, 20, 0],
                   "size_cm": [20, 2, 20],
                   "material": "#737D77",
                   "cell_cm": 1
-                },
-                {
+                },                 {
                   "key": "left",
                   "min_cm": [0, 22, 0],
                   "size_cm": [2, 18, 20],
                   "material": "#737D77",
                   "cell_cm": 1
-                },
-                {
+                },                 {
                   "key": "right",
                   "min_cm": [18, 22, 0],
                   "size_cm": [2, 18, 20],
                   "material": "#737D77",
                   "cell_cm": 1
-                },
-                {
+                },                 {
                   "key": "outside",
                   "min_cm": [2, 22, 0],
                   "size_cm": [16, 18, 2],
                   "material": "#737D77",
                   "cell_cm": 1
-                }
-              ]
+                }]
             }
-          }
-        ],
+          }],
         "regions": [
           {
             "id": "skylight_mount",
@@ -997,46 +903,39 @@
             "role": "mounting_frame",
             "position_cm": [-90, 360, -90],
             "quarter_turns": [0, 0, 0]
-          },
-          {
+          },           {
             "id": "ceiling_west_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-400, 318, -40],
             "quarter_turns": [0, 0, 0]
-          },
-          {
+          },           {
             "id": "ceiling_east_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [250, 318, -40],
             "quarter_turns": [0, 0, 0]
-          },
-          {
+          },           {
             "id": "ceiling_front_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-60, 318, 230],
             "quarter_turns": [0, 0, 0]
-          },
-          {
+          },           {
             "id": "ceiling_rear_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [100, 318, -260],
             "quarter_turns": [0, 0, 0]
-          },
-          {
+          },           {
             "id": "ceiling_stock_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-430, 318, -300],
             "quarter_turns": [0, 0, 0]
-          }
-        ]
+          }]
       }
-    },
-    {
+    },     {
       "key": "facade",
       "partition": "shell",
       "inline": {
@@ -1053,8 +952,7 @@
               "cell_cm": 10
             },
             "position_cm": [-450, 260, 400]
-          },
-          {
+          },           {
             "key": "canopy",
             "use": "construction.slab",
             "parameters": {
@@ -1063,8 +961,7 @@
               "cell_cm": 10
             },
             "position_cm": [-340, 250, 400]
-          },
-          {
+          },           {
             "key": "canopy_edge",
             "use": "construction.slab",
             "parameters": {
@@ -1073,8 +970,7 @@
               "cell_cm": 10
             },
             "position_cm": [-340, 240, 480]
-          },
-          {
+          },           {
             "key": "bracket_0",
             "use": "construction.slab",
             "parameters": {
@@ -1083,8 +979,7 @@
               "cell_cm": 10
             },
             "position_cm": [-320, 240, 400]
-          },
-          {
+          },           {
             "key": "bracket_1",
             "use": "construction.slab",
             "parameters": {
@@ -1093,8 +988,7 @@
               "cell_cm": 10
             },
             "position_cm": [-160, 240, 400]
-          },
-          {
+          },           {
             "key": "bracket_2",
             "use": "construction.slab",
             "parameters": {
@@ -1103,8 +997,7 @@
               "cell_cm": 10
             },
             "position_cm": [160, 240, 400]
-          },
-          {
+          },           {
             "key": "bracket_3",
             "use": "construction.slab",
             "parameters": {
@@ -1113,8 +1006,7 @@
               "cell_cm": 10
             },
             "position_cm": [320, 240, 400]
-          },
-          {
+          },           {
             "key": "fascia_light_west",
             "use": "model.light.exterior_wall",
             "attach": {
@@ -1124,8 +1016,7 @@
             "intent": {
               "purpose": "Exterior luminaire at fascia end, outside wordmark."
             }
-          },
-          {
+          },           {
             "key": "fascia_light_east",
             "use": "model.light.exterior_wall",
             "attach": {
@@ -1135,8 +1026,7 @@
             "intent": {
               "purpose": "Matching exterior luminaire."
             }
-          }
-        ],
+          }],
         "regions": [
           {
             "id": "wordmark",
@@ -1146,8 +1036,7 @@
             "size_cm": [320, 60],
             "step_cm": 1,
             "targets": ["fascia"]
-          },
-          {
+          },           {
             "id": "emblem",
             "kind": "planar_region",
             "role": "signage_surface",
@@ -1155,22 +1044,19 @@
             "size_cm": [60, 60],
             "step_cm": 10,
             "targets": ["fascia"]
-          },
-          {
+          },           {
             "id": "fascia_light_west_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-425, 270, 410],
             "quarter_turns": [0, 0, 0]
-          },
-          {
+          },           {
             "id": "fascia_light_east_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [395, 270, 410],
             "quarter_turns": [0, 0, 0]
-          }
-        ],
+          }],
         "effects": [
           {
             "region": "wordmark",
@@ -1181,8 +1067,7 @@
               "scale": 7,
               "color": "#E8DCB8"
             }
-          },
-          {
+          },           {
             "region": "emblem",
             "use": "detailing.pattern",
             "parameters": {
@@ -1193,11 +1078,9 @@
                 "g": "#B5C879"
               }
             }
-          }
-        ]
+          }]
       }
-    },
-    {
+    },     {
       "key": "rear_services",
       "partition": "shell",
       "inline": {
@@ -1215,8 +1098,7 @@
             "intent": {
               "purpose": "Rear wall, terminates at roof underside; roof connection belongs to roof."
             }
-          },
-          {
+          },           {
             "key": "delivery_light",
             "use": "model.light.exterior_wall",
             "attach": {
@@ -1226,8 +1108,7 @@
             "intent": {
               "purpose": "Above delivery opening, clear of threshold."
             }
-          }
-        ],
+          }],
         "regions": [
           {
             "id": "downpipe_mount",
@@ -1235,18 +1116,15 @@
             "role": "mounting_frame",
             "position_cm": [470, 0, -400],
             "quarter_turns": [0, 2, 0]
-          },
-          {
+          },           {
             "id": "delivery_light_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [-270, 260, -400],
             "quarter_turns": [0, 2, 0]
-          }
-        ]
+          }]
       }
-    },
-    {
+    },     {
       "key": "rooftop_equipment",
       "partition": "roof_equipment",
       "inline": {
@@ -1264,8 +1142,7 @@
             "intent": {
               "purpose": "Service equipment within roof installation volume."
             }
-          },
-          {
+          },           {
             "key": "condenser_front",
             "use": "model.hvac.rooftop_condenser",
             "attach": {
@@ -1275,8 +1152,7 @@
             "intent": {
               "purpose": "Service equipment within roof installation volume."
             }
-          },
-          {
+          },           {
             "key": "vent_rear",
             "use": "model.hvac.roof_vent",
             "attach": {
@@ -1286,8 +1162,7 @@
             "intent": {
               "purpose": "Service equipment within roof installation volume."
             }
-          },
-          {
+          },           {
             "key": "vent_front",
             "use": "model.hvac.roof_vent",
             "attach": {
@@ -1297,8 +1172,7 @@
             "intent": {
               "purpose": "Service equipment within roof installation volume."
             }
-          }
-        ],
+          }],
         "regions": [
           {
             "id": "condenser_rear_mount",
@@ -1306,30 +1180,252 @@
             "role": "mounting_frame",
             "position_cm": [140, 360, -240],
             "quarter_turns": [0, 0, 0]
-          },
-          {
+          },           {
             "id": "condenser_front_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [140, 360, -100],
             "quarter_turns": [0, 0, 0]
-          },
-          {
+          },           {
             "id": "vent_rear_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [330, 360, -200],
             "quarter_turns": [0, 0, 0]
-          },
-          {
+          },           {
             "id": "vent_front_mount",
             "kind": "frame",
             "role": "mounting_frame",
             "position_cm": [330, 360, 0],
             "quarter_turns": [0, 0, 0]
-          }
-        ]
+          }]
       }
-    }
-  ]
+    },     {
+      "key": "gondola_west_row",
+      "place": {
+        "use": "placement.linear",
+        "region": "gondola_west",
+        "candidates": [
+          {
+            "use": "model.shelf.retail_gondola_90"
+          }],
+        "count": 2,
+        "orientations": [
+          [1, 0, 1]],
+        "step_cm": 1,
+        "require_all": true,
+        "options": {
+          "axis": "v",
+          "align": "min",
+          "gap_cm": 0
+        },
+        "partition": "fixtures"
+      },
+      "intent": {
+        "purpose": "Two joined 90 cm gondola bays; +Z model face toward central aisle (+X); dry staples and packaged groceries."
+      }
+    },     {
+      "key": "gondola_east_row",
+      "place": {
+        "use": "placement.linear",
+        "region": "gondola_east",
+        "candidates": [
+          {
+            "use": "model.shelf.retail_gondola_90"
+          }],
+        "count": 2,
+        "orientations": [
+          [1, 0, 3]],
+        "step_cm": 1,
+        "require_all": true,
+        "options": {
+          "axis": "v",
+          "align": "min",
+          "gap_cm": 0
+        },
+        "partition": "fixtures"
+      },
+      "intent": {
+        "purpose": "Two joined 90 cm gondola bays; +Z model face toward central aisle (-X); snacks, household and pantry stock."
+      }
+    },     {
+      "key": "west_perimeter",
+      "place": {
+        "use": "placement.linear",
+        "region": "west_wall_bays",
+        "candidates": [
+          {
+            "use": "construction.shelving",
+            "parameters": {
+              "width_cm": 100,
+              "height_cm": 210,
+              "depth_cm": 50,
+              "side_cm": 3,
+              "back_cm": 4,
+              "board_cm": 3,
+              "board_bottoms_cm": [10, 50, 90, 130, 170, 207],
+              "material": "#C8CDC3",
+              "cell_cm": 1
+            }
+          }],
+        "count": 3,
+        "orientations": [
+          [1, 0, 1]],
+        "step_cm": 1,
+        "require_all": true,
+        "options": {
+          "axis": "v",
+          "gap_cm": 5
+        },
+        "partition": "fixtures"
+      },
+      "intent": {
+        "purpose": "Three pale commercial wall bays facing sales area (+X); dry goods."
+      }
+    },     {
+      "key": "east_perimeter",
+      "place": {
+        "use": "placement.linear",
+        "region": "east_wall_bays",
+        "candidates": [
+          {
+            "use": "construction.shelving",
+            "parameters": {
+              "width_cm": 110,
+              "height_cm": 210,
+              "depth_cm": 50,
+              "side_cm": 3,
+              "back_cm": 4,
+              "board_cm": 3,
+              "board_bottoms_cm": [10, 50, 90, 130, 170, 207],
+              "material": "#C8CDC3",
+              "cell_cm": 1
+            }
+          }],
+        "count": 4,
+        "orientations": [
+          [1, 0, 3]],
+        "step_cm": 1,
+        "require_all": true,
+        "options": {
+          "axis": "v",
+          "inset_start_cm": 5,
+          "inset_end_cm": 5,
+          "gap_cm": 0
+        },
+        "partition": "fixtures"
+      },
+      "intent": {
+        "purpose": "Four pale commercial wall bays facing sales area (-X); bottles and boxed goods."
+      }
+    },     {
+      "key": "chilled_displays",
+      "place": {
+        "use": "placement.linear",
+        "region": "chiller_row",
+        "candidates": [
+          {
+            "use": "model.refrigeration.open_display_180"
+          }],
+        "count": 2,
+        "orientations": [
+          [1, 0, 0]],
+        "step_cm": 1,
+        "require_all": true,
+        "options": {
+          "axis": "u",
+          "gap_cm": 5
+        },
+        "partition": "fixtures"
+      },
+      "intent": {
+        "purpose": "Two open-front chilled displays, doors omitted by design; dairy and cold drinks."
+      }
+    },     {
+      "key": "freezer",
+      "use": "model.refrigeration.open_chest_180",
+      "position_cm": [270, 0, -380],
+      "quarter_turns": [0, 0, 0],
+      "partition": "fixtures",
+      "intent": {
+        "purpose": "Open-top commercial freezer at east end of rear equipment line; visible frozen packs."
+      }
+    },     {
+      "key": "produce_stand",
+      "use": "model.display.produce_stepped_130",
+      "position_cm": [-330, 0, 330],
+      "quarter_turns": [0, 2, 0],
+      "partition": "fixtures",
+      "intent": {
+        "purpose": "Stepped produce display facing front cross-aisle (-Z); warm timber."
+      }
+    },     {
+      "key": "checkout",
+      "use": "model.counter.retail_checkout_180",
+      "position_cm": [450, 0, 300],
+      "quarter_turns": [0, 2, 0],
+      "partition": "fixtures",
+      "intent": {
+        "purpose": "Checkout customer side faces -Z, staffed from +Z; register at local right end, bagging at opposite end."
+      }
+    },     {
+      "key": "stockroom_west",
+      "place": {
+        "use": "placement.linear",
+        "region": "stockroom_west_rack",
+        "candidates": [
+          {
+            "use": "model.shelf.standard",
+            "parameters": {
+              "width_cm": 90,
+              "height_cm": 210,
+              "depth_cm": 50,
+              "tiers": 4,
+              "material": "material.oak"
+            }
+          }],
+        "count": 2,
+        "orientations": [
+          [1, 0, 1]],
+        "step_cm": 1,
+        "require_all": true,
+        "options": {
+          "axis": "v",
+          "gap_cm": 5
+        },
+        "partition": "fixtures"
+      },
+      "intent": {
+        "purpose": "Two existing oak stockroom shelf units facing +X."
+      }
+    },     {
+      "key": "stockroom_rear",
+      "place": {
+        "use": "placement.linear",
+        "region": "stockroom_rear_rack",
+        "candidates": [
+          {
+            "use": "model.shelf.standard",
+            "parameters": {
+              "width_cm": 70,
+              "height_cm": 210,
+              "depth_cm": 50,
+              "tiers": 4,
+              "material": "material.oak"
+            }
+          }],
+        "count": 1,
+        "orientations": [
+          [1, 0, 0]],
+        "step_cm": 1,
+        "require_all": true,
+        "options": {
+          "axis": "u"
+        },
+        "partition": "fixtures"
+      },
+      "intent": {
+        "purpose": "One existing oak stockroom shelf unit facing +Z."
+      }
+    }]
 }

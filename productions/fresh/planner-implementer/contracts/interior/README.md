@@ -1,0 +1,35 @@
+# Empty interior fixture contracts — M0010
+
+These are actual M0008 manifest-schema seeds (not active library entries). Promote to `library/model/<name>/manifest.json` with corresponding source.json during implementation; regenerate the existing catalog. No general generator or framework changes. Each model is independently usable, empty of merchandise; every support region is authored with physical backing geometry, not inferred from an envelope. All dimensions below are cm, local XYZ, +Y up, +Z customer-facing front, min corner [0,0,0]. Occupied bounds and/or explicit envelope must preserve the exact declared maximum physical size and base support. No overhanging trim outside the envelope. Work in independent 10/1 cm local grids; no dense global centimeter model.
+
+## Shared support-region convention
+
+Supported box: kind box, role as specified, support true, position_cm at the front-left support corner, quarter_turns [3,0,0] (U=+X, V=-Z, W=+Y). size_cm is [clear width, clear depth, clear height]. Rear-facing support uses quarter_turns [3,0,2] (U=-X,V=+Z,W=+Y), anchored at its own front-left corner. Each bin/compartment excludes backing, trim and lips. Products will be separate model invocations with orientation relative to the support frame [1,0,0], so +Z faces the customer for either side. Use canonical labels storage_volume/display_volume/containment_volume and shelf_support for faces where supplied. Every compartment named below is a real contract.
+
+## Gondola bay — model.shelf.retail_gondola_90
+
+90×160×110. Two sides, center backing at Z=50..60, light powder-coated steel #C8CDC3, dark green #315C46 base trim, neutral shelf-edge rails #E0DFD4. Base occupies Y=0..12, upper shelf boards Y=50..52, 90..92, 130..132; central back to Y=160. Lower foot/base and upper shelves physically support the full defined domains. Side uprights confined to X=0..3 and 87..90; shelf-edge rail or lip stays outside the supported footprint or below support plane. Use empty geometry; no painted-on stock. Both sides independently stockable. Front-facing side (Z high) compartment IDs front_0 through front_3; rear-facing side rear_0 through rear_3. For each tier i, support Y=[12,52,92,132][i], clear height=[38,38,38,28][i], clear width=84, depth=48. Front region position [3,Y,110], rear region position [87,Y,0] with respective rotations described above. Front footprint Z=62..110, rear Z=0..48. If any edging rises above support, place it outside these domains or reduce/offset the edging (do not shrink the promised regions). Optional named support faces front_support_i/rear_support_i at same frames. Two bays abut to form 180 cm runs; preserve exact 90 cm pitch.
+
+## Open chilled display — model.refrigeration.open_display_180
+
+180×210×80. Neutral warm white #D9DED5 case, dark green #315C46 header and plinth, dark gray #53605A rear/interior, cool light-grey shelves. Plinth/insulated base Y=0..22, shelves Y=65..68, 108..111, 151..154, header from Y=195. Case side walls X=0..8 and 172..180; back Z=0..15, open front toward +Z; no opaque panel sealing it. Four supported display_volume regions tier_0..tier_3, position [8,Y,75], size [164,60,H], support Y=[22,68,111,154], clear heights H=[43,40,40,41], i.e. end exactly at next board underside/header. Actual boards extend across these domains. Front lip if any outside Z=15..75. Additional thin shelf-front rails and ventilated plinth details, no simulated light or translucency. Two units at X=-100 and 85, facing +Z.
+
+## Open-top freezer — model.refrigeration.open_chest_180
+
+180×100×80. Neutral white painted metal body, dark green lower trim, blue-grey interior. Two open-top bins separated by center divider, physical insulated base with supports at Y=60, front and rear walls rising to Y=100; no closed opaque lid. bin_0/1 containment_volume: origins [8,60,72] and [94,60,72], size [78,64,40], U/V/W as above. Center divider X=86..94, wall margins 8 cm. Upper edge trim stays outside bins. Front grille and small control panel; products visible from above.
+
+## Stepped produce stand — model.display.produce_stepped_130
+
+130×110×80. Open timber slatted or paneled warm wood body #B29A73 with dark metal trim #414B49. Two horizontal tiers (not inclined support surfaces), two bins per tier. Front tier support Y=65, footprint Z=42..77; rear tier support Y=90, footprint Z=4..39. Left bin X=5..63, right bin X=67..125; four display_volume IDs front_left, front_right, rear_left, rear_right; origins [5 or 67,65,77] or [5 or 67,90,39], size [58,35,20], support true. Physical dividers and rims outside regions; products rest on actual supports, no individual produce embedded in fixture geometry. Front tier lower than rear for readability. Maximum height 110 incl. rear rim; do not extend into reserved aisle.
+
+## Checkout — model.counter.retail_checkout_180
+
+180×125×50. Customer side +Z, staff side -Z. Worktop Y=95, dark top #414B49, warm-neutral fascia #D0CCBF with green accent. Register and scanner/payment device contained in X=105..175, Y=95..125; bagging ledge X=5..100. Counter base and panels with toe kick, clear silhouette; no person, no inventory, no interactive equipment. A bagging support face bagging_support and supported box bagging_volume on top at [5,95,45], width 95, depth 40, height 25, role placement_volume (face tabletop_support). Keep that area physically free and flat; do not model groceries on it.
+
+## Baseline reuse (no new manifests)
+
+Wall bays are existing construction.shelving invocations with literal pale steel color #C8CDC3, 3 cm sides, 4 cm back, 3 cm boards at [10,50,90,130,170,207]. Height 210; width 100 west / 110 east; depth 50. Existing compartments 0..4 have width W-6, depth 46, support heights [13,53,93,133,173], clear heights [37,37,37,37,34]. Front faces +X on west, -X on east. Stockroom uses actual model.shelf.standard with material.oak, width 90 or 70, depth 50, height 210 and four tiers. Existing model emits compartment_0..3 with 2 cm sides/back/boards; support heights [2,54,106,158], clear heights [50,50,50,50] (derive against actual resolved model). These plain oak racks are intentional for the back room.
+
+## Assembly and population boundary
+
+The planner has authored root-level linear placements using actual named support regions, explicit counts, orientation and require_all=true. Region frame is Rx(-90°); candidate orientation [1,0,1] composes to world yaw +90°; [1,0,3] to -90°; [1,0,0] is upright +Z. The existing resolver names generated instances group.0, group.1, etc., inserts them into the same component lookup, and permits subsequent placement groups referencing e.g. gondola_west_row.0:front_0. Later planning will author those merchandise placements, separately from this empty fixture pass. Fixtures all use the fixtures partition; future independent stock partition can override it for merchandise. Keep row order, names and contract dimensions stable. Root-level exact placements for freezer, produce and checkout are intentional because each has a different designed role.

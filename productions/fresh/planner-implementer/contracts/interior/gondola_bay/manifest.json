@@ -1,0 +1,17 @@
+{
+  "id": "model.shelf.retail_gondola_90",
+  "kind": "fixed_model",
+  "summary": "Double-sided retail gondola with four supported tiers per face, empty.",
+  "category": "furniture.shelving",
+  "intrinsic": {
+    "material": ["steel"],
+    "style": ["plain"]
+  },
+  "properties": {
+    "width_cm": 90,
+    "height_cm": 160,
+    "depth_cm": 110
+  },
+  "provides": ["storage_volume", "shelf_support"],
+  "source": "source.json"
+}
