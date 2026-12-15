@@ -1,0 +1,2849 @@
+{
+ "environment": {
+  "blockbench": "5.2.4",
+  "three": "129",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Blockbench/5.2.4 Chrome/150.0.7871.224 Electron/43.4.0 Safari/537.36",
+  "probeContext": "webgl2",
+  "gpu": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "maxTextureSize": 16384,
+  "seamPresent": "object"
+ },
+ "fixture": {
+  "nativeCubes": {
+   "combined": 5,
+   "split": 5,
+   "turned": 5
+  },
+  "combinedCubeNames": [
+   "combined/body:left_wall#0",
+   "combined/body:left_wall#1",
+   "combined/body:left_wall#2",
+   "combined/body:right_wall#0",
+   "combined/body:sign#0"
+  ],
+  "leftWallCubes": 3,
+  "rightWallCubes": 1,
+  "signCubes": 1
+ },
+ "K1": {
+  "off": {
+   "ok": true,
+   "elapsedMs": 187,
+   "wallMs": 199.271,
+   "front": {
+    "present": true,
+    "size": [
+     400,
+     300
+    ],
+    "offset": [
+     0,
+     -300
+    ],
+    "vsOracle": {
+     "pixels": 120000,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": true
+    },
+    "colorPixelsDiffFromBaseline": 0
+   },
+   "backUnchanged": {
+    "color": true,
+    "depth": true,
+    "sizeAndOffset": true,
+    "alphaBytes": true,
+    "depthBytes": true,
+    "colorBytes": true
+   },
+   "calls": {
+    "renderViews": 0,
+    "cubes": 0,
+    "targetCubes": 0,
+    "colorPasses": 0,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 0,
+    "readbackMs": 0,
+    "textureRawBytes": 0,
+    "texturesBefore": [],
+    "texturesPeak": [],
+    "texturesAfter": [],
+    "geometriesBeforeAfter": [],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "A": {
+   "ok": true,
+   "elapsedMs": 183,
+   "wallMs": 188.102,
+   "front": {
+    "present": true,
+    "size": [
+     400,
+     300
+    ],
+    "offset": [
+     0,
+     -300
+    ],
+    "vsOracle": {
+     "pixels": 120000,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 32860
+   },
+   "backUnchanged": {
+    "color": true,
+    "depth": true,
+    "sizeAndOffset": true,
+    "alphaBytes": true,
+    "depthBytes": true,
+    "colorBytes": true
+   },
+   "calls": {
+    "renderViews": 2,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 2,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 73.8,
+    "readbackMs": 4.8,
+    "textureRawBytes": 0,
+    "texturesBefore": [
+     0,
+     0
+    ],
+    "texturesPeak": [
+     0,
+     0
+    ],
+    "texturesAfter": [
+     0,
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      5,
+      5
+     ],
+     [
+      5,
+      5
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "B": {
+   "ok": true,
+   "elapsedMs": 136,
+   "wallMs": 141.979,
+   "front": {
+    "present": true,
+    "size": [
+     400,
+     300
+    ],
+    "offset": [
+     0,
+     -300
+    ],
+    "vsOracle": {
+     "pixels": 120000,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 32860
+   },
+   "backUnchanged": {
+    "color": true,
+    "depth": true,
+    "sizeAndOffset": true,
+    "alphaBytes": true,
+    "depthBytes": true,
+    "colorBytes": true
+   },
+   "calls": {
+    "renderViews": 2,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 2,
+    "overlayPasses": 0,
+    "textureGenMs": 11.1,
+    "textureUploadMs": 1.5,
+    "submitMs": 16,
+    "readbackMs": 5.7,
+    "textureRawBytes": 480000,
+    "texturesBefore": [
+     0,
+     0
+    ],
+    "texturesPeak": [
+     1,
+     1
+    ],
+    "texturesAfter": [
+     0,
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      5,
+      5
+     ],
+     [
+      5,
+      5
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "C": {
+   "ok": true,
+   "elapsedMs": 126,
+   "wallMs": 131.8,
+   "front": {
+    "present": true,
+    "size": [
+     400,
+     300
+    ],
+    "offset": [
+     0,
+     -300
+    ],
+    "vsOracle": {
+     "pixels": 120000,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 32860
+   },
+   "backUnchanged": {
+    "color": true,
+    "depth": true,
+    "sizeAndOffset": true,
+    "alphaBytes": true,
+    "depthBytes": true,
+    "colorBytes": true
+   },
+   "calls": {
+    "renderViews": 2,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 6,
+    "overlayPasses": 4,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 18.6,
+    "readbackMs": 5.4,
+    "textureRawBytes": 0,
+    "texturesBefore": [
+     0,
+     0
+    ],
+    "texturesPeak": [
+     0,
+     0
+    ],
+    "texturesAfter": [
+     0,
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      5,
+      5
+     ],
+     [
+      5,
+      5
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  }
+ },
+ "K1points": {
+  "cells": [
+   {
+    "u": 10,
+    "v": 10,
+    "what": "wall",
+    "off": "b0a090ff/q34815",
+    "A": "b0a090ff/q34815",
+    "B": "b0a090ff/q34815",
+    "C": "b0a090ff/q34815"
+   },
+   {
+    "u": 60,
+    "v": 100,
+    "what": "wall",
+    "off": "b0a090ff/q34815",
+    "A": "d0a040ff/q34815",
+    "B": "d0a040ff/q34815",
+    "C": "d0a040ff/q34815"
+   },
+   {
+    "u": 60,
+    "v": 150,
+    "what": "wall",
+    "off": "b0a090ff/q34815",
+    "A": "603020ff/q34815",
+    "B": "603020ff/q34815",
+    "C": "603020ff/q34815"
+   },
+   {
+    "u": 150,
+    "v": 150,
+    "what": "hole",
+    "off": "00000000/q0",
+    "A": "00000000/q0",
+    "B": "00000000/q0",
+    "C": "00000000/q0"
+   },
+   {
+    "u": 300,
+    "v": 150,
+    "what": "sign",
+    "off": "2040c0ff/q35635",
+    "A": "2040c0ff/q35635",
+    "B": "2040c0ff/q35635",
+    "C": "2040c0ff/q35635"
+   },
+   {
+    "u": 225,
+    "v": 150,
+    "what": "wall",
+    "off": "b0a090ff/q34815",
+    "A": "603020ff/q34815",
+    "B": "603020ff/q34815",
+    "C": "603020ff/q34815"
+   },
+   {
+    "u": 199,
+    "v": 257,
+    "what": "wall",
+    "off": "b0a090ff/q34815",
+    "A": "603020ff/q34815",
+    "B": "603020ff/q34815",
+    "C": "603020ff/q34815"
+   },
+   {
+    "u": 200,
+    "v": 258,
+    "what": "wall",
+    "off": "b0a090ff/q34815",
+    "A": "603020ff/q34815",
+    "B": "603020ff/q34815",
+    "C": "603020ff/q34815"
+   },
+   {
+    "u": 200,
+    "v": 257,
+    "what": "wall",
+    "off": "b0a090ff/q34815",
+    "A": "b0a090ff/q34815",
+    "B": "b0a090ff/q34815",
+    "C": "b0a090ff/q34815"
+   }
+  ],
+  "expectedDepth": {
+   "wallQ": 34815,
+   "signQ": 35635
+  }
+ },
+ "K2": {
+  "A": {
+   "ok": true,
+   "elapsedMs": 127,
+   "front": {
+    "present": true,
+    "size": [
+     400,
+     300
+    ],
+    "offset": [
+     0,
+     -300
+    ],
+    "vsOracle": {
+     "pixels": 120000,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 32860
+   },
+   "reverseVsNormalChangedPixels": 1000,
+   "oracleExpectedOverlapPixels": 1000,
+   "depthEqualsNormal": true,
+   "calls": {
+    "renderViews": 2,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 2,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 14.1,
+    "readbackMs": 5.4,
+    "textureRawBytes": 0,
+    "texturesBefore": [
+     0,
+     0
+    ],
+    "texturesPeak": [
+     0,
+     0
+    ],
+    "texturesAfter": [
+     0,
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      5,
+      5
+     ],
+     [
+      5,
+      5
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "B": {
+   "ok": true,
+   "elapsedMs": 132,
+   "front": {
+    "present": true,
+    "size": [
+     400,
+     300
+    ],
+    "offset": [
+     0,
+     -300
+    ],
+    "vsOracle": {
+     "pixels": 120000,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 32860
+   },
+   "reverseVsNormalChangedPixels": 1000,
+   "oracleExpectedOverlapPixels": 1000,
+   "depthEqualsNormal": true,
+   "calls": {
+    "renderViews": 2,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 2,
+    "overlayPasses": 0,
+    "textureGenMs": 2.9,
+    "textureUploadMs": 0.5,
+    "submitMs": 12.2,
+    "readbackMs": 5.3,
+    "textureRawBytes": 480000,
+    "texturesBefore": [
+     0,
+     0
+    ],
+    "texturesPeak": [
+     1,
+     1
+    ],
+    "texturesAfter": [
+     0,
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      5,
+      5
+     ],
+     [
+      5,
+      5
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "C": {
+   "ok": true,
+   "elapsedMs": 133,
+   "front": {
+    "present": true,
+    "size": [
+     400,
+     300
+    ],
+    "offset": [
+     0,
+     -300
+    ],
+    "vsOracle": {
+     "pixels": 120000,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 32860
+   },
+   "reverseVsNormalChangedPixels": 1000,
+   "oracleExpectedOverlapPixels": 1000,
+   "depthEqualsNormal": true,
+   "calls": {
+    "renderViews": 2,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 6,
+    "overlayPasses": 4,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 15.3,
+    "readbackMs": 5.1,
+    "textureRawBytes": 0,
+    "texturesBefore": [
+     0,
+     0
+    ],
+    "texturesPeak": [
+     0,
+     0
+    ],
+    "texturesAfter": [
+     0,
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      5,
+      5
+     ],
+     [
+      5,
+      5
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  }
+ },
+ "controls": {
+  "baselineVsOracleWithEffects": {
+   "mismatches": 32860,
+   "color": 32860,
+   "depth": 0
+  },
+  "AVsOracleWrongOrder": {
+   "mismatches": 1000,
+   "color": 1000,
+   "depth": 0
+  },
+  "AVsOracleNoEffects": {
+   "mismatches": 32860,
+   "color": 32860,
+   "depth": 0
+  },
+  "BVsOracleWrongOrder": {
+   "mismatches": 1000,
+   "color": 1000,
+   "depth": 0
+  },
+  "BVsOracleNoEffects": {
+   "mismatches": 32860,
+   "color": 32860,
+   "depth": 0
+  },
+  "CVsOracleWrongOrder": {
+   "mismatches": 1000,
+   "color": 1000,
+   "depth": 0
+  },
+  "CVsOracleNoEffects": {
+   "mismatches": 32860,
+   "color": 32860,
+   "depth": 0
+  },
+  "C_AlwaysDepth_vsOracle": {
+   "mismatches": 10000,
+   "color": 10000,
+   "depth": 0
+  },
+  "C_AlwaysDepth_signPixelColor": "603020ff",
+  "crackSamplingAtResolution": {
+   "100px/m": {
+    "pixelsHittingACrackCell": 360,
+    "distinctCrackColumnsHit": 360,
+    "crackCellColumns": 360
+   },
+   "32px/m": {
+    "pixelsHittingACrackCell": 36,
+    "distinctCrackColumnsHit": 36,
+    "crackCellColumns": 360
+   },
+   "16px/m": {
+    "pixelsHittingACrackCell": 9,
+    "distinctCrackColumnsHit": 9,
+    "crackCellColumns": 360
+   }
+  }
+ },
+ "K3": {
+  "off": {
+   "ok": true,
+   "elapsedMs": 27,
+   "evaluate": {
+    "present": true,
+    "size": [
+     400,
+     300
+    ],
+    "offset": [
+     -500,
+     -300
+    ],
+    "vsOracle": {
+     "pixels": 120000,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": true
+    },
+    "colorPixelsDiffFromBaseline": 0
+   },
+   "colorEqualsUnturnedFront": true,
+   "expectedOffset": [
+    -500,
+    -300
+   ],
+   "expectedDepthQ": {
+    "wall": 28672,
+    "sign": 29491
+   },
+   "calls": {
+    "renderViews": 0,
+    "cubes": 0,
+    "targetCubes": 0,
+    "colorPasses": 0,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 0,
+    "readbackMs": 0,
+    "textureRawBytes": 0,
+    "texturesBefore": [],
+    "texturesPeak": [],
+    "texturesAfter": [],
+    "geometriesBeforeAfter": [],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "A": {
+   "ok": true,
+   "elapsedMs": 38,
+   "evaluate": {
+    "present": true,
+    "size": [
+     400,
+     300
+    ],
+    "offset": [
+     -500,
+     -300
+    ],
+    "vsOracle": {
+     "pixels": 120000,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 32860
+   },
+   "colorEqualsUnturnedFront": true,
+   "expectedOffset": [
+    -500,
+    -300
+   ],
+   "expectedDepthQ": {
+    "wall": 28672,
+    "sign": 29491
+   },
+   "calls": {
+    "renderViews": 1,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 7.1,
+    "readbackMs": 2.2,
+    "textureRawBytes": 0,
+    "texturesBefore": [
+     0
+    ],
+    "texturesPeak": [
+     0
+    ],
+    "texturesAfter": [
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      10,
+      10
+     ]
+    ],
+    "frameMaxErrM": 4.440892098500626e-16,
+    "programsAfter": 0
+   }
+  },
+  "B": {
+   "ok": true,
+   "elapsedMs": 37,
+   "evaluate": {
+    "present": true,
+    "size": [
+     400,
+     300
+    ],
+    "offset": [
+     -500,
+     -300
+    ],
+    "vsOracle": {
+     "pixels": 120000,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 32860
+   },
+   "colorEqualsUnturnedFront": true,
+   "expectedOffset": [
+    -500,
+    -300
+   ],
+   "expectedDepthQ": {
+    "wall": 28672,
+    "sign": 29491
+   },
+   "calls": {
+    "renderViews": 1,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "textureGenMs": 5.4,
+    "textureUploadMs": 0.4,
+    "submitMs": 8,
+    "readbackMs": 2.6,
+    "textureRawBytes": 480000,
+    "texturesBefore": [
+     0
+    ],
+    "texturesPeak": [
+     1
+    ],
+    "texturesAfter": [
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      10,
+      10
+     ]
+    ],
+    "frameMaxErrM": 4.440892098500626e-16,
+    "programsAfter": 0
+   }
+  },
+  "C": {
+   "ok": true,
+   "elapsedMs": 31,
+   "evaluate": {
+    "present": true,
+    "size": [
+     400,
+     300
+    ],
+    "offset": [
+     -500,
+     -300
+    ],
+    "vsOracle": {
+     "pixels": 120000,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 32860
+   },
+   "colorEqualsUnturnedFront": true,
+   "expectedOffset": [
+    -500,
+    -300
+   ],
+   "expectedDepthQ": {
+    "wall": 28672,
+    "sign": 29491
+   },
+   "calls": {
+    "renderViews": 1,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 3,
+    "overlayPasses": 2,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 9.3,
+    "readbackMs": 2.5,
+    "textureRawBytes": 0,
+    "texturesBefore": [
+     0
+    ],
+    "texturesPeak": [
+     0
+    ],
+    "texturesAfter": [
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      10,
+      10
+     ]
+    ],
+    "frameMaxErrM": 4.440892098500626e-16,
+    "programsAfter": 0
+   }
+  }
+ },
+ "K4": {
+  "off": {
+   "ok": true,
+   "elapsedMs": 90,
+   "evaluate": {
+    "present": true,
+    "size": [
+     114,
+     141
+    ],
+    "offset": [
+     -23,
+     -84
+    ],
+    "vsOracle": {
+     "pixels": 16074,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": true
+    },
+    "colorPixelsDiffFromBaseline": 0
+   },
+   "calls": {
+    "renderViews": 0,
+    "cubes": 0,
+    "targetCubes": 0,
+    "colorPasses": 0,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 0,
+    "readbackMs": 0,
+    "textureRawBytes": 0,
+    "texturesBefore": [],
+    "texturesPeak": [],
+    "texturesAfter": [],
+    "geometriesBeforeAfter": [],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "A": {
+   "ok": true,
+   "elapsedMs": 138,
+   "evaluate": {
+    "present": true,
+    "size": [
+     114,
+     141
+    ],
+    "offset": [
+     -23,
+     -84
+    ],
+    "vsOracle": {
+     "pixels": 16074,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 1845
+   },
+   "calls": {
+    "renderViews": 1,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 62.3,
+    "readbackMs": 1.9,
+    "textureRawBytes": 0,
+    "texturesBefore": [
+     0
+    ],
+    "texturesPeak": [
+     0
+    ],
+    "texturesAfter": [
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      10,
+      10
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "B": {
+   "ok": true,
+   "elapsedMs": 84,
+   "evaluate": {
+    "present": true,
+    "size": [
+     114,
+     141
+    ],
+    "offset": [
+     -23,
+     -84
+    ],
+    "vsOracle": {
+     "pixels": 16074,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 1845
+   },
+   "calls": {
+    "renderViews": 1,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "textureGenMs": 6.1,
+    "textureUploadMs": 0.4,
+    "submitMs": 8.6,
+    "readbackMs": 1.7,
+    "textureRawBytes": 480000,
+    "texturesBefore": [
+     0
+    ],
+    "texturesPeak": [
+     1
+    ],
+    "texturesAfter": [
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      10,
+      10
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "C": {
+   "ok": true,
+   "elapsedMs": 83,
+   "evaluate": {
+    "present": true,
+    "size": [
+     114,
+     141
+    ],
+    "offset": [
+     -23,
+     -84
+    ],
+    "vsOracle": {
+     "pixels": 16074,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 1845
+   },
+   "calls": {
+    "renderViews": 1,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 3,
+    "overlayPasses": 2,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 7.6,
+    "readbackMs": 1.9,
+    "textureRawBytes": 0,
+    "texturesBefore": [
+     0
+    ],
+    "texturesPeak": [
+     0
+    ],
+    "texturesAfter": [
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      10,
+      10
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  }
+ },
+ "K5": {
+  "front16-off": {
+   "ok": true,
+   "elapsedMs": 71,
+   "evaluate": {
+    "present": true,
+    "size": [
+     64,
+     48
+    ],
+    "offset": [
+     0,
+     -48
+    ],
+    "vsOracle": {
+     "pixels": 3072,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": true
+    },
+    "colorPixelsDiffFromBaseline": 0
+   },
+   "darkPixels": 0,
+   "ochrePixels": 0,
+   "oracleDarkPixelsAtThisResolution": 0,
+   "crackCellsAt1cm": 360,
+   "calls": {
+    "renderViews": 0,
+    "cubes": 0,
+    "targetCubes": 0,
+    "colorPasses": 0,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 0,
+    "readbackMs": 0,
+    "textureRawBytes": 0,
+    "texturesBefore": [],
+    "texturesPeak": [],
+    "texturesAfter": [],
+    "geometriesBeforeAfter": [],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "front16-A": {
+   "ok": true,
+   "elapsedMs": 87,
+   "evaluate": {
+    "present": true,
+    "size": [
+     64,
+     48
+    ],
+    "offset": [
+     0,
+     -48
+    ],
+    "vsOracle": {
+     "pixels": 3072,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 841
+   },
+   "darkPixels": 41,
+   "ochrePixels": 800,
+   "oracleDarkPixelsAtThisResolution": 41,
+   "crackCellsAt1cm": 360,
+   "calls": {
+    "renderViews": 1,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 6.1,
+    "readbackMs": 1.8,
+    "textureRawBytes": 0,
+    "texturesBefore": [
+     0
+    ],
+    "texturesPeak": [
+     0
+    ],
+    "texturesAfter": [
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      10,
+      10
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "front16-B": {
+   "ok": true,
+   "elapsedMs": 92,
+   "evaluate": {
+    "present": true,
+    "size": [
+     64,
+     48
+    ],
+    "offset": [
+     0,
+     -48
+    ],
+    "vsOracle": {
+     "pixels": 3072,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 841
+   },
+   "darkPixels": 41,
+   "ochrePixels": 800,
+   "oracleDarkPixelsAtThisResolution": 41,
+   "crackCellsAt1cm": 360,
+   "calls": {
+    "renderViews": 1,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "textureGenMs": 3.9,
+    "textureUploadMs": 0.2,
+    "submitMs": 7.8,
+    "readbackMs": 1.8,
+    "textureRawBytes": 480000,
+    "texturesBefore": [
+     0
+    ],
+    "texturesPeak": [
+     1
+    ],
+    "texturesAfter": [
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      10,
+      10
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "front32-off": {
+   "ok": true,
+   "elapsedMs": 81,
+   "evaluate": {
+    "present": true,
+    "size": [
+     128,
+     96
+    ],
+    "offset": [
+     0,
+     -96
+    ],
+    "vsOracle": {
+     "pixels": 12288,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": true
+    },
+    "colorPixelsDiffFromBaseline": 0
+   },
+   "darkPixels": 0,
+   "ochrePixels": 0,
+   "oracleDarkPixelsAtThisResolution": 0,
+   "crackCellsAt1cm": 360,
+   "calls": {
+    "renderViews": 0,
+    "cubes": 0,
+    "targetCubes": 0,
+    "colorPasses": 0,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 0,
+    "readbackMs": 0,
+    "textureRawBytes": 0,
+    "texturesBefore": [],
+    "texturesPeak": [],
+    "texturesAfter": [],
+    "geometriesBeforeAfter": [],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "front32-A": {
+   "ok": true,
+   "elapsedMs": 89,
+   "evaluate": {
+    "present": true,
+    "size": [
+     128,
+     96
+    ],
+    "offset": [
+     0,
+     -96
+    ],
+    "vsOracle": {
+     "pixels": 12288,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 3364
+   },
+   "darkPixels": 164,
+   "ochrePixels": 3200,
+   "oracleDarkPixelsAtThisResolution": 164,
+   "crackCellsAt1cm": 360,
+   "calls": {
+    "renderViews": 1,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 7.7,
+    "readbackMs": 1.9,
+    "textureRawBytes": 0,
+    "texturesBefore": [
+     0
+    ],
+    "texturesPeak": [
+     0
+    ],
+    "texturesAfter": [
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      10,
+      10
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "front32-B": {
+   "ok": true,
+   "elapsedMs": 80,
+   "evaluate": {
+    "present": true,
+    "size": [
+     128,
+     96
+    ],
+    "offset": [
+     0,
+     -96
+    ],
+    "vsOracle": {
+     "pixels": 12288,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 3364
+   },
+   "darkPixels": 164,
+   "ochrePixels": 3200,
+   "oracleDarkPixelsAtThisResolution": 164,
+   "crackCellsAt1cm": 360,
+   "calls": {
+    "renderViews": 1,
+    "cubes": 5,
+    "targetCubes": 4,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "textureGenMs": 1.1,
+    "textureUploadMs": 0.3,
+    "submitMs": 6.7,
+    "readbackMs": 1.8,
+    "textureRawBytes": 480000,
+    "texturesBefore": [
+     0
+    ],
+    "texturesPeak": [
+     1
+    ],
+    "texturesAfter": [
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      10,
+      10
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  }
+ },
+ "K6": {
+  "off": {
+   "ok": true,
+   "elapsedMs": 85,
+   "layers": [
+    {
+     "id": "split/wall",
+     "instanceId": "split",
+     "name": "wall",
+     "sublayer": null,
+     "priority": 0
+    },
+    {
+     "id": "split/sign",
+     "instanceId": "split",
+     "name": "sign",
+     "sublayer": null,
+     "priority": 1
+    }
+   ],
+   "spriteGeometry": [
+    {
+     "layer": "split/wall",
+     "size": [
+      128,
+      96
+     ],
+     "offset": [
+      0,
+      -96
+     ]
+    },
+    {
+     "layer": "split/sign",
+     "size": [
+      32,
+      32
+     ],
+     "offset": [
+      80,
+      -64
+     ]
+    }
+   ],
+   "wall": {
+    "present": true,
+    "size": [
+     128,
+     96
+    ],
+    "offset": [
+     0,
+     -96
+    ],
+    "vsOracle": {
+     "pixels": 12288,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": true
+    },
+    "colorPixelsDiffFromBaseline": 0
+   },
+   "sign": {
+    "present": true,
+    "size": [
+     32,
+     32
+    ],
+    "offset": [
+     80,
+     -64
+    ],
+    "vsOracle": {
+     "pixels": 1024,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": true
+    },
+    "colorPixelsDiffFromBaseline": 0
+   },
+   "recomposed": {
+    "vsOracleByteMismatches": 0,
+    "vsCombinedSameMode": 0
+   },
+   "calls": {
+    "renderViews": 0,
+    "cubes": 0,
+    "targetCubes": 0,
+    "colorPasses": 0,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 0,
+    "readbackMs": 0,
+    "textureRawBytes": 0,
+    "texturesBefore": [],
+    "texturesPeak": [],
+    "texturesAfter": [],
+    "geometriesBeforeAfter": [],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "A": {
+   "ok": true,
+   "elapsedMs": 88,
+   "layers": [
+    {
+     "id": "split/wall",
+     "instanceId": "split",
+     "name": "wall",
+     "sublayer": null,
+     "priority": 0
+    },
+    {
+     "id": "split/sign",
+     "instanceId": "split",
+     "name": "sign",
+     "sublayer": null,
+     "priority": 1
+    }
+   ],
+   "spriteGeometry": [
+    {
+     "layer": "split/wall",
+     "size": [
+      128,
+      96
+     ],
+     "offset": [
+      0,
+      -96
+     ]
+    },
+    {
+     "layer": "split/sign",
+     "size": [
+      32,
+      32
+     ],
+     "offset": [
+      80,
+      -64
+     ]
+    }
+   ],
+   "wall": {
+    "present": true,
+    "size": [
+     128,
+     96
+    ],
+    "offset": [
+     0,
+     -96
+    ],
+    "vsOracle": {
+     "pixels": 12288,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 4388
+   },
+   "sign": {
+    "present": true,
+    "size": [
+     32,
+     32
+    ],
+    "offset": [
+     80,
+     -64
+    ],
+    "vsOracle": {
+     "pixels": 1024,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": true
+    },
+    "colorPixelsDiffFromBaseline": 0
+   },
+   "recomposed": {
+    "vsOracleByteMismatches": 0,
+    "vsCombinedSameMode": 0
+   },
+   "calls": {
+    "renderViews": 2,
+    "cubes": 4,
+    "targetCubes": 4,
+    "colorPasses": 2,
+    "overlayPasses": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 8.9,
+    "readbackMs": 3.4,
+    "textureRawBytes": 0,
+    "texturesBefore": [
+     0,
+     0
+    ],
+    "texturesPeak": [
+     0,
+     0
+    ],
+    "texturesAfter": [
+     0,
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      15,
+      15
+     ],
+     [
+      15,
+      15
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "B": {
+   "ok": true,
+   "elapsedMs": 100,
+   "layers": [
+    {
+     "id": "split/wall",
+     "instanceId": "split",
+     "name": "wall",
+     "sublayer": null,
+     "priority": 0
+    },
+    {
+     "id": "split/sign",
+     "instanceId": "split",
+     "name": "sign",
+     "sublayer": null,
+     "priority": 1
+    }
+   ],
+   "spriteGeometry": [
+    {
+     "layer": "split/wall",
+     "size": [
+      128,
+      96
+     ],
+     "offset": [
+      0,
+      -96
+     ]
+    },
+    {
+     "layer": "split/sign",
+     "size": [
+      32,
+      32
+     ],
+     "offset": [
+      80,
+      -64
+     ]
+    }
+   ],
+   "wall": {
+    "present": true,
+    "size": [
+     128,
+     96
+    ],
+    "offset": [
+     0,
+     -96
+    ],
+    "vsOracle": {
+     "pixels": 12288,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 4388
+   },
+   "sign": {
+    "present": true,
+    "size": [
+     32,
+     32
+    ],
+    "offset": [
+     80,
+     -64
+    ],
+    "vsOracle": {
+     "pixels": 1024,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": true
+    },
+    "colorPixelsDiffFromBaseline": 0
+   },
+   "recomposed": {
+    "vsOracleByteMismatches": 0,
+    "vsCombinedSameMode": 0
+   },
+   "calls": {
+    "renderViews": 2,
+    "cubes": 4,
+    "targetCubes": 4,
+    "colorPasses": 2,
+    "overlayPasses": 0,
+    "textureGenMs": 2.3,
+    "textureUploadMs": 0.4,
+    "submitMs": 7.1,
+    "readbackMs": 4,
+    "textureRawBytes": 480000,
+    "texturesBefore": [
+     0,
+     0
+    ],
+    "texturesPeak": [
+     1,
+     1
+    ],
+    "texturesAfter": [
+     0,
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      15,
+      15
+     ],
+     [
+      15,
+      15
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  },
+  "C": {
+   "ok": true,
+   "elapsedMs": 94,
+   "layers": [
+    {
+     "id": "split/wall",
+     "instanceId": "split",
+     "name": "wall",
+     "sublayer": null,
+     "priority": 0
+    },
+    {
+     "id": "split/sign",
+     "instanceId": "split",
+     "name": "sign",
+     "sublayer": null,
+     "priority": 1
+    }
+   ],
+   "spriteGeometry": [
+    {
+     "layer": "split/wall",
+     "size": [
+      128,
+      96
+     ],
+     "offset": [
+      0,
+      -96
+     ]
+    },
+    {
+     "layer": "split/sign",
+     "size": [
+      32,
+      32
+     ],
+     "offset": [
+      80,
+      -64
+     ]
+    }
+   ],
+   "wall": {
+    "present": true,
+    "size": [
+     128,
+     96
+    ],
+    "offset": [
+     0,
+     -96
+    ],
+    "vsOracle": {
+     "pixels": 12288,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": false
+    },
+    "colorPixelsDiffFromBaseline": 4388
+   },
+   "sign": {
+    "present": true,
+    "size": [
+     32,
+     32
+    ],
+    "offset": [
+     80,
+     -64
+    ],
+    "vsOracle": {
+     "pixels": 1024,
+     "mismatches": 0,
+     "colorMismatches": 0,
+     "alphaMismatches": 0,
+     "depthMismatches": 0,
+     "first": []
+    },
+    "vsBaseline": {
+     "sizeAndOffset": true,
+     "alphaBytes": true,
+     "depthBytes": true,
+     "colorBytes": true
+    },
+    "colorPixelsDiffFromBaseline": 0
+   },
+   "recomposed": {
+    "vsOracleByteMismatches": 0,
+    "vsCombinedSameMode": "n/a (no combined C at 32)"
+   },
+   "calls": {
+    "renderViews": 2,
+    "cubes": 4,
+    "targetCubes": 4,
+    "colorPasses": 6,
+    "overlayPasses": 4,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "submitMs": 9.8,
+    "readbackMs": 3.6,
+    "textureRawBytes": 0,
+    "texturesBefore": [
+     0,
+     0
+    ],
+    "texturesPeak": [
+     0,
+     0
+    ],
+    "texturesAfter": [
+     0,
+     0
+    ],
+    "geometriesBeforeAfter": [
+     [
+      15,
+      15
+     ],
+     [
+      15,
+      15
+     ]
+    ],
+    "frameMaxErrM": 0,
+    "programsAfter": 0
+   }
+  }
+ },
+ "K6manifestKeys": {
+  "layers": [
+   {
+    "id": "split/wall",
+    "instanceId": "split",
+    "name": "wall",
+    "sublayer": null,
+    "priority": 0
+   },
+   {
+    "id": "split/sign",
+    "instanceId": "split",
+    "name": "sign",
+    "sublayer": null,
+    "priority": 1
+   }
+  ],
+  "expectedWallSprite": {
+   "size": [
+    128,
+    96
+   ],
+   "offset": [
+    0,
+    -96
+   ]
+  },
+  "expectedSignSprite": {
+   "size": [
+    32,
+    32
+   ],
+   "offset": [
+    80,
+    -64
+   ]
+  }
+ },
+ "previewSmoke": {
+  "viableCandidate": "A",
+  "result": {
+   "mode": "A",
+   "size": [
+    128,
+    96
+   ],
+   "offset": [
+    0,
+    -96
+   ],
+   "equalsProductionColorSameMode": true
+  }
+ },
+ "nativeProbe": {
+  "source": "actual API probe",
+  "rightWallCubes": 1,
+  "textureLoaded": {
+   "width": 400,
+   "height": 300
+  },
+  "projectUvSpace": {
+   "width": 16,
+   "height": 16,
+   "boxUv": false
+  },
+  "afterAssign": {
+   "faceTextureIsProbe": true,
+   "getTextureMatches": true,
+   "textureImageSize": [
+    400,
+    300
+   ],
+   "uv": [
+    8,
+    0,
+    16,
+    16
+   ],
+   "otherFacesUnchanged": true,
+   "texturesAdded": 1,
+   "cubeFromTo": [
+    [
+     32,
+     0,
+     0
+    ],
+    [
+     64,
+     48,
+     16
+    ]
+   ]
+  },
+  "cleanup": {
+   "texturesAfter": 2,
+   "restored": true
+  }
+ },
+ "runs": [
+  {
+   "label": "K1-off",
+   "target": "combined",
+   "profile": "calibration",
+   "mode": "off",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 187,
+   "cdpWallMs": 199.271,
+   "counts": {
+    "renderViews": 0,
+    "colorPasses": 0,
+    "overlayPasses": 0,
+    "cubes": 0,
+    "targetCubes": 0,
+    "submitMs": 0,
+    "readbackMs": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K1-A",
+   "target": "combined",
+   "profile": "calibration",
+   "mode": "A",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 183,
+   "cdpWallMs": 188.102,
+   "counts": {
+    "renderViews": 2,
+    "colorPasses": 2,
+    "overlayPasses": 0,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 73.8,
+    "readbackMs": 4.8,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K1-B",
+   "target": "combined",
+   "profile": "calibration",
+   "mode": "B",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 136,
+   "cdpWallMs": 141.979,
+   "counts": {
+    "renderViews": 2,
+    "colorPasses": 2,
+    "overlayPasses": 0,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 16,
+    "readbackMs": 5.7,
+    "textureGenMs": 11.1,
+    "textureUploadMs": 1.5,
+    "textureRawBytes": 480000,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K1-C",
+   "target": "combined",
+   "profile": "calibration",
+   "mode": "C",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 126,
+   "cdpWallMs": 131.8,
+   "counts": {
+    "renderViews": 2,
+    "colorPasses": 6,
+    "overlayPasses": 4,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 18.6,
+    "readbackMs": 5.4,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K2-A-reversed",
+   "target": "combined",
+   "profile": "calibration",
+   "mode": "A",
+   "order": "BA",
+   "ok": true,
+   "productionElapsedMs": 127,
+   "cdpWallMs": 132.113,
+   "counts": {
+    "renderViews": 2,
+    "colorPasses": 2,
+    "overlayPasses": 0,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 14.1,
+    "readbackMs": 5.4,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K2-B-reversed",
+   "target": "combined",
+   "profile": "calibration",
+   "mode": "B",
+   "order": "BA",
+   "ok": true,
+   "productionElapsedMs": 132,
+   "cdpWallMs": 150.577,
+   "counts": {
+    "renderViews": 2,
+    "colorPasses": 2,
+    "overlayPasses": 0,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 12.2,
+    "readbackMs": 5.3,
+    "textureGenMs": 2.9,
+    "textureUploadMs": 0.5,
+    "textureRawBytes": 480000,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K2-C-reversed",
+   "target": "combined",
+   "profile": "calibration",
+   "mode": "C",
+   "order": "BA",
+   "ok": true,
+   "productionElapsedMs": 133,
+   "cdpWallMs": 138.761,
+   "counts": {
+    "renderViews": 2,
+    "colorPasses": 6,
+    "overlayPasses": 4,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 15.3,
+    "readbackMs": 5.1,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K1-C-control-AlwaysDepth",
+   "target": "combined",
+   "profile": "calibration",
+   "mode": "C",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 107,
+   "cdpWallMs": 111.811,
+   "counts": {
+    "renderViews": 2,
+    "colorPasses": 6,
+    "overlayPasses": 4,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 13.1,
+    "readbackMs": 5.8,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K3-off",
+   "target": "turned",
+   "profile": "turned100",
+   "mode": "off",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 27,
+   "cdpWallMs": 29.775,
+   "counts": {
+    "renderViews": 0,
+    "colorPasses": 0,
+    "overlayPasses": 0,
+    "cubes": 0,
+    "targetCubes": 0,
+    "submitMs": 0,
+    "readbackMs": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K3-A",
+   "target": "turned",
+   "profile": "turned100",
+   "mode": "A",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 38,
+   "cdpWallMs": 41.526,
+   "counts": {
+    "renderViews": 1,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 7.1,
+    "readbackMs": 2.2,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 4.440892098500626e-16
+   }
+  },
+  {
+   "label": "K3-B",
+   "target": "turned",
+   "profile": "turned100",
+   "mode": "B",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 37,
+   "cdpWallMs": 40.186,
+   "counts": {
+    "renderViews": 1,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 8,
+    "readbackMs": 2.6,
+    "textureGenMs": 5.4,
+    "textureUploadMs": 0.4,
+    "textureRawBytes": 480000,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 4.440892098500626e-16
+   }
+  },
+  {
+   "label": "K3-C",
+   "target": "turned",
+   "profile": "turned100",
+   "mode": "C",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 31,
+   "cdpWallMs": 33.923,
+   "counts": {
+    "renderViews": 1,
+    "colorPasses": 3,
+    "overlayPasses": 2,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 9.3,
+    "readbackMs": 2.5,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 4.440892098500626e-16
+   }
+  },
+  {
+   "label": "K4-off",
+   "target": "combined",
+   "profile": "lit32",
+   "mode": "off",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 90,
+   "cdpWallMs": 94.949,
+   "counts": {
+    "renderViews": 0,
+    "colorPasses": 0,
+    "overlayPasses": 0,
+    "cubes": 0,
+    "targetCubes": 0,
+    "submitMs": 0,
+    "readbackMs": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K4-A",
+   "target": "combined",
+   "profile": "lit32",
+   "mode": "A",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 138,
+   "cdpWallMs": 143.85,
+   "counts": {
+    "renderViews": 1,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 62.3,
+    "readbackMs": 1.9,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K4-B",
+   "target": "combined",
+   "profile": "lit32",
+   "mode": "B",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 84,
+   "cdpWallMs": 88.165,
+   "counts": {
+    "renderViews": 1,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 8.6,
+    "readbackMs": 1.7,
+    "textureGenMs": 6.1,
+    "textureUploadMs": 0.4,
+    "textureRawBytes": 480000,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K4-C",
+   "target": "combined",
+   "profile": "lit32",
+   "mode": "C",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 83,
+   "cdpWallMs": 87.655,
+   "counts": {
+    "renderViews": 1,
+    "colorPasses": 3,
+    "overlayPasses": 2,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 7.6,
+    "readbackMs": 1.9,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K5-front16-off",
+   "target": "combined",
+   "profile": "front16",
+   "mode": "off",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 71,
+   "cdpWallMs": 74.855,
+   "counts": {
+    "renderViews": 0,
+    "colorPasses": 0,
+    "overlayPasses": 0,
+    "cubes": 0,
+    "targetCubes": 0,
+    "submitMs": 0,
+    "readbackMs": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K5-front16-A",
+   "target": "combined",
+   "profile": "front16",
+   "mode": "A",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 87,
+   "cdpWallMs": 91.612,
+   "counts": {
+    "renderViews": 1,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 6.1,
+    "readbackMs": 1.8,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K5-front16-B",
+   "target": "combined",
+   "profile": "front16",
+   "mode": "B",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 92,
+   "cdpWallMs": 97.111,
+   "counts": {
+    "renderViews": 1,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 7.8,
+    "readbackMs": 1.8,
+    "textureGenMs": 3.9,
+    "textureUploadMs": 0.2,
+    "textureRawBytes": 480000,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K5-front32-off",
+   "target": "combined",
+   "profile": "front32",
+   "mode": "off",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 81,
+   "cdpWallMs": 84.968,
+   "counts": {
+    "renderViews": 0,
+    "colorPasses": 0,
+    "overlayPasses": 0,
+    "cubes": 0,
+    "targetCubes": 0,
+    "submitMs": 0,
+    "readbackMs": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K5-front32-A",
+   "target": "combined",
+   "profile": "front32",
+   "mode": "A",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 89,
+   "cdpWallMs": 93.816,
+   "counts": {
+    "renderViews": 1,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 7.7,
+    "readbackMs": 1.9,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K5-front32-B",
+   "target": "combined",
+   "profile": "front32",
+   "mode": "B",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 80,
+   "cdpWallMs": 85.325,
+   "counts": {
+    "renderViews": 1,
+    "colorPasses": 1,
+    "overlayPasses": 0,
+    "cubes": 5,
+    "targetCubes": 4,
+    "submitMs": 6.7,
+    "readbackMs": 1.8,
+    "textureGenMs": 1.1,
+    "textureUploadMs": 0.3,
+    "textureRawBytes": 480000,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K6-off",
+   "target": "split",
+   "profile": "front32",
+   "mode": "off",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 85,
+   "cdpWallMs": 89.79,
+   "counts": {
+    "renderViews": 0,
+    "colorPasses": 0,
+    "overlayPasses": 0,
+    "cubes": 0,
+    "targetCubes": 0,
+    "submitMs": 0,
+    "readbackMs": 0,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K6-A",
+   "target": "split",
+   "profile": "front32",
+   "mode": "A",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 88,
+   "cdpWallMs": 92.349,
+   "counts": {
+    "renderViews": 2,
+    "colorPasses": 2,
+    "overlayPasses": 0,
+    "cubes": 4,
+    "targetCubes": 4,
+    "submitMs": 8.9,
+    "readbackMs": 3.4,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K6-B",
+   "target": "split",
+   "profile": "front32",
+   "mode": "B",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 100,
+   "cdpWallMs": 106.002,
+   "counts": {
+    "renderViews": 2,
+    "colorPasses": 2,
+    "overlayPasses": 0,
+    "cubes": 4,
+    "targetCubes": 4,
+    "submitMs": 7.1,
+    "readbackMs": 4,
+    "textureGenMs": 2.3,
+    "textureUploadMs": 0.4,
+    "textureRawBytes": 480000,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  },
+  {
+   "label": "K6-C",
+   "target": "split",
+   "profile": "front32",
+   "mode": "C",
+   "order": "AB",
+   "ok": true,
+   "productionElapsedMs": 94,
+   "cdpWallMs": 101.857,
+   "counts": {
+    "renderViews": 2,
+    "colorPasses": 6,
+    "overlayPasses": 4,
+    "cubes": 4,
+    "targetCubes": 4,
+    "submitMs": 9.8,
+    "readbackMs": 3.6,
+    "textureGenMs": 0,
+    "textureUploadMs": 0,
+    "textureRawBytes": 0,
+    "texturesBeforeAfter": [
+     0,
+     0
+    ],
+    "frameMaxErrM": 0
+   }
+  }
+ ],
+ "produceInvocations": 26
+}

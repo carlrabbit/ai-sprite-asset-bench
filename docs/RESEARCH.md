@@ -10,6 +10,7 @@ Planning evidence only; not implementation authority. Selectively adopted from p
 | Layered sprite output and per-pixel depth | [Sprite production](research/sprite-production.md) | Export contract defined |
 | Reusable rigs/animations, FK/IK and compositions | [Animation and interactions](research/animation-and-interactions.md) | Animation architecture selected |
 | Physical modeling, in-house reusable library, design vocabulary and scannable metadata | [Physical modeling and reusable library](research/physical-modeling-and-reusable-library.md) | Spatial authoring, library/discovery or metadata format contracts are designed |
+| M0007 completed surface-detail rendering investigation | [Accepted results and native artifacts](research/references/M0007-surface-detail-rendering/README.md) | Appearance renderer integration, resource lifetime or host/API changes |
 | Dependency rights | [Licensing](research/licensing.md) | Dependency or redistribution plan changes |
 
 The agreed product direction and delegated detailed conventions are now promoted into [SPECS.md](SPECS.md), its linked DSL/production specifications and [ARCHITECTURE.md](ARCHITECTURE.md). These research notes preserve the rationale and historical alternatives; the authoritative contracts supersede earlier tentative syntax and open convention questions. Remaining host feasibility, performance and artistic quality are unverified. M0001 remains technical initialization only.
