@@ -116,6 +116,21 @@ const pair = (v: unknown, what: string, at: string): [number, number] => {
   return [v[0] as number, v[1] as number];
 };
 type P = Record<string, Json>;
+/** A [u, v] pair of centimeter values converted to whole cells of the grid (each optionally validated). */
+const cellPair = (
+  v: unknown,
+  what: string,
+  g: Grid,
+  at: string,
+  positive = false,
+): [number, number] => {
+  const [a, b] = pair(v, what, at);
+  const one = (x: number): number => {
+    const n = cells(x, g.stepCm, what, at);
+    return positive ? posInt(n, what, at) : n;
+  };
+  return [one(a), one(b)];
+};
 const rectOf = (
   g: Grid,
   p: P,
@@ -183,10 +198,8 @@ function pattern(g: Grid, p: P, at: string): void {
   };
   const oc =
     p.origin_cm === undefined
-      ? [0, 0]
-      : (pair(p.origin_cm, "origin_cm", at).map((x) =>
-          cells(x, g.stepCm, "origin_cm", at),
-        ) as [number, number]);
+      ? ([0, 0] as const)
+      : cellPair(p.origin_cm, "origin_cm", g, at);
   switch (kind) {
     case "fill": {
       const c = col("color");
@@ -194,12 +207,10 @@ function pattern(g: Grid, p: P, at: string): void {
       break;
     }
     case "checker": {
-      const t = pair(p.tile_cm, "tile_cm", at).map((x) =>
-        posInt(cells(x, g.stepCm, "tile_cm", at), "tile_cm", at),
-      ) as [number, number];
+      const t = cellPair(p.tile_cm, "tile_cm", g, at, true);
       const [a, b] = colors();
       each((i, j) =>
-        (fdiv(i - oc[0]!, t[0]) + fdiv(j - oc[1]!, t[1])) % 2 === 0 ? a : b,
+        (fdiv(i - oc[0], t[0]) + fdiv(j - oc[1], t[1])) % 2 === 0 ? a : b,
       );
       break;
     }
@@ -232,9 +243,7 @@ function pattern(g: Grid, p: P, at: string): void {
       break;
     }
     case "brick": {
-      const b = pair(p.brick_cm, "brick_cm", at).map((x) =>
-        posInt(cells(x, g.stepCm, "brick_cm", at), "brick_cm", at),
-      ) as [number, number];
+      const b = cellPair(p.brick_cm, "brick_cm", g, at, true);
       const m = cells(p.mortar_cm ?? 0, g.stepCm, "mortar_cm", at);
       const [bc, mc] = colors();
       if (m >= b[0] || m >= b[1])
@@ -244,12 +253,12 @@ function pattern(g: Grid, p: P, at: string): void {
           at,
         );
       each((i, j) => {
-        const row = fdiv(j - oc[1]!, b[1]);
+        const row = fdiv(j - oc[1], b[1]);
         const x = mod(
-          i - oc[0]! - (mod(row, 2) === 1 ? Math.floor(b[0] / 2) : 0),
+          i - oc[0] - (mod(row, 2) === 1 ? Math.floor(b[0] / 2) : 0),
           b[0],
         );
-        const y = mod(j - oc[1]!, b[1]);
+        const y = mod(j - oc[1], b[1]);
         return x < m || y < m ? mc : bc;
       });
       break;
@@ -284,8 +293,8 @@ function pattern(g: Grid, p: P, at: string): void {
           );
         table.set(k, parseColor(v, `${at}.symbols.${k}`));
       }
-      const ou = p.origin_cm === undefined ? 0 : oc[0]!;
-      const ov = p.origin_cm === undefined ? 0 : oc[1]!;
+      const ou = p.origin_cm === undefined ? 0 : oc[0];
+      const ov = p.origin_cm === undefined ? 0 : oc[1];
       const h = rows.length;
       let clipped = 0;
       for (let r = 0; r < h; r++)
@@ -335,10 +344,8 @@ function variation(g: Grid, p: P, at: string): void {
     );
   const f =
     p.feature_cm === undefined
-      ? [1, 1]
-      : (pair(p.feature_cm, "feature_cm", at).map((x) =>
-          posInt(cells(x, g.stepCm, "feature_cm", at), "feature_cm", at),
-        ) as [number, number]);
+      ? ([1, 1] as const)
+      : cellPair(p.feature_cm, "feature_cm", g, at, true);
   const palette = Array.isArray(p.palette)
     ? (p.palette as Json[]).map((c) => parseColor(c, at))
     : null;
@@ -346,7 +353,7 @@ function variation(g: Grid, p: P, at: string): void {
   if (amp === 0 && !palette) return;
   for (let j = v0; j < v1; j++)
     for (let i = u0; i < u1; i++) {
-      const h = cellHash(seed, fdiv(i, f[0]!), fdiv(j, f[1]!));
+      const h = cellHash(seed, fdiv(i, f[0]), fdiv(j, f[1]));
       if (palette) {
         put(g, i, j, palette[h % palette.length] as RGB);
         continue;
@@ -612,12 +619,10 @@ function text(g: Grid, p: P, at: string): void {
     );
   const o =
     p.origin_cm === undefined
-      ? [0, 0]
-      : (pair(p.origin_cm, "origin_cm", at).map((x) =>
-          cells(x, g.stepCm, "origin_cm", at),
-        ) as [number, number]);
+      ? ([0, 0] as const)
+      : cellPair(p.origin_cm, "origin_cm", g, at);
   const c = parseColor(p.color, `${at}.color`);
-  let x0 = o[0]!;
+  let x0 = o[0];
   let clipped = 0;
   for (const ch of t) {
     const rows = glyphRows(ch);
@@ -633,7 +638,7 @@ function text(g: Grid, p: P, at: string): void {
         for (let sy = 0; sy < scale; sy++)
           for (let sx = 0; sx < scale; sx++) {
             const i = x0 + x * scale + sx;
-            const j = o[1]! + (GLYPH_HEIGHT - 1 - r) * scale + sy;
+            const j = o[1] + (GLYPH_HEIGHT - 1 - r) * scale + sy;
             if (!inside(g, i, j)) clipped++;
             else put(g, i, j, c);
           }

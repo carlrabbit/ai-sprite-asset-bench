@@ -5,7 +5,6 @@ import { loadVoxel } from "../../../src/authoring/voxels";
 import { FIXTURE_G, registryWith } from "./helpers";
 
 const G = "fixtures/lshape.voxel";
-const reg = () => registryWith({ [G]: FIXTURE_G });
 const model = (
   extra: object[] = [],
   at: [number, number, number] = [0, 0, 0],

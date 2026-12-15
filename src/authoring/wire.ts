@@ -150,7 +150,9 @@ export function validateWire(x: unknown): WireResult {
     if (
       !unitAxis(p.u) ||
       !unitAxis(p.v) ||
-      p.u.map((a, i) => a * (p.v as V3)[i]!).some((a) => a !== 0)
+      p.u[0] * p.v[0] !== 0 ||
+      p.u[1] * p.v[1] !== 0 ||
+      p.u[2] * p.v[2] !== 0
     )
       return no(`patches[${n}] u and v must be orthogonal signed axes`);
     const { width, height } = p;

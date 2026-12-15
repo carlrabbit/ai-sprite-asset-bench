@@ -167,6 +167,17 @@ export function discover(
 
 // ---- technical compatibility ----------------------------------------------------------------------
 
+type Size3 = readonly [number, number, number];
+/** Each extent of `a` is at most the matching extent of `b`. */
+const fits = (a: Size3, b: Size3): boolean =>
+  a[0] <= b[0] && a[1] <= b[1] && a[2] <= b[2];
+/** The three extents in ascending order. */
+const ascending = (s: Size3): Size3 => {
+  const lo = Math.min(s[0], s[1], s[2]);
+  const hi = Math.max(s[0], s[1], s[2]);
+  return [lo, s[0] + s[1] + s[2] - lo - hi, hi];
+};
+
 export interface ResolvedFacts {
   /** Occupied bounds size (cm) in the model's own frame, or null for no occupancy. */
   readonly occupiedSizeCm: readonly [number, number, number] | null;
@@ -222,13 +233,11 @@ export function checkCompatibility(
           status: "unknown",
           detail: "the configuration has no occupied geometry to measure",
         };
-      const have = [...facts.occupiedSizeCm];
-      const need = [...requirement.sizeCm];
+      const have = facts.occupiedSizeCm;
+      const need = requirement.sizeCm;
       const ok = requirement.anyOrientation
-        ? [...have]
-            .sort((a, b) => a - b)
-            .every((v, i) => v <= [...need].sort((a, b) => a - b)[i]!)
-        : have.every((v, i) => v <= need[i]!);
+        ? fits(ascending(have), ascending(need))
+        : fits(have, need);
       return {
         requirement,
         status: ok ? "matched" : "failed",
@@ -240,8 +249,7 @@ export function checkCompatibility(
       const found = facts.regions.filter(
         (r) =>
           roles.has(r.role) &&
-          (!requirement.minSizeCm ||
-            r.sizeCm.every((v, i) => v >= requirement.minSizeCm![i]!)),
+          (!requirement.minSizeCm || fits(requirement.minSizeCm, r.sizeCm)),
       );
       const need = requirement.count ?? 1;
       return {

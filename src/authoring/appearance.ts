@@ -312,15 +312,16 @@ function touches(e: PreparedEffect, f: Face): boolean {
   if (e.n[0] !== f.n[0] || e.n[1] !== f.n[1] || e.n[2] !== f.n[2]) return false;
   if (dot(e.n, faceCorner(f, f.u0, f.v0)) !== dot(e.n, e.origin)) return false;
   if (!targeted(e.component, e.targets, f.component)) return false;
-  const cs = [faceCorner(f, f.u0, f.v0), faceCorner(f, f.u1, f.v1)];
-  const rel = cs.map((c) => [
-    dot(e.u, [c[0] - e.origin[0], c[1] - e.origin[1], c[2] - e.origin[2]]),
-    dot(e.v, [c[0] - e.origin[0], c[1] - e.origin[1], c[2] - e.origin[2]]),
-  ]);
-  const ru0 = Math.min(rel[0]![0]!, rel[1]![0]!);
-  const ru1 = Math.max(rel[0]![0]!, rel[1]![0]!);
-  const rv0 = Math.min(rel[0]![1]!, rel[1]![1]!);
-  const rv1 = Math.max(rel[0]![1]!, rel[1]![1]!);
+  const relative = (c: V3): [number, number] => {
+    const d: V3 = [c[0] - e.origin[0], c[1] - e.origin[1], c[2] - e.origin[2]];
+    return [dot(e.u, d), dot(e.v, d)];
+  };
+  const [a0, b0] = relative(faceCorner(f, f.u0, f.v0));
+  const [a1, b1] = relative(faceCorner(f, f.u1, f.v1));
+  const ru0 = Math.min(a0, a1);
+  const ru1 = Math.max(a0, a1);
+  const rv0 = Math.min(b0, b1);
+  const rv1 = Math.max(b0, b1);
   return ru1 > 0 && rv1 > 0 && ru0 < e.sizeU && rv0 < e.sizeV;
 }
 

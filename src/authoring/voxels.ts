@@ -73,7 +73,7 @@ export function loadVoxel(
         .join("; ")}`,
     );
   const g = r.model.find("geometry", id);
-  if (!g || !g.volume) {
+  if (!g?.volume) {
     const known = r.model
       .ofKind("geometry")
       .filter((x) => x.id.startsWith(`${doc}#`) && x.volume)

@@ -28,7 +28,6 @@ import { startBridge, stopBridge } from "./mcp";
 
 type Json = Record<string, unknown>;
 const WALL = "#B0A090";
-const MODEL = "__authoring/model.voxel";
 
 // ---- calibration fixture H (actual authored assembly) -------------------------------------------------
 
@@ -1367,7 +1366,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
       const probe = await ctx.page.evaluate(
         ({ name, box }) => {
           const cube = Cube.all.find((c) => c.name.endsWith(`:${name}#${box}`));
-          if (!cube) throw new Error("no cube " + name);
+          if (!cube) throw new Error(`no cube ${name}`);
           const f = cube.faces.south;
           const tex = Texture.all.find((t) => t.uuid === f?.texture);
           if (!tex) throw new Error("no texture on south");
@@ -1492,7 +1491,7 @@ ${withDepth ? "        depth\n" : ""}`;
           new Response(p.stderr).text(),
         ]);
         const code = await p.exited;
-        if (!raw.trim()) throw new Error("no output: " + err);
+        if (!raw.trim()) throw new Error(`no output: ${err}`);
         return { code, json: JSON.parse(raw) as Json };
       };
       try {

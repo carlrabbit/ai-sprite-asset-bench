@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type Io, run } from "../../../src/cli/main";
+import { at, list, parseJson, pluck } from "./helpers";
 
 const repoRoot = resolve(import.meta.dir, "../../..");
 async function cli(
@@ -19,7 +20,7 @@ async function cli(
     },
   };
   const code = await run(args, io);
-  return { code, json: JSON.parse(out) as Record<string, any> };
+  return { code, json: parseJson(out) };
 }
 
 describe("authoring CLI (pure commands)", () => {
@@ -32,17 +33,21 @@ describe("authoring CLI (pure commands)", () => {
       "shop",
     ]);
     expect(r.code).toBe(0);
-    expect(r.json.ok).toBe(true);
-    expect(r.json.pieces).toBe(15);
-    expect(r.json.partitions.map((p: { name: string }) => p.name)).toEqual([
+    expect(at(r.json, "ok")).toBe(true);
+    expect(at(r.json, "pieces")).toBe(15);
+    expect(pluck(at(r.json, "partitions"), "name")).toEqual([
       "shell",
       "fixtures",
     ]);
     expect(
-      r.json.components.find((c: { path: string }) => c.path === "shop")
-        .placements[0].placed,
+      at(
+        list(at(r.json, "components")).find((c) => at(c, "path") === "shop"),
+        "placements",
+        0,
+        "placed",
+      ),
     ).toBe(3);
-    expect(r.json.appearance.length).toBeGreaterThanOrEqual(2);
+    expect(list(at(r.json, "appearance")).length).toBeGreaterThanOrEqual(2);
   });
   test("parameters change the result and are validated", async () => {
     const r = await cli([
@@ -53,8 +58,8 @@ describe("authoring CLI (pure commands)", () => {
       "goods_count=1",
     ]);
     expect(
-      r.json.components.filter((c: { path: string }) =>
-        c.path.includes("/goods."),
+      pluck(at(r.json, "components"), "path").filter((p) =>
+        p.includes("/goods."),
       ).length,
     ).toBe(1);
     const bad = await cli([
@@ -65,9 +70,9 @@ describe("authoring CLI (pure commands)", () => {
       "tiers=99",
     ]);
     expect(bad.code).toBe(1);
-    expect(bad.json.error.code).toBe("param.invalid");
+    expect(at(bad.json, "error", "code")).toBe("param.invalid");
     const unknown = await cli(["resolve", "--use", "model.nope"]);
-    expect(unknown.json.error.code).toBe("model.unknown-reusable");
+    expect(at(unknown.json, "error", "code")).toBe("model.unknown-reusable");
   });
   test("discovery, describe and compatibility read the catalog and manifests", async () => {
     const d = await cli([
@@ -77,13 +82,13 @@ describe("authoring CLI (pure commands)", () => {
       "--provides",
       "opening_volume",
     ]);
-    expect(d.json.candidates.map((c: { id: string }) => c.id)).toEqual([
+    expect(pluck(at(d.json, "candidates"), "id")).toEqual([
       "construction.frame",
       "construction.wall",
     ]);
     const m = await cli(["describe", "model.shelf.standard"]);
-    expect(m.json.manifest.kind).toBe("parametric_model");
-    expect(m.json.used_by).toContain("assembly.shop.miniature");
+    expect(at(m.json, "manifest", "kind")).toBe("parametric_model");
+    expect(at(m.json, "used_by")).toContain("assembly.shop.miniature");
     const ok = await cli([
       "compatible",
       "model.shelf.standard",
@@ -92,19 +97,19 @@ describe("authoring CLI (pure commands)", () => {
       "--fits",
       "130,120,50",
     ]);
-    expect(ok.json.compatible).toBe(true);
+    expect(at(ok.json, "compatible")).toBe(true);
     const no = await cli([
       "compatible",
       "model.shelf.standard",
       "--fits",
       "50,50,50",
     ]);
-    expect(no.json.compatible).toBe(false);
-    expect(no.json.verdicts[0].status).toBe("failed");
+    expect(at(no.json, "compatible")).toBe(false);
+    expect(at(no.json, "verdicts", 0, "status")).toBe("failed");
   });
   test("the tracked catalog matches the manifests", async () => {
     const r = await cli(["catalog", "check"]);
-    expect(r.json.ok).toBe(true);
+    expect(at(r.json, "ok")).toBe(true);
   });
   test("usage errors exit 2 and name the problem; the bridge is never needed for pure commands", async () => {
     expect((await cli(["resolve"])).code).toBe(2);
@@ -112,7 +117,7 @@ describe("authoring CLI (pure commands)", () => {
     expect((await cli(["vocabulary"])).code).toBe(2);
     const noBridge = await cli(["release", "--key", "k"], {});
     expect(noBridge.code).toBe(1);
-    expect(noBridge.json.error.code).toBe("bridge.no-token");
+    expect(at(noBridge.json, "error", "code")).toBe("bridge.no-token");
     expect(JSON.stringify(noBridge.json)).not.toMatch(
       /AI_SPRITE_BRIDGE_TOKEN=/,
     );
@@ -134,8 +139,8 @@ describe("authoring CLI (pure commands)", () => {
     writeFileSync(join(dir, "model", "broken", "source.json"), "{}");
     const r = await cli(["describe", "model.broken", "--library", dir]);
     expect(r.code).toBe(1);
-    expect(r.json.error.code).toBe("library.invalid");
-    expect(r.json.error.message).toMatch(
+    expect(at(r.json, "error", "code")).toBe("library.invalid");
+    expect(at(r.json, "error", "message")).toMatch(
       /unknown-category|not in the active vocabulary/,
     );
   });

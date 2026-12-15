@@ -5,12 +5,17 @@ import { join, resolve } from "node:path";
 import { author } from "../../../src/authoring/asset";
 import { type Grid, put } from "../../../src/authoring/effects";
 import { loadRegistry } from "../../../src/authoring/registry";
-import { toBase64, validateWire } from "../../../src/authoring/wire";
+import {
+  type AuthoringWire,
+  toBase64,
+  validateWire,
+} from "../../../src/authoring/wire";
 import { DiskSource, diskImporter } from "../../../src/cli/disk";
 import { type Io, run } from "../../../src/cli/main";
 import { compile } from "../../../src/dsl";
 import { prepareDetail } from "../../../src/plugin/detail";
 import { planRealization } from "../../../src/realize/plan";
+import { at, list, must, parseJson, pluck } from "./helpers";
 
 const repoRoot = resolve(import.meta.dir, "../../..");
 const lib = join(repoRoot, "library");
@@ -26,7 +31,7 @@ async function cli(args: string[]) {
     },
   };
   const code = await run(args, io);
-  return { code, json: JSON.parse(out) as Record<string, any> };
+  return { code, json: parseJson(out) };
 }
 
 const manifest = (m: object) => `${JSON.stringify(m, null, 2)}\n`;
@@ -161,13 +166,11 @@ describe("metadata commands do not invoke implementations or read sources", () =
       "--facet",
       "material=stainless_steel",
     ]);
-    expect(hard.json.candidates.map((c: { id: string }) => c.id)).toContain(
-      "model.t.steel",
-    );
-    expect(hard.json.candidates.map((c: { id: string }) => c.id)).not.toContain(
+    expect(pluck(at(hard.json, "candidates"), "id")).toContain("model.t.steel");
+    expect(pluck(at(hard.json, "candidates"), "id")).not.toContain(
       "model.t.wood",
     );
-    expect(hard.json.candidates.map((c: { id: string }) => c.id)).not.toContain(
+    expect(pluck(at(hard.json, "candidates"), "id")).not.toContain(
       "model.t.none",
     );
     const soft = await cli([
@@ -180,11 +183,18 @@ describe("metadata commands do not invoke implementations or read sources", () =
       "material=stainless_steel",
     ]);
     const by = Object.fromEntries(
-      soft.json.candidates.map((c: any) => [c.id, c.preference]),
+      list(at(soft.json, "candidates")).map((c) => [
+        String(at(c, "id")),
+        at(c, "preference"),
+      ]),
     );
-    expect(by["model.t.steel"].matched).toEqual(["material.stainless_steel"]);
-    expect(by["model.t.wood"].mismatched).toEqual(["material.stainless_steel"]);
-    expect(by["model.t.none"].unspecified).toEqual([
+    expect(at(by["model.t.steel"], "matched")).toEqual([
+      "material.stainless_steel",
+    ]);
+    expect(at(by["model.t.wood"], "mismatched")).toEqual([
+      "material.stainless_steel",
+    ]);
+    expect(at(by["model.t.none"], "unspecified")).toEqual([
       "material.stainless_steel",
     ]);
     // describe of an operation with a missing implementation file and never-read model sources: metadata only.
@@ -243,7 +253,7 @@ describe("source-owned profiles and projected inspection", () => {
       g,
     ]);
     expect(r.code).toBe(0);
-    const names = r.json.profiles.map((p: { name: string }) => p.name).sort();
+    const names = pluck(at(r.json, "profiles"), "name").sort();
     expect(names).toEqual(["blk_production", "lit_sides", "plain_color"]);
   });
   test("inspection selects only the requested frames and projects through the selected profile", async () => {
@@ -290,18 +300,27 @@ describe("source-owned profiles and projected inspection", () => {
       "profiles/lit.voxel#lit_sides",
     ]);
     expect(r.code).toBe(0);
-    expect(r.json.selection.regions.length).toBe(1);
-    expect(r.json.selection.components.length).toBe(0);
-    expect(r.json.selection.regions[0].frame.origin_cm).toEqual([0, 0, 10]);
-    expect(r.json.selection.regions[0].corners_cm.length).toBe(4);
-    const views = Object.fromEntries(
-      r.json.projection.views.map((v: any) => [v.view, v]),
+    expect(list(at(r.json, "selection", "regions")).length).toBe(1);
+    expect(list(at(r.json, "selection", "components")).length).toBe(0);
+    expect(at(r.json, "selection", "regions", 0, "frame", "origin_cm")).toEqual(
+      [0, 0, 10],
     );
-    expect([views.front.x, views.front.y, views.front.depth_m]).toEqual([
+    expect(
+      list(at(r.json, "selection", "regions", 0, "corners_cm")).length,
+    ).toBe(4);
+    const views = list(at(r.json, "projection", "views"));
+    const view = (name: string) =>
+      must(
+        views.find((v) => at(v, "view") === name),
+        `the ${name} view`,
+      );
+    const front = view("front");
+    expect([at(front, "x"), at(front, "y"), at(front, "depth_m")]).toEqual([
       20, -10, 0.1,
     ]);
-    expect([views.left.x, views.left.y]).toEqual([-10, -10]);
-    expect(views.left.depth_m).toBeCloseTo(0.2, 9);
+    const left = view("left");
+    expect([at(left, "x"), at(left, "y")]).toEqual([-10, -10]);
+    expect(at(left, "depth_m")).toBeCloseTo(0.2, 9);
   });
 });
 
@@ -311,11 +330,11 @@ describe("wire preflight refuses before any native work", () => {
       use: "assembly.shop.miniature",
       name: "shop",
     });
-    return { a, wire: JSON.parse(JSON.stringify(a.wire)) as any };
+    return { a, wire: JSON.parse(JSON.stringify(a.wire)) as AuthoringWire };
   };
   test("valid-length base64 with the wrong decoded length, alpha 128 and non-base64", () => {
     const { wire } = goodWire();
-    const p = wire.patches[0];
+    const p = must(wire.patches[0], "the first patch");
     const wrongLength = {
       ...wire,
       patches: [

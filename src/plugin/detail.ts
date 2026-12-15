@@ -158,7 +158,7 @@ function faceGroup(
   face: FaceName,
 ): { index: number; corners: string[] } {
   const pos = mesh(cube).geometry.attributes.position;
-  if (!pos || pos.count !== 24)
+  if (pos?.count !== 24)
     throw new Error(
       `cube '${cube.name}' has an unexpected mesh layout (${pos?.count ?? 0} vertices)`,
     );
@@ -339,13 +339,16 @@ export async function applyDetail(
         );
       return st;
     });
-    cube.faces[fm.face]!.texture = made.get(
-      `${fm.patch}:${fm.material}`,
-    ) as string;
-    const [tw, th] = sizes.get(`${fm.patch}:${fm.material}`) as readonly [
-      number,
-      number,
-    ];
+    const tk = `${fm.patch}:${fm.material}`;
+    const face = cube.faces[fm.face];
+    const uuid = made.get(tk);
+    const size = sizes.get(tk);
+    if (!face || uuid === undefined || !size)
+      throw new Error(
+        `face ${fm.face} of '${cube.name}' has no prepared texture`,
+      );
+    face.texture = uuid;
+    const [tw, th] = size;
     solveUv(cube, fm.face, group.index, desired, tw, th);
     const list = state.cubes.get(key) ?? [];
     list.push({

@@ -136,7 +136,7 @@ export function lower(
   const docs: Record<string, string> = {};
   const imports = new Map<string, string>();
   const refOf: string[] = [];
-  flat.pieces.forEach((p, i) => {
+  flat.pieces.forEach((p) => {
     const cell = cellFor(p);
     cells.push(cell);
     partOf.push(partNameOf(p.component, p.key));

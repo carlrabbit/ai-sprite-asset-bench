@@ -90,7 +90,7 @@ const finish = (
         ? reason
         : null,
   capacity: requested === null ? placements.length : null,
-  ...(skipped && skipped.length ? { skipped } : {}),
+  ...(skipped?.length ? { skipped } : {}),
 });
 const noCandidates = (c: PlaceCommon): PlaceResult | null =>
   c.candidates.length === 0

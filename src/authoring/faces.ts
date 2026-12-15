@@ -35,16 +35,13 @@ const DIRECTION: Readonly<Record<FaceName, Vec3>> = {
   south: [0, 0, 1],
   north: [0, 0, -1],
 };
-const cross = (
-  a: readonly number[],
-  b: readonly number[],
-): [number, number, number] => [
-  a[1]! * b[2]! - a[2]! * b[1]!,
-  a[2]! * b[0]! - a[0]! * b[2]!,
-  a[0]! * b[1]! - a[1]! * b[0]!,
+const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
 ];
-const dot = (a: readonly number[], b: readonly number[]): number =>
-  a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+const dot = (a: Vec3, b: Vec3): number =>
+  a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 export type FaceResult =
   | { readonly ok: true; readonly faces: readonly FaceMap[] }
@@ -100,26 +97,32 @@ function resolveInner(wire: DecodedWire, plan: RealizationPlan): FaceResult {
       if (boxIndex !== b.box) return;
       const corners = new Map<string, readonly [number, number]>();
       for (let bits = 0; bits < 8; bits++) {
-        const bit = [(bits >> 2) & 1, (bits >> 1) & 1, bits & 1];
+        const bit: Vec3 = [(bits >> 2) & 1, (bits >> 1) & 1, bits & 1];
         if (bit[axis] !== hiBit) continue;
-        const local: Vec3 = [0, 1, 2].map(
-          (a) => (bit[a] ? box.hi[a] : box.lo[a]) as number,
-        ) as unknown as Vec3;
+        const local: Vec3 = [
+          bit[0] ? box.hi[0] : box.lo[0],
+          bit[1] ? box.hi[1] : box.lo[1],
+          bit[2] ? box.hi[2] : box.lo[2],
+        ];
         const w = apply(frame, local);
-        const cm = [
+        const cm: Vec3 = [
           Math.round(w[0] * 100),
           Math.round(w[1] * 100),
           Math.round(w[2] * 100),
         ];
-        if ([0, 1, 2].some((a) => Math.abs(w[a]! * 100 - cm[a]!) > 1e-6))
+        if (
+          Math.abs(w[0] * 100 - cm[0]) > 1e-6 ||
+          Math.abs(w[1] * 100 - cm[1]) > 1e-6 ||
+          Math.abs(w[2] * 100 - cm[2]) > 1e-6
+        )
           throw new Error(
             `authoring: part '${b.part}' is not on the centimeter lattice`,
           );
         if (dot(n, cm) !== d) return;
-        const rel = [
-          cm[0]! - patch.origin[0],
-          cm[1]! - patch.origin[1],
-          cm[2]! - patch.origin[2],
+        const rel: Vec3 = [
+          cm[0] - patch.origin[0],
+          cm[1] - patch.origin[1],
+          cm[2] - patch.origin[2],
         ];
         const s = dot(patch.u, rel) / (patch.width * patch.stepCm);
         const t = dot(patch.v, rel) / (patch.height * patch.stepCm);

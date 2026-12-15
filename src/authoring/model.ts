@@ -268,13 +268,19 @@ function checkEnvelope(r: Resolved, at: string): void {
   if (!r.envelope || !r.bounds) return;
   const e = r.envelope;
   const b = r.bounds;
-  for (let i = 0; i < 3; i++)
-    if (b.min[i]! < e.min[i]! || b.max[i]! > e.max[i]!)
-      throw new AuthoringError(
-        "model.outside-envelope",
-        `occupied bounds ${JSON.stringify([b.min, b.max])} exceed the declared envelope ${JSON.stringify([e.min, e.max])}`,
-        at,
-      );
+  const outside =
+    b.min[0] < e.min[0] ||
+    b.min[1] < e.min[1] ||
+    b.min[2] < e.min[2] ||
+    b.max[0] > e.max[0] ||
+    b.max[1] > e.max[1] ||
+    b.max[2] > e.max[2];
+  if (outside)
+    throw new AuthoringError(
+      "model.outside-envelope",
+      `occupied bounds ${JSON.stringify([b.min, b.max])} exceed the declared envelope ${JSON.stringify([e.min, e.max])}`,
+      at,
+    );
 }
 
 interface RegionLookup {
@@ -553,7 +559,7 @@ function childFrame(
         at,
       );
     const src = node.regions.find((r) => r.id === c.attach?.frame);
-    if (!src || src.kind !== "frame")
+    if (src?.kind !== "frame")
       throw new AuthoringError(
         "model.attach-kind",
         `child '${c.key}' has no frame region '${c.attach.frame}'`,
