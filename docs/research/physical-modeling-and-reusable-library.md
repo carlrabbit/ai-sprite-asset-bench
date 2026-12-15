@@ -30,8 +30,8 @@ FRESH is both the concrete design reference and the first practical asset-author
 - Keep general reusable production content, including complex base models and reusable detailing/construction/placement algorithms, in this repository. General means applicable to our in-house productions, not a separately marketed, versioned library. The owner explicitly rejected the overhead of a separate repository.
 - Reusables encapsulate solved modeling problems, can recursively consume other reusables and expose operation-specific contracts. Distinguish artistic facets, typed descriptive property bags, configurable parameters and spatial interfaces. Only expose parameters that meaningfully configure the reusable; generate physical geometry and corresponding spatial metadata together. Use stable semantic identifiers and reproducible evaluation against the same repository revision (owner agreed on 2026-12-15).
 - Compose small deterministic spatial, selection, construction, placement and detailing operations. Use a FRESH-driven candidate capability inventory, with individual algorithm designs and milestone scope to be settled separately. Surface detailing is voxel-oriented: discrete metric appearance cells and textual or procedural patterns, not authored bitmap/texture files. Bitmap pattern sources are an optional future extension; internal render realization remains open (owner approved on 2026-12-15).
-- Keep DSL sources file-based. Make discovery and selection deliberate capabilities accessible both to a local implementer through MCP and to a planner through repository access. Do not make a running local host or MCP connection a prerequisite for planner discovery. This does not reverse the MCP-free constraint of the past modeling experiment; direct code and commands remain useful.
-- Use an in-house design vocabulary of object categories and artistic/physical properties. Optimize metadata for line-oriented planner searches; retain the property and its complete scalar or simple-list value together where practical. The owner endorsed the proposed direction, including opinionated JSON, but exact schemas, formatting and index mechanisms remain for design discussion.
+- Keep DSL sources file-based. Make discovery and selection deliberate capabilities accessible through repository files and local code/CLI. Do not require a running local host or MCP connection for planner discovery, and do not introduce a new MCP dependency. Preserve the MCP-free constraint of the past modeling experiment. (Owner agreed, 2026-12-15.)
+- Use the agreed initial in-house vocabulary (744 physical category nodes, 17 general facets, 424 canonical values; broad coverage, local specialization, selective classification). Use authoritative JSON manifests and a generated version-controlled JSONL catalog, initially unsharded. Discovery is deterministic; distinguish artistic preferences from technical compatibility. Optimize for line-oriented search and explicit local design intent: production profiles guide authoring, relevant preferences are deliberately propagated and persisted locally, never dynamically inherited. Owner agreed to these directions and opinionated JSON formatting on 2026-12-15; concrete schemas, formatter integration and catalog lifecycle remain detailed planning work.
 
 These are agreed directions for future planning. They have not been promoted into operative specifications.
 
@@ -95,7 +95,7 @@ A parent design specifies required physical dimensions, allocated envelopes, int
 
 For FRESH, a front-wall assignment may reference a 950 x 325 x 25 cm envelope, required entrance/window openings, material preferences and intended exterior/interior detail regions. These are illustrative reference dimensions and constraints, not a new schema. A gondola assignment could request an empty double-sided steel shelf at deliberately redesigned centimeter-aligned dimensions of 80 x 160 x 120 cm (depth, height, length), with bounded compartment volumes on both sides. Stock population and shelf-run arrangement can be separate assignments; they need not inspect or recreate the shelf structure.
 
-Inherit applicable design-profile preferences from the parent (e.g. style, materials, condition, palette) and permit local overrides. Distinguish artistic preferences from required physical constraints: a component may prefer a different style but must not silently enlarge its allocated space or change an opening dimension. Exact preference inheritance, merge and compatibility rules are deferred to the discovery/design-profile discussion.
+Propagate relevant production or parent design-profile preferences deliberately during authoring (e.g. style, materials, condition, palette), and persist the applicable local design intent explicitly with the component. Do not dynamically inherit or resolve preferences along ancestor chains. A component may use different artistic preferences but must not silently enlarge its allocated space or change an opening dimension. Distinguish acceptable repetition of local preferences from duplicate authoritative physical dimensions or generated regions. Changes to a production profile do not retroactively change authored components; revisions are deliberate. See the agreed design-profile direction below.
 
 #### Local authoring context and revision
 
@@ -289,19 +289,77 @@ The owner prefers a comprehensive vocabulary designed upfront, before the reusab
 
 The revised proposal includes 744 physical category nodes across 20 families, 17 descriptive facets with 424 canonical values, and unchanged structured spatial-role, effect and reusable-kind labels. The owner prefers breadth over speculative category depth, a small stable set of general facets, and local category specialization once existing library content justifies it. New classification aspects are proposals requiring explicit agreement. Unapproved value groups and production mode were removed; scale, quality, manufacturing, form, completion and decay are not general facets in this revision. Preserve meaningful local properties and resolved metadata instead of adding redundant classifications. The existing Western orientation of design styles is acceptable to the owner. Category identity, intrinsic characteristics, contextual suitability, technical spatial capabilities and typed domain-specific properties are distinct. Property bags and reusable-specific configuration parameters remain extensible; the proposal is not an exhaustive registry of every measurable property. Stable canonical definitions, selective retrieval, classification guidance and change-impact review are described alongside worked FRESH examples.
 
-A comprehensive classification scope does not expand implementation scope. Physical compatibility still depends on resolved dimensions and spatial interfaces, not artistic tags. Discovery asks what exists; compatibility determines which candidates can be used, and preference matching selects artistically appropriate candidates. Exact discovery filtering, ranking, design-profile inheritance, manifests, aliases, index lifecycle and concrete APIs remain to be settled. The vocabulary is a research proposal, not approved production authority.
+The owner accepted the revised vocabulary on 2026-12-15 as the initial baseline for future implementation planning. Do not commission another vocabulary review or classification experiment as a prerequisite; remodel FRESH and revise deliberately when actual production warrants it. A comprehensive classification scope does not expand implementation scope. Physical compatibility still depends on resolved dimensions and spatial interfaces, not artistic tags. The agreed directions remain research until promoted into operative specifications; exact schemas, aliases and concrete APIs remain open.
+
+## Discovery and local design intent (agreed direction, 2026-12-15)
+
+### Authoritative metadata and generated catalog
+
+Keep authoritative per-reusable JSON manifests in version control, readable without an application or local host. Generate a compact JSONL discovery catalog from the authoritative sources; commit it alongside the manifests for planner access through GitHub. Start with a single catalog, sharding only when actual retrieval becomes impractical. Do not maintain a second catalog by hand. Derive technical metadata from authoritative model declarations or resolved configurations where practical rather than duplicate facts. Distinguish intrinsic properties of resolved configurations from supported capabilities and ranges of parametric reusables.
+
+The exact manifest and index schemas, generation command, freshness/check lifecycle, pagination and GitHub retrieval integration remain detailed implementation planning work. Verify actual GitHub retrieval behavior rather than assuming a cross-property search interface. The generated index is a search representation, not a second authority for model data.
+
+### Deterministic discovery and compatibility
+
+| Operation | Agreed direction |
+|---|---|
+| Category matching | Match the specified category and its descendants |
+| Material matching | Match the specified material and narrower materials via broader relationships |
+| Facet matching | Match canonical values |
+| Property matching | Typed equality and range comparisons where meaningful |
+| Physical and technical compatibility | Use actual dimensions, applicable region/attachment interfaces and required operation effects; unknown required compatibility is not a successful match |
+| Preference matching | Prefer applicable matching candidates without necessarily excluding others; missing artistic metadata is not evidence of incompatibility |
+
+Keep discovery, compatibility, artistic selection and arrangement distinct. Agents can inspect a compact candidate set and make artistic choices; procedural consumers can use explicit deterministic selection strategies. No embeddings, vector database, automatic classification, semantic search infrastructure, sophisticated ranking, preference weighting or vocabulary migration tooling initially. This does not remove previously agreed explicit weighted candidate selection as a procedural strategy; it does not introduce global artistic preference weights.
+
+### Production profiles as authoring inputs, not inheritance
+
+A production design profile communicates shared artistic direction. During decomposition and local authoring, choose the relevant preferences for each component, adapt them as needed, and persist the resulting local intent close to the source. Local design metadata must be independently retrievable and searchable without traversing ancestor profiles. Do not dynamically inherit, merge or resolve profile values at evaluation time. No absent/replace/clear inheritance language or profile resolution engine is required. This direction supersedes the earlier tentative inheritance approach.
+
+Illustrative production profile:
+
+```json
+{
+  "preferred_styles": ["industrial", "utilitarian"],
+  "preferred_conditions": ["worn"],
+  "preferred_materials": ["steel", "concrete"],
+  "palette": "commercial-muted"
+}
+```
+
+Illustrative local shelf design intent, deliberately selected and persisted during authoring:
+
+```json
+{
+  "preferred_styles": ["industrial", "utilitarian"],
+  "preferred_conditions": ["intact"],
+  "preferred_materials": ["steel"],
+  "palette": "commercial-muted"
+}
+```
+
+These are preference records, not assertions about the resolved model's actual classification, and not final manifest schemas. A profile change does not implicitly modify existing authored models or their local intent. Physical parent constraints, allocated space, attachment relationships and opening dimensions remain separate and authoritative. Duplicating relevant artistic preferences is acceptable; duplicating independent authoritative physical facts is not. Reusable classification describes the resolved object or supported configurations independently of production-specific preferences.
 
 ## Planner and implementer access
 
-Authoritative metadata should be version-controlled and readable without an application or local host. The planner should be able to retrieve compact relevant records via GitHub rather than open hundreds of DSL files. Local MCP, CLI and TypeScript consumers should use the same metadata and selection semantics. The past direct-rendering experiments do not establish that MCP is inappropriate for discovery; these are separate concerns.
+Provide the following conceptual capabilities through existing code and CLI; they need not each be a separate command. The planner can retrieve equivalent information directly from repository files. A running application, local host or new MCP dependency is not required.
 
-Candidate operations: discover, vocabulary, describe, compatible, examples, preview. Discovery should return compact references and relevant facets; deeper source, parameter descriptions, examples and representative previews are retrieved only when needed. Exact API, index construction, pagination, ranking and access paths require design. Avoid a manually maintained duplicate catalog. Verify actual planner/GitHub search behavior before relying on indexing or cross-property query functionality.
+| Capability | Responsibility |
+|---|---|
+| vocabulary | Retrieve relevant classification definitions |
+| discover | Find compact reusable candidate records |
+| describe | Retrieve detailed metadata and supported parameters |
+| compatible | Establish technical applicability |
+| examples | Retrieve representative usage |
+| preview | Retrieve an existing representative preview |
+
+Retrieve deeper source, examples and representative previews only when useful. Local code/CLI and repository-facing discovery use the same authoritative information and matching semantics. Exact API, access paths and technical integration are future milestone design; no new rendering/preview generation dependency is implied.
 
 ## File formats and agent-oriented formatting
 
 The owner identified a concrete issue: conventional expanded JSON/YAML arrays separate a property name from its values across lines, making scans such as a search for both preferred_conditions and damaged less effective. The requirement concerns the repository's textual representation, not a new data interchange dialect.
 
-TOML naturally expresses compact key-value pairs, but permits multiline arrays. YAML flow arrays can do the same, but unrestricted YAML formatting can reintroduce the problem. Standard JSON with opinionated formatting is the preferred direction from discussion: simple runtime parsing, schema tooling and no need for a new dialect; TOML's comment support remains a trade-off. JSONL is a candidate for a generated catalog index with one complete compact record per line, distinct from readable authoritative per-reusable manifests. No parser, formatter or search backend was benchmarked in this discussion.
+TOML naturally expresses compact key-value pairs, but permits multiline arrays. YAML flow arrays can do the same, but unrestricted YAML formatting can reintroduce the problem. Standard JSON with opinionated formatting is the preferred direction from discussion: simple runtime parsing, schema tooling and no need for a new dialect; TOML's comment support remains a trade-off. JSONL is the agreed generated catalog representation with one complete compact record per line, distinct from readable authoritative per-reusable manifests. No parser, formatter or search backend was benchmarked in this discussion.
 
 Illustrative manifest (not schema or final naming):
 
@@ -349,9 +407,9 @@ Illustrative design profile:
 }
 ```
 
-Candidate formatting principles: one semantic property per line; compact scalar arrays and coordinate tuples; expand complex records across lines; deterministic property ordering (possibly schema-defined); avoid wrapping solely for line width; consistent whitespace and platform-native line endings. Large arrays and exceptional values require a considered policy. Preserve standard JSON semantics. Do not assume existing formatters can express this layout; inspect their actual configuration and assess a narrowly scoped deterministic formatter only if necessary. No repository-wide formatter migration is implied.
+Agreed formatting principles: one semantic property per line; compact scalar arrays and coordinate tuples; expand complex records across lines; deterministic property ordering (possibly schema-defined); avoid wrapping solely for line width; consistent whitespace and platform-native line endings. Large arrays and exceptional values require a considered policy. Preserve standard JSON semantics. Do not assume existing formatters can express this layout; inspect their actual configuration and assess a narrowly scoped deterministic formatter only if necessary. No repository-wide formatter migration is implied.
 
-Candidate generated catalog index:
+Illustrative generated catalog index:
 
 ```jsonl
 {"id":"shelf.wooden","category":"furniture.shelving","styles":["rustic"],"atmospheres":["cozy"]}
@@ -360,9 +418,9 @@ Candidate generated catalog index:
 {"id":"cracks.branching","kind":"detailing","categories":["architecture.structural_component.wall","architecture.structural_component.floor"]}
 ```
 
-A local textual scan can combine predicates on each record, e.g. `rg '"category":"furniture.shelving"' catalog.jsonl | rg '"cozy"'`. Programmatic selection should parse records, not use regex as a compatibility engine. Resolve whether the generated index is tracked for planner access, when/how it is regenerated and checked, whether shards or smaller summaries are needed, and how stale records are avoided. Do not make agents maintain redundant metadata by hand.
+A local textual scan can combine predicates on each record, e.g. `rg '"category":"furniture.shelving"' catalog.jsonl | rg '"cozy"'`. Programmatic selection should parse records, not use regex as a compatibility engine. Track the generated index for planner access, initially as one catalog. Resolve when/how it is regenerated and checked, and how stale records are avoided, in detailed milestone planning. Shard only if actual retrieval warrants it. Do not make agents maintain redundant metadata by hand.
 
-Proposed formats: existing DSL for model geometry; TypeScript for procedural algorithms; opinionated JSON for manifests, vocabulary and design profiles; optionally generated JSONL for planner search; Markdown for rationale; standard JSON for published metadata according to the eventual publication contract. Exact schema, key names, formatting scope, line-length exceptions, existing-tool integration, index format and lifecycle are open.
+Agreed formats: existing DSL for model geometry; TypeScript for procedural algorithms; opinionated standard JSON for manifests, vocabulary and design profiles/local intent; generated version-controlled JSONL for planner search; Markdown for rationale; standard JSON for published metadata according to the eventual publication contract. Exact schema, key names, formatting scope, line-length exceptions, existing-tool integration, index format and lifecycle are open.
 
 ## Decision surface for future milestone planning
 
@@ -373,8 +431,8 @@ Proposed formats: existing DSL for model geometry; TypeScript for procedural alg
 | Modeling process | Agreed recursive hierarchy, flexible activities, component constraints, local context, lightweight revision and persistence; resolve concrete authoring interfaces and file contracts |
 | Reusables | Agreed kinds, recursive reuse, stable semantic IDs, typed property bags distinct from reusable-specific parameters, spatial interfaces and separate operation contracts; resolve exact schemas, dependency mechanics and semantic representation integration |
 | Procedural operations | Agreed candidate FRESH-driven spatial utilities, placement/selection strategies, constructions and discrete surface effects; design concrete algorithms and execution contracts, and settle individual milestone scope |
-| Discovery | Review the comprehensive initial [vocabulary proposal](vocabulary/README.md); settle derived versus authored metadata, compatibility/preferences, profile inheritance, and shared MCP and repository-facing access |
-| Formats | Standard JSON formatting scope, existing formatter interaction, manifest/index schemas and index freshness |
+| Discovery | Agreed initial [vocabulary](vocabulary/README.md), authoritative manifests, generated tracked JSONL, deterministic matching, separate technical compatibility and preferences, explicit local design intent without dynamic inheritance, repository and code/CLI access. Resolve concrete contracts, schema and catalog lifecycle in milestone planning. |
+| Formats | Agreed standard JSON with one semantic property per line, compact scalar arrays and tuples, deterministic ordering, platform-native line endings and JSONL catalog records. Resolve exact formatting scope, exceptions, formatter integration, schemas and freshness. |
 | Publication | Physical and projected metadata, variant/frame/view transformations, depth/layer interaction |
 | Practical evolution and verification | First practical goal: remodel FRESH with the new framework, then continue actual asset production and iteratively improve or discard aspects. Plan the experiment after the necessary capabilities are designed and delivered. Dedicated quantitative authoring-economy measurement deferred; retain focused technical correctness verification of designed capabilities. |
 
