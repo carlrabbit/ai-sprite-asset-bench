@@ -1,0 +1,8 @@
+{
+  "id": "model.refrigeration.chest_freezer",
+  "kind": "parametric_model",
+  "summary": "Chest freezer with sliding glass lids, handles, control dot and printed frozen-goods banner.",
+  "category": "appliances.refrigeration.freezer",
+  "uses": ["detailing.pattern", "detailing.text"],
+  "source": "model.ts#chestFreezer"
+}

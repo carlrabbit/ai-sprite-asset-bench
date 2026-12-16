@@ -1,0 +1,8 @@
+{
+  "id": "model.window.glazed",
+  "kind": "parametric_model",
+  "summary": "Glazed window: fixed frame with mullions, opaque tinted glass with printed reflections and a projecting sill.",
+  "category": "architecture.opening_assembly.window",
+  "uses": ["model.window.frame", "detailing.pattern"],
+  "source": "model.ts#glazedWindow"
+}

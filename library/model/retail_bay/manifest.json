@@ -1,0 +1,9 @@
+{
+  "id": "model.shelf.retail_bay",
+  "kind": "parametric_model",
+  "summary": "Metal retail shelving bay, wall (single) or gondola (double sided), with price rails and a support volume per shelf and side.",
+  "category": "furniture.shelving",
+  "uses": ["detailing.pattern"],
+  "provides": ["storage_volume", "shelf_support"],
+  "source": "model.ts#retailBay"
+}

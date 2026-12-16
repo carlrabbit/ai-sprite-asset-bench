@@ -1,0 +1,9 @@
+{
+  "id": "model.refrigeration.multideck",
+  "kind": "parametric_model",
+  "summary": "Open upright refrigerated multideck with lit canopy, kick grille and a support volume per deck.",
+  "category": "appliances.refrigeration.refrigerated_display",
+  "uses": ["detailing.pattern"],
+  "provides": ["storage_volume"],
+  "source": "model.ts#multideck"
+}

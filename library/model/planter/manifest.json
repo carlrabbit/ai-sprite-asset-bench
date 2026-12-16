@@ -1,0 +1,7 @@
+{
+  "id": "model.outdoor.planter",
+  "kind": "parametric_model",
+  "summary": "Square planter box with soil and a clipped shrub with scattered blossoms.",
+  "category": "containers.rigid_container.pot",
+  "source": "model.ts#planter"
+}

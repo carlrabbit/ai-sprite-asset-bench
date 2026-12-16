@@ -1,0 +1,8 @@
+{
+  "id": "model.container.bottle",
+  "kind": "parametric_model",
+  "summary": "8x27x8 cm drink bottle with stepped shoulder, neck, cap and a printed wrap label.",
+  "category": "containers.rigid_container.bottle",
+  "uses": ["detailing.pattern"],
+  "source": "model.ts#bottle"
+}

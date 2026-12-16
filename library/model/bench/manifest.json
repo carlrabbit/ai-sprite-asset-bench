@@ -1,0 +1,7 @@
+{
+  "id": "model.furniture.bench",
+  "kind": "parametric_model",
+  "summary": "Slatted wooden street bench with metal end frames, backrest and armrests.",
+  "category": "furniture.seating.bench",
+  "source": "model.ts#bench"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "model.furniture.checkout_counter",
+  "kind": "parametric_model",
+  "summary": "Checkout counter with belt, scanner, bagging well, register screen, keyboard, card terminal and branded front panel.",
+  "category": "furniture.service_furniture.counter",
+  "uses": ["detailing.pattern"],
+  "source": "model.ts#checkoutCounter"
+}

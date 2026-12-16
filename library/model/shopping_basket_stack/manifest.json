@@ -1,0 +1,7 @@
+{
+  "id": "model.container.basket_stack",
+  "kind": "parametric_model",
+  "summary": "Nested stack of hand shopping baskets with rims and a folded handle on top.",
+  "category": "containers.rigid_container.basket",
+  "source": "model.ts#basketStack"
+}

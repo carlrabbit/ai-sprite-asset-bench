@@ -1,0 +1,7 @@
+{
+  "id": "model.transport.pallet",
+  "kind": "fixed_model",
+  "summary": "120x14x80 cm wooden pallet with deck boards, blocks and fork openings.",
+  "category": "containers.transport_support.pallet",
+  "source": "model.ts#pallet"
+}

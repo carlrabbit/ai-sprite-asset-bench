@@ -1,0 +1,9 @@
+{
+  "id": "model.door.hinged",
+  "kind": "parametric_model",
+  "summary": "Single hinged door with frame, vision panel, handles and stencil, shown closed or swung 90 degrees.",
+  "category": "architecture.opening_assembly.door",
+  "uses": ["detailing.pattern", "detailing.text"],
+  "provides": ["passage_opening"],
+  "source": "model.ts#hingedDoor"
+}

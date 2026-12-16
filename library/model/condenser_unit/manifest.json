@@ -1,0 +1,8 @@
+{
+  "id": "model.climate.condenser_unit",
+  "kind": "parametric_model",
+  "summary": "Rooftop condenser on rails with side louvres, one or two top fan grilles and a pipe stub.",
+  "category": "appliances.climate_control.air_conditioner",
+  "uses": ["detailing.pattern"],
+  "source": "model.ts#condenserUnit"
+}

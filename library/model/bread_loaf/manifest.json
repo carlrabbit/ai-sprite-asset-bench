@@ -1,0 +1,7 @@
+{
+  "id": "model.food.bread_loaf",
+  "kind": "parametric_model",
+  "summary": "26x11x12 cm crusty loaf with a domed top and scored crumb showing through.",
+  "category": "goods.food.prepared_food.bread",
+  "source": "model.ts#breadLoaf"
+}

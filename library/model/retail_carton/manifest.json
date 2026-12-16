@@ -1,0 +1,8 @@
+{
+  "id": "model.container.retail_carton",
+  "kind": "parametric_model",
+  "summary": "Printed retail carton of any size, flat or gabled top, with configurable label, band and maker's mark.",
+  "category": "containers.rigid_container.carton",
+  "uses": ["detailing.pattern", "detailing.text"],
+  "source": "model.ts#retailCarton"
+}
