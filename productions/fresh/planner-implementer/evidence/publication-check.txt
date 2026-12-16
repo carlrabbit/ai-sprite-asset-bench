@@ -1,0 +1,13 @@
+Native publication check — M0015 A1
+
+Native host: Blockbench Desktop 5.2.4, launched with the project-owned disposable profile and scoped artifact permission. The final package was produced from `authoring#fresh` using `workspace/profiles/fresh.ts#fresh_game`.
+
+Profile verified in the final package manifest: orthographic, 32 px/m, 45 degree elevation, static frame at t=0, world lighting, ambient 0.6, and the unchanged source light `[0.55, 0.75, 0.45]` (normalized in output). Ordered views are front 0, left 90, back 180, right 270 degrees. Color and depth channels are present; depth range is -30 to 30.
+
+The retained package has 49 files: one manifest, 24 color PNGs, and 24 depth PNGs. Its six source-owned layers are `fresh/site` priority 0, `fresh/shell` 10, `fresh/fixtures` 20, `fresh/stock` 30, `fresh/roof` 40, and `fresh/rooftop_equipment` 50. All 24 layer/view pairs are nonempty; dimensions match manifest metadata and between channels; color and depth coverage masks agree. Depth uses the published RG high/low-byte encoding with B=0, and uncovered depth pixels are zero. Validation counted 989,194 covered layer pixels across the 24 pairs.
+
+Current tracked `full-front.png`, `full-back.png`, `roof-off-front.png`, and `roof-off-back.png` were reconstructed only from these native published color/depth sprites. They use the manifest crop offsets on a shared 692x565 canvas (origin at pixel 346,318), nearest-depth selection, then semantic priority and stable layer-name ties. Full and roof-off images share that exact registration. Separate visual changes were measured for both roof and rooftop-equipment exclusions in front and back directions.
+
+`carton-variants.png` is a native offscreen front preview at 320 px/m of two instances of the reusable configured carton with independently colored body/label and distinct marks. `interior-review.png` is a temporary 75 degree, 64 px/m roof-off interior inspection from the current site/shell/furnishings sources; it supplements the unchanged 45 degree publication and is not a game profile.
+
+The owned host released the production and both temporary review models, stopped the loopback bridge, and exited gracefully. The host helper verified zero cleanup failures and removed the disposable profile. No screenshots were used.

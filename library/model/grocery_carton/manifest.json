@@ -1,0 +1,7 @@
+{
+  "id": "model.container.grocery_carton",
+  "kind": "parametric_model",
+  "summary": "Retail grocery carton with split closing flaps and configurable printed label.",
+  "category": "containers.rigid_container.carton",
+  "source": "model.ts#groceryCarton"
+}

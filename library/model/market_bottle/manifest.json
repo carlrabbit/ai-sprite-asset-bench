@@ -1,0 +1,7 @@
+{
+  "id": "model.container.market_bottle",
+  "kind": "parametric_model",
+  "summary": "Stepped grocery bottle with shoulder, neck, cap and independently configured surface label.",
+  "category": "containers.rigid_container.bottle",
+  "source": "model.ts#marketBottle"
+}
