@@ -3,13 +3,11 @@
 
 import {
   BudgetError,
-  ByteBudget,
   fitCount,
   imageFits,
+  LengthBudget,
   RESPONSE_BUDGET,
-  utf8Bytes,
 } from "../bridge/budget";
-import { MAX_FRAME_BYTES } from "../bridge/protocol";
 import {
   type CompileResult,
   compileBundle,
@@ -17,7 +15,10 @@ import {
   formatDiagnostic,
   type ResolvedModel,
 } from "../domain";
-import { MAX_BUFFER_BYTES } from "../domain/representation";
+import {
+  EDITOR_MAX_STRING_LENGTH,
+  MAX_BUFFER_BYTES,
+} from "../domain/representation";
 import {
   ORIENTATION_DEFAULT_PPU,
   ORIENTATION_ELEVATION,
@@ -28,7 +29,7 @@ import {
   estimateManifestBytes,
   type FramePlan,
   frameSchedule,
-  MANIFEST_BYTE_LIMIT,
+  MANIFEST_CHAR_LIMIT,
   MANIFEST_SCHEMA_VERSION,
   type Manifest,
   ManifestBudget,
@@ -806,7 +807,7 @@ function overBudget(
   const fits = fitCount(used, done, budgets.response);
   return new BudgetError(
     code,
-    `the response for ${total} ${what} is larger than one bridge response can carry (${Math.round(budgets.response / 1048576)} MiB of UTF-8 after ${done} ${what}, about ${Math.round(used / 1048576)} MiB so far); split the request into calls of about ${fits} or fewer ${what}`,
+    `the response for ${total} ${what} is larger than one bridge response can carry (${budgets.response} characters; about ${used} after ${done} ${what}); split the request into calls of about ${fits} or fewer ${what}`,
   );
 }
 
@@ -842,7 +843,7 @@ function sampleSection(
   times: readonly number[],
   restore: boolean,
   body?: (ev: Evaluation, index: number) => void,
-  budget?: ByteBudget,
+  budget?: LengthBudget,
 ): Sampling {
   const session = r.session as MotionSession;
   const prior = session.time;
@@ -1028,7 +1029,7 @@ function evaluateNow(req: EvaluateRequest): EvaluateResult {
   }
   // Events are pure: enumerate (and validate the range) before any native state is touched. The
   // response budget is shared: the events take their (estimated, then actual) bytes first.
-  const budget = new ByteBudget(budgets.response);
+  const budget = new LengthBudget(budgets.response);
   let events: ReturnType<typeof eventsFor> | undefined;
   if (range) {
     try {
@@ -1043,7 +1044,7 @@ function evaluateNow(req: EvaluateRequest): EvaluateResult {
         return fail(
           "motion",
           "motion.events-too-many",
-          `the ${events.length} event occurrences alone serialize to more than one response can carry (${Math.round(budget.limit / 1048576)} MiB); request a narrower interval`,
+          `the ${events.length} event occurrences alone serialize to more than one response can carry (${budget.limit} characters); request a narrower interval`,
           { key: req.key },
         );
     } catch (e) {
@@ -1069,12 +1070,12 @@ function evaluateNow(req: EvaluateRequest): EvaluateResult {
     ...(range && events ? { events: { ...range, occurrences: events } } : {}),
   };
   // Final verification of the accumulated total against the real serialized bytes.
-  const total = utf8Bytes(JSON.stringify(result));
-  if (total > MAX_FRAME_BYTES)
+  const total = JSON.stringify(result).length;
+  if (total > EDITOR_MAX_STRING_LENGTH)
     return fail(
       "motion",
       "motion.response-too-large",
-      `the serialized response is ${Math.round(total / 1048576)} MiB, more than one bridge response (${Math.round(MAX_FRAME_BYTES / 1048576)} MiB); split the request`,
+      `the serialized response is ${total} characters, more than one bridge response can carry (${EDITOR_MAX_STRING_LENGTH}); split the request`,
       { key: req.key },
     );
   return result;
@@ -1845,7 +1846,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
   }
   let rendered: Rendered[];
   const samples: (SampledScene & { timeIndex: number })[] = [];
-  const respBudget = new ByteBudget(budgets.response);
+  const respBudget = new LengthBudget(budgets.response);
   const priorTime = session?.time ?? null;
   const restoreViewports = captureViewports();
   try {
@@ -1956,7 +1957,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
     const refuse = (what: string): PreviewResult =>
       bad(
         "preview.response-too-large",
-        `the encoded response (${what}) would be larger than one bridge response can carry (${Math.round(budgets.response / 1048576)} MiB, ${Math.round(respBudget.used / 1048576)} MiB so far); request fewer views or times per call, a smaller pixels_per_unit, or no per-view images`,
+        `the encoded response (${what}) would be larger than one bridge response can carry (${budgets.response} characters; ${respBudget.used} so far); request fewer views or times per call, a smaller pixels_per_unit, or no per-view images`,
       );
     const views: PreviewView[] = [];
     for (const { job, view, timeIndex, time } of rendered) {
@@ -2083,11 +2084,11 @@ function previewNow(req: PreviewRequest): PreviewResult {
       },
     };
     // Final verification of the accumulated estimate against the real serialized bytes.
-    const total = utf8Bytes(JSON.stringify(result));
-    if (total > MAX_FRAME_BYTES)
+    const total = JSON.stringify(result).length;
+    if (total > EDITOR_MAX_STRING_LENGTH)
       return bad(
         "preview.response-too-large",
-        `the serialized response is ${Math.round(total / 1048576)} MiB, more than one bridge response (${Math.round(MAX_FRAME_BYTES / 1048576)} MiB); request fewer views or times per call`,
+        `the serialized response is ${total} characters, more than one bridge response can carry (${EDITOR_MAX_STRING_LENGTH}); request fewer views or times per call`,
       );
     return result;
   } catch (e) {
@@ -2238,10 +2239,10 @@ function produceNow(req: ProduceRequest): ProduceResult {
       0,
     ),
   });
-  if (!Number.isSafeInteger(sprites) || estimate > MANIFEST_BYTE_LIMIT)
+  if (!Number.isSafeInteger(sprites) || estimate > MANIFEST_CHAR_LIMIT)
     return bad(
       "production.too-large",
-      `${schedule.count} frames x ${dirs} directions x ${layers.length} layers (${sprites} sprites) need a manifest of about ${Math.round(estimate / 1048576)} MiB, more than one JSON document can be built (${Math.round(MANIFEST_BYTE_LIMIT / 1048576)} MiB); lower the profile's fps, use fewer directions, or produce a shorter clip`,
+      `${schedule.count} frames x ${dirs} directions x ${layers.length} layers (${sprites} sprites) need a manifest of about ${estimate} characters, more than one JSON document can be built (${MANIFEST_CHAR_LIMIT}); lower the profile's fps, use fewer directions, or produce a shorter clip`,
     );
   if (session && motion.domain) {
     const last = schedule.at(schedule.count - 1).timeSeconds;
@@ -2256,7 +2257,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
   if (session && duration !== null) {
     try {
       // The enumeration itself is bounded by the manifest's byte limit (estimated, then actual).
-      const all = eventsFor(session, plan0, 0, duration, MANIFEST_BYTE_LIMIT);
+      const all = eventsFor(session, plan0, 0, duration, MANIFEST_CHAR_LIMIT);
       events = (motion.mode === "clip" ? oneCycle(all) : all).map((o) => ({
         instanceId: o.instance,
         timeSeconds: o.time,
@@ -2290,7 +2291,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
   const tooLarge = (): ProductionError =>
     new ProductionError(
       "production.too-large",
-      `the manifest of '${req.key}' would exceed ${Math.round(MANIFEST_BYTE_LIMIT / 1048576)} MiB of serialized metadata (${Math.round(manifestBudget.used / 1048576)} MiB so far); lower the profile's fps, use fewer directions or produce a shorter clip`,
+      `the manifest of '${req.key}' would exceed ${MANIFEST_CHAR_LIMIT} characters of serialized metadata (${manifestBudget.used} so far); lower the profile's fps, use fewer directions or produce a shorter clip`,
     );
   if (
     !manifestBudget.add({

@@ -10,15 +10,19 @@
 // ignore the new request fields and answer with a static state, so the versions must match.
 // 3: `produce` (sprite package production written directly by the plugin). An older plugin does not
 // know the operation and must never be mistaken for one that can produce packages.
-import { MAX_STRING_LENGTH } from "../domain/representation";
-
 export const BRIDGE_PROTOCOL = 4;
 export const DEFAULT_PORT = 48731;
 /**
- * Largest frame: its body is decoded into one string by the receiver, and V8 in the editor cannot
- * hold a longer one (see `domain/representation`).
+ * Largest frame body in UTF-8 bytes: what the 4-byte unsigned length prefix can express. Whether
+ * a body also fits one string is the receiver's limit, which counts UTF-16 code units, not bytes.
  */
-export const MAX_FRAME_BYTES = MAX_STRING_LENGTH;
+export const MAX_FRAME_BYTES = 0xffff_ffff;
+/**
+ * Bound on an unauthenticated frame, so that a local process without the token cannot make the
+ * editor buffer gigabytes. A `hello` (token, version, client name) is far smaller. A client must
+ * wait for the hello reply before it sends anything else.
+ */
+export const HELLO_FRAME_BYTES = 64 * 1024;
 
 /** Product operations the plugin exposes through the bridge (allowlist; no code execution). */
 export const OPERATIONS = [
@@ -83,26 +87,40 @@ export class ProtocolError extends Error {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-export function encodeFrame(message: unknown): Uint8Array {
-  let body: Uint8Array;
+const tooLarge = (message: string): ProtocolError =>
+  new ProtocolError("bridge.frame-too-large", message);
+
+/**
+ * One frame. `receiverMaxChars` is the longest string the receiver can hold, when the sender knows
+ * it is shorter than its own (the MCP server sending to the editor).
+ */
+export function encodeFrame(
+  message: unknown,
+  receiverMaxChars = Number.POSITIVE_INFINITY,
+): Uint8Array {
   try {
-    body = encoder.encode(JSON.stringify(message));
+    const text = JSON.stringify(message);
+    if (text.length > receiverMaxChars)
+      throw tooLarge(
+        `the message is ${text.length} characters long; the receiver can hold at most ${receiverMaxChars} in one string`,
+      );
+    const body = encoder.encode(text);
+    if (body.length > MAX_FRAME_BYTES)
+      throw tooLarge(
+        `message of ${body.length} bytes exceeds the ${MAX_FRAME_BYTES} bytes a frame length can express`,
+      );
+    const out = new Uint8Array(4 + body.length);
+    new DataView(out.buffer).setUint32(0, body.length, false);
+    out.set(body, 4);
+    return out;
   } catch (e) {
-    if (!(e instanceof RangeError)) throw e;
-    throw new ProtocolError(
-      "bridge.frame-too-large",
-      `the message cannot be serialized into one frame: ${e.message}`,
-    );
+    // the runtime could not build the string or the buffer
+    if (e instanceof RangeError)
+      throw tooLarge(
+        `the message cannot be serialized into one frame: ${e.message}`,
+      );
+    throw e;
   }
-  if (body.length > MAX_FRAME_BYTES)
-    throw new ProtocolError(
-      "bridge.frame-too-large",
-      `message of ${body.length} bytes exceeds the ${MAX_FRAME_BYTES} byte frame limit`,
-    );
-  const out = new Uint8Array(4 + body.length);
-  new DataView(out.buffer).setUint32(0, body.length, false);
-  out.set(body, 4);
-  return out;
 }
 
 /**
@@ -113,6 +131,9 @@ export function encodeFrame(message: unknown): Uint8Array {
 export class FrameDecoder {
   private chunks: Uint8Array[] = [];
   private size = 0;
+
+  /** `limit`: longest body accepted, in bytes; the plugin raises it after authentication. */
+  constructor(public limit: number = MAX_FRAME_BYTES) {}
 
   push(chunk: Uint8Array): unknown[] {
     if (chunk.length > 0) {
@@ -125,24 +146,33 @@ export class FrameDecoder {
       // The length prefix is read without joining the chunks, so a large frame that arrives in
       // many pieces is copied once when it is complete, not on every piece.
       const len = this.length();
-      if (len > MAX_FRAME_BYTES)
-        throw new ProtocolError(
-          "bridge.frame-too-large",
-          `frame of ${len} bytes exceeds the ${MAX_FRAME_BYTES} byte limit`,
+      if (len > this.limit)
+        throw tooLarge(
+          `frame of ${len} bytes exceeds the ${this.limit} byte limit`,
         );
       if (len === 0) throw new ProtocolError("bridge.bad-frame", "empty frame");
       if (this.size < 4 + len) break;
+      out.push(this.take(len));
+    }
+    return out;
+  }
+
+  /** Removes one complete frame from the buffer and parses its body. */
+  private take(len: number): unknown {
+    try {
       const buf = this.flatten();
       const body = buf.subarray(4, 4 + len);
       this.chunks = buf.length > 4 + len ? [buf.subarray(4 + len)] : [];
       this.size = buf.length - 4 - len;
-      try {
-        out.push(JSON.parse(decoder.decode(body)));
-      } catch {
+      return JSON.parse(decoder.decode(body));
+    } catch (e) {
+      // fatal UTF-8 decoding throws TypeError, JSON SyntaxError; anything else is capacity
+      if (e instanceof TypeError || e instanceof SyntaxError)
         throw new ProtocolError("bridge.bad-frame", "frame is not UTF-8 JSON");
-      }
+      throw tooLarge(
+        `frame of ${len} bytes cannot be held by this runtime: ${(e as Error).message}`,
+      );
     }
-    return out;
   }
 
   /** The big-endian length prefix, which may span chunks. */

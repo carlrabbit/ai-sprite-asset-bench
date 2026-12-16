@@ -17,9 +17,8 @@ import type {
   ResolvedTrack,
   SpaceName,
 } from "../domain/model";
-import { MAX_STRING_LENGTH } from "../domain/representation";
+import { EDITOR_MAX_STRING_LENGTH } from "../domain/representation";
 import { matrixToEuler } from "./frames";
-import { jsonBytes } from "./utf8";
 
 /**
  * Numerical policy. Time is never snapped, rounded to a grid or compared through an epsilon:
@@ -42,6 +41,9 @@ import { jsonBytes } from "./utf8";
  * functions throw `MotionRangeError`; they never return an invalid or non-finite value.
  */
 /** Largest representable loop quotient (iteration count) treated as exact. */
+/** Length of a value's JSON form, in the units of the editor's string limit. */
+const jsonChars = (value: unknown): number => JSON.stringify(value).length;
+
 export const MAX_ITERATIONS = 2 ** 50;
 
 export class MotionRangeError extends Error {
@@ -435,7 +437,7 @@ export function eventOccurrences(
   start: number,
   from: number,
   to: number,
-  maxBytes = MAX_STRING_LENGTH,
+  maxChars = EDITOR_MAX_STRING_LENGTH,
 ): EventOccurrence[] {
   const D = animation.duration;
   const list = animation.events;
@@ -471,19 +473,19 @@ export function eventOccurrences(
     last = Math.floor(hi) + 1;
   }
   // Authored names and payloads have no length bound, so the count alone does not bound the bytes
-  // the occurrences serialize to. Estimate them (exact UTF-8 of the strings, a fixed allowance for
+  // the occurrences serialize to. Estimate them (exact JSON length of the strings, a fixed allowance for
   // the numeric fields) before anything is allocated.
-  const fixed = 128 + jsonBytes(instance) + jsonBytes(animation.id);
+  const fixed = 128 + jsonChars(instance) + jsonChars(animation.id);
   let perPeriod = 0;
   list.forEach((e, i) => {
     if (!dropped.has(i))
-      perPeriod += fixed + jsonBytes(e.name) + jsonBytes(e.payload);
+      perPeriod += fixed + jsonChars(e.name) + jsonChars(e.payload);
   });
   const estimate = (last - first + 1) * perPeriod;
-  if (estimate > maxBytes)
+  if (estimate > maxChars)
     throw new MotionRangeError(
       "motion.events-too-many",
-      `the event interval [${from}, ${to}] of '${animation.id}' would serialize to about ${Math.round(estimate / 1048576)} MiB of occurrences, more than the remaining ${Math.max(0, Math.round(maxBytes / 1048576))} MiB of one response; request a narrower interval`,
+      `the event interval [${from}, ${to}] of '${animation.id}' would serialize to about ${estimate} characters of occurrences, more than the remaining ${Math.max(0, maxChars)} of one response; request a narrower interval`,
     );
   const out: EventOccurrence[] = [];
   for (let k = first; k <= last; k++) {
@@ -523,7 +525,7 @@ export function sceneEvents(
   }[],
   from: number,
   to: number,
-  maxBytes = MAX_STRING_LENGTH,
+  maxChars = EDITOR_MAX_STRING_LENGTH,
 ): EventOccurrence[] {
   const rank = new Map(clips.map((c, i) => [c.instance, i]));
   const all: EventOccurrence[] = [];
@@ -535,15 +537,15 @@ export function sceneEvents(
       c.start,
       from,
       to,
-      maxBytes - bytes,
+      maxChars - bytes,
     );
     for (const o of got)
       bytes +=
         128 +
-        jsonBytes(o.instance) +
-        jsonBytes(o.animation) +
-        jsonBytes(o.name) +
-        jsonBytes(o.payload);
+        jsonChars(o.instance) +
+        jsonChars(o.animation) +
+        jsonChars(o.name) +
+        jsonChars(o.payload);
     all.push(...got);
   }
   return all.sort(

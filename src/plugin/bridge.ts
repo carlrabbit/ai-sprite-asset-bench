@@ -8,10 +8,13 @@
 import {
   BRIDGE_PROTOCOL,
   type BridgeError,
+  type BridgeReply,
   encodeFrame,
   FrameDecoder,
+  HELLO_FRAME_BYTES,
   type HelloResult,
   isOperation,
+  MAX_FRAME_BYTES,
   type Operation,
   ProtocolError,
   parseRequest,
@@ -265,12 +268,26 @@ export class Bridge {
 
   private accept(socket: NetSocket, token: string): void {
     this.sockets.add(socket);
-    const decoder = new FrameDecoder();
+    const decoder = new FrameDecoder(HELLO_FRAME_BYTES);
     let authed = false;
-    const send = (message: unknown): void => {
+    const send = (message: BridgeReply): void => {
       if (socket.destroyed) return;
+      let frame: Uint8Array;
       try {
-        socket.write(encodeFrame(message));
+        frame = encodeFrame(message);
+      } catch (e) {
+        // The client waits without a deadline: a reply that cannot be encoded is still answered.
+        frame = encodeFrame({
+          id: message.id,
+          ok: false,
+          error: {
+            code: e instanceof ProtocolError ? e.code : "bridge.internal-error",
+            message: `the operation ran, but its reply could not be sent: ${e instanceof Error ? e.message : String(e)}`,
+          },
+        });
+      }
+      try {
+        socket.write(frame);
       } catch {}
     };
     const reject = (id: number, error: BridgeError): void => {
@@ -350,6 +367,7 @@ export class Bridge {
             return;
           }
           authed = true;
+          decoder.limit = MAX_FRAME_BYTES;
           this.authenticated += 1;
           const result: HelloResult = {
             protocol: BRIDGE_PROTOCOL,
@@ -384,7 +402,7 @@ export class Bridge {
     id: number,
     op: string,
     args: unknown,
-    send: (m: unknown) => void,
+    send: (m: BridgeReply) => void,
   ): Promise<void> {
     if (!isOperation(op) || op === "hello") {
       send({

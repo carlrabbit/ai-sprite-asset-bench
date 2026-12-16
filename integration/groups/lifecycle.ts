@@ -3,6 +3,7 @@
  * replacement of an owned generated project, failure isolation and unrelated-project safety.
  */
 import { expect } from "bun:test";
+import { EDITOR_MAX_STRING_LENGTH } from "../../src/domain/representation";
 import { ikSeed, transformSeed } from "../../tests/fixtures/realization/seeds";
 import {
   expectNear,
@@ -87,6 +88,29 @@ const unrelatedState = (page: GroupContext["page"], uuid: string) =>
 
 export async function lifecycle(ctx: GroupContext): Promise<void> {
   const { page } = ctx;
+
+  await ctx.scenario(
+    "lifecycle",
+    "the representation limit for text is the editor's own longest string",
+    async () => {
+      // Concatenation ropes: nothing near these lengths is materialized.
+      const actual = await page.evaluate((max) => {
+        // three UTF-8 bytes per character: the limit is in characters
+        const fits = "\u65e5".repeat(max).length;
+        let beyond = "no error";
+        try {
+          "x".repeat(max + 1);
+        } catch (e) {
+          beyond = (e as Error).name;
+        }
+        return { fits, beyond };
+      }, EDITOR_MAX_STRING_LENGTH);
+      expect(actual).toEqual({
+        fits: EDITOR_MAX_STRING_LENGTH,
+        beyond: "RangeError",
+      });
+    },
+  );
 
   await ctx.scenario(
     "lifecycle",

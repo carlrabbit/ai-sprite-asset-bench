@@ -3,7 +3,7 @@
 // versioned manifest shape. Host independent: no editor, no files, no rendering. The plugin
 // (src/plugin/production.ts) renders and writes; everything checkable without a host lives here.
 
-import { MAX_STRING_LENGTH } from "../domain/representation";
+import { EDITOR_MAX_STRING_LENGTH } from "../domain/representation";
 import { type CameraBasis, project, type Vec3 } from "./camera";
 
 export const MANIFEST_SCHEMA_VERSION = 1;
@@ -449,8 +449,8 @@ export function projectedPerDirection(
 export const layerId = (instance: string, partition: string): string =>
   `${instance}/${partition}`;
 
-/** The manifest is one JSON document, hence one string. */
-export const MANIFEST_BYTE_LIMIT = MAX_STRING_LENGTH;
+/** The manifest is one JSON document that the editor builds as one string (UTF-16 code units). */
+export const MANIFEST_CHAR_LIMIT = EDITOR_MAX_STRING_LENGTH;
 
 /** Serialized size (JSON string units) of a manifest fragment, escapes included. */
 export const jsonBytes = (value: unknown): number =>
@@ -463,7 +463,7 @@ export const jsonBytes = (value: unknown): number =>
  */
 export class ManifestBudget {
   used = 0;
-  constructor(readonly limit: number = MANIFEST_BYTE_LIMIT) {}
+  constructor(readonly limit: number = MANIFEST_CHAR_LIMIT) {}
   /** Adds the fragment (plus a separator); false once the limit is exceeded. */
   add(value: unknown): boolean {
     this.used += jsonBytes(value) + 1;

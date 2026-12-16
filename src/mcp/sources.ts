@@ -30,6 +30,21 @@ async function collect(
   return text + decoder.decode();
 }
 
+/** Evaluation processes that have not exited yet. */
+const active = new Set<ReturnType<typeof Bun.spawn>>();
+let shuttingDown = false;
+
+/**
+ * Server shutdown: refuse new evaluations, kill the running ones and wait until each has exited.
+ * Their requests end as cancelled.
+ */
+export async function stopEvaluations(): Promise<void> {
+  shuttingDown = true;
+  const running = [...active];
+  for (const child of running) child.kill("SIGKILL");
+  await Promise.all(running.map((child) => child.exited));
+}
+
 export async function evaluateSources(
   selection: Selection,
   cwd: string,
@@ -42,7 +57,7 @@ export async function evaluateSources(
   });
   const cancelled = (): Evaluation =>
     fail("source.cancelled", "the request was cancelled");
-  if (signal?.aborted) return cancelled();
+  if (signal?.aborted || shuttingDown) return cancelled();
   const nonce = randomUUID();
   const child = Bun.spawn([process.execPath, entry(), EVALUATE_FLAG], {
     cwd,
@@ -50,7 +65,9 @@ export async function evaluateSources(
     stdout: "pipe",
     stderr: "pipe",
   });
-  const stop = (): void => void child.kill();
+  active.add(child);
+  // SIGKILL: a module that loops or traps signals must still end.
+  const stop = (): void => void child.kill("SIGKILL");
   signal?.addEventListener("abort", stop, { once: true });
   try {
     const [stdout, stderr] = await Promise.all([
@@ -58,7 +75,7 @@ export async function evaluateSources(
       collect(child.stderr, STDERR_TAIL),
     ]);
     await child.exited;
-    if (signal?.aborted) return cancelled();
+    if (signal?.aborted || shuttingDown) return cancelled();
     const mark = `${MARK}${nonce}:`;
     const at = stdout.lastIndexOf(mark);
     if (at < 0)
@@ -71,9 +88,11 @@ export async function evaluateSources(
     ) as Evaluation;
   } catch (e) {
     // e.g. a result too long to be one string
-    child.kill();
+    stop();
     return fail("source.evaluation", (e as Error).message);
   } finally {
     signal?.removeEventListener("abort", stop);
+    await child.exited;
+    active.delete(child);
   }
 }

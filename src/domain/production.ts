@@ -5,7 +5,7 @@ import type { InputOf } from "./declarations";
 import type { DiagnosticExtras } from "./diagnostics";
 import { normalize, type Vec3 } from "./math";
 import type { ResolvedLight, ResolvedProduction, ResolvedView } from "./model";
-import { MAX_STRING_LENGTH } from "./representation";
+import { EDITOR_MAX_STRING_LENGTH } from "./representation";
 
 /** Canonical view names by azimuth degrees (anatomical sides, not viewer-relative). */
 export const CANONICAL_VIEWS: ReadonlyMap<number, string> = new Map([
@@ -123,10 +123,10 @@ export function resolveProduction(
           "production.directions",
           `directions must be a positive integer (found ${n})`,
         );
-      else if (n * MIN_BYTES_PER_DIRECTION > MAX_STRING_LENGTH)
+      else if (n * MIN_BYTES_PER_DIRECTION > EDITOR_MAX_STRING_LENGTH)
         fail(
           "production.directions",
-          `${n} directions cannot be listed in any package manifest (one JSON string of at most ${MAX_STRING_LENGTH} characters)`,
+          `${n} directions cannot be listed in any package manifest (one JSON string of at most ${EDITOR_MAX_STRING_LENGTH} characters)`,
         );
       else
         for (let i = 0; i < n; i++) {

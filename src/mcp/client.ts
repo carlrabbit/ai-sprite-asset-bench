@@ -10,8 +10,10 @@ import {
   FrameDecoder,
   type HelloResult,
   LOOPBACK_HOSTS,
+  ProtocolError,
   parseReply,
 } from "../bridge/protocol";
+import { EDITOR_MAX_STRING_LENGTH } from "../domain/representation";
 
 export class BridgeUnavailable extends Error {
   constructor(
@@ -75,7 +77,38 @@ export interface ClientOptions {
    * publication take as long as the asset needs, and a lost connection ends the wait.
    */
   readonly requestTimeoutMs?: number;
+  /** Longest request the receiving editor can hold as one string (tests narrow it). */
+  readonly maxRequestChars?: number;
   readonly clientName?: string;
+}
+
+export interface CallOptions {
+  /** Ends the caller's wait. It cannot stop an operation the editor has already received. */
+  readonly signal?: AbortSignal | undefined;
+  readonly timeoutMs?: number;
+}
+
+const notSent = (op: string): BridgeUnavailable =>
+  new BridgeUnavailable(
+    "bridge.cancelled",
+    `'${op}' was cancelled before it was sent; the editor did not receive it`,
+  );
+
+/** `work`, unless `signal` aborts first. The shared work itself carries on. */
+function orAbort<T>(
+  work: Promise<T>,
+  signal: AbortSignal | undefined,
+  op: string,
+): Promise<T> {
+  if (!signal) return work;
+  return new Promise<T>((resolve, reject) => {
+    const abort = (): void => reject(notSent(op));
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+    work
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", abort));
+  });
 }
 
 export class BridgeClient {
@@ -94,6 +127,10 @@ export class BridgeClient {
     return (
       this.hello !== null && this.socket !== null && !this.socket.destroyed
     );
+  }
+  /** Requests still waiting for a reply. */
+  get pendingRequests(): number {
+    return this.pending.size;
   }
   get info(): HelloResult | null {
     return this.connected ? this.hello : null;
@@ -183,6 +220,12 @@ export class BridgeClient {
             fail(new BridgeUnavailable(reply.error.code, reply.error.message));
             return;
           }
+          // Id 0 after the handshake: the editor rejected the stream itself and will close it.
+          if (settled && reply.id === 0 && !reply.ok) {
+            this.teardown(reply.error.message, reply.error.code);
+            return;
+          }
+          // No entry: the caller stopped waiting (cancelled or timed out); the reply is dropped.
           const p = this.pending.get(reply.id);
           if (!p) continue;
           this.pending.delete(reply.id);
@@ -249,7 +292,7 @@ export class BridgeClient {
     if (this.socket === socket) this.teardown(reason);
   }
 
-  private teardown(reason: string): void {
+  private teardown(reason: string, code = "bridge.disconnected"): void {
     const s = this.socket;
     this.socket = null;
     this.hello = null;
@@ -258,14 +301,21 @@ export class BridgeClient {
     } catch {}
     for (const [id, p] of this.pending) {
       clearTimeout(p.timer);
-      p.reject(new BridgeUnavailable("bridge.disconnected", reason));
+      p.reject(new BridgeUnavailable(code, reason));
       this.pending.delete(id);
     }
   }
 
   /** Call an allowlisted product operation; resolves with the operation's result (domain failures included). */
-  async call(op: string, args?: unknown, timeoutMs?: number): Promise<unknown> {
-    await this.open();
+  async call(
+    op: string,
+    args?: unknown,
+    options: CallOptions = {},
+  ): Promise<unknown> {
+    const { signal } = options;
+    if (signal?.aborted) throw notSent(op);
+    await orAbort(this.open(), signal, op);
+    if (signal?.aborted) throw notSent(op);
     const socket = this.socket;
     if (!socket || socket.destroyed)
       throw new BridgeUnavailable(
@@ -273,29 +323,57 @@ export class BridgeClient {
         "the editor bridge connection was lost",
       );
     const id = this.allocate();
-    const deadline = timeoutMs ?? this.options.requestTimeoutMs;
+    const deadline = options.timeoutMs ?? this.options.requestTimeoutMs;
     return new Promise<unknown>((resolve, reject) => {
-      const timer =
-        deadline === undefined
-          ? undefined
-          : setTimeout(() => {
-              this.pending.delete(id);
-              reject(
-                new BridgeUnavailable(
-                  "bridge.timeout",
-                  `'${op}' did not complete within ${deadline} ms. The editor may still be working on it; check the editor before repeating a mutating operation`,
-                ),
-              );
-            }, deadline);
-      this.pending.set(id, { resolve, reject, timer });
-      try {
-        socket.write(encodeFrame({ id, op, args }));
-      } catch (e) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      // Every way out releases the entry, its timer and the abort listener.
+      const release = (): void => {
         clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
         this.pending.delete(id);
-        reject(
+      };
+      const fail = (e: unknown): void => {
+        release();
+        reject(e);
+      };
+      const onAbort = (): void =>
+        fail(
           new BridgeUnavailable(
-            "bridge.write-failed",
+            "bridge.cancelled",
+            `the wait for '${op}' was cancelled after the request had been sent. The editor may still be running it and can complete it; check the editor before repeating a mutating operation`,
+          ),
+        );
+      if (deadline !== undefined)
+        timer = setTimeout(
+          () =>
+            fail(
+              new BridgeUnavailable(
+                "bridge.timeout",
+                `'${op}' did not complete within ${deadline} ms. The editor may still be working on it; check the editor before repeating a mutating operation`,
+              ),
+            ),
+          deadline,
+        );
+      signal?.addEventListener("abort", onAbort, { once: true });
+      this.pending.set(id, {
+        resolve: (v) => {
+          release();
+          resolve(v);
+        },
+        reject: fail,
+        timer,
+      });
+      try {
+        socket.write(
+          encodeFrame(
+            { id, op, args },
+            this.options.maxRequestChars ?? EDITOR_MAX_STRING_LENGTH,
+          ),
+        );
+      } catch (e) {
+        fail(
+          new BridgeUnavailable(
+            e instanceof ProtocolError ? e.code : "bridge.write-failed",
             e instanceof Error ? e.message : String(e),
           ),
         );

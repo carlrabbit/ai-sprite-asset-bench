@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   encodeFrame,
   FrameDecoder,
-  MAX_FRAME_BYTES,
+  HELLO_FRAME_BYTES,
   ProtocolError,
   parseReply,
   parseRequest,
@@ -48,8 +48,10 @@ describe("bridge framing", () => {
   });
   test("oversized and malformed frames are protocol errors", () => {
     const big = new Uint8Array(4);
-    new DataView(big.buffer).setUint32(0, MAX_FRAME_BYTES + 1, false);
-    expect(() => new FrameDecoder().push(big)).toThrow(ProtocolError);
+    new DataView(big.buffer).setUint32(0, HELLO_FRAME_BYTES + 1, false);
+    expect(() => new FrameDecoder(HELLO_FRAME_BYTES).push(big)).toThrow(
+      /exceeds/,
+    );
     const zero = new Uint8Array(4);
     expect(() => new FrameDecoder().push(zero)).toThrow(ProtocolError);
     const junk = cat(

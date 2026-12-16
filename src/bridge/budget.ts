@@ -1,21 +1,18 @@
 /**
  * What bounds a response is its representation:
  *
- * - **Response bytes.** One bridge response is at most one frame. It is accumulated contribution
- *   by contribution and refused as soon as the running total (actual UTF-8 bytes, plus an
- *   envelope allowance) passes `RESPONSE_BUDGET`, so an oversized request never builds its whole
- *   result first.
+ * - **Response length.** The editor serializes one response into one string and one frame. Its
+ *   size is accumulated contribution by contribution, in the units of that limit (UTF-16 code
+ *   units, not UTF-8 bytes), and refused as soon as the running total plus an envelope allowance
+ *   passes `RESPONSE_BUDGET`, so an oversized request never builds its whole result first.
  * - **Raw images.** Each image is one buffer; its size is checked from its dimensions before it
  *   is allocated. There is no total over a request.
  */
-import { utf8Bytes } from "../realize/utf8";
-import { MAX_FRAME_BYTES } from "./protocol";
+import { EDITOR_MAX_STRING_LENGTH } from "../domain/representation";
 
-export { utf8Bytes };
-
-/** Allowance for the response envelope (result wrapper, ids, framing) around accumulated parts. */
-export const ENVELOPE_BYTES = 1024 * 1024;
-export const RESPONSE_BUDGET = MAX_FRAME_BYTES - ENVELOPE_BYTES;
+/** Allowance for the response envelope (result wrapper and ids) around accumulated parts. */
+export const ENVELOPE_CHARS = 1024 * 1024;
+export const RESPONSE_BUDGET = EDITOR_MAX_STRING_LENGTH - ENVELOPE_CHARS;
 
 /** Thrown when an accumulation passes its budget; carries the numbers for the advice. */
 export class BudgetError extends Error {
@@ -27,18 +24,18 @@ export class BudgetError extends Error {
   }
 }
 
-/** A running total of response bytes against a limit. */
-export class ByteBudget {
+/** A running total of serialized response length against a limit. */
+export class LengthBudget {
   used = 0;
   constructor(readonly limit: number) {}
-  /** Add bytes; true while the total still fits. */
-  add(bytes: number): boolean {
-    this.used += bytes;
+  /** Add characters; true while the total still fits. */
+  add(chars: number): boolean {
+    this.used += chars;
     return this.used <= this.limit;
   }
-  /** Add the UTF-8 size of a value's JSON form (a comma separator is counted). */
+  /** Add the length of a value's JSON form (a comma separator is counted). */
   addJson(value: unknown): boolean {
-    return this.add(utf8Bytes(JSON.stringify(value)) + 1);
+    return this.add(JSON.stringify(value).length + 1);
   }
 }
 

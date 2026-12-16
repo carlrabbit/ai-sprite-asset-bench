@@ -195,11 +195,12 @@ export function createMcpServer(deps: ServerDeps): McpServer {
     op: string,
     args: unknown,
     summary: (r: Json) => string,
+    signal: AbortSignal,
   ): Promise<ToolResult> {
     if (!(deps.bridge instanceof BridgeClient))
       return fail("bridge", deps.bridge.code, deps.bridge.message);
     try {
-      return outcome(await deps.bridge.call(op, args), summary);
+      return outcome(await deps.bridge.call(op, args, { signal }), summary);
     } catch (e) {
       return bridgeFailure(e);
     }
@@ -249,7 +250,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async () => {
+    async (_input, ctx) => {
       const bridge: Json = { connected: false, protocol: BRIDGE_PROTOCOL };
       let editor: unknown;
       if (deps.bridge instanceof BridgeClient) {
@@ -263,7 +264,14 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           );
           bridge.host = hello.host;
           bridge.operations = hello.operations;
-          editor = await deps.bridge.call("status", {}, 15_000);
+          editor = await deps.bridge.call(
+            "status",
+            {},
+            {
+              signal: ctx.mcpReq.signal,
+              timeoutMs: 15_000,
+            },
+          );
         } catch (e) {
           const err = e as BridgeUnavailable;
           bridge.connected = false;
@@ -452,14 +460,19 @@ export function createMcpServer(deps: ServerDeps): McpServer {
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (input, extra) => {
-      const src = await sources(input, extra.mcpReq.signal);
+    async (input, ctx) => {
+      const src = await sources(input, ctx.mcpReq.signal);
       if (!src.ok) return src.result;
-      return viaBridge("validate", { bundle: src.value.bundle }, (r) => {
-        const decls = (r.declarations as Json[]) ?? [];
-        const warns = (r.warnings as Json[]) ?? [];
-        return `valid: ${((r.documents as string[]) ?? []).length} document(s), ${decls.length} declaration(s)${warns.length ? `, ${warns.length} warning(s)\n${warns.map(fmtDiag).join("\n")}` : ""}\n${decls.map((d) => `  ${String(d.kind)} ${String(d.id)}`).join("\n")}`;
-      });
+      return viaBridge(
+        "validate",
+        { bundle: src.value.bundle },
+        (r) => {
+          const decls = (r.declarations as Json[]) ?? [];
+          const warns = (r.warnings as Json[]) ?? [];
+          return `valid: ${((r.documents as string[]) ?? []).length} document(s), ${decls.length} declaration(s)${warns.length ? `, ${warns.length} warning(s)\n${warns.map(fmtDiag).join("\n")}` : ""}\n${decls.map((d) => `  ${String(d.kind)} ${String(d.id)}`).join("\n")}`;
+        },
+        ctx.mcpReq.signal,
+      );
     },
   );
 
@@ -524,8 +537,8 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         openWorldHint: false,
       },
     },
-    async (input, extra) => {
-      const src = await sources(input, extra.mcpReq.signal);
+    async (input, ctx) => {
+      const src = await sources(input, ctx.mcpReq.signal);
       if (!src.ok) return src.result;
       const kind = input.target?.kind ?? "asset";
       const id = input.target?.id ?? src.value.assetId;
@@ -553,6 +566,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           const w = (r.warnings as Json[]) ?? [];
           return `realized key '${s.key}': ${JSON.stringify(s.counts)}${w.length ? `\nwarnings:\n${w.map((x) => `  ${String(x.code)}: ${String(x.message)}`).join("\n")}` : ""}`;
         },
+        ctx.mcpReq.signal,
       );
     },
   );
@@ -568,11 +582,12 @@ export function createMcpServer(deps: ServerDeps): McpServer {
       outputSchema: z.looseObject({ ...outcomeShape }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ key }) =>
+    async ({ key }, ctx) =>
       viaBridge(
         "describe",
         { key },
         () => `described '${key}' (see structured content)`,
+        ctx.mcpReq.signal,
       ),
   );
 
@@ -590,11 +605,15 @@ export function createMcpServer(deps: ServerDeps): McpServer {
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async () => {
+    async (_input, ctx) => {
       if (!(deps.bridge instanceof BridgeClient))
         return fail("bridge", deps.bridge.code, deps.bridge.message);
       try {
-        const r = (await deps.bridge.call("list_projects", {})) as Json;
+        const r = (await deps.bridge.call(
+          "list_projects",
+          {},
+          { signal: ctx.mcpReq.signal },
+        )) as Json;
         const projects = (r.projects as Json[]) ?? [];
         return {
           content: [
@@ -639,11 +658,12 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         openWorldHint: false,
       },
     },
-    async ({ key, pose }) =>
+    async ({ key, pose }, ctx) =>
       viaBridge(
         "set_pose",
         { key, pose: pose ?? null },
         () => `'${key}' is now ${pose ? `posed '${pose}'` : "at rest"}`,
+        ctx.mcpReq.signal,
       ),
   );
 
@@ -667,7 +687,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (input) =>
+    async (input, ctx) =>
       viaBridge(
         "evaluate",
         input,
@@ -679,6 +699,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
               ? " (with warnings)"
               : ""
           }`,
+        ctx.mcpReq.signal,
       ),
   );
 
@@ -697,11 +718,12 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         openWorldHint: false,
       },
     },
-    async ({ key, time }) =>
+    async ({ key, time }, ctx) =>
       viaBridge(
         "set_time",
         { key, time },
         () => `'${key}' is now at time ${time}`,
+        ctx.mcpReq.signal,
       ),
   );
 
@@ -725,7 +747,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         openWorldHint: false,
       },
     },
-    async ({ key, path, overwrite }) => {
+    async ({ key, path, overwrite }, ctx) => {
       try {
         // The editor writes the file; the server prepares the (caller-chosen) directory.
         await mkdir(dirname(abs(path)), { recursive: true });
@@ -740,6 +762,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         "save",
         { key, path: abs(path), overwrite: overwrite ?? false },
         (r) => `saved '${key}' to ${String(r.path ?? abs(path))}`,
+        ctx.mcpReq.signal,
       );
     },
   );
@@ -758,8 +781,13 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         openWorldHint: false,
       },
     },
-    async ({ path }) =>
-      viaBridge("open", { path: abs(path) }, () => `opened ${abs(path)}`),
+    async ({ path }, ctx) =>
+      viaBridge(
+        "open",
+        { path: abs(path) },
+        () => `opened ${abs(path)}`,
+        ctx.mcpReq.signal,
+      ),
   );
   server.registerTool(
     "release",
@@ -776,7 +804,13 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         openWorldHint: false,
       },
     },
-    async ({ key }) => viaBridge("release", { key }, () => `released '${key}'`),
+    async ({ key }, ctx) =>
+      viaBridge(
+        "release",
+        { key },
+        () => `released '${key}'`,
+        ctx.mcpReq.signal,
+      ),
   );
 
   // ---- preview --------------------------------------------------------------------------------
@@ -863,7 +897,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (input) => {
+    async (input, ctx) => {
       const { outputDir, outputPrefix, overwrite, ...request } = input;
       if (outputPrefix !== undefined && /[\\/:*?"<>|]/.test(outputPrefix))
         return fail(
@@ -876,7 +910,9 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         return fail("bridge", deps.bridge.code, deps.bridge.message);
       let raw: Json;
       try {
-        raw = (await deps.bridge.call("preview", request)) as Json;
+        raw = (await deps.bridge.call("preview", request, {
+          signal: ctx.mcpReq.signal,
+        })) as Json;
       } catch (e) {
         return bridgeFailure(e);
       }
@@ -913,7 +949,9 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           });
       // Optional artifacts: decide every destination first, never replace implicitly.
       const files: string[] = [];
-      if (dir) {
+      // A caller that cancelled meanwhile gets no files: the server writes them only for a live
+      // request.
+      if (dir && !ctx.mcpReq.signal.aborted) {
         const targets = images.map((im) => ({
           im,
           path: join(
@@ -1027,12 +1065,17 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         openWorldHint: false,
       },
     },
-    async ({ key, profile, outputDir }) =>
-      viaBridge("produce", { key, profile, outputDir: abs(outputDir) }, (r) => {
-        const p = r.production as Json;
-        const c = p.counts as Json;
-        return `produced '${key}' with ${String(p.profileId)}: ${String(c.sprites)} sprites (${String(c.colorFiles)} color, ${String(c.depthFiles)} depth, ${String(c.emptySprites)} empty) over ${String(c.frames)} frame(s) x ${String(c.directions)} direction(s) x ${String(c.layers)} layer(s); manifest ${String(p.manifestPath)}`;
-      }),
+    async ({ key, profile, outputDir }, ctx) =>
+      viaBridge(
+        "produce",
+        { key, profile, outputDir: abs(outputDir) },
+        (r) => {
+          const p = r.production as Json;
+          const c = p.counts as Json;
+          return `produced '${key}' with ${String(p.profileId)}: ${String(c.sprites)} sprites (${String(c.colorFiles)} color, ${String(c.depthFiles)} depth, ${String(c.emptySprites)} empty) over ${String(c.frames)} frame(s) x ${String(c.directions)} direction(s) x ${String(c.layers)} layer(s); manifest ${String(p.manifestPath)}`;
+        },
+        ctx.mcpReq.signal,
+      ),
   );
 
   return server;

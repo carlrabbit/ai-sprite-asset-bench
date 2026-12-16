@@ -1,52 +1,28 @@
 import { describe, expect, test } from "bun:test";
 import {
-  ByteBudget,
   fitCount,
   imageFits,
+  LengthBudget,
   RESPONSE_BUDGET,
   rgbaBytes,
-  utf8Bytes,
 } from "../../src/bridge/budget";
-import { MAX_FRAME_BYTES } from "../../src/bridge/protocol";
 import type { ResolvedAnimation } from "../../src/domain/model";
 import {
+  EDITOR_MAX_STRING_LENGTH,
   MAX_BUFFER_BYTES,
-  MAX_STRING_LENGTH,
 } from "../../src/domain/representation";
 import { eventOccurrences, MotionRangeError } from "../../src/realize/motion";
-import { jsonBytes } from "../../src/realize/utf8";
 
 describe("response and image bounds", () => {
-  test("utf8Bytes counts real UTF-8 bytes, not UTF-16 units", () => {
-    for (const s of [
-      "",
-      "abc",
-      "é",
-      "日本語",
-      "😀",
-      "a😀é日",
-      "\ud800",
-      "x\udc00y",
-    ])
-      expect(utf8Bytes(s)).toBe(
-        s.includes("\ud800") || s.includes("\udc00")
-          ? new TextEncoder().encode(s).length // lone surrogates encode as U+FFFD
-          : Buffer.byteLength(s, "utf8"),
-      );
-    expect(utf8Bytes("😀")).toBe(4);
-    expect("😀".length).toBe(2);
-    expect(utf8Bytes("日本語")).toBe(9);
-  });
-
-  test("the frame is one string; the response leaves an envelope allowance inside it", () => {
-    expect(MAX_FRAME_BYTES).toBe(MAX_STRING_LENGTH);
-    expect(RESPONSE_BUDGET).toBeLessThan(MAX_FRAME_BYTES);
+  test("the response budget stays inside the editor's string limit", () => {
+    expect(RESPONSE_BUDGET).toBeLessThan(EDITOR_MAX_STRING_LENGTH);
   });
 
   test("a running JSON total refuses at the first contribution that passes the limit", () => {
     const sample = { name: "é日😀", v: [1, 2, 3] };
-    const one = utf8Bytes(JSON.stringify(sample)) + 1;
-    const b = new ByteBudget(one * 3);
+    // characters, not UTF-8 bytes: the astral pair counts 2, the accented letters 1 each
+    const one = JSON.stringify(sample).length + 1;
+    const b = new LengthBudget(one * 3);
     expect(b.addJson(sample)).toBe(true);
     expect(b.addJson(sample)).toBe(true);
     expect(b.addJson(sample)).toBe(true);
@@ -65,7 +41,7 @@ describe("response and image bounds", () => {
     expect(imageFits(Number.POSITIVE_INFINITY, 4, 100)).toBe(false);
   });
 
-  test("event bytes are estimated before occurrences are allocated", () => {
+  test("event lengths are estimated before occurrences are allocated", () => {
     const a = {
       id: "d#a",
       duration: 1,
@@ -74,7 +50,7 @@ describe("response and image bounds", () => {
         { time: 0.5, name: "é".repeat(1000), payload: "日".repeat(1000) },
       ],
     } as unknown as ResolvedAnimation;
-    // 1000 periods of ~5 KB each: refused by a 100 KB byte budget, accepted by a 10 MB one
+    // 1000 periods of ~5 KB each: refused by a 100k-character budget, accepted by a 10 MB one
     expect(() => eventOccurrences("i", a, 0, 0, 1000, 100_000)).toThrow(
       MotionRangeError,
     );
@@ -104,6 +80,6 @@ describe("A3 F12: resource accounting completeness", () => {
     expect(() => eventOccurrences("i", mk(heavy), 0, 0, 100, limit)).toThrow(
       MotionRangeError,
     );
-    expect(jsonBytes(heavy)).toBeGreaterThan(utf8Bytes(heavy));
+    expect(JSON.stringify(heavy).length).toBeGreaterThan(heavy.length);
   });
 });
