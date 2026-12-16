@@ -14,12 +14,12 @@ const stucco=(region:string,seed:number):EffectInput=>({region,use:"detailing.va
 // for horizontal surfaces use up=+y,front=+z so +V=-Z.
 
 export const ground=model({key:"ground",pieces:[
- b("slab",[0,-15,0],[1000,15,800],"#8B8981"),
- b("finish",[0,-2,0],[1000,2,800],"#D6CDB8"),
- b("front_walk",[0,-12,800],[1000,12,200],"#B6B1A2"),
- b("east_walk",[1000,-12,0],[150,12,1000],"#AAA99E"),
- b("rear_apron",[0,-12,-130],[1150,12,130],"#999D98"),
- b("curb",[0,-12,1000],[1000,18,12],"#9A9B91"),
+ b("slab",[0,-20,0],[1000,10,800],"#8B8981"),
+ b("finish",[0,-10,0],[1000,10,800],"#D6CDB8"),
+ b("front_walk",[0,-10,800],[1000,10,200],"#B6B1A2"),
+ b("east_walk",[1000,-10,0],[150,10,1000],"#AAA99E"),
+ b("rear_apron",[0,-10,-130],[1150,10,130],"#999D98"),
+ b("curb",[0,-10,1000],[1000,20,10],"#9A9B91"),
 ],regions:[
  {id:"sales_floor",kind:"planar_region",role:"exterior_surface",positionCm:[20,0,780],sizeCm:[960,760],stepCm:10,frame:{up:"+y",front:"+z"}},
  {id:"stock_floor",kind:"planar_region",role:"exterior_surface",positionCm:[650,0,250],sizeCm:[330,230],stepCm:10,frame:{up:"+y",front:"+z"}},
@@ -32,8 +32,7 @@ export const ground=model({key:"ground",pieces:[
  {region:"paving",use:"detailing.variation",parameters:{seed:16,amplitude:6,feature_cm:[10,10]}},
  {region:"paving",use:"detailing.wear",parameters:{seed:17,intensity:0.35,centers_cm:[[520,95,55],[165,120,40]],darken:15}},
 ]});
-// Slab finish must replace, not overlap, top 2cm of structural slab:
-// change slab to y=-15..-2 before adopting this seed.
+// Structural slab and finish use separate 10cm-grid boxes; floor top remains Y=0.
 
 const windowDisplay=defineModel({
  width_cm:integer({default:300,min:120,max:300}),
@@ -42,7 +41,7 @@ const windowDisplay=defineModel({
  const f=5, sill=8, inner=w-2*f;
  const pieces:PieceInput[]=[
   b("pane",[f,f,5],[inner,h-2*f,2],glass),
-  b("sill",[-sill,-4,-1],[w+2*sill,4,27],"#969F98"),
+  b("sill",[-sill,-4,14],[w+2*sill,4,12],"#969F98"),
  ];
  const n=Math.ceil(w/100);
  for(let i=1;i<n;i++) pieces.push(b("mullion_"+i,[Math.round(w*i/n)-2,f,7],[4,h-2*f,3],graphite));
@@ -64,7 +63,7 @@ export const storefront=model({key:"storefront",built:wall({width_cm:1000,height
  pieces:[
  b("door_left",[430,0,5],[6,235,16],graphite),b("door_right",[604,0,5],[6,235,16],graphite),
  b("door_head",[436,229,5],[168,6,16],graphite),
- b("track",[345,235,15],[350,8,8],metal),
+ b("track",[345,235,20],[350,8,8],metal),
  // Parked sliding door leaves completely outside x436..604. Mounted just forward of jamb.
  b("left_leaf",[348,2,23],[82,223,4],darkGlass),
  b("left_leaf_side",[348,2,27],[4,223,2],graphite),b("left_leaf_edge",[426,2,27],[4,223,2],graphite),
@@ -96,16 +95,16 @@ export const canopy=model({key:"canopy",pieces:[
  b("upper_course",[0,25,0],[335,4,25],cream),
  b("middle_course",[0,17,25],[335,4,25],cream),
  b("lower_course",[0,9,50],[335,4,25],cream),
- b("rise_a",[0,21,24],[335,8,2],cream),b("rise_b",[0,13,49],[335,8,2],cream),
+ b("rise_a",[0,21,24],[335,4,2],cream),b("rise_b",[0,13,49],[335,4,2],cream),
  b("valance",[0,0,73],[335,9,2],cream),
  b("bracket_left",[10,-20,1],[4,20,4],graphite),b("bracket_right",[321,-20,1],[4,20,4],graphite),
  b("arm_left",[10,0,0],[4,4,75],graphite),b("arm_right",[321,0,0],[4,4,75],graphite),
  ],regions:[
  ...([["upper",[0,29,25]],["mid",[0,21,50]],["lower",[0,13,75]]] as const).map(([id,p])=>({id,kind:"planar_region" as const,role:"exterior_surface",positionCm:p,sizeCm:[335,25] as const,stepCm:1 as const,frame:{up:"+y" as const,front:"+z" as const}})),
- face("valance",[0,0,75],[335,9]),face("rise_a",[0,21,26],[335,8]),face("rise_b",[0,13,51],[335,8]),
+ face("valance",[0,0,75],[335,9]),face("rise_a",[0,21,26],[335,4]),face("rise_b",[0,13,51],[335,4]),
  ],effects:["upper","mid","lower","valance","rise_a","rise_b"].map(region=>({region,use:"detailing.pattern",parameters:{kind:"stripes",axis:"u",width_cm:30,period_cm:60,color:pine}})),
 });
-// Keep front awning only over west window. Lower to y236 if desired to preserve fascia clearance.
+// At composition y236 the awning reaches y265, just below the fascia.
 
 const sideWall=(width:number,openings:readonly object[],seed:number)=>model({key:"wall_"+seed,built:wall({width_cm:width,height_cm:325,thickness_cm:20,material:cream,openings}),
  effects:[brick("front_surface",[0,0,width,55]),stucco("front_surface",seed)]});
@@ -137,14 +136,19 @@ export const stockPartitions=model({key:"stock_partitions",pieces:[
 ]});
 
 export const roof=model({key:"roof",pieces:[
- b("deck",[0,325,0],[1000,20,800],"#535A59"),
+ b("deck_w",[0,325,0],[360,20,800],"#535A59"),
+ b("deck_e",[480,325,0],[520,20,800],"#535A59"),
+ b("deck_n",[360,325,0],[120,20,390],"#535A59"),
+ b("deck_s",[360,325,570],[120,20,230],"#535A59"),
  b("parapet_front",[0,345,785],[1000,45,15],cream),b("parapet_back",[0,345,0],[1000,45,15],cream),
  b("parapet_west",[0,345,15],[15,45,770],cream),b("parapet_east",[985,345,15],[15,45,770],cream),
  b("coping_front",[-3,390,782],[1006,5,21],"#828D8A"),b("coping_back",[-3,390,-3],[1006,5,21],"#828D8A"),
  b("coping_west",[-3,390,18],[21,5,764],"#828D8A"),b("coping_east",[982,390,18],[21,5,764],"#828D8A"),
- b("skylight_curb",[360,345,390],[120,15,180],graphite),
- b("skylight_frame",[365,360,395],[110,8,170],metal),
- b("skylight_glazing",[371,368,401],[98,5,158],glass),
+ b("curb_w",[360,325,390],[10,35,180],graphite),b("curb_e",[470,325,390],[10,35,180],graphite),
+ b("curb_n",[370,325,390],[100,35,10],graphite),b("curb_s",[370,325,560],[100,35,10],graphite),
+ b("sky_frame_w",[365,360,395],[6,8,170],metal),b("sky_frame_e",[469,360,395],[6,8,170],metal),
+ b("sky_frame_n",[371,360,395],[98,8,6],metal),b("sky_frame_s",[371,360,559],[98,8,6],metal),
+ b("skylight_glazing",[370,368,400],[100,5,160],glass),
  b("skylight_bar",[417,373,401],[5,3,158],graphite),
  ...[[200,200],[550,200],[200,560],[550,560]].flatMap(([x,z],i)=>[
  b("light_housing_"+i,[x!,317,z!],[100,8,25],graphite),
