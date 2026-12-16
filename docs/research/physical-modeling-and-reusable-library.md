@@ -460,6 +460,8 @@ A local textual scan can combine predicates on each record, e.g. `rg '"category"
 
 Agreed formats: existing DSL for model geometry; TypeScript for procedural algorithms; opinionated standard JSON for manifests, vocabulary and design profiles/local intent; generated version-controlled JSONL for planner search; Markdown for rationale; standard JSON for published metadata according to the eventual publication contract. Exact schema, key names, formatting scope, line-length exceptions, existing-tool integration, index format and lifecycle are open.
 
+**Subsequent source-architecture decision (2026-12-16):** [Unified TypeScript authoring architecture](typescript-authoring-architecture.md) records the owner-agreed target following the two production retrospectives. Earlier format choices above are historical rationale for the M0008 baseline; the future authoring source is ordinary TypeScript, while metadata JSON/JSONL and domain semantics are retained. The existing specification remains operative pending planned replacement.
+
 ## FRESH remodeling experiment (agreed direction, 2026-12-15)
 
 **Subsequent evidence (2026-12-16):** the owner chose independent parallel variants from the same M0008 baseline, without reusing M0009 additions in M0010. Both reported native publication; the intended authoring methodology was not adequately validated. See [production authoring retrospectives](fresh-production-authoring-retrospectives.md) for the actual starting conditions, source comparison, participant findings, limitations and open decisions. The following original sequence and roadmap are historical planning context, not a current dependency or completion statement.
