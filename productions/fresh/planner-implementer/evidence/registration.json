@@ -1,0 +1,127 @@
+{
+  "package": ".tmp\\production-package-yOBCcD\\package",
+  "root": [
+    0,
+    0,
+    0
+  ],
+  "pairs": 24,
+  "depthCodeRange": [
+    25071,
+    43544
+  ],
+  "directions": [
+    {
+      "direction": "front",
+      "offset": [
+        0,
+        -90
+      ],
+      "size": [
+        320,
+        321
+      ],
+      "stockPixelsRevealed": 0,
+      "equipmentPixelsRemoved": 1222,
+      "roofPixelsWhenEquipmentOff": 63040
+    },
+    {
+      "direction": "left",
+      "offset": [
+        -320,
+        -90
+      ],
+      "size": [
+        365,
+        321
+      ],
+      "stockPixelsRevealed": 3693,
+      "equipmentPixelsRemoved": 1174,
+      "roofPixelsWhenEquipmentOff": 62208
+    },
+    {
+      "direction": "back",
+      "offset": [
+        -320,
+        -271
+      ],
+      "size": [
+        320,
+        308
+      ],
+      "stockPixelsRevealed": 434,
+      "equipmentPixelsRemoved": 1222,
+      "roofPixelsWhenEquipmentOff": 63040
+    },
+    {
+      "direction": "right",
+      "offset": [
+        -45,
+        -316
+      ],
+      "size": [
+        365,
+        321
+      ],
+      "stockPixelsRevealed": 3009,
+      "equipmentPixelsRemoved": 1170,
+      "roofPixelsWhenEquipmentOff": 61952
+    }
+  ],
+  "isolated": {
+    "file": "bottle.png",
+    "source": "model.container.retail_bottle",
+    "parameters": {
+      "body": "#617B63",
+      "cap": "#ECDABC",
+      "label": "#D4A45C"
+    },
+    "pixelsPerUnit": 280,
+    "sheetSize": [
+      468,
+      96
+    ],
+    "views": [
+      {
+        "name": "front",
+        "width": 23,
+        "height": 68,
+        "covered_pixels": 1277,
+        "offset": [
+          0,
+          -68
+        ]
+      },
+      {
+        "name": "left",
+        "width": 23,
+        "height": 68,
+        "covered_pixels": 1277,
+        "offset": [
+          -23,
+          -68
+        ]
+      },
+      {
+        "name": "back",
+        "width": 23,
+        "height": 68,
+        "covered_pixels": 1277,
+        "offset": [
+          -23,
+          -68
+        ]
+      },
+      {
+        "name": "right",
+        "width": 23,
+        "height": 68,
+        "covered_pixels": 1277,
+        "offset": [
+          0,
+          -68
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+{"id":"model.container.retail_bottle","kind":"parametric_model","summary":"Stepped capped retail bottle with separate printed face.","category":"containers.rigid_container.bottle","uses":["detailing.pattern"],"source":"model.ts#retailBottle"}
