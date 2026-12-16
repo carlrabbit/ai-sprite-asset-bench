@@ -1,0 +1,14 @@
+M0015 native publication evidence
+source=authoring#fresh
+profile=workspace/profiles/fresh.ts#fresh_game
+views=0:front@0,1:left@90,2:back@180,3:right@270
+native_resolution=32 pixels/m; elevation=45deg
+layers=site:0,shell:10,fixtures:20,stock:30,roof:40,rooftop_equipment:50
+full-front.png: 372x319px, canvas offset=[-26,-90], covered_pixels=115436, excluded=none
+roof-off-front.png: 372x319px, canvas offset=[-26,-90], covered_pixels=109908, excluded=roof,rooftop_equipment
+roof-without-equipment-front.png: 372x319px, canvas offset=[-26,-90], covered_pixels=115436, excluded=rooftop_equipment
+front: roof difference=62585px, equipment exclusion difference=4811px; both independently registered
+full-back.png: 372x308px, canvas offset=[-346,-271], covered_pixels=111544, excluded=none
+roof-off-back.png: 372x308px, canvas offset=[-346,-271], covered_pixels=106149, excluded=roof,rooftop_equipment
+roof-without-equipment-back.png: 372x308px, canvas offset=[-346,-271], covered_pixels=111544, excluded=rooftop_equipment
+back: roof difference=62704px, equipment exclusion difference=4770px; both independently registered

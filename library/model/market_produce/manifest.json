@@ -1,0 +1,7 @@
+{
+  "id": "model.goods.market_produce",
+  "kind": "parametric_model",
+  "summary": "Stepped individual apple, pear or citrus with separately colored stem detail.",
+  "category": "goods.food.fresh_food.fruit",
+  "source": "model.ts#marketProduce"
+}

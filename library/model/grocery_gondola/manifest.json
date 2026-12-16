@@ -1,0 +1,8 @@
+{
+  "id": "model.grocery.gondola",
+  "kind": "parametric_model",
+  "summary": "Double-sided grocery gondola with central spine, steel uprights, supported shelf boards and opposing access faces.",
+  "category": "furniture.shelving",
+  "provides": ["storage_volume", "shelf_support"],
+  "source": "model.ts#groceryGondola"
+}
