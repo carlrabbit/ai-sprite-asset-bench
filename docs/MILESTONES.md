@@ -15,4 +15,6 @@
 
 | [M0013](milestones/M0013-asset-authoring-methodology.md) | Asset authoring and review methodology | done | Planner-owned production/review prompts, guidance and example-based review; all four documentation outcomes and A1 production-local static configuration delivered; executable checks and methodology effectiveness await later production |
 
+| [M0014](milestones/M0014-fresh-implementer-only-repeat.md) | FRESH repeat — implementer-only | ready | Independent production from M0013 A1; owner handoff pending, no planner-designed store |
+
 M0009 FRESH implementer-only (PR #12) and M0010 FRESH planner–implementer (PR #13) were produced independently from M0008 and remain unaccepted research evidence on their own branches. See [FRESH findings](research/fresh-production-authoring-retrospectives.md). Neither is a prerequisite or input library for M0011; no production closure or merge implied.
