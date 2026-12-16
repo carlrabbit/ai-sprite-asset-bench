@@ -3,7 +3,7 @@
 > Planner-seeded completeness inventory. The ready milestone is authoritative; this is not a proof matrix.
 
 **Milestone:** docs/milestones/M0012-localized-appearance-and-composition.md
-**Updated:** 2026-12-16 (A2; Step 1 investigated, appearance decision accepted; Step 2 draft)
+**Updated:** 2026-12-16 (A3; Step 1 accepted; Step 2 ready)
 
 ## Effective Step 1 obligations
 
@@ -14,21 +14,21 @@
 | INV-03 | Source-informed concrete design and verification recommendations for orientation, placement explanations and partition composition. | done | Current behavior observed by a host-free probe; orientation, placement-reason and partition designs with checks and four owner choices. Report §6–§7. Native partition publication comparison not executed (Step 2 verification). |
 | DOC-01 | Durable reproducible investigation, research index and decision checkpoint; no production change. | done | [Report, probes and records](../docs/research/references/M0012-localized-appearance/README.md); research index row. No product source or spec change. |
 
-## Provisional Step 2 obligations (not authorized)
+## Effective Step 2 obligations (A3, ready)
 
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|
-| AC-01 | Localized ordered appearance evaluation and consumer boundary independent of physical face resolution/geometry. | provisional | Await Step 1 decision and ready amendment. |
-| AC-02 | A2: renderer-only localized preview/production; remove native procedural detail texture/UV baking and persistence, including optional variants; preserve native base materials, geometry, rigs, FK/IK, animation, ordinary save/reopen, ownership and resource lifetime. | provisional | Await Step 1 decision and ready amendment. |
-| AC-03 | Descriptive exact orientation/frames, supported default, explicit override and maintained sources. | provisional | Await Step 1 decision and ready amendment. |
-| AC-04 | Actionable economical placement explanations and inspection/reporting. | provisional | Await Step 1 decision and ready amendment. |
-| AC-05 | Local partition scopes, explicit parent mappings and deterministic registered outputs. | provisional | Await Step 1 decision and ready amendment. |
-| AC-06 | Integrated examples, focused checks and preservation of affected existing capabilities. | provisional | Await Step 1 decision and ready amendment. |
-| DOC-02 | Promoted approved authority, API/modeling/review/reference docs and actual validation/limitations. | provisional | Await Step 1 decision and ready amendment. |
+| AC-01 | Localized ordered appearance evaluation and consumer boundary independent of physical face resolution/geometry. | pending | |
+| AC-02 | A2: renderer-only localized preview/production; remove native procedural detail texture/UV baking and persistence, including optional variants; preserve native base materials, geometry, rigs, FK/IK, animation, ordinary save/reopen, ownership and resource lifetime. | pending | |
+| AC-03 | Descriptive exact orientation/frames, supported default, explicit override and maintained sources. | pending | |
+| AC-04 | Actionable economical placement explanations and inspection/reporting. | pending | |
+| AC-05 | Local partition scopes, explicit parent mappings and deterministic registered outputs. | pending | |
+| AC-06 | Integrated examples, focused checks and preservation of affected existing capabilities. | pending | |
+| DOC-02 | Promoted approved authority, API/modeling/review/reference docs and actual validation/limitations. | pending | |
 
 ## Implementation progress / resume context
 
-A1 narrows INV-02 and provisional AC-02 before execution; shell-only excluded by owner due to native animation. No IDs added or removed; original baseline retained in Git. Step 1 executed 2026-12-16 from planning revision `6447db6`; INV-01–INV-03 and DOC-01 complete. At the decision checkpoint: owner accepted appearance direction with A2, superseding report §7 items 1–2 (no native bake, renderer-only); INV entries retained as completed historical evidence. AC-02 refined in place before authorization; no IDs added/removed. Next: remaining design decisions and concrete Step 2 ready amendment. PR draft. Step 2 scope becomes effective only with a ready amendment after owner decision; reconcile IDs and preserve investigation history. No milestone COMPLETE until all effective delivery obligations are done.
+A1 narrows INV-02 and provisional AC-02 before execution; shell-only excluded by owner due to native animation. No IDs added or removed; original baseline retained in Git. Step 1 executed 2026-12-16 from planning revision `6447db6`; INV-01–INV-03 and DOC-01 complete. At the decision checkpoint: owner accepted appearance direction with A2, superseding report §7 items 1–2 (no native bake, renderer-only); INV entries retained as completed historical evidence. AC-02 refined in place before authorization; no IDs added/removed. A3 finalizes remaining decisions and supplies the concrete implementation seed; AC-01–06/DOC-02 effective and pending, INV-01–03/DOC-01 retained done. PR draft, ready to execute Step 2; no further investigation or owner gate. Preserve history. No milestone COMPLETE until all effective delivery obligations are done.
 
 ## Completion accounting
 
