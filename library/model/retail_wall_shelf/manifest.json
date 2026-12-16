@@ -1,0 +1,10 @@
+{
+  "id": "model.retail_wall_shelf",
+  "kind": "parametric_model",
+  "summary": "Open five-tier retail wall shelf with full-height side panels and integral price rails.",
+  "category": "furniture.shelving",
+  "uses": [
+    "detailing.pattern"
+  ],
+  "source": "model.ts#wallBay"
+}

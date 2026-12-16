@@ -1,0 +1,10 @@
+{
+  "id": "model.lidded_waste_bin",
+  "kind": "fixed_model",
+  "summary": "Street waste bin with a recessed opening and stepped lid.",
+  "category": "containers.waste_container.waste_bin",
+  "uses": [
+    "detailing.text"
+  ],
+  "source": "model.ts#bin"
+}

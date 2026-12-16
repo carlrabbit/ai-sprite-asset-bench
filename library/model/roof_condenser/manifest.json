@@ -1,0 +1,11 @@
+{
+  "id": "model.roof_condenser",
+  "kind": "fixed_model",
+  "summary": "Rooftop condenser on raised feet with octagonal fan grille, casing and service pipes.",
+  "category": "appliances.climate_control.air_conditioner",
+  "uses": [
+    "detailing.pattern",
+    "detailing.text"
+  ],
+  "source": "model.ts#condenser"
+}

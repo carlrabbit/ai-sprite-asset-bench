@@ -1,0 +1,11 @@
+{
+  "id": "model.shipping_case",
+  "kind": "parametric_model",
+  "summary": "Cardboard shipping case with an independently configurable mark, address label and tape seam.",
+  "category": "containers.rigid_container.box",
+  "uses": [
+    "detailing.pattern",
+    "detailing.text"
+  ],
+  "source": "model.ts#stockBox"
+}

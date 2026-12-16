@@ -1,0 +1,7 @@
+{
+  "id": "model.carrot",
+  "kind": "fixed_model",
+  "summary": "Tapered carrot with a leafy crown, lying horizontally.",
+  "category": "goods.food.fresh_food.vegetable",
+  "source": "model.ts#carrot"
+}
