@@ -1,7 +1,7 @@
 # Milestone — Localized appearance and composable physical authoring
 
 **ID:** M0012
-**State:** ready (Step 1 accepted; Step 2 authorized by A3)
+**State:** ready (A4 focused corrections; initial Step 2 delivered, review pending)
 **Type:** feature with investigation-first checkpoint
 **Starting product:** accepted M0011 main `9c0bd6d770fede14b4870411053facbab6261741`. M0009/#12 and M0010/#13 remain historical evidence, not input libraries.
 
@@ -101,7 +101,7 @@ Require local partition identity/order and explicit parent composition: preserve
 - **AC-04:** Actionable economical structured placement rejection/capacity diagnostics with appropriate inspection/reporting.
 - **AC-05:** Local partition scopes and explicit parent composition with deterministic ordering, stable provenance and registered independent outputs.
 - **AC-06:** Integrated representative maintained sources demonstrate local appearance, orientation, diagnostic and partition improvements without workarounds; targeted tests and all affected existing authoring/native/CLI/MCP capabilities remain correct.
-- **DOC-02:** Promote approved Step 2 choices into specs/architecture/engineering/authoring API and modeling/review/reference documentation; document actual verification, changes and limitations.
+- **DOC-02 (A4, planner-owned closure):** Synchronize approved Step 2 choices and corrected actual behavior into specs/architecture/engineering/authoring API and modeling/review/reference prose; incorporate implementer factual completion evidence. Implementer maintains only code/executable examples, machine-readable metadata/generated references and factual ledger/completion notes; planner verifies and closes this obligation.
 
 ## Execution obligation ledger
 
@@ -134,6 +134,19 @@ The owner requested finalization after A2. Adopt the investigation's general rec
 
 **Obligation reconciliation:** INV-01–03/DOC-01 done; AC-01–06/DOC-02 now effective. AC-02 is refined by A2's owner decision to remove native procedural appearance, not to remove native base materials/rig/persistence. All IDs retained. This A3 authorizes Step 2 on this branch, not release, FRESH merge or PR merge. At completion commit/push actual implementation and evidence; leave PR for ordinary review.
 
+## A4 — Targeted review corrections and planner-owned prose (2026-12-16)
+
+Review of implementation `63188faab03ea11bd665268d62d595c3e31676bb` on PR #15. Step 1 and A2/A3 architecture accepted. AC-02 (native appearance removal) and AC-03 (orientation) accepted. Initial static, 82 infrastructure tests and seven native groups reportedly passed. Reopen AC-01, AC-04 and AC-05 for concrete defects below; AC-06 only for affected regression verification. DOC-02 pending planner-owned review/synchronization. Retain all obligation IDs and prior delivery evidence. The [A4 correction seed](seeds/M0012-A4-correction.md) contains source locations, recommended remedies and small verification discriminators. No new milestone, experiment, general redesign or compatibility layer.
+
+- **AC-01 — Actual numerical representation:** regional.ts checks only layer origin against 2^23 cm, not actual relative span, face/region extents, interpolated coordinates or metadata/address representability. Prefer face-local rebasing and exact integer texture metadata/addressing, or demonstrated equivalent. Validate actual relevant values and derived indices against genuine representation/host limits; do not impose a blanket absolute-coordinate limit. Retain region-cell sharing, original native meshes and depth pass. Preserve half-open cell semantics, translation invariance of logical sampling and correct non-boundary samples; do not promise exact floating interpolation at mathematical raster ties.
+- **AC-04 — Truthful, economical explanations:** explain.ts claims every remaining attempt overlaps or leaves the domain when only some overlap and others can fail alignment. Distinguish observed rejection categories from overall stop. placeSeeded clears earlier failed-item evidence on later success and does not record candidate/orientation rejected before a lattice start can be sampled. Preserve aggregate facts of unsuccessful requested items, distinguish unattempted from rejected, use compact earlier-item aggregate and representative actual blockers. Preserve selection, RNG draws, fit, placements, warning/error semantics and achieved count. No exhaustive trial/earlier-item set dumps or maximum-capacity claim.
+- **AC-05 — Scoped default and order:** partitions.ts exposedGroups omits implicit main of explicitly partitioned children and enumerates declared groups in declaration rather than priority/name order. Finalize A3: a component declaring local partitions (or naming its own default) exposes its effective default group, including implicit main, to parent mapping/keeping even if currently empty. A component with neither local declarations nor an explicit default passes ordinary unassigned geometry to the enclosing default (nested preserved groups stay independent); use collapse for entirely unpartitioned child. Keep child declaration and population candidate order, then each child's resolved priority/name order. Empty groups can be mapped but publish no output. Preserve collapse/map validation, qualified identities and native output.
+- **AC-06 — Focused regression verification:** reuse unaffected accepted evidence. Run affected pure tests during iteration; final static once and one owned host run with authoring and production for changed regional sampling/output grouping; add preview or motion only if their shared path changes and existing authoring contrast is insufficient. Focused CLI/MCP diagnostic transport checks only if adapters/contracts change or coverage of new facts through them is necessary. No whole infrastructure rerun or Step 1 repeat; no enormous asset or GPU allocation to prove arithmetic.
+
+**DOC-02 — responsibility correction (owner clarification).** Planner owns authoring and synchronizing project prose (specifications, architecture, guides, API/MCP reference prose, engineering and milestone index) after reviewing corrected implementation. A3 explicitly assigned prose to implementer; this was a planning error, not implementer misconduct. Preserve useful prose already written for planner review; do not revert/rewrite it in this correction. Implementer owns code, tests, executable examples, machine-readable metadata and generated references, factual execution ledger and concise completion evidence. Maintain affected machine-readable metadata/code-backed generated references through existing generation; no independently authored explanatory documentation, authority edits or general documentation-sync task. Record changed behavior, exact commands/results, technical deviations and remaining documentation discrepancies as factual ledger/completion notes. Planner completes DOC-02 at closure; do not mark DOC-02 done yourself. Handoff when technical obligations satisfied: AWAITING HUMAN REVIEW (planner review/prose only), not BLOCKED. No merge, release or additional owner decision gate for technical correction.
+
+All earlier text assigning implementer prose synchronization or milestone completion before planner review is superseded by A4. Preserve A1/A2/A3 and initial delivery note; add concise factual correction result. Planner closes milestone after A4 review and prose synchronization.
+
 ## Completion note
 
 Step 1 investigated 2026-12-16 at `c6853be`; appearance decision accepted with A2 pivot. [Report](../research/references/M0012-localized-appearance/README.md) records original recommendations and actual evidence; the owner's later decision removes native procedural detail baking entirely. Candidate A was compared through preview, not `produce`; direct bindings and texture-backed layer metadata remain implementation work. Native partition publication comparison remains Step 2 verification. A3 accepts and finalizes remaining decisions; Step 2 is ready, no implementation results yet. Milestone not complete.
@@ -157,3 +170,8 @@ All of AC-01–AC-06 and DOC-02 are delivered.
 - `bun run test:integration:blockbench authoring preview production motion persistence lifecycle mcp`: one owned launch, all seven groups passed (7827 expectations), no cleanup failures.
 
 **Remaining limitations.** Native viewport and `.bbmodel` files show no procedural appearance (A2). A face whose layer data cannot fit the GPU's texture size is refused with a diagnostic. The renderer allocation failure is exercised by an injected GL error, not real memory exhaustion. Verification covers one machine and GPU; non-Windows and other drivers stay deferred to release. Placement explanations describe the greedy algorithm, not maximal capacity.
+
+
+### A4 review disposition (planner, 2026-12-16)
+
+Initial delivery above is retained as historical evidence, not current acceptance. Review reopens AC-01, AC-04, AC-05, AC-06 and DOC-02 as stated in A4. AC-02/AC-03 and Step 1 accepted. Technical correction ready; DOC-02 assigned to planner at closure. No A4 implementation performed yet.
