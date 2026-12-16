@@ -3,7 +3,7 @@
 > Planner-seeded completeness inventory. The ready milestone is authoritative; this is not a proof matrix.
 
 **Milestone:** docs/milestones/M0011-typescript-authoring.md
-**Updated:** 2026-12-16 (A1 delivered)
+**Updated:** 2026-12-16 (accepted; milestone closed)
 
 ## Planned obligations
 
@@ -27,7 +27,7 @@
 
 ## Implementation progress / resume context
 
-A1 delivered 2026-12-16: all 15 obligations done; see the milestone's A1 completion note for results, deviations and limitations. Review findings F1 and F2 against 0f00ed0 corrected (AC-09, AC-12, DOC-01). Awaiting owner review; no acceptance or merge.
+A1 delivered 2026-12-16: all 15 obligations done; see the milestone's A1 completion note for results, deviations and limitations. Review findings F1 and F2 against 0f00ed0 corrected (AC-09, AC-12, DOC-01). Technical review accepted at `0c519a18ff4dcd8de43db1b4b33f6f89456af18f`; owner authorized closure and merge of PR #14 on 2026-12-16. All 15 effective obligations complete. Ledger retained with historical evidence; no release.
 
 ## Completion accounting
 

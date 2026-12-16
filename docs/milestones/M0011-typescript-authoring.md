@@ -1,7 +1,7 @@
 # Milestone — Unified TypeScript asset authoring
 
 **ID:** M0011
-**State:** done (A1 correction delivered)
+**State:** done
 **Type:** migration (complete authoring-boundary replacement)
 **Starting product:** accepted M0008 main `134988a788215febf5c835c2ab1ce75ae393825d`; owner-agreed architecture on research PR #14 at `4131f95c0c988a2dbd17dacc6bea9cf01103d32b`. Implementation continues on this research/planning branch only when assigned by the owner. M0009/#12 and M0010/#13 are independent research-evidence branches, not input libraries or prerequisites.
 
@@ -121,7 +121,7 @@ The target authority is promoted in [unified authoring contract](../specs/typesc
 
 ## A1 completion note
 
-Delivered 2026-12-16; awaiting owner review. Not merged or released.
+Delivered 2026-12-16. Accepted after A1 review and owner authorization to merge PR #14; no release authorized.
 
 **Resource policy (AC-12).** Removed: declaration, list, row, name, direction, channel and entry caps; geometry cell caps; model nesting depth; appearance region, patch and total-byte caps; wire patch, binding and name caps; native staging budget; 128 MiB frame; 512 MiB raw-image budget and its peak estimate; 256 MiB manifest; 128 Ki event occurrences; crack length, width and branch ranges; evaluation 32 MiB and 30 s; bridge request 120 s, produce 600/900 s. What remains is listed with its source in [MCP, Limits and waiting](../MCP.md#limits-and-waiting): 4 GiB buffers, the editor's string length (corrected by the review below), GPU texture and uniform capacity, the 2^50 loop index, the runtime stack. Semantic validation (including duplicate ids), safe arithmetic, permissions, output safety and failure atomicity are unchanged. The frame decoder now copies a large frame once instead of on every chunk. Evaluation and bridge waits end by cancellation or lost connection (completed by the review below).
 
@@ -148,3 +148,7 @@ Delivered 2026-12-16; awaiting owner review. Not merged or released.
 
 **Limitations.** Cancellation cannot stop or unqueue a native operation. No frame, string or buffer was allocated near the limits, so behaviour there rests on the arithmetic checks and on injected small limits and thrown errors. A process started by a source module itself is not tracked. Termination of evaluation processes after a forced server kill relies on Bun on Windows and was probed once, not tested.
 
+
+## Closure (2026-12-16)
+
+**Accepted — COMPLETE.** Owner authorized closure and merge of PR #14 after technical review of `0c519a18ff4dcd8de43db1b4b33f6f89456af18f`. All 15 effective obligations are reconciled and done. The review accepted the A1 corrections, including cancellation/worker cleanup, representation-limit justification, fixture simplification and removal of discretionary resource quotas and the aggregate test deadline. Verification is the implementer's recorded static, infrastructure and native results above; the reviewer inspected source and evidence and did not independently rerun tests. Prior valid unaffected native results are retained. The final review accepted the documented remaining limitations; no further performance optimization, release qualification or historical FRESH production acceptance is part of this closure. M0009/#12 and M0010/#13 remain independent research evidence, unchanged.
