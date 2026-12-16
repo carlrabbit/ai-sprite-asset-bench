@@ -1,234 +1,294 @@
-import { model } from "ai-sprite-asset-bench/author";
+import { model, type PieceInput } from "ai-sprite-asset-bench/author";
+import { wall } from "ai-sprite-asset-bench/author/operations";
 
-type Cm3 = [number, number, number];
+const frontUpper = model({
+  key: "fresh_front_upper_masonry",
+  built: wall({
+    width_cm: 1000,
+    height_cm: 270,
+    thickness_cm: 20,
+    cell_cm: 10,
+    material: "#D9CDB4",
+    openings: [
+      { id: "display_west", min_cm: [90, 30], size_cm: [240, 150] },
+      { id: "display_east", min_cm: [390, 30], size_cm: [240, 150] },
+      { id: "entry", min_cm: [760, 0], size_cm: [160, 180] },
+    ],
+  }),
+  effects: [
+    {
+      region: "front_surface",
+      use: "detailing.pattern",
+      parameters: {
+        kind: "brick",
+        brick_cm: [30, 15],
+        mortar_cm: 1,
+        colors: ["#D9CDB4", "#F0E7D5"],
+      },
+    },
+    {
+      region: "front_surface",
+      use: "detailing.variation",
+      parameters: { seed: 614, amplitude: 5, feature_cm: [30, 15] },
+    },
+  ],
+  intent: { purpose: "cream running-bond storefront masonry above the plinth" },
+});
 
-/** Large vertical wall fields use the 10 cm grid; a thin 1 cm strip preserves exact odd heights. */
-const verticalPanel = (
-  key: string,
-  minCm: Cm3,
-  sizeCm: Cm3,
-  material: string,
-) => {
-  const [x, y, z] = minCm;
-  const [width, height, depth] = sizeCm;
-  const coarseHeight = Math.floor(height / 10) * 10;
-  return [
-    ...(coarseHeight > 0
-      ? [
-          {
-            key: `${key}_field`,
-            minCm: [x, y, z] as Cm3,
-            sizeCm: [width, coarseHeight, depth] as Cm3,
-            material,
-            cellCm: 10 as const,
-          },
-        ]
-      : []),
-    ...(coarseHeight < height
-      ? [
-          {
-            key: `${key}_top`,
-            minCm: [x, y + coarseHeight, z] as Cm3,
-            sizeCm: [width, height - coarseHeight, depth] as Cm3,
-            material,
-            cellCm: 1 as const,
-          },
-        ]
-      : []),
-  ];
-};
+const frontPlinth = model({
+  key: "fresh_front_terracotta_plinth",
+  built: wall({
+    width_cm: 1000,
+    height_cm: 50,
+    thickness_cm: 20,
+    cell_cm: 10,
+    material: "#A56B53",
+    openings: [{ id: "entry", min_cm: [760, 0], size_cm: [160, 50] }],
+  }),
+  effects: [
+    {
+      region: "front_surface",
+      use: "detailing.pattern",
+      parameters: {
+        kind: "brick",
+        brick_cm: [60, 25],
+        mortar_cm: 1,
+        colors: ["#A56B53", "#744A3D"],
+      },
+    },
+  ],
+});
 
-const shellPieces = [
-  ...verticalPanel("west_wall", [0, 0, 0], [20, 325, 800], "#D8D1BF"),
-  ...verticalPanel("east_wall", [980, 0, 0], [20, 325, 800], "#D8D1BF"),
-  ...verticalPanel("rear_wall_west", [20, 0, 0], [730, 325, 20], "#D8D1BF"),
-  ...verticalPanel("rear_wall_east", [920, 0, 0], [60, 325, 20], "#D8D1BF"),
-  ...verticalPanel("rear_door_head", [750, 230, 0], [170, 95, 20], "#D8D1BF"),
-  {
-    key: "rear_door_leaf_parked",
-    minCm: [920, 0, 5] as [number, number, number],
-    sizeCm: [6, 220, 4] as [number, number, number],
-    material: "#315844",
+const rearUpper = model({
+  key: "fresh_rear_upper_masonry",
+  built: wall({
+    width_cm: 1000,
+    height_cm: 270,
+    thickness_cm: 20,
+    cell_cm: 10,
+    material: "#D9CDB4",
+    openings: [{ id: "delivery", min_cm: [80, 0], size_cm: [160, 180] }],
+  }),
+  effects: [
+    {
+      region: "front_surface",
+      use: "detailing.pattern",
+      parameters: {
+        kind: "brick",
+        brick_cm: [30, 15],
+        mortar_cm: 1,
+        colors: ["#D9CDB4", "#F0E7D5"],
+      },
+    },
+    {
+      region: "front_surface",
+      use: "detailing.variation",
+      parameters: { seed: 615, amplitude: 4, feature_cm: [30, 15] },
+    },
+  ],
+});
+
+const rearPlinth = model({
+  key: "fresh_rear_terracotta_plinth",
+  built: wall({
+    width_cm: 1000,
+    height_cm: 50,
+    thickness_cm: 20,
+    cell_cm: 10,
+    material: "#A56B53",
+    openings: [{ id: "delivery", min_cm: [80, 0], size_cm: [160, 50] }],
+  }),
+  effects: [
+    {
+      region: "front_surface",
+      use: "detailing.pattern",
+      parameters: {
+        kind: "brick",
+        brick_cm: [60, 25],
+        mortar_cm: 1,
+        colors: ["#A56B53", "#744A3D"],
+      },
+    },
+  ],
+});
+
+const sideUpper = model({
+  key: "fresh_side_upper_masonry",
+  built: wall({
+    width_cm: 800,
+    height_cm: 270,
+    thickness_cm: 20,
+    cell_cm: 10,
+    material: "#D9CDB4",
+  }),
+  effects: [
+    {
+      region: "front_surface",
+      use: "detailing.pattern",
+      parameters: {
+        kind: "brick",
+        brick_cm: [30, 15],
+        mortar_cm: 1,
+        colors: ["#D9CDB4", "#F0E7D5"],
+      },
+    },
+    {
+      region: "front_surface",
+      use: "detailing.variation",
+      parameters: { seed: 616, amplitude: 4, feature_cm: [30, 15] },
+    },
+  ],
+});
+
+const sidePlinth = model({
+  key: "fresh_side_terracotta_plinth",
+  built: wall({
+    width_cm: 800,
+    height_cm: 50,
+    thickness_cm: 20,
+    cell_cm: 10,
+    material: "#A56B53",
+  }),
+  effects: [
+    {
+      region: "front_surface",
+      use: "detailing.pattern",
+      parameters: {
+        kind: "brick",
+        brick_cm: [60, 25],
+        mortar_cm: 1,
+        colors: ["#A56B53", "#744A3D"],
+      },
+    },
+  ],
+});
+
+const interiorWall = model({
+  key: "fresh_stockroom_divider",
+  built: wall({
+    width_cm: 1000,
+    height_cm: 320,
+    thickness_cm: 20,
+    cell_cm: 10,
+    material: "#D4CBB7",
+    openings: [{ id: "staff_passage", min_cm: [760, 0], size_cm: [160, 230] }],
+  }),
+  effects: [
+    {
+      region: "front_surface",
+      use: "detailing.variation",
+      parameters: { seed: 617, amplitude: 3, feature_cm: [40, 30] },
+    },
+  ],
+  intent: {
+    purpose: "full-height stockroom divider with traversable staff opening",
   },
-  {
-    key: "rear_jamb_w",
-    minCm: [748, 0, 0] as [number, number, number],
-    sizeCm: [5, 230, 20] as [number, number, number],
-    material: "#315844",
+});
+
+const slidingDoor80 = model({
+  key: "fresh_sliding_door_80",
+  pieces: [
+    { key: "leaf", sizeCm: [80, 220, 6], material: "#245440" },
+    {
+      key: "inset_panel",
+      minCm: [7, 18, 6],
+      sizeCm: [66, 184, 1],
+      material: "#35654D",
+    },
+    {
+      key: "panel_inset",
+      minCm: [13, 26, 7],
+      sizeCm: [54, 168, 1],
+      material: "#285842",
+    },
+    {
+      key: "rail_bottom",
+      minCm: [3, 5, 7],
+      sizeCm: [74, 4, 2],
+      material: "#D3C7A9",
+    },
+    {
+      key: "rail_top",
+      minCm: [3, 211, 7],
+      sizeCm: [74, 4, 2],
+      material: "#D3C7A9",
+    },
+    {
+      key: "handle_backplate",
+      minCm: [67, 94, 7],
+      sizeCm: [3, 18, 2],
+      material: "#B9BDB2",
+    },
+    {
+      key: "handle",
+      minCm: [65, 98, 9],
+      sizeCm: [2, 10, 3],
+      material: "#B9BDB2",
+    },
+  ],
+  intent: {
+    purpose:
+      "full-height retail slider leaf with framed inset panel and handle",
   },
-  {
-    key: "rear_jamb_e",
-    minCm: [917, 0, 0] as [number, number, number],
-    sizeCm: [5, 230, 20] as [number, number, number],
-    material: "#315844",
-  },
-  ...verticalPanel("divider_west", [20, 0, 200], [730, 325, 20], "#C9C1AD"),
-  ...verticalPanel("divider_east", [920, 0, 200], [60, 325, 20], "#C9C1AD"),
-  ...verticalPanel("divider_head", [750, 220, 200], [170, 105, 20], "#C9C1AD"),
-  {
-    key: "divider_jamb_w",
-    minCm: [748, 0, 200] as [number, number, number],
-    sizeCm: [5, 220, 20] as [number, number, number],
-    material: "#46534D",
-  },
-  {
-    key: "divider_jamb_e",
-    minCm: [917, 0, 200] as [number, number, number],
-    sizeCm: [5, 220, 20] as [number, number, number],
-    material: "#46534D",
-  },
-  {
-    key: "divider_door_leaf_parked",
-    minCm: [742, 0, 208] as [number, number, number],
-    sizeCm: [6, 215, 4] as [number, number, number],
-    material: "#46534D",
-  },
-  ...verticalPanel("front_west", [20, 0, 780], [70, 325, 20], "#315844"),
-  ...verticalPanel(
-    "front_between_windows",
-    [330, 0, 780],
-    [60, 325, 20],
-    "#315844",
-  ),
-  ...verticalPanel("front_east", [630, 0, 780], [120, 325, 20], "#315844"),
-  ...verticalPanel(
-    "front_door_west_return",
-    [750, 0, 780],
-    [30, 325, 20],
-    "#315844",
-  ),
-  ...verticalPanel("front_door_east", [940, 0, 780], [40, 325, 20], "#315844"),
-  ...verticalPanel(
-    "front_window_w_lower",
-    [90, 0, 780],
-    [240, 85, 20],
-    "#D8D1BF",
-  ),
-  ...verticalPanel(
-    "front_window_w_upper",
-    [90, 247, 780],
-    [240, 78, 20],
-    "#D8D1BF",
-  ),
-  ...verticalPanel(
-    "front_window_e_lower",
-    [390, 0, 780],
-    [240, 85, 20],
-    "#D8D1BF",
-  ),
-  ...verticalPanel(
-    "front_window_e_upper",
-    [390, 247, 780],
-    [240, 78, 20],
-    "#D8D1BF",
-  ),
-  {
-    key: "front_window_w_sill",
-    minCm: [90, 85, 780] as [number, number, number],
-    sizeCm: [240, 12, 20] as [number, number, number],
-    material: "#C6BDA8",
-  },
-  {
-    key: "front_window_w_head",
-    minCm: [90, 235, 780] as [number, number, number],
-    sizeCm: [240, 12, 20] as [number, number, number],
-    material: "#C6BDA8",
-  },
-  {
-    key: "front_window_w_jamb_l",
-    minCm: [90, 97, 780] as [number, number, number],
-    sizeCm: [8, 138, 20] as [number, number, number],
-    material: "#C6BDA8",
-  },
-  {
-    key: "front_window_w_jamb_r",
-    minCm: [322, 97, 780] as [number, number, number],
-    sizeCm: [8, 138, 20] as [number, number, number],
-    material: "#C6BDA8",
-  },
-  {
-    key: "front_window_e_sill",
-    minCm: [390, 85, 780] as [number, number, number],
-    sizeCm: [240, 12, 20] as [number, number, number],
-    material: "#C6BDA8",
-  },
-  {
-    key: "front_window_e_head",
-    minCm: [390, 235, 780] as [number, number, number],
-    sizeCm: [240, 12, 20] as [number, number, number],
-    material: "#C6BDA8",
-  },
-  {
-    key: "front_window_e_jamb_l",
-    minCm: [390, 97, 780] as [number, number, number],
-    sizeCm: [8, 138, 20] as [number, number, number],
-    material: "#C6BDA8",
-  },
-  {
-    key: "front_window_e_jamb_r",
-    minCm: [622, 97, 780] as [number, number, number],
-    sizeCm: [8, 138, 20] as [number, number, number],
-    material: "#C6BDA8",
-  },
-  {
-    key: "front_door_leaf_parked",
-    minCm: [768, 0, 784] as [number, number, number],
-    sizeCm: [6, 220, 4] as [number, number, number],
-    material: "#264A37",
-  },
-  {
-    key: "front_door_jamb_w",
-    minCm: [775, 0, 780] as [number, number, number],
-    sizeCm: [5, 230, 20] as [number, number, number],
-    material: "#D0C8B6",
-  },
-  {
-    key: "front_door_jamb_e",
-    minCm: [940, 0, 780] as [number, number, number],
-    sizeCm: [5, 230, 20] as [number, number, number],
-    material: "#D0C8B6",
-  },
-  ...verticalPanel(
-    "front_door_head",
-    [780, 230, 780],
-    [160, 95, 20],
-    "#315844",
-  ),
-  {
-    key: "front_awning",
-    minCm: [70, 245, 795] as [number, number, number],
-    sizeCm: [680, 12, 75] as [number, number, number],
-    material: "#234B38",
-  },
-  ...[0, 1, 2, 3, 4, 5].map((i) => ({
-    key: `awning_band_${i}`,
-    minCm: [105 + i * 105, 245, 867] as [number, number, number],
-    sizeCm: [45, 12, 4] as [number, number, number],
-    material: "#EEE3CE",
-  })),
-  {
-    key: "west_downpipe",
-    minCm: [24, 0, 770] as [number, number, number],
-    sizeCm: [7, 300, 7] as [number, number, number],
-    material: "#46534D",
-  },
-];
+});
 
 const signboard = model({
   key: "fresh_signboard",
   pieces: [
-    { key: "board", sizeCm: [420, 42, 18], material: "#234B38" },
+    { key: "board", sizeCm: [420, 70, 18], material: "#234B38" },
     {
-      key: "emblem_leaf_a",
-      minCm: [25, 10, 18],
-      sizeCm: [23, 15, 2],
-      material: "#7F9B5E",
+      key: "frame_top",
+      minCm: [0, 66, 18],
+      sizeCm: [420, 4, 3],
+      material: "#34463F",
     },
     {
-      key: "emblem_leaf_b",
-      minCm: [39, 20, 18],
-      sizeCm: [17, 18, 2],
-      material: "#A8B66F",
+      key: "frame_bottom",
+      minCm: [0, 0, 18],
+      sizeCm: [420, 4, 3],
+      material: "#34463F",
+    },
+    {
+      key: "frame_left",
+      minCm: [0, 4, 18],
+      sizeCm: [4, 62, 3],
+      material: "#34463F",
+    },
+    {
+      key: "frame_right",
+      minCm: [416, 4, 18],
+      sizeCm: [4, 62, 3],
+      material: "#34463F",
+    },
+    {
+      key: "leaf_a",
+      minCm: [27, 24, 18],
+      sizeCm: [33, 6, 3],
+      material: "#A7B96D",
+    },
+    {
+      key: "leaf_b",
+      minCm: [34, 30, 18],
+      sizeCm: [31, 7, 3],
+      material: "#78995A",
+    },
+    {
+      key: "leaf_c",
+      minCm: [43, 37, 18],
+      sizeCm: [25, 7, 3],
+      material: "#A7B96D",
+    },
+    {
+      key: "leaf_d",
+      minCm: [50, 44, 18],
+      sizeCm: [17, 6, 3],
+      material: "#78995A",
+    },
+    {
+      key: "leaf_stem",
+      minCm: [43, 15, 18],
+      sizeCm: [4, 23, 3],
+      material: "#D0BC77",
     },
   ],
   regions: [
@@ -237,7 +297,7 @@ const signboard = model({
       kind: "planar_region",
       role: "signage_surface",
       positionCm: [0, 0, 18],
-      sizeCm: [420, 42],
+      sizeCm: [420, 70],
       stepCm: 1,
     },
   ],
@@ -247,36 +307,492 @@ const signboard = model({
       use: "detailing.text",
       parameters: {
         text: "FRESH",
-        origin_cm: [70, 10],
-        scale: 3,
+        origin_cm: [120, 7],
+        scale: 8,
         color: "#F4EBDD",
       },
     },
   ],
+  intent: {
+    purpose:
+      "framed forest-green FRESH fascia with large cream letters and leaf emblem",
+  },
 });
 
 export const shell = model({
   key: "fresh_shell",
-  pieces: shellPieces,
+  pieces: [
+    // Continuous plinth cap, upper edge trim and intentional window/door surrounds.
+    {
+      key: "front_plinth_cap_w",
+      minCm: [0, 50, 799],
+      sizeCm: [760, 4, 4],
+      material: "#34463F",
+    },
+    {
+      key: "front_plinth_cap_e",
+      minCm: [920, 50, 799],
+      sizeCm: [80, 4, 4],
+      material: "#34463F",
+    },
+    {
+      key: "rear_plinth_cap_w",
+      minCm: [0, 50, -3],
+      sizeCm: [760, 4, 4],
+      material: "#34463F",
+    },
+    {
+      key: "rear_plinth_cap_e",
+      minCm: [920, 50, -3],
+      sizeCm: [80, 4, 4],
+      material: "#34463F",
+    },
+    {
+      key: "west_plinth_cap",
+      minCm: [-3, 50, 0],
+      sizeCm: [4, 4, 800],
+      material: "#34463F",
+    },
+    {
+      key: "east_plinth_cap",
+      minCm: [999, 50, 0],
+      sizeCm: [4, 4, 800],
+      material: "#34463F",
+    },
+    {
+      key: "front_head_trim",
+      minCm: [0, 319, 799],
+      sizeCm: [1000, 6, 4],
+      material: "#34463F",
+    },
+    {
+      key: "rear_head_trim",
+      minCm: [0, 319, -3],
+      sizeCm: [1000, 6, 4],
+      material: "#34463F",
+    },
+    {
+      key: "front_head_cap",
+      minCm: [0, 320, 780],
+      sizeCm: [1000, 5, 20],
+      material: "#D9CDB4",
+      cellCm: 1,
+    },
+    {
+      key: "rear_head_cap",
+      minCm: [0, 320, 0],
+      sizeCm: [1000, 5, 20],
+      material: "#D9CDB4",
+      cellCm: 1,
+    },
+    {
+      key: "west_head_cap",
+      minCm: [0, 320, 0],
+      sizeCm: [20, 5, 800],
+      material: "#D9CDB4",
+      cellCm: 1,
+    },
+    {
+      key: "east_head_cap",
+      minCm: [980, 320, 0],
+      sizeCm: [20, 5, 800],
+      material: "#D9CDB4",
+      cellCm: 1,
+    },
+    {
+      key: "divider_head_cap",
+      minCm: [0, 320, 200],
+      sizeCm: [1000, 5, 20],
+      material: "#D4CBB7",
+      cellCm: 1,
+    },
+    {
+      key: "west_corner_trim",
+      minCm: [-2, 54, 0],
+      sizeCm: [4, 265, 800],
+      material: "#34463F",
+    },
+    {
+      key: "east_corner_trim",
+      minCm: [998, 54, 0],
+      sizeCm: [4, 265, 800],
+      material: "#34463F",
+    },
+
+    ...[90, 390].flatMap((x, i) => [
+      {
+        key: `window_${i}_trim_left`,
+        minCm: [x - 10, 70, 800],
+        sizeCm: [10, 170, 5],
+        material: "#245440",
+      },
+      {
+        key: `window_${i}_trim_right`,
+        minCm: [x + 240, 70, 800],
+        sizeCm: [10, 170, 5],
+        material: "#245440",
+      },
+      {
+        key: `window_${i}_trim_sill`,
+        minCm: [x, 70, 800],
+        sizeCm: [240, 10, 5],
+        material: "#245440",
+      },
+      {
+        key: `window_${i}_trim_head`,
+        minCm: [x, 230, 800],
+        sizeCm: [240, 10, 5],
+        material: "#245440",
+      },
+      {
+        key: `window_${i}_mullion_v`,
+        minCm: [x + 118, 85, 799],
+        sizeCm: [4, 140, 2],
+        material: "#34463F",
+      },
+      {
+        key: `window_${i}_mullion_h`,
+        minCm: [x + 5, 153, 799],
+        sizeCm: [230, 4, 2],
+        material: "#34463F",
+      },
+    ]),
+    {
+      key: "entry_jamb_w",
+      minCm: [750, 0, 799],
+      sizeCm: [10, 230, 5],
+      material: "#E9DFC5",
+    },
+    {
+      key: "entry_jamb_e",
+      minCm: [920, 0, 799],
+      sizeCm: [10, 230, 5],
+      material: "#E9DFC5",
+    },
+    {
+      key: "entry_head",
+      minCm: [760, 230, 799],
+      sizeCm: [160, 10, 5],
+      material: "#E9DFC5",
+    },
+    {
+      key: "front_slider_track",
+      minCm: [680, 230, 800],
+      sizeCm: [320, 8, 8],
+      material: "#34463F",
+    },
+    {
+      key: "front_track_cover",
+      minCm: [680, 238, 800],
+      sizeCm: [320, 4, 10],
+      material: "#B9BDB2",
+    },
+    {
+      key: "front_trolley_w",
+      minCm: [715, 222, 802],
+      sizeCm: [16, 8, 8],
+      material: "#B9BDB2",
+    },
+    {
+      key: "front_trolley_e",
+      minCm: [955, 222, 802],
+      sizeCm: [16, 8, 8],
+      material: "#B9BDB2",
+    },
+
+    {
+      key: "rear_slider_track",
+      minCm: [680, 226, -6],
+      sizeCm: [320, 6, 6],
+      material: "#34463F",
+    },
+    {
+      key: "divider_slider_track",
+      minCm: [680, 226, 220],
+      sizeCm: [320, 6, 6],
+      material: "#34463F",
+    },
+
+    // Green retractable canopy with an actual front valance and paired side returns.
+    {
+      key: "canopy_top",
+      minCm: [70, 245, 795],
+      sizeCm: [680, 10, 100],
+      material: "#2E654B",
+    },
+    {
+      key: "canopy_valance",
+      minCm: [70, 220, 887],
+      sizeCm: [680, 25, 8],
+      material: "#2E654B",
+    },
+    {
+      key: "canopy_return_w",
+      minCm: [70, 220, 795],
+      sizeCm: [8, 25, 100],
+      material: "#2E654B",
+    },
+    {
+      key: "canopy_return_e",
+      minCm: [742, 220, 795],
+      sizeCm: [8, 25, 100],
+      material: "#2E654B",
+    },
+    {
+      key: "canopy_support_w",
+      minCm: [103, 205, 798],
+      sizeCm: [8, 28, 12],
+      material: "#34463F",
+    },
+    {
+      key: "canopy_support_e",
+      minCm: [709, 205, 798],
+      sizeCm: [8, 28, 12],
+      material: "#34463F",
+    },
+    {
+      key: "canopy_brace_w",
+      minCm: [103, 205, 798],
+      sizeCm: [24, 5, 45],
+      material: "#34463F",
+    },
+    {
+      key: "canopy_brace_e",
+      minCm: [693, 205, 798],
+      sizeCm: [24, 5, 45],
+      material: "#34463F",
+    },
+
+    // A real downpipe continues into a visible shoe and outlet at the paving.
+    {
+      key: "downpipe_upper",
+      minCm: [-8, 60, 730],
+      sizeCm: [7, 277, 7],
+      material: "#34463F",
+    },
+    {
+      key: "downpipe_lower",
+      minCm: [-8, 8, 730],
+      sizeCm: [7, 52, 7],
+      material: "#34463F",
+    },
+    {
+      key: "downpipe_elbow",
+      minCm: [-8, 8, 730],
+      sizeCm: [18, 7, 7],
+      material: "#34463F",
+    },
+    {
+      key: "downpipe_outlet",
+      minCm: [-8, 0, 730],
+      sizeCm: [18, 8, 7],
+      material: "#34463F",
+    },
+
+    // Glazed-look entry light in an opaque/cutout compatible fixture.
+    {
+      key: "door_light_backplate",
+      minCm: [958, 240, 799],
+      sizeCm: [24, 22, 4],
+      material: "#34463F",
+    },
+    {
+      key: "door_light_case",
+      minCm: [961, 243, 803],
+      sizeCm: [18, 16, 5],
+      material: "#B9BDB2",
+    },
+    {
+      key: "door_light_face",
+      minCm: [964, 246, 808],
+      sizeCm: [12, 10, 2],
+      material: "#E9DFC5",
+    },
+  ] as PieceInput[],
+  children: [
+    { key: "front_plinth", use: frontPlinth, positionCm: [0, 0, 780] },
+    { key: "front_upper", use: frontUpper, positionCm: [0, 50, 780] },
+    {
+      key: "front_window_w",
+      use: "model.window.frame",
+      parameters: {
+        width_cm: 240,
+        height_cm: 150,
+        frame_cm: 5,
+        depth_cm: 20,
+        material: "material.dark_wood",
+      },
+      positionCm: [90, 80, 780],
+    },
+    {
+      key: "front_window_e",
+      use: "model.window.frame",
+      parameters: {
+        width_cm: 240,
+        height_cm: 150,
+        frame_cm: 5,
+        depth_cm: 20,
+        material: "material.dark_wood",
+      },
+      positionCm: [390, 80, 780],
+    },
+    {
+      key: "rear_plinth",
+      use: rearPlinth,
+      positionCm: [1000, 0, 20],
+      orientation: { up: "+y", front: "-z" },
+    },
+    {
+      key: "rear_upper",
+      use: rearUpper,
+      positionCm: [1000, 50, 20],
+      orientation: { up: "+y", front: "-z" },
+    },
+    {
+      key: "west_side_plinth",
+      use: sidePlinth,
+      positionCm: [20, 0, 0],
+      orientation: { up: "+y", front: "-x" },
+    },
+    {
+      key: "west_side_upper",
+      use: sideUpper,
+      positionCm: [20, 50, 0],
+      orientation: { up: "+y", front: "-x" },
+    },
+    {
+      key: "east_side_plinth",
+      use: sidePlinth,
+      positionCm: [980, 0, 800],
+      orientation: { up: "+y", front: "+x" },
+    },
+    {
+      key: "east_side_upper",
+      use: sideUpper,
+      positionCm: [980, 50, 800],
+      orientation: { up: "+y", front: "+x" },
+    },
+    { key: "divider", use: interiorWall, positionCm: [0, 0, 200] },
+    {
+      key: "front_door_leaf_left",
+      use: slidingDoor80,
+      positionCm: [680, 0, 800],
+    },
+    {
+      key: "front_door_leaf_right",
+      use: slidingDoor80,
+      positionCm: [920, 0, 800],
+    },
+    {
+      key: "rear_door_leaf_left",
+      use: slidingDoor80,
+      positionCm: [680, 0, -6],
+    },
+    {
+      key: "rear_door_leaf_right",
+      use: slidingDoor80,
+      positionCm: [920, 0, -6],
+    },
+    {
+      key: "divider_door_leaf_left",
+      use: slidingDoor80,
+      positionCm: [680, 0, 220],
+    },
+    {
+      key: "divider_door_leaf_right",
+      use: slidingDoor80,
+      positionCm: [920, 0, 220],
+    },
+    { key: "sign", use: signboard, positionCm: [290, 255, 800] },
+  ],
   regions: [
     {
       id: "entry_opening",
       kind: "box",
       role: "opening_volume",
-      positionCm: [780, 0, 780],
-      sizeCm: [160, 20, 230],
+      positionCm: [760, 0, 780],
+      sizeCm: [160, 230, 20],
     },
     {
       id: "delivery_opening",
       kind: "box",
       role: "opening_volume",
-      positionCm: [750, 0, 0],
-      sizeCm: [170, 20, 230],
+      positionCm: [760, 0, 0],
+      sizeCm: [160, 230, 20],
+    },
+    {
+      id: "staff_passage",
+      kind: "box",
+      role: "opening_volume",
+      positionCm: [760, 0, 200],
+      sizeCm: [160, 230, 20],
+    },
+    {
+      id: "west_display_opening",
+      kind: "box",
+      role: "window_opening",
+      positionCm: [95, 85, 780],
+      sizeCm: [230, 140, 20],
+    },
+    {
+      id: "east_display_opening",
+      kind: "box",
+      role: "window_opening",
+      positionCm: [395, 85, 780],
+      sizeCm: [230, 140, 20],
+    },
+    {
+      id: "canopy_top_surface",
+      kind: "planar_region",
+      role: "exterior_surface",
+      positionCm: [70, 255, 895],
+      frame: { up: "+y", front: "+z" },
+      sizeCm: [680, 100],
+      stepCm: 1,
+    },
+    {
+      id: "canopy_front_surface",
+      kind: "planar_region",
+      role: "exterior_surface",
+      positionCm: [70, 245, 895],
+      frame: { up: "+z", front: "-y" },
+      sizeCm: [680, 25],
+      stepCm: 1,
+    },
+    {
+      id: "sign_mount",
+      kind: "frame",
+      role: "mounting_frame",
+      positionCm: [500, 255, 800],
+      frame: { up: "+y", front: "+z" },
     },
   ],
-  children: [{ key: "sign", use: signboard, positionCm: [240, 270, 800] }],
+  effects: [
+    {
+      region: "canopy_top_surface",
+      use: "detailing.pattern",
+      parameters: {
+        kind: "stripes",
+        axis: "u",
+        period_cm: 80,
+        width_cm: 40,
+        color: "#E8DEBD",
+      },
+    },
+    {
+      region: "canopy_front_surface",
+      use: "detailing.pattern",
+      parameters: {
+        kind: "stripes",
+        axis: "u",
+        period_cm: 80,
+        width_cm: 40,
+        color: "#E8DEBD",
+      },
+    },
+  ],
   intent: {
     purpose:
-      "cream masonry grocery shell with open windows, parked flush door leaves, striped awning and mounted FRESH sign",
+      "finished FRESH facade with traversable openings, framed displays, full-size slider doors, signed striped awning and masonry plinth",
   },
 });

@@ -25,7 +25,12 @@ export const groceryGondola = defineModel(
     }),
   },
   ({ width_cm: w, height_cm: h, steel_color: steel, shelf_color: wood }) => {
-    const shelfYs = [15, 50, 85, 120, h - 8];
+    const bottom = 15;
+    const top = h - 8;
+    const shelfYs = Array.from(
+      { length: 5 },
+      (_, i) => bottom + Math.floor(((top - bottom) * i) / 4),
+    );
     const pieces = [
       {
         key: "base",
@@ -77,33 +82,32 @@ export const groceryGondola = defineModel(
           material: steel,
         },
       ]),
-      ...Array.from({ length: Math.floor((w - 20) / 50) }, (_, i) => ({
-        key: `upright_${i}`,
-        minCm: [10 + i * 50, 8, 42] as [number, number, number],
-        sizeCm: [3, h - 8, 6] as [number, number, number],
-        material: steel,
-      })),
     ];
-    const regions = shelfYs.slice(0, 4).flatMap((y, i) => [
-      {
-        id: `west_shelf_${i}`,
-        kind: "box" as const,
-        role: "storage_volume",
-        positionCm: [4, y + 3, 43] as [number, number, number],
-        frame: { up: "+y" as const, front: "+z" as const },
-        sizeCm: [w - 8, 38, 30] as [number, number, number],
-        support: true,
-      },
-      {
-        id: `east_shelf_${i}`,
-        kind: "box" as const,
-        role: "storage_volume",
-        positionCm: [w - 4, y + 3, 47] as [number, number, number],
-        frame: { up: "+y" as const, front: "-z" as const },
-        sizeCm: [w - 8, 38, 30] as [number, number, number],
-        support: true,
-      },
-    ]);
+    const regions = shelfYs.slice(0, 4).flatMap((y, i) => {
+      const nextShelfY = shelfYs[i + 1];
+      if (nextShelfY === undefined) return [];
+      const clearHeight = nextShelfY - y - 3;
+      return [
+        {
+          id: `west_shelf_${i}`,
+          kind: "box" as const,
+          role: "storage_volume",
+          positionCm: [w - 4, y + 3, 5] as [number, number, number],
+          frame: { up: "+y" as const, front: "-z" as const },
+          sizeCm: [w - 8, 37, clearHeight] as [number, number, number],
+          support: true,
+        },
+        {
+          id: `east_shelf_${i}`,
+          kind: "box" as const,
+          role: "storage_volume",
+          positionCm: [4, y + 3, 85] as [number, number, number],
+          frame: { up: "+y" as const, front: "+z" as const },
+          sizeCm: [w - 8, 37, clearHeight] as [number, number, number],
+          support: true,
+        },
+      ];
+    });
     return {
       pieces,
       regions,
