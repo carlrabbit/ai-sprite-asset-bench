@@ -6,7 +6,7 @@ Prefer using real game assets for eventual qualitative learning over a separate 
 
 The planner provides context and alternatives; the implementer may adapt technical recommendations while preserving product intent and execution permissions. Research captures durable findings, not transcripts or binding speculative designs.
 
-The product is unreleased and in-house. Preserve agreed capabilities and safety/ownership guarantees, not historical source syntax, density conventions or internal API compatibility. Make coherent breaking changes where useful and update affected maintained sources, tests and documentation. Do not add compatibility shims or migration tooling for experimental assets without a concrete owner-approved need. Historical FRESH sources and previews are retained as research evidence; no current rebuild requirement.
+The product is unreleased and in-house. Preserve agreed capabilities and safety/ownership guarantees, not historical source syntax, density conventions or internal API compatibility. Make coherent breaking changes where useful and keep affected maintained sources, tests and documentation synchronized according to the responsibility split below. Do not add compatibility shims or migration tooling for experimental assets without a concrete owner-approved need. Historical FRESH sources and previews are retained as research evidence; no current rebuild requirement.
 
 ## Owner-agreed TypeScript authoring direction (2026-12-16)
 
@@ -24,7 +24,7 @@ M0012 A2 selects localized ordered appearance in our existing offscreen preview/
 
 ## Physical authoring refinements (M0012 A3, 2026-12-16)
 
-The ready [M0012 A3 contract](milestones/M0012-localized-appearance-and-composition.md#a3-amendment--ready-step-2-design-2026-12-16) finalizes descriptive exact frames and support-relative placement defaults, truthful actionable fit diagnostics, and locally scoped render partitions with explicit parent mapping/collapse and stable population grouping. Preserve actual geometry, native animation and source-authoritative modeling. Prefer compact intent-expressing TypeScript, not raw corrective rotations or incidental global name/priority coupling. Do not impose native appearance inspection or another research phase. Delivered by M0012 Step 2.
+The ready [M0012 A3 contract](milestones/M0012-localized-appearance-and-composition.md#a3-amendment--ready-step-2-design-2026-12-16) finalizes descriptive exact frames and support-relative placement defaults, truthful actionable fit diagnostics, and locally scoped render partitions with explicit parent mapping/collapse and stable population grouping. Preserve actual geometry, native animation and source-authoritative modeling. Prefer compact intent-expressing TypeScript, not raw corrective rotations or incidental global name/priority coupling. Do not impose native appearance inspection or another research phase. Delivered and accepted through M0012 A4; see the closure note for actual verification and representation limits.
 
 ## Documentation responsibility (owner clarification, 2026-12-16)
 

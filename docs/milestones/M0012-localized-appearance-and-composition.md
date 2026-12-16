@@ -1,7 +1,7 @@
 # Milestone — Localized appearance and composable physical authoring
 
 **ID:** M0012
-**State:** ready (A4 focused corrections; initial Step 2 delivered, review pending)
+**State:** done (A4 accepted; planner synchronization complete, 2026-12-16)
 **Type:** feature with investigation-first checkpoint
 **Starting product:** accepted M0011 main `9c0bd6d770fede14b4870411053facbab6261741`. M0009/#12 and M0010/#13 remain historical evidence, not input libraries.
 
@@ -188,3 +188,12 @@ Initial delivery above is retained as historical evidence, not current acceptanc
 
 **For DOC-02.** `docs/PHYSICAL-AUTHORING.md` should say that a child declaring partitions also exposes its implicit `main` (current text only mentions children without partitions), and may describe the explanation fields and the face-span limit above.
 
+### Planner acceptance and closure (2026-12-16)
+
+Reviewed A4 delivery at `da8201f5c4ab6a27d2eca5414d24397bdaf4f9f2` against the effective contract, actual source, regression tests and recorded verification. Accept AC-01/04/05/06 after correction, retain AC-02/03 and all four investigation obligations. The implementer respected the A4 prose boundary. Planner synchronized physical/TypeScript-facing authoring authority, architecture, engineering, API/MCP references, modeling/review guidance, research and milestone indexes as applicable; DOC-02 accepted. No new code changes or tests in this planner closure.
+
+Evidence: implementer-reported final static check (401 unit tests; two pre-existing lint warnings), focused authoring-cli infrastructure tests, authoring and production host groups in one launch (2,229 expectations, no cleanup failures); retain unaffected initial 82 infrastructure tests and seven native groups (7,827 expectations) as historical delivery evidence, not additional final-run counts. The planner reviewed remotely and did not rerun tests.
+
+Accepted limitations: actual local coordinate/texture representability and native geometry/depth range apply; pure translated-address tests exceed 2^23 cm, native identical color/depth contrast at 2^17+17 cm. The extreme metadata layer ordinal stored in float32 is not explicitly checked against exact integer representation for every generated ordinal; record as a deferred numerical hardening concern at very large layer counts, not a proven failure in the tested scope. One Windows/GPU host verified; no release qualification. No native procedural appearance persistence (owner decision). Heuristic placement reports achieved counts, not global packing capacity. No additional feature, historical FRESH migration or release implied.
+
+All 11 effective obligations accepted. Milestone status: COMPLETE.

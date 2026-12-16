@@ -3,7 +3,7 @@
 > Planner-seeded completeness inventory. The ready milestone is authoritative; this is not a proof matrix.
 
 **Milestone:** docs/milestones/M0012-localized-appearance-and-composition.md
-**Updated:** 2026-12-16 (A4 corrections ready; initial Step 2 evidence retained)
+**Updated:** 2026-12-16 (A4 accepted; planner closure complete)
 
 ## Effective Step 1 obligations
 
@@ -14,7 +14,7 @@
 | INV-03 | Source-informed concrete design and verification recommendations for orientation, placement explanations and partition composition. | done | Current behavior observed by a host-free probe; orientation, placement-reason and partition designs with checks and four owner choices. Report §6–§7. Native partition publication comparison not executed (Step 2 verification). |
 | DOC-01 | Durable reproducible investigation, research index and decision checkpoint; no production change. | done | [Report, probes and records](../docs/research/references/M0012-localized-appearance/README.md); research index row. No product source or spec change. |
 
-## Effective Step 2 obligations (A4, focused corrections)
+## Effective Step 2 obligations (A4 accepted)
 
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|
@@ -24,7 +24,7 @@
 | AC-04 | Actionable economical placement explanations and inspection/reporting. | done | A4: categories reported as observed; seeded failed items kept and counted; compact blocker tally with a representative box. |
 | AC-05 | Local partition scopes, explicit parent mappings and deterministic registered outputs. | done | A4: canonical exposure order (priority/name, default, preserved); structured children expose implicit `main`. |
 | AC-06 | Integrated examples, focused checks and preservation of affected existing capabilities. | done | A4: static, authoring unit tests, `authoring` + `production` host groups and `authoring-cli` pass; other earlier evidence retained. |
-| DOC-02 | Planner-owned synchronization of authority and API/modeling/review/reference prose using actual verification/limitations. | pending | A4: planner review/sync at closure. Existing prose retained for review; implementer supplies factual evidence and maintains machine-readable metadata, not prose. |
+| DOC-02 | Planner-owned synchronization of authority and API/modeling/review/reference prose using actual verification/limitations. | done | Planner reviewed and synchronized actual A4 behavior, guidance, limits and indexes; see closure note. |
 
 ## Implementation progress / resume context
 
@@ -33,6 +33,8 @@ A1 narrows INV-02 and provisional AC-02 before execution; shell-only excluded by
 Initial Step 2 delivered 2026-12-16 at `63188fa`; all seven marked done by executor, with results in historical completion note. A4 review reopens AC-01, AC-04, AC-05, AC-06 and DOC-02; AC-02/AC-03 and INV-01–03/DOC-01 accepted. No IDs added or removed. Execute A4 seed, retain unaffected evidence and update factual notes. DOC-02 pending planner-owned review/sync; once technical obligations are done report AWAITING HUMAN REVIEW and leave PR draft. No merge/release.
 
 A4 corrections implemented 2026-12-16 from `181c0de`: AC-01, AC-04, AC-05 and AC-06 done; results and documentation hints in the milestone completion note. Only DOC-02 (planner) and planner review remain: AWAITING HUMAN REVIEW.
+
+Planner accepted A4 at `da8201f`, reconciled project prose and DOC-02, and closed all eleven effective obligations on 2026-12-16. Prior resume notes remain history. No remaining implementation or documentation obligation; recorded residual numerical hardening opportunity is non-blocking. COMPLETE.
 
 ## Completion accounting
 
