@@ -8,6 +8,7 @@
 import { expect } from "bun:test";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { canShape } from "../../library/model/drink_can/geometry";
 import { bundleOf, mergeBundles } from "../../src/author/bundle";
 import { type ModelSpec, model } from "../../src/author/physical";
 import { production } from "../../src/author/values";
@@ -1083,6 +1084,28 @@ export async function authoring(ctx: GroupContext): Promise<void> {
       const base = await state();
       expect(base.summary).toBe(uuid0);
 
+      // Unusable declaration bundles on the same owned key: refused before any native change.
+      const declarations = a.lowered.bundle.declarations;
+      for (const bundle of [
+        { ...a.lowered.bundle, version: 2 },
+        {
+          ...a.lowered.bundle,
+          declarations: [{ kind: "script", id: "workspace/x.ts#run" }],
+        },
+        {
+          ...a.lowered.bundle,
+          declarations: Array.from({ length: 20_001 }, () => declarations[0]),
+        },
+      ]) {
+        const r = await op<{ ok: boolean }>(
+          ctx.page,
+          "realize",
+          req({ replace: true, bundle }),
+        );
+        expect(r.ok).toBe(false);
+        expect(await state()).toEqual(base);
+      }
+
       // Malformed extension on a real owned key with replace: refused before any native change.
       const bad = {
         ...(a.wire as unknown as Json),
@@ -1753,6 +1776,125 @@ export default model({
       );
       expect(await op<number>(ctx.page, "detailLiveCount")).toBe(0);
     },
+  );
+
+  await ctx.scenario(
+    "authoring",
+    "can contrast: separate appearance, exact color and depth pixels at two densities",
+    () => canContrast(ctx, art),
+  );
+}
+
+// ---- the can contrast: one readable source, two configured cans, independent pixel oracles -----------
+
+const CAN_VIEWS = bundleOf(
+  "workspace/can_views.ts",
+  [100, 32].map((ppu) =>
+    production({
+      key: `can_${ppu}`,
+      elevation: 0,
+      views: [{ name: "front", azimuth: 0 }],
+      pixelsPerUnit: ppu,
+      fps: 1,
+      depthRange: [-2, 2],
+      lightingSpace: "world",
+      ambient: 1,
+      channels: ["color", "depth"],
+    }),
+  ),
+);
+
+async function canContrast(ctx: GroupContext, art: string): Promise<void> {
+  const can = "model.container.drink_can";
+  const plain = model({
+    key: "plain_can",
+    geometry: [canShape],
+    materials: { body: "#B64938", metal: "#B9BDC2" },
+  });
+  const pair = async (key: string, detailed: boolean) => {
+    const a = authorSpec(
+      await repoRegistry(),
+      {
+        children: ["#C03020", "#20A040"].map((label_color, i) => ({
+          key: `can_${i}`,
+          ...(detailed
+            ? { use: can, parameters: { label_color } }
+            : { use: plain }),
+          positionCm: [20 * i, 0, 0] as const,
+        })),
+      },
+      { name: key, production: { sources: [CAN_VIEWS] } },
+    );
+    await realizeKey(ctx, {
+      key,
+      patches: a.appearance.patches.length,
+      request: {
+        bundle: a.lowered.bundle,
+        target: { kind: "asset", id: a.lowered.assetId },
+        key,
+        ...(a.wire ? { authoring: a.wire } : {}),
+      },
+    });
+    const d = await op<{
+      description: { summary: { counts: { cubes: number } } };
+    }>(ctx.page, "describe", key);
+    const render = async (profile: string) => {
+      const pkg = await produceTo(
+        ctx,
+        key,
+        profile,
+        join(art, `${key}-${profile}`),
+      );
+      const sp = pkg.manifest.sprites[0];
+      if (!sp) throw new Error("no sprite");
+      return {
+        frame: [sp.width, sp.height, ...sp.offset],
+        color: await pkg.png(sp.colorPath as string),
+        depth: await pkg.png(sp.depthPath as string),
+      };
+    };
+    return {
+      cubes: d.description.summary.counts.cubes,
+      fine: await render("can_100"),
+      coarse: await render("can_32"),
+    };
+  };
+  const detailed = await pair("cans", true);
+  const bare = await pair("cans_plain", false);
+
+  expect(detailed.fine.frame).toEqual([29, 12, 0, -12]);
+  const at = (img: Decoded, u: number, v: number) => pixelAt(img, u, 11 - v);
+  for (const [u, v, color] of [
+    [4, 5, "c03020"],
+    [24, 5, "20a040"],
+    [2, 5, "b64938"],
+    [22, 5, "b64938"],
+    [4, 0, "b9bdc2"],
+    [24, 0, "b9bdc2"],
+  ] as const)
+    expect(hex(at(detailed.fine.color, u, v))).toBe(color);
+  expect(at(detailed.fine.color, 15, 5)[3]).toBe(0);
+  const q = (u: number, v: number) => {
+    const d = at(detailed.fine.depth, u, v);
+    return [(d[0] as number) * 256 + (d[1] as number), d[2], d[3]];
+  };
+  expect(q(4, 5)).toEqual([34242, 0, 255]); // front face, 9 cm toward the viewer
+  expect(q(0, 5)).toEqual([33914, 0, 255]); // cut corner, 7 cm
+  expect([...at(detailed.fine.depth, 15, 5)]).toEqual([0, 0, 0, 0]);
+
+  // Appearance never moves geometry, at either output density.
+  expect(detailed.cubes).toBe(bare.cubes);
+  for (const density of ["fine", "coarse"] as const) {
+    const [a, b] = [detailed[density], bare[density]];
+    expect(a.frame).toEqual(b.frame);
+    for (const [x, y, channel] of [
+      [a.depth, b.depth, "depth"],
+      [a.color, b.color, "alpha"],
+    ] as const)
+      expect(await planeDigest(x, channel)).toBe(await planeDigest(y, channel));
+  }
+  expect(detailed.coarse.frame[0]).toBeLessThan(
+    detailed.fine.frame[0] as number,
   );
 }
 

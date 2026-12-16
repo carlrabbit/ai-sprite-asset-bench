@@ -23,6 +23,12 @@ import {
   ok,
 } from "./helpers";
 
+function first<T>(xs: readonly T[] | undefined): T {
+  const x = xs?.[0];
+  if (x === undefined) throw new Error("empty list");
+  return x;
+}
+
 const m = material("m", "#102030");
 const cube = (key: string, ops = [fill(m)]) =>
   geometry({ key, size: [1, 1, 1], cellCm: 10, operations: ops });
@@ -36,7 +42,7 @@ const good = () =>
     }),
   );
 const op = (b: ReturnType<typeof good>, patch: object) =>
-  mutate(b, (d) => Object.assign(d<"geometry">("g").operations[0]!, patch));
+  mutate(b, (d) => Object.assign(first(d<"geometry">("g").operations), patch));
 
 describe("references are qualified by source", () => {
   test("equal local names from different sources keep distinct identities", () => {
@@ -76,7 +82,7 @@ describe("references are qualified by source", () => {
 
   test("duplicate ids are rejected", () => {
     const b = good();
-    b.declarations.push(structuredClone(b.declarations[0]!));
+    b.declarations.push(structuredClone(first(b.declarations)));
     expect(codes(fails(b))).toEqual(["decl.duplicate"]);
   });
 

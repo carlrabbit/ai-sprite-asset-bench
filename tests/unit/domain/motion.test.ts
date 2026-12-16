@@ -24,6 +24,16 @@ import {
 import type { InputOf } from "../../../src/domain/declarations";
 import { bundle, codes, fails, geometryIn, mutate, ok } from "./helpers";
 
+function at<T>(xs: readonly T[] | undefined, i: number): T {
+  const x = xs?.[i];
+  if (x === undefined) throw new Error(`no element ${i}`);
+  return x;
+}
+
+function first<T>(xs: readonly T[] | undefined): T {
+  return at(xs, 0);
+}
+
 /** A small complete bundle exercising every non-geometry declaration. */
 function base() {
   const m = material("m", "#808080");
@@ -447,13 +457,13 @@ describe("appearances, variants and assets", () => {
     ).toEqual(["appearance.duplicate-part"]);
     expect(
       failing((d) => {
-        app(d).layers.push(structuredClone(app(d).layers[0]!));
+        app(d).layers.push(structuredClone(first(app(d).layers)));
       }),
     ).toContain("appearance.duplicate-layer");
     expect(
       failing((d) => {
         const cloth = named(app(d).layers, "cloth");
-        cloth.sublayers!.push(structuredClone(cloth.sublayers![0]!));
+        cloth.sublayers?.push(structuredClone(first(cloth.sublayers)));
       }),
     ).toEqual(["appearance.duplicate-sublayer"]);
     expect(
@@ -588,7 +598,7 @@ describe("poses and animations", () => {
   test("static track and key validation", () => {
     const keyTime = (i: number, time: number) =>
       failing((d) => {
-        trackOf(d, "a").keys[i]!.time = time;
+        Object.assign(at(trackOf(d, "a").keys, i), { time });
       });
     expect(keyTime(1, 3)).toEqual(["motion.key-range"]);
     expect(keyTime(1, -0.5)).toEqual(["motion.key-range"]);

@@ -27,3 +27,7 @@
 - **MCP:** Model Context Protocol; agent-facing integration separate from asset operations.
 - **Production rendering:** in-editor generation of artifacts for game consumption.
 - **Sprite package:** individual PNG files and a versioned semantic manifest for a selected target/profile, independent of any engine atlas or runtime format.
+- **Material slot:** a named material position in geometry, assigned where the geometry is used; equal colors do not merge two slots.
+- **Authoring source:** a trusted TypeScript module, evaluated only on the Bun side, that exports typed definitions.
+- **Declaration bundle:** the versioned, data-only result of evaluating selected sources; the only authoring input the plugin accepts.
+- **Definition id:** `<source>#<name>`, the identity of a declaration inside a bundle; distinct from a library's semantic id.

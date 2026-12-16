@@ -38,3 +38,15 @@ Recommended habits for sources that stay readable, editable and reusable. None o
 - +Z is the front, +Y is up and a humanoid's anatomical left is +X. Fit the geometry to that, not the camera to the geometry.
 - Put bone positions at joints. Replacing a part's geometry must not move a joint.
 - Author motion against the rig contract so other proportions can reuse it, then re-check reach on each rig.
+
+## Worked assets to read
+
+- [drink can](../library/model/drink_can/): a slice map for the outline ([geometry.ts](../library/model/drink_can/geometry.ts)), and a separate [model.ts](../library/model/drink_can/model.ts) that assigns colors, a printed label panel and a mark. Changing any of them leaves occupancy and depth alone.
+- [window frame](../library/model/window_frame/model.ts): one schema with defaults and limits; the pieces and the named opening follow the configured size.
+- [can display](../examples/shelf_display/display.ts): a support volume and two differently configured cans placed by `placement.supported_population`, without item coordinates.
+
+```sh
+bun run asset -- describe model.container.drink_can
+bun run asset -- resolve --use model.window.frame --param width_cm=240
+bun run asset -- resolve --spec examples/shelf_display/display.ts --detail
+```

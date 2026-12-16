@@ -1,0 +1,7 @@
+{
+  "id": "model.window.frame",
+  "kind": "parametric_model",
+  "summary": "Fixed window frame of any width and height with a named opening.",
+  "category": "architecture.opening_assembly.window",
+  "source": "model.ts#windowFrame"
+}

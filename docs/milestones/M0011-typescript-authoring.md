@@ -1,7 +1,7 @@
 # Milestone — Unified TypeScript asset authoring
 
 **ID:** M0011
-**State:** ready
+**State:** done
 **Type:** migration (complete authoring-boundary replacement)
 **Starting product:** accepted M0008 main `134988a788215febf5c835c2ab1ce75ae393825d`; owner-agreed architecture on research PR #14 at `4131f95c0c988a2dbd17dacc6bea9cf01103d32b`. Implementation continues on this research/planning branch only when assigned by the owner. M0009/#12 and M0010/#13 are independent research-evidence branches, not input libraries or prerequisites.
 
@@ -78,6 +78,35 @@ Work on the assigned research PR #14 branch at exact accepted handoff SHA; recon
 
 The target authority is promoted in [unified authoring contract](../specs/typescript-authoring.md), top-level specs, architecture and project/engineering guidance in this planning revision. On delivery reconcile all current docs to actual API, remove or mark obsolete grammar docs historical, update active domain semantics/physical authoring/production terms, examples (including articulated character), CLI help, MCP reference embedding/topics and build-dist install/reference lists. Keep historical research and previously closed milestone records untouched. Update library README, current runnable examples, scripts/commands and catalog; concise modeling and review prompts/recipes must be practical and source-based, not generic restrictions or additional agent gates. Include exact regeneration/resolve/inspect/preview/produce instructions and source/appearance ownership examples. Document current trusted-source boundaries and no legacy adapters. Record actual verification and warning count, deviations and limitations; no new proof registry.
 
-## Completion note (filled after implementation)
+## Completion note (2026-12-16)
 
-Pending. Record delivered capability, changed interfaces and obsolete route removals, material technical deviations/discoveries, representative authored examples, actual verification/cleanup/results and deferred release checks. All effective obligations must be done before COMPLETE.
+**Status: complete.** All 12 obligations are delivered; see the [ledger](../../.execution/M0011-typescript-authoring.md).
+
+**Delivered.** TypeScript is the only authoring source. `ai-sprite-asset-bench/author` and `/author/operations` define geometry (slice maps and constructive operations), materials, slots, physical and configurable models, rigs, appearances, poses, animations, compositions and production profiles. Selected modules are evaluated on the Bun side into a versioned data-only declaration `Bundle`, compiled by one host-independent domain path (`src/domain`) used by CLI, MCP and plugin. The library (34 manifests) is TypeScript asset directories; the catalog carries parameter metadata derived from each definition's single schema. Guidance: [API](../API.md), [MODELING](../MODELING.md), [REVIEW](../REVIEW.md), [AUTHORING](../AUTHORING.md).
+
+**Changed interfaces (breaking, no compatibility layer).**
+
+- Removed: the textual DSL, its parser (`src/dsl`), structured JSON model authoring, parameter substitution, `--dsl-out`, `docs/DSL.md` and `docs/specs/dsl-grammar.md`. A textual request is refused as `source.textual-removed`.
+- Bridge protocol 4; requests carry `bundle`. Definition ids are `<source>#<name>`; ids selected from a workspace are `workspace/<path>#<name>`.
+- CLI: `--use`, `--spec file.ts#export`, `--workspace`, `--library`, `--profile-source`, `--param`, `--bundle-out`. MCP tools take `workspace`, `sources`, `model`, `library`.
+- MCP reference topics are generated from the API, semantics, modeling and review documents.
+
+**Representative examples.** `library/model/drink_can` (readable map, separate label and mark), `library/model/window_frame` (one checked schema), `examples/shelf_display` (two configured cans on a support).
+
+**Deviations and discoveries.**
+
+- The articulated worked example and its oracles are scaled by 0.8 so every size is exact on the 10 cm and 1 cm grids. Grids remain 100/10/1 cm with integer-centimeter origins; rig and motion values stay in meters.
+- The verification seed's can is a library asset with an added back-face mark, which the front view does not see.
+- MCP source arguments accept an object for `workspace` only so that an old textual request gets the explicit refusal instead of a schema error.
+- Some migrated numeric test fixtures changed with the representation; each keeps its diagnostic purpose.
+
+**Verification.**
+
+- `bun run check:static`: passed (build, typecheck including library and examples, lint, catalog, 385 unit tests). Two lint warnings, both pre-existing `noExplicitAny` in `integration/groups/mcp.ts`.
+- `bun run test:integration:blockbench` on Blockbench 5.2.4, all 13 groups in one owned launch: passed, 8047 expectations, graceful shutdown, no cleanup failures. It includes the native can contrast (exact color and depth pixels, unchanged occupancy at two densities), refusal of unusable bundles on an owned key, and the SDK MCP scenarios. Only documentation changed afterwards.
+
+**Limitations and deferred checks.**
+
+- The full native run took 88.4 s against the unchanged 90 s run budget. An earlier run of the pre-migration baseline exceeded it, so a slower machine can time out without a product defect.
+- Trusted source modules are executed as ordinary code on the Bun side; this is not a sandbox.
+- Installed-distribution/consumer-project and engine qualification, other platforms and visual approval stay deferred to release.
