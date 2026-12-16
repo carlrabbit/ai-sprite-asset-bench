@@ -8,7 +8,7 @@ Bun evaluates the selected modules; the results become a validated, data-only de
 
 - Use any ordinary TypeScript: constants, arithmetic, imports, functions, loops. Keep sources deterministic; use a `seed` parameter for randomness.
 - A definition is an immutable value with a `key` (an identifier, unique within one selected source). References between definitions are the objects themselves, not strings.
-- A declaration id is `<source>#<key>`. Sources selected on the command line or over MCP are named `workspace/<workspace-relative path>`, so a target or production profile is `workspace/scene.ts#hero`, or just `hero` when that name is unique.
+- A declaration id is `<source>#<key>`, where the source is **the module that defines the definition**, not the one that imports, re-exports or selects it. Modules inside the workspace are `workspace/<relative path>`, library modules `library/<relative path>`, anything else `external/<relative path>`. So the same definition reached through several imports is one declaration, and equal keys in different modules do not collide; keys must be unique only within their defining module. A target or production profile is `workspace/scene.ts#hero`, or just `hero` when that name is unique.
 - Selected definitions bring everything they reference. `export` what you want to target.
 - Textual voxel documents, JSON models and generated DSL text are not accepted.
 

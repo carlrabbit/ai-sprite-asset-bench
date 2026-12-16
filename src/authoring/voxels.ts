@@ -6,38 +6,12 @@ import { Bundler } from "../author/bundle";
 import type { Materials } from "../author/physical";
 import type { GeometryDef } from "../author/values";
 import { BUNDLE_VERSION, compileBundle } from "../domain";
-import type { Declarations } from "../domain/declarations";
 import { declaredMaterial, materialKey } from "./materials";
 import type { Box, V3 } from "./spatial";
 import { AuthoringError, type CellCm, type VoxelGeo } from "./types";
 
 /** Logical source of every declaration lowered from physical authoring. */
 export const AUTHORED_SOURCE = "authoring";
-
-/** FNV-1a, enough to give different configured geometry different, stable ids. */
-function hash(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
-}
-
-function declarationsOf(
-  def: GeometryDef,
-  slots: Materials,
-  colorOf: (key: string) => string,
-  at: string,
-  prefix?: string,
-): { id: string; declarations: Declarations[] } {
-  const b = new Bundler(AUTHORED_SOURCE, {
-    material: (m) => declaredMaterial(materialKey(m, slots, at), colorOf),
-    ...(prefix ? { geometryPrefix: prefix } : {}),
-  });
-  const id = b.add(def);
-  return { id, declarations: b.declarations() };
-}
 
 export function evaluateGeometry(
   def: GeometryDef,
@@ -46,14 +20,12 @@ export function evaluateGeometry(
   colorOf: (key: string) => string,
   at: string,
 ): VoxelGeo {
-  const plain = declarationsOf(def, slots, colorOf, at);
-  const { id, declarations } = declarationsOf(
-    def,
-    slots,
-    colorOf,
-    at,
-    `g${hash(JSON.stringify(plain.declarations))}`,
-  );
+  const b = new Bundler(AUTHORED_SOURCE, {
+    material: (m) => declaredMaterial(materialKey(m, slots, at), colorOf),
+    contentGeometry: true,
+  });
+  const id = b.add(def);
+  const declarations = b.declarations();
   const r = compileBundle({
     version: BUNDLE_VERSION,
     entries: [],

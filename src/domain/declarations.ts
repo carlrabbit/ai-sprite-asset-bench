@@ -1,5 +1,5 @@
 // The one data-only boundary between trusted authoring code (evaluated by Bun) and every consumer,
-// including the editor plugin: a versioned, bounded, JSON-safe bundle of typed declarations.
+// including the editor plugin: a versioned, JSON-safe bundle of typed declarations.
 // The schemas are the single authority for both the runtime validation and the static types.
 // Nothing here can carry executable code; unknown fields are rejected.
 
@@ -7,23 +7,18 @@ import { z } from "zod";
 
 export const BUNDLE_VERSION = 1;
 
-const MAX_DECLARATIONS = 20_000;
-const MAX_LIST = 100_000;
-
 const name = z
   .string()
-  .max(512)
   .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an identifier");
 /** Qualified declaration id: `<source>#<name>`. */
 const ref = z
   .string()
-  .max(1024)
   .regex(/^[^#\p{Cc}]+#[A-Za-z_][A-Za-z0-9_]*$/u, "must be <source>#<name>");
 const num = z.number();
 const int = z.number().int();
 const vec3 = z.tuple([num, num, num]);
 const int3 = z.tuple([int, int, int]);
-const list = <T extends z.ZodType>(item: T) => z.array(item).max(MAX_LIST);
+const list = <T extends z.ZodType>(item: T) => z.array(item);
 const color = z
   .string()
   .regex(/^#[0-9A-F]{6}$/, "must be #RRGGBB (upper case)");
@@ -63,7 +58,7 @@ const geometryOp = z.discriminatedUnion("op", [
       z.strictObject({
         from: int,
         to: int,
-        rows: list(z.string().max(4096)),
+        rows: list(z.string()),
       }),
     ),
   }),
@@ -171,7 +166,7 @@ const animation = z.strictObject({
     z.strictObject({
       time: num,
       name,
-      payload: z.string().max(4096).optional(),
+      payload: z.string().optional(),
     }),
   ).optional(),
 });
@@ -218,7 +213,7 @@ const production = z.strictObject({
   id: ref,
   projection: z.literal("orthographic"),
   elevation: num,
-  directions: int.max(3600).optional(),
+  directions: int.optional(),
   views: list(z.strictObject({ name, azimuth: num })).optional(),
   pixelsPerUnit: num,
   fps: num,
@@ -226,7 +221,7 @@ const production = z.strictObject({
   ambient: num.optional(),
   lightingSpace: z.enum(["world", "asset", "camera"]).optional(),
   lights: list(z.strictObject({ direction: vec3, intensity: num })).optional(),
-  channels: z.array(z.enum(["color", "depth"])).max(4),
+  channels: z.array(z.enum(["color", "depth"])),
 });
 
 export const declarationSchema = z.discriminatedUnion("kind", [
@@ -245,8 +240,8 @@ export const declarationSchema = z.discriminatedUnion("kind", [
 export const bundleSchema = z.strictObject({
   version: z.literal(BUNDLE_VERSION),
   /** Sources the bundle was selected from (informational, in selection order). */
-  entries: z.array(z.string().max(1024)).max(1024),
-  declarations: z.array(declarationSchema).max(MAX_DECLARATIONS),
+  entries: z.array(z.string()),
+  declarations: z.array(declarationSchema),
 });
 
 export type Declarations = z.infer<typeof declarationSchema>;

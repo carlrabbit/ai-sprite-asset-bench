@@ -48,12 +48,24 @@ export function author(reg: LoadedRegistry, req: AuthorRequest): Authored {
   const diagnostics: Diagnostic[] = [];
   const ctx: Context = { registry: reg, diagnostics, stack: [] };
   const name = req.name ?? defaultName(req.use);
-  const resolved: Resolved = resolveUse(
-    ctx,
-    { use: req.use, parameters: req.parameters, variant: req.variant },
-    name,
-  );
-  const flat = flatten(resolved, name);
+  let resolved: Resolved;
+  let flat: FlatAsset;
+  try {
+    resolved = resolveUse(
+      ctx,
+      { use: req.use, parameters: req.parameters, variant: req.variant },
+      name,
+    );
+    flat = flatten(resolved, name);
+  } catch (e) {
+    // nesting is bounded by the runtime's stack, not by a chosen depth
+    if (e instanceof RangeError && /call stack/i.test(e.message))
+      throw new AuthoringError(
+        "model.too-deep",
+        `component nesting of '${name}' exhausted the runtime stack; a model that keeps using itself never ends`,
+      );
+    throw e;
+  }
   const lowered = lower(flat, name, reg.colorOf, req.production);
   const planned = planRealization(lowered.model, {
     kind: "asset",

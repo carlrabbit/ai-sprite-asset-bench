@@ -74,12 +74,12 @@ export async function appearance(ctx: GroupContext): Promise<void> {
         "teal_asset:trim/default@10",
         "teal_asset:trim@10",
       ]);
-      // Replacement shell: pin (density 4, teal) instead of block (density 2, copper): a 0.25 cube.
+      // Replacement shell: pin (1 cm grid, teal) instead of block (10 cm grid, copper): a 1 cm cube.
       const plate = "teal_asset/shell:plate#0";
       const b = await bb<{ lo: number[]; hi: number[] }>(page, "bounds", plate);
       for (let i = 0; i < 3; i++)
         expect(
-          Math.abs((b.hi[i] as number) - (b.lo[i] as number) - 0.25),
+          Math.abs((b.hi[i] as number) - (b.lo[i] as number) - 0.01),
         ).toBeLessThan(1e-6);
       const faces = await bb<Record<string, { texture: string; rgb: string }>>(
         page,

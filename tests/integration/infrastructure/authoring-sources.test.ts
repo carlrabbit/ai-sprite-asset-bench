@@ -17,7 +17,7 @@ import { author } from "../../../src/authoring/asset";
 import { loadRegistry } from "../../../src/authoring/registry";
 import { DiskSource, diskImporter } from "../../../src/cli/disk";
 import { type Io, run } from "../../../src/cli/main";
-import { at, list, must, parseJson, pluck } from "./helpers";
+import { at, list, must, parseJson, pluck } from "../../unit/authoring/helpers";
 
 const repoRoot = resolve(import.meta.dir, "../../..");
 const realLib = join(repoRoot, "library");

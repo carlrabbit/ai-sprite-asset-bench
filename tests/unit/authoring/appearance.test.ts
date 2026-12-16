@@ -382,7 +382,7 @@ describe("wire contract", () => {
           { ...(w.patches[0] as object), width: 100000, height: 100000 },
         ],
       }),
-      /not within/,
+      /not a representable image/,
     ],
     [
       "unknown patch",

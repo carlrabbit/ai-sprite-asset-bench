@@ -147,7 +147,13 @@ function modelRequest(io: Io, p: Parsed): AuthorRequest {
   );
   const profiles = many(p, "profile-source");
   const sources = profiles.length
-    ? selectBundles(workspace, profiles, io.cwd)
+    ? selectBundles(
+        workspace,
+        profiles,
+        io.cwd,
+        "workspace/",
+        one(p, "library") ?? join(io.repoRoot, "library"),
+      )
     : [];
   const production =
     one(p, "ppu") || sources.length
@@ -664,15 +670,11 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           );
         const c = await bridge(io);
         try {
-          const r = (await c.call(
-            "produce",
-            {
-              key,
-              profile,
-              outputDir: isAbsolute(out) ? out : resolve(io.cwd, out),
-            },
-            600_000,
-          )) as { ok: boolean; message?: string; production?: object };
+          const r = (await c.call("produce", {
+            key,
+            profile,
+            outputDir: isAbsolute(out) ? out : resolve(io.cwd, out),
+          })) as { ok: boolean; message?: string; production?: object };
           return r.ok
             ? ok(io, { production: r.production })
             : fail(

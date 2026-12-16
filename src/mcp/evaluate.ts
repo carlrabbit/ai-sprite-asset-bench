@@ -43,7 +43,7 @@ function evaluate(selection: Selection, cwd: string): Evaluation {
     isAbsolute(ref) ? ref : join(workspace, ref);
   const sources = (selection.sources ?? []).map(inWorkspace);
   const bundles = sources.length
-    ? selectBundles(workspace, sources, cwd)
+    ? selectBundles(workspace, sources, cwd, "workspace/", selection.library)
     : ([] as ReturnType<typeof selectBundles>);
   if (selection.model === undefined) {
     if (bundles.length === 0)
@@ -109,9 +109,16 @@ export async function runEvaluation(): Promise<void> {
       message: (e as Error).message,
     };
   }
-  await Bun.write(
-    Bun.stdout,
-    `\n${MARK}${request.nonce}:${JSON.stringify(result)}\n`,
-  );
+  let answer: string;
+  try {
+    answer = JSON.stringify(result);
+  } catch (e) {
+    answer = JSON.stringify({
+      ok: false,
+      code: "source.output-limit",
+      message: `the evaluated declarations cannot be serialized into one result: ${(e as Error).message}`,
+    });
+  }
+  await Bun.write(Bun.stdout, `\n${MARK}${request.nonce}:${answer}\n`);
   process.exit(0);
 }

@@ -5,10 +5,8 @@ import {
   BudgetError,
   ByteBudget,
   fitCount,
-  RAW_IMAGE_BUDGET,
+  imageFits,
   RESPONSE_BUDGET,
-  rgbaBytes,
-  sheetFits,
   utf8Bytes,
 } from "../bridge/budget";
 import { MAX_FRAME_BYTES } from "../bridge/protocol";
@@ -19,6 +17,7 @@ import {
   formatDiagnostic,
   type ResolvedModel,
 } from "../domain";
+import { MAX_BUFFER_BYTES } from "../domain/representation";
 import {
   ORIENTATION_DEFAULT_PPU,
   ORIENTATION_ELEVATION,
@@ -784,17 +783,16 @@ export function motionInfo(key: string):
 }
 
 /**
- * There is no product limit on how many times one request may name. The only bound is physical:
- * the whole response must fit the bridge frame (the same limit the transport enforces). A request
- * that would not fit is refused with the largest count that did, so the caller can split it.
+ * The representation limits in force: one response frame and one image buffer. Only tests narrow
+ * them (see `setBudgetsForTest`). A request that does not fit is refused with the largest count
+ * that did, so the caller can split it.
  */
-/** Active budgets; only tests narrow them (see `setBudgetsForTest`). */
-const budgets = { response: RESPONSE_BUDGET, raw: RAW_IMAGE_BUDGET };
+const budgets = { response: RESPONSE_BUDGET, image: MAX_BUFFER_BYTES };
 export function setBudgetsForTest(
-  limits: { response?: number; raw?: number } | null,
+  limits: { response?: number; image?: number } | null,
 ): void {
   budgets.response = limits?.response ?? RESPONSE_BUDGET;
-  budgets.raw = limits?.raw ?? RAW_IMAGE_BUDGET;
+  budgets.image = limits?.image ?? MAX_BUFFER_BYTES;
 }
 
 /** The refusal for an accumulation that passed its budget; names the count that would fit. */
@@ -1848,7 +1846,6 @@ function previewNow(req: PreviewRequest): PreviewResult {
   let rendered: Rendered[];
   const samples: (SampledScene & { timeIndex: number })[] = [];
   const respBudget = new ByteBudget(budgets.response);
-  let rawUsed = 0;
   const priorTime = session?.time ?? null;
   const restoreViewports = captureViewports();
   try {
@@ -1873,16 +1870,9 @@ function previewNow(req: PreviewRequest): PreviewResult {
             ppu,
             lighting,
             padding,
-            budgets.raw - rawUsed,
+            budgets.image,
           );
-          // Raw buffers are retained until the sheet is composed: account them as they accumulate.
-          rawUsed += rgbaBytes(view.width, view.height);
           out.push({ job, timeIndex, time, view });
-          if (rawUsed > budgets.raw)
-            throw new BudgetError(
-              "preview.response-too-large",
-              `the ${out.length} rendered views already hold ${Math.round(rawUsed / 1048576)} MiB of raw RGBA, more than the ${Math.round(budgets.raw / 1048576)} MiB of raw image memory one request may use; request fewer views or times per call`,
-            );
         }
       };
       try {
@@ -2014,10 +2004,10 @@ function previewNow(req: PreviewRequest): PreviewResult {
       // Preflight from the layout alone: the raw sheet and the encoder's copy must fit before the
       // pixel buffer is allocated (dimension arithmetic only, nothing is created).
       const planned = layoutSheet(sheetViews, sheetOptions);
-      if (!sheetFits(rawUsed, planned.width, planned.height, budgets.raw))
+      if (!imageFits(planned.width, planned.height, budgets.image))
         return bad(
           "preview.response-too-large",
-          `the contact sheet would be ${planned.width}x${planned.height} pixels (${Math.round(rgbaBytes(planned.width, planned.height) / 1048576)} MiB raw RGBA, plus ${Math.round(rawUsed / 1048576)} MiB of retained views), more than the ${Math.round(budgets.raw / 1048576)} MiB of raw image memory one request may use; request fewer views or times, a smaller sheet_scale or pixels_per_unit`,
+          `the contact sheet would be ${planned.width}x${planned.height} pixels, more raw RGBA than the ${budgets.image} bytes one image buffer can hold; request fewer views or times, a smaller sheet_scale or pixels_per_unit`,
         );
       const composed = composeSheet(sheetViews, sheetOptions);
       sheet = {
@@ -2339,7 +2329,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
           bases,
           widths,
           writer,
-          rawBudget: budgets.raw,
+          maxImageBytes: budgets.image,
         };
         for (let i = 0; i < schedule.count; i++) {
           const frame = schedule.at(i);

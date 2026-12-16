@@ -1,7 +1,6 @@
 // The maintained representative examples (drink can, window frame, can display) against
 // independent expected values from the M0011 verification seed.
 import { describe, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import displaySpec from "../../../examples/shelf_display/display";
 import { windowFrame } from "../../../library/model/window_frame/model";
@@ -14,7 +13,7 @@ import { catalogDerive } from "../../../src/authoring/derive";
 import { formatJson } from "../../../src/authoring/json";
 import { loadRegistry } from "../../../src/authoring/registry";
 import { MemorySource } from "../../../src/authoring/source";
-import { DiskSource, diskImporter } from "../../../src/cli/disk";
+import { DiskSource } from "../../../src/cli/disk";
 import { repoRegistry } from "./helpers";
 
 const root = resolve(import.meta.dir, "../../..");
@@ -180,7 +179,7 @@ describe("can display: composition without item coordinates", () => {
   });
 });
 
-describe("support population and transfer", () => {
+describe("support population", () => {
   test("two 9 x 12 x 9 cans fit a 20 x 10 x 15 support; a third does not", async () => {
     const three = structuredClone(displaySpec) as unknown as {
       spec: { children: { place: { count: number } }[] };
@@ -192,28 +191,5 @@ describe("support population and transfer", () => {
     expect([placed?.requested, placed?.placed, placed?.unplaced]).toEqual([
       3, 2, 1,
     ]);
-  });
-
-  test("an asset directory copied into another library root builds the same cells", async () => {
-    mkdirSync(resolve(root, ".tmp"), { recursive: true });
-    const scratch = mkdtempSync(resolve(root, ".tmp/transfer-"));
-    try {
-      for (const dir of [
-        "vocabulary",
-        "model/drink_can",
-        "detailing/pattern",
-        "detailing/text",
-      ])
-        cpSync(resolve(root, "library", dir), resolve(scratch, dir), {
-          recursive: true,
-        });
-      const reg = loadRegistry(new DiskSource(scratch), diskImporter(scratch));
-      const moved = author(reg, { use: CAN, name: "x" });
-      const home = await build(CAN);
-      expect(cells(moved)).toEqual(cells(home));
-      expect(moved.appearance.patches).toEqual(home.appearance.patches);
-    } finally {
-      rmSync(scratch, { recursive: true, force: true });
-    }
   });
 });

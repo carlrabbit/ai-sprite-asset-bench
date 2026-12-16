@@ -499,24 +499,22 @@ export function crack(
   const branchMax = num("branch_max_length", 0);
   const maxBranches = num("max_branches", 0);
   const seed = num("seed", 0);
-  if (!(Number.isInteger(steps) && steps >= 0 && steps <= 10000))
+  if (!(Number.isSafeInteger(steps) && steps >= 0))
     throw new AuthoringError(
       "effect.bad-length",
-      "length must be an integer 0..10000",
+      "length must be a nonnegative integer",
       at,
     );
-  if (!(Number.isInteger(width) && width >= 1 && width <= 64))
+  if (!(Number.isSafeInteger(width) && width >= 1))
     throw new AuthoringError(
       "effect.bad-width",
-      "width must be an integer 1..64 cells",
+      "width must be a positive integer number of cells",
       at,
     );
-  if (
-    !(Number.isInteger(maxBranches) && maxBranches >= 0 && maxBranches <= 256)
-  )
+  if (!(Number.isSafeInteger(maxBranches) && maxBranches >= 0))
     throw new AuthoringError(
       "effect.bad-branches",
-      "max_branches must be an integer 0..256",
+      "max_branches must be a nonnegative integer",
       at,
     );
   for (const [k, v] of [

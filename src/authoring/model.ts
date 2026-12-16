@@ -118,7 +118,6 @@ export interface PlacementReport {
   readonly capacity: number | null;
 }
 
-const MAX_DEPTH = 16;
 export const DEFAULT_PARTITION = "main";
 
 export interface Context {
@@ -202,12 +201,6 @@ export function resolveUse(
     definition = ctx.registry.definition(id);
   } else definition = inv.use;
   const name = id ?? (definition as ModelDef).key ?? "model";
-  if (ctx.stack.length >= MAX_DEPTH)
-    throw new AuthoringError(
-      "model.too-deep",
-      `component nesting deeper than ${MAX_DEPTH}`,
-      at,
-    );
   const inner: Context = { ...ctx, stack: [...ctx.stack, name] };
   const where = `${at}<${name}>`;
   const variants =

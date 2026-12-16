@@ -17,6 +17,7 @@ import type {
   ResolvedTrack,
   SpaceName,
 } from "../domain/model";
+import { MAX_STRING_LENGTH } from "../domain/representation";
 import { matrixToEuler } from "./frames";
 import { jsonBytes } from "./utf8";
 
@@ -414,14 +415,6 @@ export interface EventOccurrence {
 }
 
 /**
- * Largest number of occurrences one request may return: every occurrence is bounded by 1 KiB of
- * the bridge's 128 MiB frame budget (name, payload, instance and animation ids included for any
- * realistic authored text). A larger interval is refused with a request to narrow it; nothing is
- * truncated.
- */
-export const MAX_EVENT_OCCURRENCES = 128 * 1024;
-
-/**
  * Occurrences of one clip's events inside the closed composition interval [from, to] (an
  * occurrence exactly at an endpoint is included). Pure and independent of seek history.
  *
@@ -442,8 +435,7 @@ export function eventOccurrences(
   start: number,
   from: number,
   to: number,
-  capacity = MAX_EVENT_OCCURRENCES,
-  maxBytes = Number.POSITIVE_INFINITY,
+  maxBytes = MAX_STRING_LENGTH,
 ): EventOccurrence[] {
   const D = animation.duration;
   const list = animation.events;
@@ -478,13 +470,6 @@ export function eventOccurrences(
     first = Math.max(0, Math.floor(lo) - 1);
     last = Math.floor(hi) + 1;
   }
-  const perIteration = list.length - dropped.size;
-  const count = (last - first + 1) * perIteration;
-  if (count > capacity)
-    throw new MotionRangeError(
-      "motion.events-too-many",
-      `the event interval [${from}, ${to}] of '${animation.id}' can hold up to ${count} occurrences, more than the ${capacity} one response can carry; request a narrower interval`,
-    );
   // Authored names and payloads have no length bound, so the count alone does not bound the bytes
   // the occurrences serialize to. Estimate them (exact UTF-8 of the strings, a fixed allowance for
   // the numeric fields) before anything is allocated.
@@ -538,8 +523,7 @@ export function sceneEvents(
   }[],
   from: number,
   to: number,
-  capacity = MAX_EVENT_OCCURRENCES,
-  maxBytes = Number.POSITIVE_INFINITY,
+  maxBytes = MAX_STRING_LENGTH,
 ): EventOccurrence[] {
   const rank = new Map(clips.map((c, i) => [c.instance, i]));
   const all: EventOccurrence[] = [];
@@ -551,7 +535,6 @@ export function sceneEvents(
       c.start,
       from,
       to,
-      capacity - all.length,
       maxBytes - bytes,
     );
     for (const o of got)

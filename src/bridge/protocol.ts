@@ -10,10 +10,15 @@
 // ignore the new request fields and answer with a static state, so the versions must match.
 // 3: `produce` (sprite package production written directly by the plugin). An older plugin does not
 // know the operation and must never be mistaken for one that can produce packages.
+import { MAX_STRING_LENGTH } from "../domain/representation";
+
 export const BRIDGE_PROTOCOL = 4;
 export const DEFAULT_PORT = 48731;
-/** Largest accepted frame (a base64 contact sheet is far below this). */
-export const MAX_FRAME_BYTES = 128 * 1024 * 1024;
+/**
+ * Largest frame: its body is decoded into one string by the receiver, and V8 in the editor cannot
+ * hold a longer one (see `domain/representation`).
+ */
+export const MAX_FRAME_BYTES = MAX_STRING_LENGTH;
 
 /** Product operations the plugin exposes through the bridge (allowlist; no code execution). */
 export const OPERATIONS = [
@@ -79,7 +84,16 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
 export function encodeFrame(message: unknown): Uint8Array {
-  const body = encoder.encode(JSON.stringify(message));
+  let body: Uint8Array;
+  try {
+    body = encoder.encode(JSON.stringify(message));
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+    throw new ProtocolError(
+      "bridge.frame-too-large",
+      `the message cannot be serialized into one frame: ${e.message}`,
+    );
+  }
   if (body.length > MAX_FRAME_BYTES)
     throw new ProtocolError(
       "bridge.frame-too-large",
@@ -108,18 +122,17 @@ export class FrameDecoder {
     const out: unknown[] = [];
     for (;;) {
       if (this.size < 4) break;
-      const buf = this.flatten();
-      const len = new DataView(buf.buffer, buf.byteOffset, 4).getUint32(
-        0,
-        false,
-      );
+      // The length prefix is read without joining the chunks, so a large frame that arrives in
+      // many pieces is copied once when it is complete, not on every piece.
+      const len = this.length();
       if (len > MAX_FRAME_BYTES)
         throw new ProtocolError(
           "bridge.frame-too-large",
           `frame of ${len} bytes exceeds the ${MAX_FRAME_BYTES} byte limit`,
         );
       if (len === 0) throw new ProtocolError("bridge.bad-frame", "empty frame");
-      if (buf.length < 4 + len) break;
+      if (this.size < 4 + len) break;
+      const buf = this.flatten();
       const body = buf.subarray(4, 4 + len);
       this.chunks = buf.length > 4 + len ? [buf.subarray(4 + len)] : [];
       this.size = buf.length - 4 - len;
@@ -130,6 +143,16 @@ export class FrameDecoder {
       }
     }
     return out;
+  }
+
+  /** The big-endian length prefix, which may span chunks. */
+  private length(): number {
+    let value = 0;
+    let read = 0;
+    for (const c of this.chunks)
+      for (let i = 0; i < c.length && read < 4; i++, read++)
+        value = value * 256 + (c[i] as number);
+    return value;
   }
 
   /** Bytes buffered for an incomplete frame. */

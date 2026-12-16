@@ -25,7 +25,7 @@ describe("transform seed: independently derived physical expectations", () => {
     near(bonePivot(i, "child"), [0, 4, 3]);
     near(partOrigin(i, "plate"), [2, 4, 4]);
     near(partCorner(i, "plate", "lo"), [2.25, 3.25, 3.5]);
-    near(partCorner(i, "plate", "hi"), [1.25, 3.75, 4]);
+    near(partCorner(i, "plate", "hi"), [2.05, 3.35, 3.6]);
     const s = anchorFrame(i, "socket");
     near(s.t, [2, 5, 3]);
     const [x, y, z] = basis(s.r);

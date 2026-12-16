@@ -6,7 +6,13 @@ import {
   exampleBundle,
   exampleModules,
 } from "../../fixtures/realization/example";
-import { bundle, cellKeys, codes, geometryIn, ok } from "./helpers";
+import {
+  bundle,
+  cellKeys,
+  codes,
+  geometryIn,
+  ok,
+} from "../../unit/domain/helpers";
 
 const near = (got: readonly number[] | undefined, want: number[]) => {
   for (const [i, v] of want.entries())
@@ -14,7 +20,7 @@ const near = (got: readonly number[] | undefined, want: number[]) => {
 };
 const modules = exampleModules();
 const model = ok(exampleBundle());
-const S = "scene.ts#";
+const S = "geometry.ts#";
 
 describe("worked example: five modules evaluated as ordinary source", () => {
   test("all five modules are found in the documentation and form one bundle", () => {
@@ -81,8 +87,8 @@ describe("worked example: five modules evaluated as ordinary source", () => {
   });
 
   test("shared rig contract, concrete rig, chains and anchors", () => {
-    const worker = model.find("rig", "scene.ts#worker");
-    expect(worker?.contract).toBe("scene.ts#humanoid");
+    const worker = model.find("rig", "humanoid.ts#worker");
+    expect(worker?.contract).toBe("humanoid.ts#humanoid");
     expect(
       worker?.chains.map((c) => [c.name, c.bones, c.segmentLengths, c.pole]),
     ).toEqual([
@@ -114,14 +120,16 @@ describe("worked example: five modules evaluated as ordinary source", () => {
     expect(
       worker?.anchors.find((a) => a.name === "forward")?.world.quaternion,
     ).toEqual([0, 0, 0, 1]);
-    expect(model.find("rig_contract", "scene.ts#humanoid")?.root).toBe("root");
+    expect(model.find("rig_contract", "humanoid.ts#humanoid")?.root).toBe(
+      "root",
+    );
   });
 
   test("the two workers share one concrete rig; only the shirt layer differs", () => {
-    const green = model.find("appearance", "scene.ts#worker_green");
-    const blue = model.find("appearance", "scene.ts#worker_blue");
-    expect(green?.rig).toBe("scene.ts#worker");
-    expect(blue?.rig).toBe("scene.ts#worker");
+    const green = model.find("appearance", "worker.ts#worker_green");
+    const blue = model.find("appearance", "worker.ts#worker_blue");
+    expect(green?.rig).toBe("humanoid.ts#worker");
+    expect(blue?.rig).toBe("humanoid.ts#worker");
     expect(green?.layers.map((l) => [l.name, l.priority])).toEqual([
       ["body", 0],
       ["legs", 20],
@@ -141,20 +149,20 @@ describe("worked example: five modules evaluated as ordinary source", () => {
     expect(shirtGeoms(green)).toEqual([
       [
         "torso",
-        [["shirt_body", "scene.ts#green_shirt", "torso", [-0.2, 0, -0.1]]],
+        [["shirt_body", "geometry.ts#green_shirt", "torso", [-0.2, 0, -0.1]]],
       ],
       [
         "sleeves",
         [
           [
             "right_sleeve",
-            "scene.ts#green_sleeve",
+            "geometry.ts#green_sleeve",
             "right_upper_arm",
             [-0.05, -0.2, -0.05],
           ],
           [
             "left_sleeve",
-            "scene.ts#green_sleeve",
+            "geometry.ts#green_sleeve",
             "left_upper_arm",
             [-0.05, -0.2, -0.05],
           ],
@@ -164,42 +172,42 @@ describe("worked example: five modules evaluated as ordinary source", () => {
     expect(shirtGeoms(blue)).toEqual([
       [
         "torso",
-        [["shirt_body", "scene.ts#blue_shirt", "torso", [-0.2, 0, -0.1]]],
+        [["shirt_body", "geometry.ts#blue_shirt", "torso", [-0.2, 0, -0.1]]],
       ],
       [
         "sleeves",
         [
           [
             "right_sleeve",
-            "scene.ts#blue_sleeve",
+            "geometry.ts#blue_sleeve",
             "right_upper_arm",
             [-0.05, -0.2, -0.05],
           ],
           [
             "left_sleeve",
-            "scene.ts#blue_sleeve",
+            "geometry.ts#blue_sleeve",
             "left_upper_arm",
             [-0.05, -0.2, -0.05],
           ],
         ],
       ],
     ]);
-    expect(model.find("asset", "scene.ts#green_worker")?.footprint).toEqual({
+    expect(model.find("asset", "worker.ts#green_worker")?.footprint).toEqual({
       min: [-0.2, 0, -0.1],
       max: [0.2, 0, 0.1],
     });
-    expect(model.find("asset", "scene.ts#blue_worker")?.appearance).toBe(
-      "scene.ts#worker_blue",
+    expect(model.find("asset", "worker.ts#blue_worker")?.appearance).toBe(
+      "worker.ts#worker_blue",
     );
   });
 
   test("shared motion: pose, clip, target track, events", () => {
-    const reach = model.find("animation", "scene.ts#reach");
+    const reach = model.find("animation", "motion.ts#reach");
     expect(reach).toMatchObject({
-      contract: "scene.ts#humanoid",
+      contract: "humanoid.ts#humanoid",
       duration: 0.8,
       loop: false,
-      basePose: "scene.ts#ready",
+      basePose: "motion.ts#ready",
     });
     expect(
       reach?.tracks.map((t) => [
@@ -229,8 +237,8 @@ describe("worked example: five modules evaluated as ordinary source", () => {
 
   test("both compositions: same rig and clip, four actor partitions plus one prop partition, 0.8 s", () => {
     for (const [name, asset, appearance] of [
-      ["green_reach", "scene.ts#green_worker", "scene.ts#worker_green"],
-      ["blue_reach", "scene.ts#blue_worker", "scene.ts#worker_blue"],
+      ["green_reach", "worker.ts#green_worker", "worker.ts#worker_green"],
+      ["blue_reach", "worker.ts#blue_worker", "worker.ts#worker_blue"],
     ] as const) {
       const c = model.find("composition", `scene.ts#${name}`);
       expect(c?.duration).toBe(0.8);
@@ -240,9 +248,9 @@ describe("worked example: five modules evaluated as ordinary source", () => {
       expect(actor).toMatchObject({
         asset,
         appearance,
-        rig: "scene.ts#worker",
-        contract: "scene.ts#humanoid",
-        clip: { animation: "scene.ts#reach", start: 0, end: 0.8 },
+        rig: "humanoid.ts#worker",
+        contract: "humanoid.ts#humanoid",
+        clip: { animation: "motion.ts#reach", start: 0, end: 0.8 },
         position: [0, 0, 0],
       });
       expect(actor?.partitions.map((p) => p.id)).toEqual([
@@ -314,7 +322,7 @@ describe("worked example: five modules evaluated as ordinary source", () => {
         d.directions = 8;
       }),
     );
-    expect(generated.find("production", `${S}game`)?.views).toEqual(
+    expect(generated.find("production", "scene.ts#game")?.views).toEqual(
       game?.views,
     );
   });
@@ -345,7 +353,7 @@ function mutate0(
   b: ReturnType<typeof exampleBundle>,
   edit: (d: { views?: unknown; directions?: number }) => void,
 ) {
-  const d = b.declarations.find((x) => x.id === `${S}game`);
+  const d = b.declarations.find((x) => x.id === "scene.ts#game");
   if (!d) throw new Error("no game profile");
   edit(d as never);
   return b;

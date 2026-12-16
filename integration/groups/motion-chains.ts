@@ -793,7 +793,7 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
         bundle: coordinated(),
         target: {
           kind: "asset",
-          id: "contrast.ts#green_worker",
+          id: "worker.ts#green_worker",
           animation: "contrast.ts#looping",
         },
       });
@@ -829,7 +829,7 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
       const before = await motionOf(key);
       for (const [events, code] of [
         [{ from: 1e20, to: 1e20 }, "motion.time-invalid"],
-        [{ from: 0, to: 1e6 }, "motion.events-too-many"],
+        [{ from: 0, to: 1e9 }, "motion.events-too-many"],
       ] as const) {
         const bad = (await op(page, "evaluate", {
           key,
@@ -860,7 +860,7 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
   );
 
   // ---- A3 F8: budgets enforced while accumulating, with the state restored -------------------------
-  const budgets = (limits: { response?: number; raw?: number } | null) =>
+  const budgets = (limits: { response?: number; image?: number } | null) =>
     page.evaluate(
       (l) => (globalThis as any).AiSpriteAssetBench.setBudgetsForTest(l),
       limits,
@@ -914,7 +914,7 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
 
   await ctx.scenario(
     "motion",
-    "preview accumulation and sheet allocation are bounded before the buffers exist",
+    "preview accumulation and image allocation are checked before the buffers exist",
     async () => {
       const r = await realizeOk(page, {
         bundle: exampleBundle(),
@@ -931,12 +931,11 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
       const base = (await op(page, "preview", req)) as any;
       expect(base.failure?.message).toBeUndefined();
       expect(base.ok).toBe(true);
-      const viewsRaw = base.preview.views.reduce(
-        (n: number, v: any) => n + v.width * v.height * 4,
-        0,
+      const viewRaw = Math.max(
+        ...base.preview.views.map((v: any) => v.width * v.height * 4),
       );
       const sheetRaw = base.preview.sheet.width * base.preview.sheet.height * 4;
-      const refuse = async (limits: { response?: number; raw?: number }) => {
+      const refuse = async (limits: { response?: number; image?: number }) => {
         try {
           await budgets(limits);
           return (await op(page, "preview", req)) as any;
@@ -944,17 +943,17 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
           await budgets(null);
         }
       };
-      // raw views alone exceed the budget: refused while rendering
-      const rawViews = await refuse({ raw: Math.floor(viewsRaw / 2) });
-      expect(rawViews.ok).toBe(false);
-      expect(rawViews.failure.code).toBe("preview.response-too-large");
-      // views fit, the sheet and its encoder copy do not: refused from the layout, before composing
-      const rawSheet = await refuse({ raw: viewsRaw + 2 * sheetRaw - 1 });
+      // a view larger than one image buffer: refused from its dimensions, while rendering
+      const rawView = await refuse({ image: viewRaw - 1 });
+      expect(rawView.ok).toBe(false);
+      expect(rawView.failure.code).toBe("preview.response-too-large");
+      // views fit, the sheet does not: refused from the layout, before composing
+      const rawSheet = await refuse({ image: sheetRaw - 1 });
       expect(rawSheet.ok).toBe(false);
       expect(rawSheet.failure.code).toBe("preview.response-too-large");
       expect(rawSheet.failure.message).toContain("contact sheet");
-      // exactly enough raw memory passes
-      const exact = await refuse({ raw: viewsRaw + 2 * sheetRaw });
+      // exactly enough passes, although the request holds more than that in total
+      const exact = await refuse({ image: sheetRaw });
       expect(exact.ok).toBe(true);
       // response bytes: refused while encoding views, before the sheet is encoded
       const resp = await refuse({ response: 5_000 });

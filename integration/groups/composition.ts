@@ -163,7 +163,7 @@ export async function composition(ctx: GroupContext): Promise<void> {
       expect(ok.motion.clips).toEqual([
         {
           instance: "actor",
-          animation: "scene.ts#reach",
+          animation: "motion.ts#reach",
           start: 0,
           end: 0.8,
           duration: 0.8,

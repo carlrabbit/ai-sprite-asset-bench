@@ -5,6 +5,7 @@
 
 import { bindSchema } from "../author/config";
 import type { DetailingDef } from "../author/physical";
+import { fitsBase64, fitsBuffer } from "../domain/representation";
 import { apply, compose, frameOf, type Vec3 } from "../realize/frames";
 import type { RealizationPlan } from "../realize/plan";
 import { applyCell, type Grid, newGrid, type RGB } from "./effects";
@@ -41,9 +42,6 @@ const AXIS_OF: Readonly<Record<FaceName, readonly [number, number]>> = {
 };
 
 /** Bounds shared with the wire contract and the plugin. Decoded data is bounded; base64 adds a third. */
-export const MAX_PATCH_CELLS = 4096 * 4096;
-export const MAX_REGION_CELLS = 1 << 22;
-export const MAX_APPEARANCE_BYTES = 64 * 1024 * 1024;
 
 export interface Patch {
   readonly id: string;
@@ -148,7 +146,6 @@ function prepareEffects(
   diagnostics: Diagnostic[],
 ): PreparedEffect[] {
   const out: PreparedEffect[] = [];
-  let totalCells = 0;
   flat.effects.forEach((e, order) => {
     const i = e.region.lastIndexOf(":");
     const ref =
@@ -186,11 +183,10 @@ function prepareEffects(
       );
     const width = sizeU / step;
     const height = sizeV / step;
-    totalCells += width * height;
-    if (width * height > MAX_REGION_CELLS || totalCells > 4 * MAX_REGION_CELLS)
+    if (!fitsBuffer(width * height * 4))
       throw new AuthoringError(
         "appearance.too-large",
-        `region '${ref}' has ${width}x${height} cells; the limit is ${MAX_REGION_CELLS} per region (${4 * MAX_REGION_CELLS} per model)`,
+        `region '${ref}' has ${width}x${height} cells, more than one image buffer can hold`,
         e.component,
       );
     const op = detailing(e.use);
@@ -333,7 +329,6 @@ export function prepareAppearance(
   const patches: Patch[] = [];
   const bindings: Binding[] = [];
   const report: Appearance["report"][number][] = [];
-  let totalBytes = 0;
   const touched = new Set<number>();
   for (const f of faces) {
     const hit = effects.filter((e) => touches(e, f));
@@ -359,17 +354,10 @@ export function prepareAppearance(
     if (step > 1 && !aligned(step)) step = 1;
     const width = extU / step;
     const height = extV / step;
-    if (width * height > MAX_PATCH_CELLS)
+    if (!fitsBase64(width * height * 4))
       throw new AuthoringError(
         "appearance.too-large",
-        `face ${f.face} of '${f.part}' needs ${width}x${height} cells (limit ${MAX_PATCH_CELLS})`,
-        f.component,
-      );
-    totalBytes += width * height * 4;
-    if (totalBytes > MAX_APPEARANCE_BYTES)
-      throw new AuthoringError(
-        "appearance.budget",
-        `decoded appearance data would exceed ${MAX_APPEARANCE_BYTES} bytes`,
+        `face ${f.face} of '${f.part}' needs ${width}x${height} cells, more than one patch can carry as base64 text`,
         f.component,
       );
     const rgba = new Uint8Array(width * height * 4);

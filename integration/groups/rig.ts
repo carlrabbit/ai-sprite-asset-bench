@@ -47,7 +47,7 @@ export async function rig(ctx: GroupContext): Promise<void> {
       );
       expectNear(
         await bb(page, "corner", plate, "hi"),
-        [1.25, 3.75, 4],
+        [2.05, 3.35, 3.6],
         1e-6,
         "plate hi",
       );

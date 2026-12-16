@@ -195,12 +195,11 @@ export function createMcpServer(deps: ServerDeps): McpServer {
     op: string,
     args: unknown,
     summary: (r: Json) => string,
-    timeoutMs?: number,
   ): Promise<ToolResult> {
     if (!(deps.bridge instanceof BridgeClient))
       return fail("bridge", deps.bridge.code, deps.bridge.message);
     try {
-      return outcome(await deps.bridge.call(op, args, timeoutMs), summary);
+      return outcome(await deps.bridge.call(op, args), summary);
     } catch (e) {
       return bridgeFailure(e);
     }
@@ -209,6 +208,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
   /** Evaluate the selected modules in a child process into the bridge's data bundle. */
   async function sources(
     input: Record<string, unknown>,
+    signal?: AbortSignal,
   ): Promise<
     | { ok: true; value: Extract<Evaluation, { ok: true }> }
     | { ok: false; result: ToolResult }
@@ -223,7 +223,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           "textual sources ('snapshot', 'entries', workspace {root, files}) are no longer supported; pass 'workspace' (a directory) with TypeScript 'sources' and/or 'model'",
         ),
       };
-    const value = await evaluateSources(input as never, cwd);
+    const value = await evaluateSources(input as never, cwd, signal);
     return value.ok
       ? { ok: true, value }
       : { ok: false, result: fail("source", value.code, value.message) };
@@ -452,8 +452,8 @@ export function createMcpServer(deps: ServerDeps): McpServer {
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (input) => {
-      const src = await sources(input);
+    async (input, extra) => {
+      const src = await sources(input, extra.mcpReq.signal);
       if (!src.ok) return src.result;
       return viaBridge("validate", { bundle: src.value.bundle }, (r) => {
         const decls = (r.declarations as Json[]) ?? [];
@@ -524,8 +524,8 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         openWorldHint: false,
       },
     },
-    async (input) => {
-      const src = await sources(input);
+    async (input, extra) => {
+      const src = await sources(input, extra.mcpReq.signal);
       if (!src.ok) return src.result;
       const kind = input.target?.kind ?? "asset";
       const id = input.target?.id ?? src.value.assetId;
@@ -1028,16 +1028,11 @@ export function createMcpServer(deps: ServerDeps): McpServer {
       },
     },
     async ({ key, profile, outputDir }) =>
-      viaBridge(
-        "produce",
-        { key, profile, outputDir: abs(outputDir) },
-        (r) => {
-          const p = r.production as Json;
-          const c = p.counts as Json;
-          return `produced '${key}' with ${String(p.profileId)}: ${String(c.sprites)} sprites (${String(c.colorFiles)} color, ${String(c.depthFiles)} depth, ${String(c.emptySprites)} empty) over ${String(c.frames)} frame(s) x ${String(c.directions)} direction(s) x ${String(c.layers)} layer(s); manifest ${String(p.manifestPath)}`;
-        },
-        900_000,
-      ),
+      viaBridge("produce", { key, profile, outputDir: abs(outputDir) }, (r) => {
+        const p = r.production as Json;
+        const c = p.counts as Json;
+        return `produced '${key}' with ${String(p.profileId)}: ${String(c.sprites)} sprites (${String(c.colorFiles)} color, ${String(c.depthFiles)} depth, ${String(c.emptySprites)} empty) over ${String(c.frames)} frame(s) x ${String(c.directions)} direction(s) x ${String(c.layers)} layer(s); manifest ${String(p.manifestPath)}`;
+      }),
   );
 
   return server;

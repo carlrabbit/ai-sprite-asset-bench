@@ -6,6 +6,7 @@ import {
   type Bundle,
   type Declarations,
 } from "../domain/declarations";
+import { originOf } from "./origin";
 import {
   DOMAIN_KINDS,
   type DomainDef,
@@ -23,8 +24,26 @@ export interface BundleOptions {
    * `#RRGGBB` literal or typed material to declare.
    */
   readonly material?: (m: MaterialInput) => MaterialDef | string;
-  /** Prefix for geometry ids, so configured geometries of different components never collide. */
-  readonly geometryPrefix?: string;
+  /**
+   * The logical source name of the module at `file`. A definition is qualified by the module that
+   * created it; without this (or outside a loaded module) by the bundle's own source.
+   */
+  readonly locate?: (file: string) => string;
+  /**
+   * Name geometry after its content (`g<hash>__key`), so that equal configured geometry is one
+   * declaration and different geometry never collides, whatever modules it came from.
+   */
+  readonly contentGeometry?: boolean;
+}
+
+/** FNV-1a, enough to give different configured geometry different, stable ids. */
+function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
 }
 
 export class Bundler {
@@ -41,8 +60,11 @@ export class Bundler {
     return [...this.out.values()];
   }
 
-  id(key: string): string {
-    return `${this.source}#${key}`;
+  private sourceOf(d: DomainDef): string {
+    const file = originOf(d);
+    return file !== undefined && this.options.locate
+      ? this.options.locate(file)
+      : this.source;
   }
 
   private put(d: Declarations): string {
@@ -129,11 +151,14 @@ export class Bundler {
         this.source,
       );
     this.walking.add(d);
-    const prefix = this.options.geometryPrefix;
-    const id = this.id(
-      d.$def === "geometry" && prefix ? `${prefix}__${d.key}` : d.key,
-    );
-    const decl = this.build(d, id) as Declarations;
+    const source = this.sourceOf(d);
+    let id = `${source}#${d.key}`;
+    let decl = this.build(d, id) as Declarations;
+    if (d.$def === "geometry" && this.options.contentGeometry) {
+      // includes are already named by their content, so this covers the whole closure
+      id = `${source}#g${hash(JSON.stringify({ ...decl, id: "" }))}__${d.key}`;
+      decl = { ...decl, id } as Declarations;
+    }
     this.walking.delete(d);
     this.seen.set(d, id);
     // a JSON round trip drops undefined fields and proves the value is plain data

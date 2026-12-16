@@ -56,7 +56,7 @@ export async function example(ctx: GroupContext): Promise<void> {
         c.includes(":head#"),
       )) {
         const f = await bb<Faces>(page, "faces", n);
-        if (f.south?.texture === "mat:scene.ts#eyes")
+        if (f.south?.texture === "mat:geometry.ts#eyes")
           eyes.push(await bb(page, "bounds", n));
       }
       expect(eyes).toHaveLength(2);

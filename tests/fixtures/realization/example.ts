@@ -38,6 +38,6 @@ export function evaluateModules(
   }
 }
 
-/** The worked example's declarations, identified as `scene.ts#<name>`. */
+/** The worked example's declarations, identified as `<defining module>#<name>`. */
 export const exampleBundle = (): Bundle =>
   evaluateModules(exampleModules(), "scene.ts");

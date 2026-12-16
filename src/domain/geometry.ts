@@ -6,11 +6,8 @@ import type { GeometryOp, InputOf } from "./declarations";
 import type { DiagnosticExtras } from "./diagnostics";
 import type { Vec3 } from "./math";
 import type { MaterialIdentity, ResolvedGeometry } from "./model";
+import { fitsBuffer, MAX_BUFFER_BYTES } from "./representation";
 import { VolumeBuilder, type VoxelVolume } from "./volume";
-
-/** Operational allocation bounds: cells of one geometry and of all geometries of one bundle. */
-export const MAX_GEOMETRY_CELLS = 1 << 26;
-export const MAX_BUNDLE_CELLS = 1 << 27;
 
 type Axis = "x" | "y" | "z";
 const AXES: readonly Axis[] = ["x", "y", "z"];
@@ -27,8 +24,6 @@ class GeoFail extends Error {
 }
 /** The failure was already reported where it occurred (a dependency). */
 class GeoSkip extends Error {}
-
-const budgets = new WeakMap<Ctx, { cells: number }>();
 
 /** Evaluates one geometry declaration to a voxel volume; memoized; reports on failure. */
 export function geometryVolume(
@@ -71,14 +66,16 @@ function runBody(ctx: Ctx, node: InputOf<"geometry">): VoxelVolume {
       );
   });
   const cellCount = size[0] * size[1] * size[2];
-  const budget = budgets.get(ctx) ?? { cells: 0 };
-  budgets.set(ctx, budget);
-  budget.cells += cellCount;
-  if (cellCount > MAX_GEOMETRY_CELLS || budget.cells > MAX_BUNDLE_CELLS)
-    throw new GeoFail(
+  const tooLarge = (why: string): GeoFail =>
+    new GeoFail(
       "geometry.too-large",
-      `a ${size.join("x")} volume (${cellCount} cells) exceeds the allocation budget of ${MAX_GEOMETRY_CELLS} cells per geometry and ${MAX_BUNDLE_CELLS} per bundle`,
+      `a ${size.join("x")} volume (${cellCount} cells) ${why}`,
       { actual: String(cellCount) },
+    );
+  // 4 bytes per cell in one Uint32Array: checked arithmetically, before anything is allocated.
+  if (!fitsBuffer(cellCount * 4))
+    throw tooLarge(
+      `needs more than the ${MAX_BUFFER_BYTES} bytes one array buffer can hold`,
     );
   const density = 100 / node.cellCm;
   const originCm = node.originCm ?? [0, 0, 0];
@@ -87,7 +84,14 @@ function runBody(ctx: Ctx, node: InputOf<"geometry">): VoxelVolume {
     originCm[1] / 100,
     originCm[2] / 100,
   ];
-  const vol = new VolumeBuilder(size, density, origin);
+  let vol: VolumeBuilder;
+  try {
+    vol = new VolumeBuilder(size, density, origin);
+  } catch (e) {
+    if (e instanceof RangeError)
+      throw tooLarge(`could not be allocated by this runtime: ${e.message}`);
+    throw e;
+  }
 
   const resolveMaterial = (ref: string, what: string): MaterialIdentity => {
     const m = ctx.material(ref, what, { declaration: node.id });

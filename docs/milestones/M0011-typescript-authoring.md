@@ -1,7 +1,7 @@
 # Milestone — Unified TypeScript asset authoring
 
 **ID:** M0011
-**State:** ready (A1 correction)
+**State:** done (A1 correction delivered)
 **Type:** migration (complete authoring-boundary replacement)
 **Starting product:** accepted M0008 main `134988a788215febf5c835c2ab1ce75ae393825d`; owner-agreed architecture on research PR #14 at `4131f95c0c988a2dbd17dacc6bea9cf01103d32b`. Implementation continues on this research/planning branch only when assigned by the owner. M0009/#12 and M0010/#13 are independent research-evidence branches, not input libraries or prerequisites.
 
@@ -119,6 +119,21 @@ The target authority is promoted in [unified authoring contract](../specs/typesc
 - Trusted source modules are executed as ordinary code on the Bun side; this is not a sandbox.
 - Installed-distribution/consumer-project and engine qualification, other platforms and visual approval stay deferred to release.
 
-## A1 completion note (pending)
+## A1 completion note
 
-Record the actual corrections, retained justified limits, timing findings and focused verification, cleanup, deviations and limitations. All effective obligations must be delivered and reconciled before COMPLETE.
+Delivered 2026-12-16; awaiting owner review. Not merged or released.
+
+**Resource policy (AC-12).** Removed: declaration, list, row, name, direction, channel and entry caps; geometry cell caps; model nesting depth; appearance region, patch and total-byte caps; wire patch, binding and name caps; native staging budget; 128 MiB frame; 512 MiB raw-image budget and its peak estimate; 256 MiB manifest; 128 Ki event occurrences; crack length, width and branch ranges; evaluation 32 MiB and 30 s; bridge request 120 s, produce 600/900 s. What remains is listed with its source in [MCP, Limits and waiting](../MCP.md#limits-and-waiting): 4 GiB buffers, the V8 string length, GPU texture and uniform capacity, the 2^50 loop index, the runtime stack. Semantic validation (including duplicate ids), safe arithmetic, permissions, output safety and failure atomicity are unchanged. The frame decoder now copies a large frame once instead of on every chunk. Evaluation and bridge waits end by cancellation or lost connection.
+
+**Identity (AC-13).** A declaration id names its defining module (`workspace/`, `library/` or `external/`), recorded by a load hook around each authored module. Lowered voxel geometries are content-addressed. This changes ids for imported definitions, for example the worked example's `scene.ts#worker` is now `humanoid.ts#worker`.
+
+**Tests (AC-14).** Fixtures: the transform seed's block is 2x1x1 at 10 cm (was 10x5x5), its pin one 1 cm cell and both IK joints one 10 cm cell (were 25x25x25 at 1 cm). Extent oracles were recomputed by hand: plate far corner `(2.05, 3.35, 3.6)`, layout `(2.95, 3.6, 4.35)`, block extent 0.1x0.1x0.2, pin 0.01. Maintained library and worked example art are unchanged; the example group costs about 1.2 s, so it was not replaced. Tests that write files or load sources (four files) moved from unit to infrastructure; the pure wire and selection cases stayed. The 90 s aggregate run budget and the 130 s runner timeout are gone; identity lookup, startup and each scenario are supervised. New stand-in cases cover work longer than any one watchdog, a hung step and a hung identity lookup, with cleanup and an unrelated process untouched. `evaluateGeometry` now builds declarations once. No other overhead was shown to be material.
+
+**Verification** (Windows 11, Blockbench 5.2.4, Bun 1.4.5).
+
+- `bun run check:static`: pass, 345 unit tests in 3.9 s; the two existing test-only warnings remain.
+- `bun run test:integration:infrastructure`: 71 pass, 97.8 s; the cancellation case added afterwards passed with its file (4 pass).
+- All 13 native groups in one launch: 11 passed; `rig` and `motion` each stopped on one stale oracle (the recomputed corner and one moved id). After fixing both, `rig motion` passed (510 expectations), graceful shutdown, no cleanup failures. The other eleven groups were not rerun.
+- Group times: geometry 0.8, pose 1.4, appearance 0.3, composition 1.9, persistence 1.9, lifecycle 5.2, example 1.2, preview 4.3, mcp 22.7, production 5.0, authoring 13.0 s; rerun rig 0.6, motion 18.9 s. The full launch took 79 s with two groups stopping early, so it is not comparable with the earlier 88.4 s; no speed-up is claimed.
+
+**Limitations.** Limits near 4 GiB or 2^29 characters are checked arithmetically and were not exercised with real allocations. Memory exhaustion below them depends on the machine. MCP hosts may apply their own request timeout. Unit authoring tests still read the tracked library from disk. The largest costs are the MCP group (per-request evaluation process and two distribution builds) and playback and large-batch motion scenarios; they exercise real behavior and were left.

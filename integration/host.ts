@@ -27,16 +27,41 @@ export const TMP_ROOT = join(ROOT, ".tmp");
 export const FIXTURE_BUNDLE = join(ROOT, "dist", `${FIXTURE_ID}.js`);
 
 /**
- * Finite budgets. Startup/attach waits are each bounded by STARTUP_TIMEOUT_MS and the whole
- * identity-lookup + startup + scenarios body by RUN_BUDGET_MS. Cleanup (`stopHost`) works to
+ * Hang supervision, not performance budgets. There is no deadline over a whole run: the number of
+ * scenarios and the speed of the machine are not correctness. Instead the identity lookup and each
+ * startup/attach step is bounded by STARTUP_TIMEOUT_MS and each scenario by SCENARIO_TIMEOUT_MS
+ * (`supervise`), so anything that stops making progress fails and reaches `stopHost`. Cleanup (`stopHost`) works to
  * absolute deadlines laid out from its start: initial inspection, graceful phase, forced phase,
  * then a reserve for final verification; inspection/termination commands receive the remaining
  * phase time. Client release (2 s) and profile-removal allowance (2 s) follow. CLEANUP_BUDGET_MS
  * is a nominal operational budget, not a hard wall-clock bound: subprocess reaping and filesystem
- * removal can overrun their allowances. The runner timeout includes a margin, not a guarantee.
+ * removal can overrun their allowances. The test runner sets no timeout of its own, so it cannot
+ * end the run before cleanup has finished.
  */
 export const STARTUP_TIMEOUT_MS = 30_000;
-export const RUN_BUDGET_MS = 90_000;
+/** Watchdog for one scenario; the slowest observed one takes a few seconds. */
+export const SCENARIO_TIMEOUT_MS = 60_000;
+/** Supervised work that stopped making progress: the run ends and the host is stopped. */
+export class HangError extends Error {
+  override readonly name = "HangError";
+}
+export function supervise<T>(
+  what: string,
+  ms: number,
+  work: () => Promise<T>,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () =>
+        reject(new HangError(`hung: no completion after ${ms} ms: ${what}`)),
+      ms,
+    );
+    Promise.resolve()
+      .then(work)
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer));
+  });
+}
 export interface StopBudgets {
   /** Per-operation cap, and the window for the initial inspection. */
   inspectMs: number;
@@ -62,7 +87,6 @@ export const CLEANUP_BUDGET_MS =
   STOP_BUDGETS.verifyMs +
   RELEASE_TIMEOUT_MS +
   REMOVAL_ALLOWANCE_MS;
-export const TEST_TIMEOUT_MS = RUN_BUDGET_MS + CLEANUP_BUDGET_MS + 10_000;
 
 const LOOPBACK = new Set(["127.0.0.1", "::1"]);
 
@@ -477,13 +501,14 @@ export interface HostOptions {
   /** Runs against the fresh disposable profile before the editor is spawned. */
   prepare?: (profile: string) => Promise<void>;
   lookup?: typeof identify;
-  runBudgetMs?: number;
+  /** Test seam: shortened bound for the root identity lookup. */
+  startupTimeoutMs?: number;
   stopBudgets?: Partial<StopBudgets>;
 }
 
 /**
  * Run `body` against one owned host. The host is owned from spawn onward: an exception at any
- * point after the spawn (including the root identity lookup) or an exhausted run budget still
+ * point after the spawn (including the root identity lookup) or a supervised hang still
  * reaches `stopHost`. The original failure and any cleanup failure are both reported, and a
  * cleanup failure fails the run even if `body` succeeded.
  */
@@ -502,15 +527,13 @@ export async function withHost<T>(
   let failed = false;
   let error: unknown;
   try {
-    // One deadline covers the root identity lookup, startup and the scenarios.
-    value = await withDeadline(
-      async () => {
-        await identifyRoot(host, opts.lookup);
-        return await body(host);
-      },
-      opts.runBudgetMs ?? RUN_BUDGET_MS,
-      "startup and scenarios",
+    await supervise(
+      "root identity lookup",
+      opts.startupTimeoutMs ?? STARTUP_TIMEOUT_MS,
+      () => identifyRoot(host, opts.lookup),
     );
+    // The body supervises its own steps.
+    value = await body(host);
   } catch (e) {
     failed = true;
     error = e;

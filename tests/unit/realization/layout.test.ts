@@ -72,7 +72,7 @@ describe("native layout (instance-local, unrotated sums)", () => {
     const plate = l.cubes.find((c) => c.part === "plate");
     near(plate?.origin ?? [], [3, 4, 5]);
     near(plate?.from ?? [], [2.75, 3.5, 4.25]);
-    near(plate?.to ?? [], [3.75, 4, 4.75]);
+    near(plate?.to ?? [], [2.95, 3.6, 4.35]);
     expect(plate?.rotation).toEqual([0, 90, 0]);
     expect(l.anchors[0]?.position).toEqual([4, 3, 5]);
   });

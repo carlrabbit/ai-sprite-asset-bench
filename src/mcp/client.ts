@@ -65,12 +65,15 @@ export function endpointFromEnv(
 interface Pending {
   resolve(v: unknown): void;
   reject(e: unknown): void;
-  timer: ReturnType<typeof setTimeout>;
+  timer?: ReturnType<typeof setTimeout>;
 }
 
 export interface ClientOptions {
   readonly connectTimeoutMs?: number;
-  /** Deadline for one request; native realization/rendering of large assets can take a while. */
+  /**
+   * Caller-chosen deadline for one request. None by default: realization, rendering and
+   * publication take as long as the asset needs, and a lost connection ends the wait.
+   */
   readonly requestTimeoutMs?: number;
   readonly clientName?: string;
 }
@@ -270,17 +273,20 @@ export class BridgeClient {
         "the editor bridge connection was lost",
       );
     const id = this.allocate();
-    const deadline = timeoutMs ?? this.options.requestTimeoutMs ?? 120_000;
+    const deadline = timeoutMs ?? this.options.requestTimeoutMs;
     return new Promise<unknown>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        reject(
-          new BridgeUnavailable(
-            "bridge.timeout",
-            `'${op}' did not complete within ${deadline} ms. The editor may still be working on it; check the editor before repeating a mutating operation`,
-          ),
-        );
-      }, deadline);
+      const timer =
+        deadline === undefined
+          ? undefined
+          : setTimeout(() => {
+              this.pending.delete(id);
+              reject(
+                new BridgeUnavailable(
+                  "bridge.timeout",
+                  `'${op}' did not complete within ${deadline} ms. The editor may still be working on it; check the editor before repeating a mutating operation`,
+                ),
+              );
+            }, deadline);
       this.pending.set(id, { resolve, reject, timer });
       try {
         socket.write(encodeFrame({ id, op, args }));

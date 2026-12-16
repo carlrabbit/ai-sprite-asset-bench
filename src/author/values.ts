@@ -2,6 +2,7 @@
 // production. Plain immutable data: references are the referenced definition objects themselves.
 
 import type { InputOf } from "../domain/declarations";
+import { tagOrigin } from "./origin";
 
 type V3 = readonly [number, number, number];
 export type Vec3 = V3;
@@ -15,7 +16,11 @@ export interface Def<K extends string> {
 const def = <K extends string, F extends object>(
   kind: K,
   fields: F,
-): F & { readonly $def: K } => Object.freeze({ $def: kind, ...fields });
+): F & { readonly $def: K } => {
+  const value = { $def: kind, ...fields };
+  tagOrigin(value);
+  return Object.freeze(value);
+};
 
 export const isDef = (v: unknown): v is Def<string> =>
   typeof v === "object" &&

@@ -1094,7 +1094,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
         },
         {
           ...a.lowered.bundle,
-          declarations: Array.from({ length: 20_001 }, () => declarations[0]),
+          declarations: [...declarations, declarations[0]], // one id twice
         },
       ]) {
         const r = await op<{ ok: boolean }>(

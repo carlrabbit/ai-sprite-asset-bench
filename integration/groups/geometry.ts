@@ -184,8 +184,8 @@ export async function geometry(ctx: GroupContext): Promise<void> {
         bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
-      // block: 2x1x1 half-metre cells, origin (0.25,0.5,0.75) -> local box (-0.25,-0.5,-0.75)..(0.75,0,-0.25);
-      // the pin is 0.25 on every edge: one common scale, independent of the source grid.
+      // block: 2x1x1 cells of 10 cm, origin (0.25,0.5,0.75) -> local box (-0.25,-0.5,-0.75)..
+      // (-0.05,-0.4,-0.65); the pin is one 1 cm cell: one common scale, independent of the source grid.
       const plate = "hinge_asset/shell:plate#0";
       const pin = "hinge_asset/trim:base_pin#0";
       const pb = await bb<{ lo: number[]; hi: number[] }>(
@@ -194,14 +194,14 @@ export async function geometry(ctx: GroupContext): Promise<void> {
         plate,
       );
       const extent = pb.hi.map((v, i) => v - (pb.lo[i] as number));
-      expect(extent.slice().sort()).toEqual([0.5, 0.5, 1].sort().map((v) => v)); // 1 x 0.5 x 0.5 in some orientation
+      expectNear(extent.slice().sort(), [0.1, 0.1, 0.2], 1e-6, "block extent");
       const bounds = await bb<{ lo: number[]; hi: number[] }>(
         page,
         "bounds",
         pin,
       );
       const pe = bounds.hi.map((v, i) => v - (bounds.lo[i] as number));
-      expectNear(pe, [0.25, 0.25, 0.25], 1e-6, "pin extent");
+      expectNear(pe, [0.01, 0.01, 0.01], 1e-6, "pin extent");
       const frame = await bb<FrameJson>(page, "frame", pin);
       expectNear(
         frame.t,

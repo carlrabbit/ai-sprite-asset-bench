@@ -14,9 +14,9 @@ import { GROUPS } from "../../../integration/groups";
 import {
   awaitDebugEndpoint,
   findBlockbenchExecutable,
-  RUN_BUDGET_MS,
+  HangError,
   STARTUP_TIMEOUT_MS,
-  TEST_TIMEOUT_MS,
+  supervise,
   waitFor,
   withHost,
 } from "../../../integration/host";
@@ -34,7 +34,6 @@ test(
       {
         exe: findBlockbenchExecutable(),
         label: "cdp",
-        runBudgetMs: RUN_BUDGET_MS,
         // Test-owned disposable profile only: pre-grant the plugin's scoped loopback `net`
         // permission (read once at editor startup) so the bridge can start non-interactively,
         // and its `fs` permission for the run's own artifact directory (sprite production output).
@@ -84,9 +83,11 @@ test(
           },
           STARTUP_TIMEOUT_MS,
         );
-        const identity = await assertEditorIsolation(page, {
-          expectedProfile: host.profile,
-        });
+        const identity = await supervise(
+          "editor isolation check",
+          STARTUP_TIMEOUT_MS,
+          () => assertEditorIsolation(page, { expectedProfile: host.profile }),
+        );
         const ctx = await makeContext(page, host.profile);
         for (const name of selected) {
           const t0 = performance.now();
@@ -94,6 +95,8 @@ test(
             await GROUPS[name](ctx);
             executed.push(`${name} ${Math.round(performance.now() - t0)} ms`);
           } catch (error) {
+            // A hung scenario may still be driving the editor: end the run, keep nothing else.
+            if (error instanceof HangError) throw error;
             failures.push({ group: name, error });
             executed.push(`${name} FAILED`);
           }
@@ -121,5 +124,6 @@ test(
     if (process.env.M0001_INJECT_FAILURE === "1")
       expect("injected failure").toBe("not reached");
   },
-  TEST_TIMEOUT_MS,
+  // No runner timeout: every step is supervised, and the runner must not preempt cleanup.
+  Number.POSITIVE_INFINITY,
 );

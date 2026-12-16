@@ -713,7 +713,7 @@ export async function production(ctx: GroupContext): Promise<void> {
         },
       ]);
       expect(m.instances.map((i) => [i.id, i.assetId])).toEqual([
-        ["actor", "scene.ts#green_worker"],
+        ["actor", "worker.ts#green_worker"],
         ["prop", "scene.ts#crate"],
       ]);
       expect(m.instances[0]?.footprint).not.toBeNull();

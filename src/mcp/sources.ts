@@ -1,12 +1,14 @@
-// Server side of source selection: a bounded, fresh evaluation process per request, so edited
-// sources are always re-read and a failing or hanging module never takes the server down.
+// Server side of source selection: a fresh evaluation process per request, so edited sources are
+// always re-read and a failing module never takes the server down. Evaluation runs as long as it
+// needs; it ends with the module, with the request's cancellation, or with the server.
 
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { Evaluation, Selection } from "./evaluate";
 
 const MARK = "@@evaluation:";
-const MAX_OUTPUT = 32 * 1024 * 1024;
+/** Characters of the child's error output quoted in a diagnostic. */
+const STDERR_TAIL = 2000;
 export const EVALUATE_FLAG = "--evaluate-sources";
 
 /** The server's own entry: main.ts in a checkout, server.js in a built distribution. */
@@ -15,11 +17,32 @@ const entry = (): string =>
     ? join(import.meta.dir, "main.ts")
     : import.meta.path;
 
+async function collect(
+  stream: ReadableStream<Uint8Array>,
+  keep?: number,
+): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = "";
+  for await (const chunk of stream) {
+    text += decoder.decode(chunk, { stream: true });
+    if (keep !== undefined && text.length > keep) text = text.slice(-keep);
+  }
+  return text + decoder.decode();
+}
+
 export async function evaluateSources(
   selection: Selection,
   cwd: string,
-  timeoutMs = 30_000,
+  signal?: AbortSignal,
 ): Promise<Evaluation> {
+  const fail = (code: string, message: string): Evaluation => ({
+    ok: false,
+    code,
+    message,
+  });
+  const cancelled = (): Evaluation =>
+    fail("source.cancelled", "the request was cancelled");
+  if (signal?.aborted) return cancelled();
   const nonce = randomUUID();
   const child = Bun.spawn([process.execPath, entry(), EVALUATE_FLAG], {
     cwd,
@@ -27,59 +50,30 @@ export async function evaluateSources(
     stdout: "pipe",
     stderr: "pipe",
   });
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    child.kill();
-  }, timeoutMs);
-  let tooLarge = false;
-  const collect = async (
-    stream: ReadableStream<Uint8Array>,
-  ): Promise<string> => {
-    const decoder = new TextDecoder();
-    let text = "";
-    for await (const chunk of stream) {
-      if (text.length + chunk.length > MAX_OUTPUT) {
-        tooLarge = true;
-        child.kill();
-        break;
-      }
-      text += decoder.decode(chunk, { stream: true });
-    }
-    return text + decoder.decode();
-  };
+  const stop = (): void => void child.kill();
+  signal?.addEventListener("abort", stop, { once: true });
   try {
     const [stdout, stderr] = await Promise.all([
       collect(child.stdout),
-      collect(child.stderr),
+      collect(child.stderr, STDERR_TAIL),
     ]);
     await child.exited;
-    const fail = (code: string, message: string): Evaluation => ({
-      ok: false,
-      code,
-      message,
-    });
-    if (timedOut)
-      return fail(
-        "source.timeout",
-        `evaluating the selected sources exceeded ${timeoutMs} ms`,
-      );
-    if (tooLarge)
-      return fail(
-        "source.output-limit",
-        "evaluating the selected sources produced too much output",
-      );
+    if (signal?.aborted) return cancelled();
     const mark = `${MARK}${nonce}:`;
     const at = stdout.lastIndexOf(mark);
     if (at < 0)
       return fail(
         "source.evaluation",
-        `the evaluation process ended without a result (exit ${child.exitCode}): ${stderr.slice(-2000)}`,
+        `the evaluation process ended without a result (exit ${child.exitCode}): ${stderr}`,
       );
     return JSON.parse(
       stdout.slice(at + mark.length).split("\n")[0] as string,
     ) as Evaluation;
+  } catch (e) {
+    // e.g. a result too long to be one string
+    child.kill();
+    return fail("source.evaluation", (e as Error).message);
   } finally {
-    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
   }
 }

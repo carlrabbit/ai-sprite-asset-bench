@@ -2,7 +2,7 @@
 // bounded workspace. Shared by the CLI and the MCP server's evaluation worker.
 
 import { existsSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { AuthoringError } from "../authoring/types";
 import type { Bundle } from "../domain/declarations";
 import { bundleOf, definitionsIn } from "./bundle";
@@ -116,7 +116,18 @@ export function selectBundles(
   refs: readonly string[],
   cwd: string,
   prefix = "workspace/",
+  library?: string,
 ): Bundle[] {
+  const root = resolve(cwd, workspace);
+  const libraryRoot = resolve(cwd, library ?? join(root, "library"));
+  // Where a definition was written, independent of which export selected it and of the machine.
+  const locate = (file: string): string => {
+    const own = inside(root, file);
+    if (own !== null) return `${prefix}${own}`;
+    const shared = inside(libraryRoot, file);
+    if (shared !== null) return `library/${shared}`;
+    return `external/${relative(root, file).split(sep).join("/")}`;
+  };
   const bySource = new Map<string, unknown[]>();
   for (const ref of refs) {
     const s = selectSource(workspace, ref, cwd, "source");
@@ -132,6 +143,6 @@ export function selectBundles(
         `'${rel}' exports no domain definitions in the selection`,
         rel,
       );
-    return bundleOf(`${prefix}${rel}`, defs);
+    return bundleOf(`${prefix}${rel}`, defs, { locate });
   });
 }

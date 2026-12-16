@@ -80,14 +80,14 @@ export function transformDefs() {
   const teal = material("teal", "#287F83");
   const block = geometry({
     key: "block",
-    size: [10, 5, 5],
+    size: [2, 1, 1],
     cellCm: 10,
     originCm: [25, 50, 75],
     operations: [fill(copper)],
   });
   const pin = geometry({
     key: "pin",
-    size: [25, 25, 25],
+    size: [1, 1, 1],
     cellCm: 1,
     operations: [fill(teal)],
   });
@@ -234,8 +234,8 @@ export function ikDefs() {
   const gold = material("gold", "#D9A441");
   const joint = geometry({
     key: "joint",
-    size: [25, 25, 25],
-    cellCm: 1,
+    size: [1, 1, 1],
+    cellCm: 10,
     operations: [fill(gray)],
   });
   const tip = geometry({
@@ -383,8 +383,8 @@ export function alignDefs() {
   const gold = material("gold", "#D9A441");
   const joint = geometry({
     key: "joint",
-    size: [25, 25, 25],
-    cellCm: 1,
+    size: [1, 1, 1],
+    cellCm: 10,
     operations: [fill(gray)],
   });
   const tip = geometry({

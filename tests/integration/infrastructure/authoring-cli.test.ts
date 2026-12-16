@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type Io, run } from "../../../src/cli/main";
 import { compileBundle } from "../../../src/domain";
-import { at, list, parseJson, pluck } from "./helpers";
+import { at, list, parseJson, pluck } from "../../unit/authoring/helpers";
 
 const repoRoot = resolve(import.meta.dir, "../../..");
 async function cli(

@@ -17,7 +17,7 @@ Concise guidance served by the MCP server (`get_reference` topic `guide`, resour
 - `workspace` is a directory. Only files inside it (also after following links) are loaded from your selection; relative refs resolve against it. Modules may import their neighbors with ordinary relative imports.
 - `sources` lists modules of definitions. `file.ts` selects every definition it exports, `file.ts#name` one export.
 - `model` selects a physical model: a library id (`model.block`) or `file.ts#export`. With `model`, `sources` add source-owned declarations such as production profiles. `library` defaults to `<workspace>/library`; `parameters`, `variant`, `name` and `pixelsPerUnit` configure the model.
-- Targets and profiles are referenced by qualified id (`workspace/preview.ts#shape`) or by a name that is unique in the compiled sources. An ambiguous name returns the qualified candidates.
+- Targets and profiles are referenced by qualified id (`workspace/preview.ts#shape`) or by a name that is unique in the compiled sources. An ambiguous name returns the qualified candidates. The id names the module that *defines* a definition: importing or re-exporting it does not move it, and two modules may use the same key.
 - `.bbmodel` files are derived artifacts, never source. Textual `.voxel`/`snapshot`/`entries` inputs are rejected.
 
 ## Conventions that decide how things look
