@@ -13,13 +13,18 @@ import {
   floorLattice,
   footprint,
   IDENTITY_ROT,
+  mulRot,
   orientedSize,
   type Placement,
+  quarterRot,
   type Rot,
+  rotVec,
+  SUPPORT_ORIENTATION,
   tryAt,
   type V3,
 } from "../spatial";
 import { AuthoringError } from "../types";
+import { type PlacementSection, Trace } from "./explain";
 import { Selector } from "./selection";
 
 export interface PlaceCommon {
@@ -46,6 +51,8 @@ export interface PlaceResult {
   /** Fill mode: how many were placed (capacity of this configuration). */
   readonly capacity: number | null;
   readonly skipped?: readonly string[];
+  /** Present when the operation stopped short (or placed nothing): what it searched and why. */
+  readonly explanation?: readonly PlacementSection[];
 }
 
 function check(c: PlaceCommon): {
@@ -79,7 +86,13 @@ const finish = (
   requested: number | null,
   reason: string | null,
   skipped?: string[],
+  explain?: () => readonly PlacementSection[],
 ): PlaceResult => ({
+  ...(explain &&
+  (placements.length === 0 ||
+    (requested !== null && placements.length < requested))
+    ? { explanation: explain() }
+    : {}),
   placements,
   requested,
   unplaced: requested === null ? 0 : requested - placements.length,
@@ -94,7 +107,14 @@ const finish = (
 });
 const noCandidates = (c: PlaceCommon): PlaceResult | null =>
   c.candidates.length === 0
-    ? finish([], c.count ?? null, "no eligible candidate")
+    ? finish([], c.count ?? null, "no eligible candidate", undefined, () => [
+        new Trace(0).section({
+          candidates: [],
+          orientations: [],
+          region: c.region,
+          domain: c.region.domain,
+        }),
+      ])
     : null;
 
 export type Align = "min" | "center" | "max";
@@ -130,6 +150,15 @@ export function placeLinear(
   c: PlaceCommon,
   o: LinearOptions = {},
 ): PlaceResult {
+  return linear(c, o, (c.reserved ?? []).length);
+}
+/** `authored`: how many of the reserved boxes were authored (the rest are earlier items). */
+function linear(
+  c: PlaceCommon,
+  o: LinearOptions,
+  authored: number,
+  edge?: Edge,
+): PlaceResult {
   const empty = noCandidates(c);
   if (empty) return empty;
   const { orientations, reserved } = check(c);
@@ -148,9 +177,25 @@ export function placeLinear(
   dmax[a] -= o.insetEnd ?? 0;
   dmin[p] += o.insetPerp ?? 0;
   dmax[p] -= o.insetPerp ?? 0;
-  if (!(dmin[0] < dmax[0] && dmin[1] < dmax[1] && dmin[2] < dmax[2]))
-    return finish([], c.count ?? null, "insets leave no placement domain");
   const domain: Box = { min: dmin, max: dmax };
+  const trace = new Trace(authored, reserved);
+  const explain = () => [
+    trace.section({
+      candidates: c.candidates,
+      orientations,
+      region: c.region,
+      domain,
+      ...(edge ? { edge } : {}),
+    }),
+  ];
+  if (!(dmin[0] < dmax[0] && dmin[1] < dmax[1] && dmin[2] < dmax[2]))
+    return finish(
+      [],
+      c.count ?? null,
+      "insets leave no placement domain",
+      undefined,
+      explain,
+    );
   const { origin, step, supportW } = c.region;
   const sel = (c.selector ?? ((n) => new Selector(n)))(c.candidates.length);
   const placements: Placement[] = [];
@@ -187,11 +232,13 @@ export function placeLinear(
           },
           domain,
           reserved,
+          (oi, why, blocker) => trace.note(ci, oi, why, blocker),
         );
         if (placed) break;
       }
     }
     if (!placed) break;
+    trace.accepted();
     placements.push(placed);
     reserved.push(placed.box);
     cursor = ceilLattice(placed.box.max[a] + gap, origin[a], step[a]);
@@ -200,6 +247,8 @@ export function placeLinear(
     placements,
     c.count ?? null,
     "the row has no further slot that fits",
+    undefined,
+    explain,
   );
 }
 
@@ -252,6 +301,7 @@ export function placeGrid(c: PlaceCommon, o: GridOptions = {}): PlaceResult {
   const sel = (c.selector ?? ((n) => new Selector(n)))(c.candidates.length);
   const placements: Placement[] = [];
   const skipped: string[] = [];
+  const trace = new Trace((c.reserved ?? []).length, reserved);
   const limit = c.count ?? Number.POSITIVE_INFINITY;
   const u0 = ceilLattice(domain.min[0], origin[0], step[0]);
   const v0 = ceilLattice(domain.min[1], origin[1], step[1]);
@@ -279,6 +329,7 @@ export function placeGrid(c: PlaceCommon, o: GridOptions = {}): PlaceResult {
           [u, v, supportW],
           domain,
           reserved,
+          (oi, why, blocker) => trace.note(ci, oi, why, blocker),
         );
         if (placed) break;
       }
@@ -292,6 +343,14 @@ export function placeGrid(c: PlaceCommon, o: GridOptions = {}): PlaceResult {
     c.count ?? null,
     "the remaining grid slots are blocked or too small",
     skipped,
+    () => [
+      trace.section({
+        candidates: c.candidates,
+        orientations,
+        region: c.region,
+        domain,
+      }),
+    ],
   );
 }
 
@@ -300,15 +359,30 @@ export interface BoundaryOptions {
   readonly edges: readonly Edge[];
   readonly inset?: number;
   readonly gap?: number;
-  /** Rotate each edge's items so their local +Y points inward. */
+  /** Turn each edge's items about W so their front (+Z) points into the region, keeping them upright. */
   readonly faceInward?: boolean;
 }
-const QUARTER_Z: Record<Edge, Rot> = {
-  south: IDENTITY_ROT,
-  east: [0, -1, 0, 1, 0, 0, 0, 0, 1], // Rz(+90): +Y -> -X (inward from the east edge)
-  north: [-1, 0, 0, 0, -1, 0, 0, 0, 1],
-  west: [0, 1, 0, -1, 0, 0, 0, 0, 1],
+const INWARD: Record<Edge, V3> = {
+  south: [0, 1, 0],
+  east: [-1, 0, 0],
+  north: [0, -1, 0],
+  west: [1, 0, 0],
 };
+/** The quarter turn about W after which this orientation's front points inward from the edge. */
+function faceEdge(r: Rot, edge: Edge): Rot {
+  const front = rotVec(r, [0, 0, 1]);
+  if (front[2] !== 0)
+    throw new AuthoringError(
+      "place.bad-orientation",
+      "face_inward turns items about W; an orientation whose front points along +w or -w cannot face an edge",
+    );
+  for (let q = 0; q < 4; q++) {
+    const turn = quarterRot([0, 0, q]);
+    const at = rotVec(turn, front);
+    if (at.every((x, i) => x === INWARD[edge][i])) return mulRot(turn, r);
+  }
+  throw new Error("unreachable: a horizontal front has a turn to every edge");
+}
 
 /** Edge rows in the listed order; later edges respect every earlier accepted box (no corner duplicates). */
 export function placeBoundary(c: PlaceCommon, o: BoundaryOptions): PlaceResult {
@@ -317,6 +391,8 @@ export function placeBoundary(c: PlaceCommon, o: BoundaryOptions): PlaceResult {
   check(c);
   const reserved: Box[] = [...(c.reserved ?? [])];
   const out: Placement[] = [];
+  const sections: PlacementSection[] = [];
+  const authored = reserved.length;
   const limit = c.count ?? Number.POSITIVE_INFINITY;
   for (const edge of o.edges) {
     if (out.length >= limit) break;
@@ -329,18 +405,24 @@ export function placeBoundary(c: PlaceCommon, o: BoundaryOptions): PlaceResult {
         ? {
             orientations: (c.orientations?.length
               ? c.orientations
-              : [IDENTITY_ROT]
-            ).map((r) => mulZ(QUARTER_Z[edge], r)),
+              : [SUPPORT_ORIENTATION]
+            ).map((r) => faceEdge(r, edge)),
           }
         : {}),
     };
-    const r = placeLinear(base, {
-      axis: horizontal ? "u" : "v",
-      align: edge === "south" || edge === "west" ? "min" : "max",
-      insetPerp: 0,
-      ...(o.gap !== undefined ? { gap: o.gap } : {}),
-      ...(o.inset ? { insetStart: o.inset, insetEnd: o.inset } : {}),
-    });
+    const r = linear(
+      base,
+      {
+        axis: horizontal ? "u" : "v",
+        align: edge === "south" || edge === "west" ? "min" : "max",
+        insetPerp: 0,
+        ...(o.gap !== undefined ? { gap: o.gap } : {}),
+        ...(o.inset ? { insetStart: o.inset, insetEnd: o.inset } : {}),
+      },
+      authored,
+      edge,
+    );
+    sections.push(...(r.explanation ?? []));
     for (const p of r.placements) {
       out.push(p);
       reserved.push(p.box);
@@ -350,20 +432,10 @@ export function placeBoundary(c: PlaceCommon, o: BoundaryOptions): PlaceResult {
     out,
     c.count ?? null,
     "the listed edges have no further slot that fits",
+    undefined,
+    () => sections,
   );
 }
-function mulZ(a: Rot, b: Rot): Rot {
-  const o: number[] = [];
-  for (let i = 0; i < 3; i++)
-    for (let j = 0; j < 3; j++) {
-      let s = 0;
-      for (let k = 0; k < 3; k++)
-        s += (a[i * 3 + k] as number) * (b[k * 3 + j] as number);
-      o.push(s || 0);
-    }
-  return o as unknown as Rot;
-}
-
 export interface SupportedOptions {
   readonly gap?: number;
   readonly insetU?: number;
@@ -397,6 +469,7 @@ export function placeSupported(
   };
   const sel = (c.selector ?? ((n) => new Selector(n)))(c.candidates.length);
   const placements: Placement[] = [];
+  const trace = new Trace((c.reserved ?? []).length, reserved);
   const limit = c.count ?? Number.POSITIVE_INFINITY;
   const grouped = o.group === "row";
   let rowV = ceilLattice(domain.min[1], origin[1], step[1]);
@@ -421,10 +494,12 @@ export function placeSupported(
           [cursor, rowV, supportW],
           domain,
           reserved,
+          (oi, why, blocker) => trace.note(ci, oi, why, blocker),
         );
         if (placed) break;
       }
       if (placed) {
+        trace.accepted();
         placements.push(placed);
         reserved.push(placed.box);
         rowCount++;
@@ -441,6 +516,15 @@ export function placeSupported(
     placements,
     c.count ?? null,
     "the support has no further row space that fits",
+    undefined,
+    () => [
+      trace.section({
+        candidates: c.candidates,
+        orientations,
+        region: c.region,
+        domain,
+      }),
+    ],
   );
 }
 
@@ -476,7 +560,13 @@ export function placeSeeded(c: PlaceCommon, o: SeededOptions): PlaceResult {
     : new Selector(c.candidates.length, { mode: "uniform", seed: o.seed }, rng);
   const { origin, step, supportW, domain } = c.region;
   const placements: Placement[] = [];
+  const authored = (c.reserved ?? []).length;
+  // evidence of the items that stayed unplaced; a later success never erases it
+  const failed = new Trace(authored, reserved);
+  let failedItems = 0;
   for (let item = 0; item < c.count; item++) {
+    const trace = new Trace(authored, reserved);
+    let accepted = false;
     for (let k = 0; k < attempts; k++) {
       const ci = sel.pick();
       const oi = orientations.length > 1 ? rng.index(orientations.length) : 0;
@@ -486,7 +576,14 @@ export function placeSeeded(c: PlaceCommon, o: SeededOptions): PlaceResult {
       const vHi = floorLattice(domain.max[1] - size[1], origin[1], step[1]);
       const uLo = ceilLattice(domain.min[0], origin[0], step[0]);
       const vLo = ceilLattice(domain.min[1], origin[1], step[1]);
-      if (uHi < uLo || vHi < vLo) continue;
+      if (uHi < uLo || vHi < vLo) {
+        // no start to sample (no draw): too wide for the domain, else no lattice position
+        const wide =
+          size[0] > domain.max[0] - domain.min[0] ||
+          size[1] > domain.max[1] - domain.min[1];
+        trace.note(ci, oi, wide ? "outside" : "alignment");
+        continue;
+      }
       const nu = (uHi - uLo) / step[0] + 1;
       const nv = (vHi - vLo) / step[1] + 1;
       const u = uLo + rng.index(nu) * step[0];
@@ -498,18 +595,35 @@ export function placeSeeded(c: PlaceCommon, o: SeededOptions): PlaceResult {
         [u, v, supportW],
         domain,
         reserved,
+        (_, why, blocker) => trace.note(ci, oi, why, blocker),
       );
       if (placed) {
+        accepted = true;
         placements.push({ ...placed, orientation: oi });
         reserved.push(placed.box);
         break;
       }
+    }
+    if (!accepted) {
+      failed.absorb(trace);
+      failedItems++;
     }
   }
   return finish(
     placements,
     c.count,
     "attempt budget exhausted before every item fit",
+    undefined,
+    () => [
+      failed.section({
+        candidates: c.candidates,
+        orientations,
+        region: c.region,
+        domain,
+        seeded: true,
+        failedItems,
+      }),
+    ],
   );
 }
 

@@ -1,0 +1,488 @@
+{
+  "orientation": {
+    "default": {
+      "ok": true,
+      "placements": [
+        {
+          "key": "items",
+          "op": "placement.supported_population",
+          "requested": 1,
+          "placed": 0,
+          "unplaced": 1,
+          "reason": "the support has no further row space that fits",
+          "capacity": null
+        }
+      ],
+      "diagnostics": [
+        "place.unplaced: 1 of 1 not placed: the support has no further row space that fits"
+      ],
+      "pieces": [],
+      "partitions": [
+        {
+          "name": "main",
+          "priority": 0
+        }
+      ]
+    },
+    "upright": {
+      "ok": true,
+      "placements": [
+        {
+          "key": "items",
+          "op": "placement.supported_population",
+          "requested": 1,
+          "placed": 1,
+          "unplaced": 0,
+          "reason": null,
+          "capacity": null
+        }
+      ],
+      "diagnostics": [],
+      "pieces": [
+        {
+          "path": "t/items.0",
+          "min": [
+            0,
+            2,
+            95
+          ],
+          "max": [
+            8,
+            14,
+            100
+          ],
+          "partition": "main"
+        }
+      ],
+      "partitions": [
+        {
+          "name": "main",
+          "priority": 0
+        }
+      ]
+    }
+  },
+  "placement": {
+    "deficit": {
+      "ok": true,
+      "placements": [
+        {
+          "key": "items",
+          "op": "placement.supported_population",
+          "requested": 1,
+          "placed": 0,
+          "unplaced": 1,
+          "reason": "the support has no further row space that fits",
+          "capacity": null
+        }
+      ],
+      "diagnostics": [
+        "place.unplaced: 1 of 1 not placed: the support has no further row space that fits"
+      ],
+      "pieces": [],
+      "partitions": [
+        {
+          "name": "main",
+          "priority": 0
+        }
+      ]
+    },
+    "capacity": {
+      "ok": true,
+      "placements": [
+        {
+          "key": "items",
+          "op": "placement.supported_population",
+          "requested": 3,
+          "placed": 2,
+          "unplaced": 1,
+          "reason": "the support has no further row space that fits",
+          "capacity": null
+        }
+      ],
+      "diagnostics": [
+        "place.unplaced: 1 of 3 not placed: the support has no further row space that fits"
+      ],
+      "pieces": [
+        {
+          "path": "t/items.0",
+          "min": [
+            0,
+            2,
+            91
+          ],
+          "max": [
+            9,
+            14,
+            100
+          ],
+          "partition": "main"
+        },
+        {
+          "path": "t/items.1",
+          "min": [
+            10,
+            2,
+            91
+          ],
+          "max": [
+            19,
+            14,
+            100
+          ],
+          "partition": "main"
+        }
+      ],
+      "partitions": [
+        {
+          "name": "main",
+          "priority": 0
+        }
+      ]
+    },
+    "required": {
+      "ok": false,
+      "code": "place.unplaced",
+      "message": "t<s>/items: 1 of 3 could not be placed: the support has no further row space that fits"
+    },
+    "reserved": {
+      "ok": true,
+      "placements": [
+        {
+          "key": "items",
+          "op": "placement.supported_population",
+          "requested": 2,
+          "placed": 1,
+          "unplaced": 1,
+          "reason": "the support has no further row space that fits",
+          "capacity": null
+        }
+      ],
+      "diagnostics": [
+        "place.unplaced: 1 of 2 not placed: the support has no further row space that fits"
+      ],
+      "pieces": [
+        {
+          "path": "t/items.0",
+          "min": [
+            10,
+            2,
+            91
+          ],
+          "max": [
+            19,
+            14,
+            100
+          ],
+          "partition": "main"
+        }
+      ],
+      "partitions": [
+        {
+          "name": "main",
+          "priority": 0
+        }
+      ]
+    },
+    "lattice": {
+      "ok": true,
+      "placements": [
+        {
+          "key": "items",
+          "op": "placement.supported_population",
+          "requested": 2,
+          "placed": 1,
+          "unplaced": 1,
+          "reason": "the support has no further row space that fits",
+          "capacity": null
+        }
+      ],
+      "diagnostics": [
+        "place.unplaced: 1 of 2 not placed: the support has no further row space that fits"
+      ],
+      "pieces": [
+        {
+          "path": "t/items.0",
+          "min": [
+            10,
+            2,
+            91
+          ],
+          "max": [
+            19,
+            14,
+            100
+          ],
+          "partition": "main"
+        }
+      ],
+      "partitions": [
+        {
+          "name": "main",
+          "priority": 0
+        }
+      ]
+    }
+  },
+  "partitions": {
+    "sameNamesDifferentPriorities": {
+      "ok": false,
+      "code": "model.partition-priority",
+      "message": "t/k20: partition 'structure' is declared with priorities 0 and 2"
+    },
+    "renamedIndependent": {
+      "ok": true,
+      "placements": [],
+      "diagnostics": [],
+      "pieces": [
+        {
+          "path": "t/k0/frame",
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            10,
+            2,
+            10
+          ],
+          "partition": "shelf_frame"
+        },
+        {
+          "path": "t/k0/goods",
+          "min": [
+            2,
+            2,
+            2
+          ],
+          "max": [
+            6,
+            6,
+            6
+          ],
+          "partition": "shelf_stock"
+        },
+        {
+          "path": "t/k20/frame",
+          "min": [
+            20,
+            0,
+            0
+          ],
+          "max": [
+            30,
+            2,
+            10
+          ],
+          "partition": "fridge_frame"
+        },
+        {
+          "path": "t/k20/goods",
+          "min": [
+            22,
+            2,
+            2
+          ],
+          "max": [
+            26,
+            6,
+            6
+          ],
+          "partition": "fridge_stock"
+        }
+      ],
+      "partitions": [
+        {
+          "name": "shelf_frame",
+          "priority": 0
+        },
+        {
+          "name": "shelf_stock",
+          "priority": 1
+        },
+        {
+          "name": "fridge_frame",
+          "priority": 2
+        },
+        {
+          "name": "fridge_stock",
+          "priority": 3
+        }
+      ]
+    },
+    "mergeToParentDeclared": {
+      "ok": false,
+      "code": "model.partition-priority",
+      "message": "t/k0: partition 'fixtures' is declared with priorities 5 and 0"
+    },
+    "collapseChild": {
+      "ok": false,
+      "code": "model.partition-priority",
+      "message": "t/k0: partition 'one' is declared with priorities 0 and 1"
+    },
+    "partialMap": {
+      "ok": true,
+      "placements": [],
+      "diagnostics": [],
+      "pieces": [
+        {
+          "path": "t/k0/frame",
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            10,
+            2,
+            10
+          ],
+          "partition": "structure"
+        },
+        {
+          "path": "t/k0/goods",
+          "min": [
+            2,
+            2,
+            2
+          ],
+          "max": [
+            6,
+            6,
+            6
+          ],
+          "partition": "stock"
+        }
+      ],
+      "partitions": [
+        {
+          "name": "structure",
+          "priority": 0
+        },
+        {
+          "name": "stock",
+          "priority": 1
+        }
+      ]
+    },
+    "unknownMapKey": {
+      "ok": true,
+      "placements": [],
+      "diagnostics": [],
+      "pieces": [
+        {
+          "path": "t/k0/frame",
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            10,
+            2,
+            10
+          ],
+          "partition": "structure"
+        },
+        {
+          "path": "t/k0/goods",
+          "min": [
+            2,
+            2,
+            2
+          ],
+          "max": [
+            6,
+            6,
+            6
+          ],
+          "partition": "contents"
+        }
+      ],
+      "partitions": [
+        {
+          "name": "structure",
+          "priority": 0
+        },
+        {
+          "name": "contents",
+          "priority": 1
+        }
+      ]
+    },
+    "repeatedSameChild": {
+      "ok": true,
+      "placements": [],
+      "diagnostics": [],
+      "pieces": [
+        {
+          "path": "t/k0/frame",
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            10,
+            2,
+            10
+          ],
+          "partition": "structure"
+        },
+        {
+          "path": "t/k0/goods",
+          "min": [
+            2,
+            2,
+            2
+          ],
+          "max": [
+            6,
+            6,
+            6
+          ],
+          "partition": "contents"
+        },
+        {
+          "path": "t/k20/frame",
+          "min": [
+            20,
+            0,
+            0
+          ],
+          "max": [
+            30,
+            2,
+            10
+          ],
+          "partition": "structure"
+        },
+        {
+          "path": "t/k20/goods",
+          "min": [
+            22,
+            2,
+            2
+          ],
+          "max": [
+            26,
+            6,
+            6
+          ],
+          "partition": "contents"
+        }
+      ],
+      "partitions": [
+        {
+          "name": "structure",
+          "priority": 0
+        },
+        {
+          "name": "contents",
+          "priority": 1
+        }
+      ]
+    }
+  }
+}

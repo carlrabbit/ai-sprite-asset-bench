@@ -97,6 +97,86 @@ export function quarterRot(q: V3): Rot {
 }
 const clean = (r: Rot): Rot => r.map((x) => x || 0) as unknown as Rot;
 
+// ---- named directions -----------------------------------------------------------------------------
+
+const column = (up: V3, mid: V3, last: V3): Rot =>
+  clean([
+    up[0],
+    mid[0],
+    last[0],
+    up[1],
+    mid[1],
+    last[1],
+    up[2],
+    mid[2],
+    last[2],
+  ]);
+const crossV = (a: V3, b: V3): V3 => [
+  a[1] * b[2] - a[2] * b[1] || 0,
+  a[2] * b[0] - a[0] * b[2] || 0,
+  a[0] * b[1] - a[1] * b[0] || 0,
+];
+
+/** Parse "+x" / "-w" style signed axis names; `axes` lists the three axis letters of the frame. */
+export function directionVec(v: unknown, axes: string, what: string): V3 {
+  const m = typeof v === "string" ? /^([+-])([a-z])$/.exec(v) : null;
+  const axis = m ? axes.indexOf(m[2] as string) : -1;
+  if (!m || axis < 0)
+    throw new SpatialError(
+      "spatial.bad-orientation",
+      `${what} must be one of ${[...axes].flatMap((a) => [`+${a}`, `-${a}`]).join(", ")}; got ${JSON.stringify(v)}`,
+    );
+  const out: [number, number, number] = [0, 0, 0];
+  out[axis] = m[1] === "-" ? -1 : 1;
+  return out;
+}
+
+export function upFront(
+  v: unknown,
+  axes: string,
+  what: string,
+): { up: V3; front: V3 } {
+  const keys =
+    typeof v === "object" && v !== null && !Array.isArray(v)
+      ? Object.keys(v)
+      : [];
+  if (keys.length !== 2 || !keys.includes("up") || !keys.includes("front"))
+    throw new SpatialError(
+      "spatial.bad-orientation",
+      `${what} must be {up, front}; got ${JSON.stringify(v)}`,
+    );
+  const o = v as { up: unknown; front: unknown };
+  const up = directionVec(o.up, axes, `${what}.up`);
+  const front = directionVec(o.front, axes, `${what}.front`);
+  if (up.some((x, i) => x !== 0 && front[i] !== 0))
+    throw new SpatialError(
+      "spatial.bad-orientation",
+      `${what}: up and front must be perpendicular`,
+    );
+  return { up, front };
+}
+
+/** The signed axis names of the up (+Y) and front (+Z) of an exact rotation. */
+export function facingOf(r: Rot, axes: string): { up: string; front: string } {
+  const name = (c: number): string => {
+    const i = [0, 1, 2].find((row) => r[row * 3 + c] !== 0) as number;
+    return `${(r[i * 3 + c] as number) > 0 ? "+" : "-"}${axes[i]}`;
+  };
+  return { up: name(1), front: name(2) };
+}
+/**
+ * Orientation of a model (right +X, up +Y, front +Z) whose up and front point along the given
+ * directions of the parent frame: columns (right, up, front), right = up x front.
+ */
+export const modelRot = (up: V3, front: V3): Rot =>
+  column(crossV(up, front), up, front);
+/**
+ * Frame of a region facing that way in its parent: +U right, +V back (-front), +W up, so a floor
+ * with up +y and front +z has U along +x and V along -z.
+ */
+export const regionRot = (up: V3, front: V3): Rot =>
+  column(crossV(up, front), neg(front), up);
+
 export function mulRot(a: Rot, b: Rot): Rot {
   const o: number[] = [];
   for (let i = 0; i < 3; i++)
@@ -352,6 +432,11 @@ export function tryAt(
   target: V3 | TargetFn,
   domain: Box,
   reserved: readonly Box[],
+  rejected?: (
+    orientation: number,
+    why: "alignment" | "outside" | "overlap",
+    blocker?: number,
+  ) => void,
 ): Placement | null {
   const fp = footprint(candidate);
   for (let o = 0; o < orientations.length; o++) {
@@ -359,12 +444,22 @@ export function tryAt(
     const rotated = transformBox({ r, t: [0, 0, 0] }, fp);
     const want =
       typeof target === "function" ? target(sizeOf(rotated), o) : target;
-    if (!want) continue;
+    if (!want) {
+      rejected?.(o, "alignment");
+      continue;
+    }
     const t = sub(want, rotated.min);
     const frame: Frame = { r, t };
     const box = translateBox(rotated, t);
-    if (!contains(domain, box)) continue;
-    if (reserved.some((x) => overlaps(box, x))) continue;
+    if (!contains(domain, box)) {
+      rejected?.(o, "outside");
+      continue;
+    }
+    const blocker = reserved.findIndex((x) => overlaps(box, x));
+    if (blocker >= 0) {
+      rejected?.(o, "overlap", blocker);
+      continue;
+    }
     const occupied = transformBox(frame, candidate.bounds);
     return { candidate: candidateIndex, frame, box, occupied, orientation: o };
   }
@@ -374,3 +469,6 @@ export function tryAt(
 /** Rotated footprint extents for one orientation (placement-independent). */
 export const orientedSize = (c: FitCandidate, r: Rot): V3 =>
   sizeOf(transformBox({ r, t: [0, 0, 0] }, footprint(c)));
+
+/** Default candidate orientation on a support face: up +W, front -V (a model standing, facing the region front). */
+export const SUPPORT_ORIENTATION: Rot = modelRot([0, 0, 1], [0, -1, 0]);

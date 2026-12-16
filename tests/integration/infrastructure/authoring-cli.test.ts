@@ -48,7 +48,42 @@ describe("authoring CLI (pure commands)", () => {
         "placed",
       ),
     ).toBe(3);
-    expect(list(at(r.json, "appearance")).length).toBeGreaterThanOrEqual(2);
+    expect(
+      list(at(r.json, "appearance", "layers")).length,
+    ).toBeGreaterThanOrEqual(2);
+  });
+  test("a required placement that cannot fit fails with the searched domain", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "assetplace-"));
+    writeFileSync(
+      join(dir, "shrub.ts"),
+      `import { model } from "ai-sprite-asset-bench/author";
+export default model({
+  key: "planter",
+  regions: [{ id: "r", kind: "box", role: "growing_volume", sizeCm: [65, 40, 40], support: true }],
+  children: [{ key: "shrub", place: {
+    use: "placement.supported_population", region: "r", count: 1, requireAll: true,
+    candidates: [{ use: "model.block", parameters: { size_cm: [30, 55, 30], material: "#20A040" } }],
+  } }],
+});
+`,
+    );
+    const r = await cli(["resolve", "--spec", join(dir, "shrub.ts")]);
+    expect(r.code).toBe(1);
+    expect(at(r.json, "error", "code")).toBe("place.unplaced");
+    expect(at(r.json, "error", "message")).toContain("W clearance short 15 cm");
+    expect(
+      at(
+        r.json,
+        "error",
+        "details",
+        "explanation",
+        0,
+        "candidates",
+        0,
+        "deficit_cm",
+        2,
+      ),
+    ).toBe(15);
   });
   test("parameters change the result and are validated", async () => {
     const r = await cli([

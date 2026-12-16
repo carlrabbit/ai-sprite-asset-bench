@@ -128,7 +128,7 @@ describe("imported definition identity (M0011 AC-13)", () => {
 });
 
 describe("asset transfer", () => {
-  test("a copied asset directory builds the same cells and patches in another library root", () => {
+  test("a copied asset directory builds the same cells and appearance layers in another library root", () => {
     const moved = scratch("transfer");
     for (const dir of [
       "vocabulary",
@@ -146,7 +146,7 @@ describe("asset transfer", () => {
     const there = build(moved);
     const home = build(resolve(root, "library"));
     expect(there.lowered.bundle).toEqual(home.lowered.bundle);
-    expect(there.appearance.patches).toEqual(home.appearance.patches);
+    expect(there.appearance.layers).toEqual(home.appearance.layers);
   });
 });
 

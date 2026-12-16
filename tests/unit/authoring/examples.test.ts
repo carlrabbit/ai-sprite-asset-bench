@@ -10,11 +10,12 @@ import { selectModel } from "../../../src/author/select";
 import { author } from "../../../src/authoring/asset";
 import { generateCatalog } from "../../../src/authoring/catalog";
 import { catalogDerive } from "../../../src/authoring/derive";
+import type { FaceName } from "../../../src/authoring/faces";
 import { formatJson } from "../../../src/authoring/json";
 import { loadRegistry } from "../../../src/authoring/registry";
 import { MemorySource } from "../../../src/authoring/source";
 import { DiskSource } from "../../../src/cli/disk";
-import { repoRegistry } from "./helpers";
+import { boundFaces, detailAt, repoRegistry } from "./helpers";
 
 const root = resolve(import.meta.dir, "../../..");
 const CAN = "model.container.drink_can";
@@ -41,19 +42,29 @@ function cells(a: Built) {
   return out;
 }
 
-/** Opaque colors of the appearance patch bound to one face of one part. */
-function faceColors(a: Built, partSuffix: string, face: string): Set<string> {
-  const binding = a.appearance.bindings.find(
+/** Colors the appearance writes on the faces of one side of a part (1 cm samples). */
+function faceColors(a: Built, partSuffix: string, face: FaceName): Set<string> {
+  const part = a.appearance.bindings.find(
     (b) => b.part.includes(partSuffix) && b.face === face,
-  );
-  const patch = a.appearance.patches.find((p) => p.id === binding?.patch);
+  )?.part;
   const out = new Set<string>();
-  const px = patch?.rgba ?? new Uint8Array();
-  for (let i = 0; i < px.length; i += 4)
-    if (px[i + 3] === 255)
-      out.add(
-        `#${[...px.slice(i, i + 3)].map((v) => v.toString(16).padStart(2, "0")).join("")}`.toUpperCase(),
-      );
+  if (!part) return out;
+  for (const f of boundFaces(a, part, face)) {
+    const { min, max } = f.rect;
+    const span = (i: number): number[] =>
+      min[i] === max[i]
+        ? [min[i] as number]
+        : Array.from(
+            { length: (max[i] as number) - (min[i] as number) },
+            (_, k) => (min[i] as number) + k + 0.5,
+          );
+    for (const x of span(0))
+      for (const y of span(1))
+        for (const z of span(2)) {
+          const c = detailAt(a, part, face, [x, y, z]);
+          if (c) out.add(`#${c.toUpperCase()}`);
+        }
+  }
   return out;
 }
 

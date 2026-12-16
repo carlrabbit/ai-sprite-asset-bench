@@ -176,12 +176,12 @@ export async function closeProject(
 export interface BuildHooks {
   /** Test seam: called after each construction stage so a host failure can be injected. */
   readonly stage?: (name: string) => void;
+  /** Attaches renderer-owned appearance state to the settled candidate; a failure disposes it. */
+  readonly detail?: (owned: Owned) => void;
   /**
    * Runs inside the protected build once placement has settled (a failure disposes the candidate):
    * the motion evaluator freezes the placement and evaluates the requested time here.
    */
-  /** Decorates the settled candidate (generated face textures); a failure disposes the candidate. */
-  readonly detail?: (owned: Owned) => Promise<void>;
   readonly finalize?: (owned: Owned) => {
     readonly ik: IkOutcome[];
     readonly warnings: RealizeDiagnostic[];
@@ -256,7 +256,7 @@ export async function buildProject(
     const settled = settleStatic(H, owned, replan);
     stage("layout");
     stage("ik");
-    await hooks.detail?.(owned);
+    hooks.detail?.(owned);
     const fin = hooks.finalize?.(owned);
     if (fin) stage("motion");
     return {

@@ -4,7 +4,6 @@
 import type { ModelRef } from "../author/physical";
 import { planRealization, type RealizationPlan } from "../realize/plan";
 import { type Appearance, prepareAppearance } from "./appearance";
-import type { RGB } from "./effects";
 import { type Lowered, lower, type ProductionOptions } from "./lower";
 import {
   type Context,
@@ -80,25 +79,15 @@ export function author(reg: LoadedRegistry, req: AuthorRequest): Authored {
         .join("; ")}`,
     );
   const plan = planned.plan;
-  const rgbOf = (id: string): RGB => {
-    const m = plan.materials.find((x) => x.id === id);
-    const c = m?.color ?? "#FF00FF";
-    return [
-      Number.parseInt(c.slice(1, 3), 16),
-      Number.parseInt(c.slice(3, 5), 16),
-      Number.parseInt(c.slice(5, 7), 16),
-    ];
-  };
   const appearance = prepareAppearance(
     flat,
     lowered.parts,
     plan,
-    rgbOf,
     (id) => reg.operation("detailing", id).def,
     diagnostics,
   );
   const wire =
-    appearance.patches.length > 0 ? toWire(appearance, lowered.assetId) : null;
+    appearance.layers.length > 0 ? toWire(appearance, lowered.assetId) : null;
   return {
     name,
     resolved,

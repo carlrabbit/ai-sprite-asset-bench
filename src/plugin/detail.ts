@@ -1,76 +1,83 @@
-// Surface-detail integration (M0007 candidate B): prepared appearance patches decorate the owned
-// native cubes with opaque generated face textures and UVs, and feed the offscreen renderer a
-// cached data texture sampled before lighting. Geometry, partitions and depth are untouched.
+// Renderer-owned localized appearance. The realize request's appearance extension is validated,
+// resolved and packed before any native mutation; the built project only remembers it. Nothing is
+// added to the native project (no textures, UVs or metadata): the offscreen renderer samples the
+// packed region layers at each fragment's asset rest point. State is disposed with its owner.
 
-import type { FaceName } from "../authoring/appearance";
-import { type FaceMap, resolveFaces } from "../authoring/faces";
 import {
-  type DecodedPatch,
-  type DecodedWire,
-  validateWire,
-} from "../authoring/wire";
+  FACE_AXIS,
+  FACE_NAMES,
+  type FaceMap,
+  resolveFaces,
+} from "../authoring/faces";
+import {
+  type ListEntry,
+  listEntry,
+  maxFaceSpanCm,
+  type Packed,
+  packLayers,
+  type RegionalLayer,
+} from "../authoring/regional";
+import type { V3 } from "../authoring/spatial";
+import { validateWire } from "../authoring/wire";
 import { layoutInstance } from "../realize/layout";
 import type { RealizationPlan } from "../realize/plan";
-import { type HostApi, hostApi, type NativeCube } from "./native";
-import { type Owned, textureLoaded } from "./realizer";
+import type { NativeCube } from "./native";
+import type { Owned } from "./realizer";
 
-export interface DetailFace {
-  /** Cube face group (material index) 0..5. */
+export interface BoundFace {
+  /** Face draw group (vertices `faceIndex * 4 ..+3`, indices `faceIndex * 6 ..+5`). */
   readonly faceIndex: number;
-  readonly face: FaceName;
-  readonly patch: string;
-  /** Patch fraction (s, t) per face vertex, in vertex order within the group. */
-  readonly uv: readonly (readonly [number, number])[];
+  /** Index into the packed lists. */
+  readonly list: number;
+  /** The face's integer rest corner (cm); shader coordinates are relative to it. */
+  readonly anchor: V3;
+  /** Asset rest cm per box corner bits. */
+  readonly corners: ReadonlyMap<string, V3>;
 }
 interface Disposable {
   dispose(): void;
 }
+export interface PoolTextures {
+  readonly cells: Disposable;
+  readonly table: Disposable;
+}
 export interface DetailState {
-  readonly wire: DecodedWire;
+  readonly packed: Packed;
   readonly faces: readonly FaceMap[];
+  /** Packed list index of each face, same order as `faces`. */
+  readonly listOf: readonly number[];
   /** `${instance}|${part}|${boxIndex}` -> bound faces. */
-  readonly cubes: Map<string, DetailFace[]>;
-  /** Lazily created GPU data textures by patch id (shared renderer, uploaded once). */
-  readonly gpu: Map<string, Disposable>;
+  readonly cubes: ReadonlyMap<string, readonly BoundFace[]>;
+  /** Lazily created GPU textures by pool index (shared renderer, uploaded once). */
+  readonly gpu: Map<number, PoolTextures>;
   readonly stats: {
-    prepared: number;
+    readonly layers: number;
+    /** Cells stored for the authored regions (independent of face size and instance count). */
+    readonly cells: number;
+    readonly bytes: number;
+    readonly faces: number;
+    readonly lists: number;
+    readonly pools: number;
     uploads: number;
-    nativeTextures: number;
-    faces: number;
   };
   disposed: boolean;
 }
 
 const live = new Set<DetailState>();
-/** Order of the six face groups of a native cube mesh (verified against the host geometry). */
-export const FACE_ORDER: readonly FaceName[] = [
-  "east",
-  "west",
-  "up",
-  "down",
-  "south",
-  "north",
-];
-const FACE_AXIS: Readonly<Record<FaceName, readonly [number, number]>> = {
-  east: [0, 1],
-  west: [0, 0],
-  up: [1, 1],
-  down: [1, 0],
-  south: [2, 1],
-  north: [2, 0],
-};
 
 export type Prepared =
   | { readonly ok: true; readonly state: DetailState }
   | { readonly ok: false; readonly error: string };
 
+/** Smallest dimension WebGL2 guarantees; used only when the context cannot be asked. */
+const GUARANTEED_DIMENSION = 2048;
 let gpuMax: number | null = null;
-/** The actual largest texture dimension this host's graphics context accepts (cached; 0 = unknown). */
+/** The actual largest texture dimension this host's graphics context accepts (cached). */
 export function maxTextureDimension(): number {
   if (gpuMax !== null) return gpuMax;
   try {
     const c = document.createElement("canvas");
-    const gl = (c.getContext("webgl2") ?? c.getContext("webgl")) as {
+    const gl = c.getContext("webgl2") as {
       getParameter(p: number): unknown;
       MAX_TEXTURE_SIZE: number;
     } | null;
@@ -78,13 +85,20 @@ export function maxTextureDimension(): number {
   } catch {
     gpuMax = 0;
   }
+  gpuMax ||= GUARANTEED_DIMENSION;
   return gpuMax;
 }
 
+export const detailKey = (
+  instance: string,
+  part: string,
+  index: number,
+): string => `${instance}|${part}|${index}`;
+
 /**
- * Validate and resolve an appearance extension against the plan, before any native mutation:
- * wire structure and decoded sizes, alpha values and the host's real texture dimension are all
- * checked first, so a refusal leaves everything untouched.
+ * Validate, resolve and pack an appearance extension against the plan, before any native mutation:
+ * wire structure and decoded sizes, cell tags, face bindings and the host's real texture dimension
+ * are all checked first, so a refusal leaves everything untouched.
  */
 export function prepareDetail(
   raw: unknown,
@@ -93,26 +107,65 @@ export function prepareDetail(
 ): Prepared {
   const v = validateWire(raw);
   if (!v.ok) return v;
-  const maxDim = limits.maxDimension ?? maxTextureDimension();
-  if (maxDim > 0)
-    for (const p of v.value.patches)
-      if (p.width > maxDim || p.height > maxDim)
-        return {
-          ok: false,
-          error: `authoring: patch '${p.id}' is ${p.width}x${p.height} but this host's graphics context accepts at most ${maxDim} per side`,
-        };
   const r = resolveFaces(v.value, plan);
   if (!r.ok) return r;
+  const lists: (readonly ListEntry[])[] = [];
+  const byKey = new Map<string, number>();
+  const listOf: number[] = [];
+  for (const f of r.faces) {
+    const layers = f.layers.map((i) => v.value.layers[i] as RegionalLayer);
+    const span = Math.max(
+      ...f.rect.max.map((x, a) => x - (f.rect.min[a] as number)),
+    );
+    const step = Math.min(...layers.map((l) => l.stepCm));
+    if (span > maxFaceSpanCm(step))
+      return {
+        ok: false,
+        error: `authoring: face ${f.part}#${f.boxIndex}.${f.face} spans ${span} cm, more than the ${maxFaceSpanCm(step)} cm over which ${step} cm cells can be sampled accurately`,
+      };
+    const entries = f.layers.map((i) =>
+      listEntry(v.value.layers, i, f.rect.min),
+    );
+    const key = entries.map((e) => `${e.layer}:${e.su}:${e.sv}`).join(",");
+    let n = byKey.get(key);
+    if (n === undefined) {
+      n = lists.push(entries) - 1;
+      byKey.set(key, n);
+    }
+    listOf.push(n);
+  }
+  const packed = packLayers(
+    v.value.layers,
+    lists,
+    limits.maxDimension ?? maxTextureDimension(),
+  );
+  if (!packed.ok) return { ok: false, error: `authoring: ${packed.error}` };
+  const cubes = new Map<string, BoundFace[]>();
+  r.faces.forEach((f, i) => {
+    const key = detailKey(f.instance, f.part, f.boxIndex);
+    const list = cubes.get(key) ?? [];
+    list.push({
+      faceIndex: FACE_NAMES.indexOf(f.face),
+      list: listOf[i] as number,
+      anchor: f.rect.min,
+      corners: f.rect.corners,
+    });
+    cubes.set(key, list);
+  });
   const state: DetailState = {
-    wire: v.value,
+    packed: packed.value,
     faces: r.faces,
-    cubes: new Map(),
+    listOf,
+    cubes,
     gpu: new Map(),
     stats: {
-      prepared: 1,
-      uploads: 0,
-      nativeTextures: 0,
+      layers: v.value.layers.length,
+      cells: v.value.bytes / 4,
+      bytes: v.value.bytes,
       faces: r.faces.length,
+      lists: lists.length,
+      pools: packed.value.pools.length,
+      uploads: 0,
     },
     disposed: false,
   };
@@ -120,36 +173,38 @@ export function prepareDetail(
   return { ok: true, state };
 }
 
-const mesh = (
-  cube: NativeCube,
-): {
-  geometry: {
-    attributes: Record<
-      string,
-      {
-        count: number;
-        getX(i: number): number;
-        getY(i: number): number;
-        getZ(i: number): number;
-        setXY?: unknown;
-      }
-    >;
-  };
-} => cube.mesh as never;
+interface Attr {
+  count: number;
+  getX(i: number): number;
+  getY(i: number): number;
+  getZ(i: number): number;
+}
+export interface CubeGeometry {
+  attributes: { position?: Attr };
+  index?: { count: number; getX(i: number): number } | null;
+}
 
-/** Which of the six face groups lies on the requested side of a cube, found from the actual vertices. */
-function faceGroup(
-  cube: NativeCube,
-  face: FaceName,
-): { index: number; corners: string[] } {
-  const pos = mesh(cube).geometry.attributes.position;
-  if (pos?.count !== 24)
+/**
+ * Face-local rest cm (from each face's anchor) for the 24 vertices of a native cube mesh (bound faces only). Verifies the actual
+ * face order and index layout, so an unexpected host mesh is refused, never silently mis-sampled.
+ */
+export function restAttribute(
+  geometry: CubeGeometry,
+  name: string,
+  faces: readonly BoundFace[],
+): Float32Array {
+  const pos = geometry.attributes.position;
+  const index = geometry.index;
+  if (pos?.count !== 24 || index?.count !== 36)
     throw new Error(
-      `cube '${cube.name}' has an unexpected mesh layout (${pos?.count ?? 0} vertices)`,
+      `cube '${name}' has an unexpected mesh layout (${pos?.count ?? 0} vertices, ${index?.count ?? 0} indices)`,
     );
+  for (let k = 0; k < 36; k++)
+    if (Math.floor(index.getX(k) / 4) !== Math.floor(k / 6))
+      throw new Error(`cube '${name}' has an unexpected face index layout`);
+  const at = (v: number): number[] => [pos.getX(v), pos.getY(v), pos.getZ(v)];
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
-  const at = (v: number): number[] => [pos.getX(v), pos.getY(v), pos.getZ(v)];
   for (let v = 0; v < 24; v++) {
     const p = at(v);
     for (let a = 0; a < 3; a++) {
@@ -157,209 +212,65 @@ function faceGroup(
       max[a] = Math.max(max[a] as number, p[a] as number);
     }
   }
-  const index = FACE_ORDER.indexOf(face);
-  const [axis, hi] = FACE_AXIS[face];
-  const corners: string[] = [];
-  for (let k = 0; k < 4; k++) {
-    const p = at(index * 4 + k);
-    if (
-      Math.abs((p[axis] as number) - ((hi ? max : min)[axis] as number)) > 1e-4
-    )
-      throw new Error(
-        `cube '${cube.name}' face ${face} is not on its expected side; unexpected native mesh layout`,
-      );
-    corners.push(
-      [0, 1, 2]
-        .map((a) =>
-          Math.abs((p[a] as number) - (max[a] as number)) <
-          Math.abs((p[a] as number) - (min[a] as number))
+  const out = new Float32Array(72);
+  for (const f of faces) {
+    const face = FACE_NAMES[f.faceIndex] as (typeof FACE_NAMES)[number];
+    const [axis, hi] = FACE_AXIS[face];
+    for (let v = f.faceIndex * 4; v < f.faceIndex * 4 + 4; v++) {
+      const p = at(v);
+      if (
+        Math.abs((p[axis] as number) - ((hi ? max : min)[axis] as number)) >
+        1e-4
+      )
+        throw new Error(
+          `cube '${name}' face ${face} is not on its expected side; unexpected native mesh layout`,
+        );
+      const bits = p
+        .map((x, a) =>
+          Math.abs(x - (max[a] as number)) < Math.abs(x - (min[a] as number))
             ? 1
             : 0,
         )
-        .join(""),
-    );
-  }
-  return { index, corners };
-}
-
-function patchImage(
-  p: DecodedPatch,
-  base: readonly [number, number, number],
-): string {
-  const c = document.createElement("canvas");
-  c.width = p.width;
-  c.height = p.height;
-  const ctx = c.getContext("2d") as CanvasRenderingContext2D;
-  const img = ctx.createImageData(p.width, p.height);
-  for (let y = 0; y < p.height; y++) {
-    const j = p.height - 1 - y; // image rows run top to bottom, patch rows bottom to top
-    for (let x = 0; x < p.width; x++) {
-      const s = (j * p.width + x) * 4;
-      const d = (y * p.width + x) * 4;
-      const own = (p.rgba[s + 3] as number) > 0;
-      img.data[d] = own ? (p.rgba[s] as number) : base[0];
-      img.data[d + 1] = own ? (p.rgba[s + 1] as number) : base[1];
-      img.data[d + 2] = own ? (p.rgba[s + 2] as number) : base[2];
-      img.data[d + 3] = 255;
+        .join("");
+      const rest = f.corners.get(bits);
+      if (!rest)
+        throw new Error(
+          `face ${face} of '${name}' has no rest point for corner ${bits}`,
+        );
+      // subtract in exact arithmetic before narrowing to 32-bit floats
+      out.set(
+        rest.map((x, a) => x - (f.anchor[a] as number)),
+        v * 3,
+      );
     }
   }
-  ctx.putImageData(img, 0, 0);
-  return c.toDataURL("image/png");
+  return out;
 }
 
-/** Pick the face rotation/orientation whose actual mesh UVs reproduce the corner mapping exactly. */
-function solveUv(
-  cube: NativeCube,
-  face: FaceName,
-  index: number,
-  desired: readonly (readonly [number, number])[],
-  tw: number,
-  th: number,
-): void {
-  const f = cube.faces[face] as unknown as { uv: number[]; rotation: number };
-  const xs = desired.map((d) => d[0] * tw);
-  const ys = desired.map((d) => (1 - d[1]) * th);
-  const x0 = Math.min(...xs),
-    x1 = Math.max(...xs),
-    y0 = Math.min(...ys),
-    y1 = Math.max(...ys);
-  const ctl = (
-    cube as unknown as { preview_controller: { updateUV(c: unknown): void } }
-  ).preview_controller;
-  const uv = mesh(cube).geometry.attributes.uv;
-  if (!uv) throw new Error(`cube '${cube.name}' has no uv attribute`);
-  for (const rot of [0, 90, 180, 270])
-    for (const fx of [0, 1])
-      for (const fy of [0, 1]) {
-        f.uv = [fx ? x1 : x0, fy ? y1 : y0, fx ? x0 : x1, fy ? y0 : y1];
-        f.rotation = rot;
-        ctl.updateUV(cube);
-        let ok = true;
-        for (let k = 0; k < 4 && ok; k++)
-          ok =
-            Math.abs(
-              uv.getX(index * 4 + k) -
-                (desired[k] as readonly [number, number])[0],
-            ) < 1e-4 &&
-            Math.abs(
-              uv.getY(index * 4 + k) -
-                (desired[k] as readonly [number, number])[1],
-            ) < 1e-4;
-        if (ok) return;
-      }
-  throw new Error(
-    `no UV orientation reproduces the corner mapping of ${face} on '${cube.name}' (wanted ${JSON.stringify(desired)}, mesh has ${JSON.stringify([0, 1, 2, 3].map((k) => [uv.getX(index * 4 + k), uv.getY(index * 4 + k)]))}, texture ${tw}x${th})`,
-  );
-}
-
-/** Decorate the (settled) candidate: one opaque texture per (patch, base material) and exact face UVs. */
-export async function applyDetail(
-  owned: Owned,
-  state: DetailState,
-  stage: (name: string) => void,
-): Promise<void> {
-  const H: HostApi = hostApi();
-  const colors = new Map(owned.plan.materials.map((m) => [m.id, m.color]));
-  const patches = new Map(state.wire.patches.map((p) => [p.id, p]));
-  const made = new Map<string, string>();
-  const sizes = new Map<string, readonly [number, number]>();
-  const resolved: {
-    cube: NativeCube;
-    fm: FaceMap;
-    group: ReturnType<typeof faceGroup>;
-    key: string;
-  }[] = [];
-  for (const fm of state.faces) {
-    const nat = owned.instances.get(fm.instance);
-    if (!nat) throw new Error(`no native instance '${fm.instance}'`);
-    const lay = layoutInstance(nat.plan);
-    const i = lay.cubes.findIndex(
-      (c) => c.part === fm.part && c.index === fm.boxIndex,
-    );
-    const cube = nat.cubes[i];
-    if (!cube) throw new Error(`no native cube for ${fm.part}#${fm.boxIndex}`);
-    resolved.push({
-      cube,
-      fm,
-      group: faceGroup(cube, fm.face),
-      key: `${fm.instance}|${fm.part}|${fm.boxIndex}`,
-    });
-  }
-  // Textures first (one per patch and base material), so a failure leaves nothing half-assigned.
-  for (const { fm } of resolved) {
-    const tk = `${fm.patch}:${fm.material}`;
-    if (made.has(tk)) continue;
-    const hex = (colors.get(fm.material) ?? "#FF00FF").replace("#", "");
-    const base: [number, number, number] = [
-      parseInt(hex.slice(0, 2), 16),
-      parseInt(hex.slice(2, 4), 16),
-      parseInt(hex.slice(4, 6), 16),
-    ];
-    const url = patchImage(patches.get(fm.patch) as DecodedPatch, base);
-    const tex = new H.Texture({ name: `detail:${tk}` })
-      .fromDataURL(url)
-      .add(false);
-    await textureLoaded(tex, tk);
-    // Per-texture UV space = the texture's own pixels (Blockbench scales uv by texture aspect otherwise).
-    const sized = tex as unknown as {
-      width: number;
-      height: number;
-      uv_width: number;
-      uv_height: number;
-    };
-    sized.uv_width = sized.width;
-    sized.uv_height = sized.height;
-    sizes.set(tk, [sized.width, sized.height]);
-    owned.textures.set(`detail:${tk}`, tex);
-    made.set(tk, tex.uuid);
-    state.stats.nativeTextures++;
-    stage(`detail-texture:${state.stats.nativeTextures}`);
-  }
-  for (const { cube, fm, group, key } of resolved) {
-    const desired = group.corners.map((c) => {
-      const st = fm.corners.get(c);
-      if (!st)
-        throw new Error(
-          `face ${fm.face} of '${cube.name}' has no mapping for corner ${c}`,
-        );
-      return st;
-    });
-    const tk = `${fm.patch}:${fm.material}`;
-    const face = cube.faces[fm.face];
-    const uuid = made.get(tk);
-    const size = sizes.get(tk);
-    if (!face || uuid === undefined || !size)
-      throw new Error(
-        `face ${fm.face} of '${cube.name}' has no prepared texture`,
+/** Attach prepared appearance to the built (selected) candidate after checking its bound meshes. */
+export function attachDetail(owned: Owned, state: DetailState): void {
+  for (const [instance, nat] of owned.instances) {
+    layoutInstance(nat.plan).cubes.forEach((c, i) => {
+      const faces = state.cubes.get(detailKey(instance, c.part, c.index));
+      if (!faces) return;
+      const cube = nat.cubes[i] as NativeCube;
+      restAttribute(
+        (cube.mesh as unknown as { geometry: CubeGeometry }).geometry,
+        cube.name,
+        faces,
       );
-    face.texture = uuid;
-    const [tw, th] = size;
-    solveUv(cube, fm.face, group.index, desired, tw, th);
-    const list = state.cubes.get(key) ?? [];
-    list.push({
-      faceIndex: group.index,
-      face: fm.face,
-      patch: fm.patch,
-      uv: desired,
     });
-    state.cubes.set(key, list);
   }
-  (globalThis as { Canvas?: { updateAll?: () => void } }).Canvas?.updateAll?.();
-  stage("detail");
-}
-
-export function detailKey(
-  instance: string,
-  part: string,
-  index: number,
-): string {
-  return `${instance}|${part}|${index}`;
+  owned.detail = state;
 }
 
 /** Release every cached GPU resource of one owner; idempotent. */
 export function disposeDetail(state: DetailState | undefined): void {
   if (!state) return;
-  for (const t of state.gpu.values()) t.dispose();
+  for (const t of state.gpu.values()) {
+    t.cells.dispose();
+    t.table.dispose();
+  }
   state.gpu.clear();
   state.disposed = true;
   live.delete(state);

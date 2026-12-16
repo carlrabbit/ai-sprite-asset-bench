@@ -158,6 +158,27 @@ function bridgeFailure(e: unknown): ToolResult {
   );
 }
 
+/** Attach warnings raised while evaluating the model sources to the tool result. */
+function withSourceWarnings(
+  result: ToolResult,
+  warnings: readonly object[] | undefined,
+): ToolResult {
+  if (!warnings?.length) return result;
+  return {
+    ...result,
+    content: [
+      ...result.content,
+      text(
+        `source warnings:\n${(warnings as Json[]).map((w) => `  ${fmtDiag(w)}`).join("\n")}`,
+      ),
+    ],
+    structuredContent: {
+      ...result.structuredContent,
+      sourceWarnings: warnings,
+    },
+  };
+}
+
 /** A plugin outcome as a tool result (success summary text or failure). */
 function outcome(result: unknown, summary: (r: Json) => string): ToolResult {
   const r = result as Json;
@@ -227,7 +248,26 @@ export function createMcpServer(deps: ServerDeps): McpServer {
     const value = await evaluateSources(input as never, cwd, signal);
     return value.ok
       ? { ok: true, value }
-      : { ok: false, result: fail("source", value.code, value.message) };
+      : {
+          ok: false,
+          result: fail(
+            "source",
+            value.code,
+            value.message,
+            value.details === undefined
+              ? {}
+              : {
+                  diagnostics: [
+                    {
+                      severity: "error",
+                      code: value.code,
+                      message: value.message,
+                      details: value.details,
+                    },
+                  ],
+                },
+          ),
+        };
   }
 
   const abs = (p: string): string => (isAbsolute(p) ? p : resolve(cwd, p));
@@ -463,15 +503,18 @@ export function createMcpServer(deps: ServerDeps): McpServer {
     async (input, ctx) => {
       const src = await sources(input, ctx.mcpReq.signal);
       if (!src.ok) return src.result;
-      return viaBridge(
-        "validate",
-        { bundle: src.value.bundle },
-        (r) => {
-          const decls = (r.declarations as Json[]) ?? [];
-          const warns = (r.warnings as Json[]) ?? [];
-          return `valid: ${((r.documents as string[]) ?? []).length} document(s), ${decls.length} declaration(s)${warns.length ? `, ${warns.length} warning(s)\n${warns.map(fmtDiag).join("\n")}` : ""}\n${decls.map((d) => `  ${String(d.kind)} ${String(d.id)}`).join("\n")}`;
-        },
-        ctx.mcpReq.signal,
+      return withSourceWarnings(
+        await viaBridge(
+          "validate",
+          { bundle: src.value.bundle },
+          (r) => {
+            const decls = (r.declarations as Json[]) ?? [];
+            const warns = (r.warnings as Json[]) ?? [];
+            return `valid: ${((r.documents as string[]) ?? []).length} document(s), ${decls.length} declaration(s)${warns.length ? `, ${warns.length} warning(s)\n${warns.map(fmtDiag).join("\n")}` : ""}\n${decls.map((d) => `  ${String(d.kind)} ${String(d.id)}`).join("\n")}`;
+          },
+          ctx.mcpReq.signal,
+        ),
+        src.value.sourceWarnings,
       );
     },
   );
@@ -548,25 +591,28 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           "source.input",
           "give target.id, or select a 'model'",
         );
-      return viaBridge(
-        "realize",
-        {
-          bundle: src.value.bundle,
-          ...(src.value.authoring ? { authoring: src.value.authoring } : {}),
-          target: { ...input.target, kind, id },
-          options: { staticInspection: input.staticInspection ?? false },
-          replace: input.replace ?? false,
-          ...(input.key ? { key: input.key } : {}),
-        },
-        (r) => {
-          const s = r.summary as {
-            key: string;
-            counts: Record<string, number>;
-          };
-          const w = (r.warnings as Json[]) ?? [];
-          return `realized key '${s.key}': ${JSON.stringify(s.counts)}${w.length ? `\nwarnings:\n${w.map((x) => `  ${String(x.code)}: ${String(x.message)}`).join("\n")}` : ""}`;
-        },
-        ctx.mcpReq.signal,
+      return withSourceWarnings(
+        await viaBridge(
+          "realize",
+          {
+            bundle: src.value.bundle,
+            ...(src.value.authoring ? { authoring: src.value.authoring } : {}),
+            target: { ...input.target, kind, id },
+            options: { staticInspection: input.staticInspection ?? false },
+            replace: input.replace ?? false,
+            ...(input.key ? { key: input.key } : {}),
+          },
+          (r) => {
+            const s = r.summary as {
+              key: string;
+              counts: Record<string, number>;
+            };
+            const w = (r.warnings as Json[]) ?? [];
+            return `realized key '${s.key}': ${JSON.stringify(s.counts)}${w.length ? `\nwarnings:\n${w.map((x) => `  ${String(x.code)}: ${String(x.message)}`).join("\n")}` : ""}`;
+          },
+          ctx.mcpReq.signal,
+        ),
+        src.value.sourceWarnings,
       );
     },
   );

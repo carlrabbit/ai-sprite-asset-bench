@@ -11,11 +11,13 @@ Review the source and the rendered result together. Do the cheap checks first.
 
 ## Checks without the editor
 
-- `resolve` (physical models) or `validate` (MCP): no errors, and read the warnings. Look at occupied size, components and partitions.
+- `resolve` (physical models) or `validate` (MCP): no errors, and read the warnings. Look at occupied size, components, partitions (name, priority, contributing components) and any placement `explanation`. Check whether default groups and preserved child groups are deliberate; when reviewing placement, distinguish proven extent/lattice limits from observed rejection events and seeded exhaustion.
 - `inspect --region` / `--profile`: regions, anchors and support faces are where you expect them.
 - `describe` / `compatible`: parameters and defaults read as intended.
 
 ## Rendered result
+
+Judge surface appearance from `preview` or produced images only: the editor viewport and `.bbmodel` files show base materials.
 
 - Preview `mode: "orientation"` first (front, left, back, right) and check the silhouette, proportions, which side faces +Z and that nothing floats or interpenetrates unintentionally.
 - Then preview the production profile you will ship. Check that small features survive at that scale, that colors separate adjacent parts and that layer priorities are right.

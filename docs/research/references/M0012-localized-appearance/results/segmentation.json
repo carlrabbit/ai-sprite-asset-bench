@@ -1,0 +1,49 @@
+{
+  "produced": [
+    {
+      "view": "flat",
+      "color": {
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      "depthDifferent": 0,
+      "maxDepthStep": 0
+    },
+    {
+      "view": "oblique",
+      "color": {
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 37261
+      },
+      "depthDifferent": 977,
+      "maxDepthStep": 1
+    },
+    {
+      "view": "grazing",
+      "color": {
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 90069
+      },
+      "depthDifferent": 1962,
+      "maxDepthStep": 1
+    }
+  ],
+  "nativeViewport": {
+    "pixels": 1112400,
+    "differing": 166,
+    "differingByMoreThan16": 41
+  },
+  "coincidentSurfaces": {
+    "size": true,
+    "color": 0,
+    "coverage": 0,
+    "covered": 29611
+  },
+  "shutdown": "graceful"
+}

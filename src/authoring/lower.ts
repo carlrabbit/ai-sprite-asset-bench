@@ -40,10 +40,22 @@ export const partNameOf = (component: string, key: string): string =>
 const geometryNameOf = (component: string, key: string): string =>
   `g_${mangle(`${component}|${key}`)}`;
 
-export const layerName = (partition: string): string =>
-  /^[A-Za-z][A-Za-z0-9_]*$/.test(partition)
-    ? partition
-    : `p${[...partition].map((c) => c.charCodeAt(0).toString(16)).join("")}`;
+/**
+ * Appearance layer id of a logical partition. A plain identifier stays itself; a qualified id (or one
+ * starting with `p_`) is written as length-prefixed segments, so no two partitions share a layer.
+ */
+export const layerName = (partition: string): string => {
+  if (/^[A-Za-z][A-Za-z0-9_]*$/.test(partition) && !partition.startsWith("p_"))
+    return partition;
+  const segment = (s: string): string => {
+    if (/^[A-Za-z0-9_]*$/.test(s)) return `${s.length}_${s}`;
+    const hex = [...s]
+      .map((c) => c.charCodeAt(0).toString(16).padStart(4, "0"))
+      .join("");
+    return `x${hex.length}_${hex}`;
+  };
+  return `p_${partition.split("/").map(segment).join("_")}`;
+};
 
 const gcd = (a: number, b: number): number =>
   b === 0 ? Math.abs(a) : gcd(b, a % b);

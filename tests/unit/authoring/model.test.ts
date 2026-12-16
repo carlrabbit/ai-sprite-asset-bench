@@ -22,10 +22,11 @@ const shop = async () =>
 describe("miniature shop resolution", () => {
   test("components, partitions and placed goods", async () => {
     const a = await shop();
-    expect(a.flat.partitions).toEqual([
-      { name: "shell", priority: 0 },
-      { name: "fixtures", priority: 1 },
+    expect(a.flat.partitions.map((p) => [p.name, p.priority])).toEqual([
+      ["shell", 0],
+      ["fixtures", 1],
     ]);
+    expect(a.flat.partitions[0]?.origins).toEqual(["shop/floor", "shop/wall"]);
     const paths = a.flat.components.map((c) => c.path);
     expect(paths).toContain("shop/goods.0");
     expect(paths).toContain("shop/goods.2");

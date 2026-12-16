@@ -110,6 +110,8 @@ export class AuthoringError extends Error {
     readonly code: string,
     message: string,
     readonly path?: string,
+    /** Structured facts behind the failure, carried into the CLI and MCP envelopes. */
+    readonly details?: unknown,
   ) {
     super(path ? `${path}: ${message}` : message);
     this.name = "AuthoringError";
@@ -120,4 +122,5 @@ export interface Diagnostic {
   readonly code: string;
   readonly message: string;
   readonly path?: string;
+  readonly details?: unknown;
 }

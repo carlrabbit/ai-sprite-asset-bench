@@ -7,7 +7,7 @@ import { mergeBundles } from "../author/bundle";
 import { selectBundles, selectModel } from "../author/select";
 import { author } from "../authoring/asset";
 import { loadRegistry } from "../authoring/registry";
-import { AuthoringError } from "../authoring/types";
+import { AuthoringError, type Diagnostic } from "../authoring/types";
 import { DiskSource, diskImporter } from "../cli/disk";
 
 export interface Selection {
@@ -28,11 +28,14 @@ export type Evaluation =
       /** Model selections only: the generated asset and its appearance extension. */
       readonly assetId?: string;
       readonly authoring?: unknown;
+      /** Model selections only: authoring warnings (e.g. unplaced items, with their details). */
+      readonly sourceWarnings?: readonly Diagnostic[];
     }
   | {
       readonly ok: false;
       readonly code: string;
       readonly message: string;
+      readonly details?: unknown;
     };
 
 const MARK = "@@evaluation:";
@@ -87,6 +90,9 @@ function evaluate(selection: Selection, cwd: string): Evaluation {
     bundle: authored.lowered.bundle,
     assetId: authored.lowered.assetId,
     ...(authored.wire ? { authoring: authored.wire } : {}),
+    ...(authored.diagnostics.length
+      ? { sourceWarnings: authored.diagnostics }
+      : {}),
   };
 }
 
@@ -107,6 +113,9 @@ export async function runEvaluation(): Promise<void> {
       ok: false,
       code: e instanceof AuthoringError ? e.code : "source.evaluation",
       message: (e as Error).message,
+      ...(e instanceof AuthoringError && e.details !== undefined
+        ? { details: e.details }
+        : {}),
     };
   }
   let answer: string;

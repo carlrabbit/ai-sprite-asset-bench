@@ -27,6 +27,7 @@ import {
   selectFrames,
 } from "../authoring/inspect";
 import { formatJson } from "../authoring/json";
+import { layerName } from "../authoring/lower";
 import { type LoadedRegistry, loadRegistry } from "../authoring/registry";
 import { sizeOf } from "../authoring/spatial";
 import { AuthoringError, type Json, type Scalar } from "../authoring/types";
@@ -180,7 +181,10 @@ function summarize(a: Authored, detail: boolean): Record<string, unknown> {
     occupied_size_cm: b ? sizeOf(b) : null,
     occupied_min_cm: b ? b.min : null,
     pieces: a.flat.pieces.length,
-    partitions: a.flat.partitions,
+    partitions: a.flat.partitions.map((p) => ({
+      ...p,
+      layer: layerName(p.name),
+    })),
     components: a.flat.components.map((c) => ({
       path: c.path,
       ...(c.use ? { use: c.use } : {}),
@@ -720,7 +724,10 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   } catch (e) {
     if (e instanceof UsageError) return fail(io, "usage", e.message, {}, 2);
     if (e instanceof AuthoringError)
-      return fail(io, e.code, e.message, e.path ? { path: e.path } : {});
+      return fail(io, e.code, e.message, {
+        ...(e.path ? { path: e.path } : {}),
+        ...(e.details === undefined ? {} : { details: e.details }),
+      });
     if (e instanceof BridgeUnavailable) return fail(io, e.code, e.message);
     return fail(io, "internal", e instanceof Error ? e.message : String(e));
   }

@@ -2,8 +2,8 @@
  * authoring: physical asset authoring end to end in the real editor. Models are authored through the
  * delivered resolver (Bun side), realized with the appearance extension, and checked against
  * independent analytic oracles: decoded pixels of the actual offscreen renders and production
- * packages, native face textures/UVs read from the real mesh, the saved native project, the real
- * non-MCP command through the authenticated bridge, and injected native failures.
+ * packages, the untouched native project (memory and saved file), the real non-MCP command through
+ * the authenticated bridge, and injected binding and renderer failures.
  */
 import { expect } from "bun:test";
 import { mkdir, readFile, rm } from "node:fs/promises";
@@ -13,8 +13,14 @@ import { bundleOf, mergeBundles } from "../../src/author/bundle";
 import { type ModelSpec, model } from "../../src/author/physical";
 import { production } from "../../src/author/values";
 import { type AuthorRequest, author } from "../../src/authoring/asset";
+import { FACE_NAMES, faceRect, restFrames } from "../../src/authoring/faces";
+import { CELL_REPLACE } from "../../src/authoring/regional";
 import type { LoadedRegistry } from "../../src/authoring/registry";
-import { fromBase64 as b64 } from "../../src/authoring/wire";
+import {
+  AUTHORING_WIRE_VERSION,
+  fromBase64 as b64,
+  toBase64,
+} from "../../src/authoring/wire";
 import type { Bundle } from "../../src/domain/declarations";
 import type {
   PreviewData,
@@ -22,8 +28,10 @@ import type {
   ProduceResult,
 } from "../../src/plugin/operations";
 import type { Manifest } from "../../src/preview/production";
+import { coordinated } from "../../tests/fixtures/realization/motion";
 import { type Decoded, decodePng, pixelAt } from "../../tests/support/png";
 import { FIXTURE_G, repoRegistry } from "../../tests/unit/authoring/helpers";
+import { planOf } from "../../tests/unit/realization/helpers";
 import { type GroupContext, op } from "../context";
 import { ROOT } from "../host";
 import { startBridge, stopBridge } from "./mcp";
@@ -189,7 +197,6 @@ const linearToSrgb = (l: number): number =>
 interface Variant {
   key: string;
   request: Json;
-  patches: number;
 }
 async function variant(
   key: string,
@@ -226,7 +233,6 @@ async function variant(
     : { kind: "asset", id: a.lowered.assetId };
   return {
     key,
-    patches: a.appearance.patches.length,
     request: {
       bundle: opts.scene
         ? mergeBundles([a.lowered.bundle, scene])
@@ -369,81 +375,58 @@ async function planeDigest(
   return h.digest("hex");
 }
 
-// ---- native face sampling -----------------------------------------------------------------------------
+// ---- native and renderer state -------------------------------------------------------------------------
 
-interface FaceProbe {
-  texture: string | null;
-  size: [number, number];
-  uvAt: [number, number];
-  rgba: number[];
-  alphaOpaque: boolean;
-}
-/** Sample a native cube face at a point given as fractions of the face (ty along native Y, tz along native Z for +X). */
-async function sampleEastFace(
-  ctx: GroupContext,
-  partName: string,
-  yCm: number,
-  zCm: number,
-): Promise<FaceProbe> {
-  return ctx.page.evaluate(
-    ({ partName, yCm, zCm }) => {
-      const cube = Cube.all.find((c) => c.name.endsWith(`:${partName}#0`));
-      if (!cube) throw new Error(`no cube ${partName}`);
-      const f = cube.faces.east;
-      if (!f) throw new Error("no east face");
-      const tex = Texture.all.find((t) => t.uuid === f.texture);
-      if (!tex) throw new Error("east face has no texture");
-      const g = cube.mesh.geometry;
-      const pos = g.attributes.position;
-      if (!pos) throw new Error("no position");
-      const uvA = g.attributes.uv;
-      if (!uvA) throw new Error("no uv");
-      const verts: { y: number; z: number; u: number; v: number }[] = [];
-      for (let k = 0; k < 4; k++)
-        verts.push({
-          y: pos.getY(k),
-          z: pos.getZ(k),
-          u: uvA.getX(k),
-          v: uvA.getY(k),
-        });
-      const ys = verts.map((p) => p.y);
-      const zs = verts.map((p) => p.z);
-      const y0 = Math.min(...ys),
-        y1 = Math.max(...ys),
-        z0 = Math.min(...zs),
-        z1 = Math.max(...zs);
-      const ty = (yCm * 0.16 - cube.from[1]) / (cube.to[1] - cube.from[1]);
-      const tz = (zCm * 0.16 - cube.from[2]) / (cube.to[2] - cube.from[2]);
-      let u = 0,
-        v = 0;
-      for (const p of verts) {
-        const wy = Math.abs(p.y - y0) < 1e-6 ? 1 - ty : ty;
-        const wz = Math.abs(p.z - z0) < 1e-6 ? 1 - tz : tz;
-        u += p.u * wy * wz;
-        v += p.v * wy * wz;
-      }
-      void y1;
-      void z1;
-      const c = tex.canvas;
-      const ctx2 = c.getContext("2d") as CanvasRenderingContext2D;
-      const px = Math.min(c.width - 1, Math.floor(u * c.width));
-      const py = Math.min(c.height - 1, Math.floor((1 - v) * c.height));
-      const d = ctx2.getImageData(px, py, 1, 1).data;
-      const all = ctx2.getImageData(0, 0, c.width, c.height).data;
-      let opaque = true;
-      for (let i = 3; i < all.length; i += 4)
-        if (all[i] !== 255) opaque = false;
+/** What the native project holds: texture names and every cube face's texture and UV. */
+const nativeState = (ctx: GroupContext, key: string) =>
+  op<{ description: { summary: { projectUuid: string } } }>(
+    ctx.page,
+    "describe",
+    key,
+  ).then((d) =>
+    ctx.page.evaluate((uuid) => {
+      ModelProject.all.find((p) => p.uuid === uuid)?.select();
+      const names = new Map(Texture.all.map((t) => [t.uuid, t.name]));
       return {
-        texture: tex.name,
-        size: [c.width, c.height] as [number, number],
-        uvAt: [u, v] as [number, number],
-        rgba: [...d],
-        alphaOpaque: opaque,
+        textures: Texture.all.map((t) => t.name).sort(),
+        cubes: Cube.all
+          .map((c) => ({
+            name: c.name,
+            faces: Object.entries(c.faces).map(([face, f]) => [
+              face,
+              typeof f.texture === "string" ? names.get(f.texture) : f.texture,
+              [...f.uv],
+            ]),
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
       };
-    },
-    { partName, yCm, zCm },
+    }, d.description.summary.projectUuid),
   );
+
+interface DetailInfo {
+  layers: number;
+  cells: number;
+  uploads: number;
+  pools: number;
+  gpuTextures: number;
 }
+const detailInfo = (ctx: GroupContext, key: string) =>
+  op<DetailInfo | null>(ctx.page, "detailInfo", key);
+const liveDetail = (ctx: GroupContext) =>
+  op<number>(ctx.page, "detailLiveCount");
+
+const frontView = async (ctx: GroupContext, key: string, ppu = 100) => {
+  const r = await op<PreviewResult>(ctx.page, "preview", {
+    key,
+    mode: "orientation",
+    views: ["front"],
+    pixelsPerUnit: ppu,
+    sheet: false,
+  });
+  if (!r.ok) throw new Error(`${r.failure.code}: ${r.failure.message}`);
+  const v = r.preview.views[0];
+  return { png: decodePng(b64(v?.png as string)), offset: v?.offset };
+};
 
 const countOpen = (ctx: GroupContext): Promise<number> =>
   ctx.page.evaluate(() => ModelProject.all.length);
@@ -491,8 +474,12 @@ export async function authoring(ctx: GroupContext): Promise<void> {
       expect(new Set(names).size).toBe(1);
       // Left wall around the opening is 3 tiles (not a cuboid per cell), right wall 1, sign 1.
       expect(descs[0]?.description.summary.counts.cubes).toBe(5);
+      // Appearance is renderer-owned: the native project is the same with and without detail.
       expect(descs[1]?.description.summary.counts.textures).toBe(
-        (descs[0]?.description.summary.counts.textures as number) + ab.patches,
+        descs[0]?.description.summary.counts.textures,
+      );
+      expect(await nativeState(ctx, kAb)).toEqual(
+        await nativeState(ctx, kBase),
       );
 
       const pBase = await produceTo(ctx, kBase, profile, join(art, "cal-base"));
@@ -703,7 +690,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
   // -------------------------------------------------------------------------------------------------
   await ctx.scenario(
     "authoring",
-    "owner isolation, native face mapping, upload counts, save/reopen",
+    "owner isolation, untouched native faces, upload counts, save/reopen",
     async () => {
       const slabs: ModelSpec = {
         regions: [
@@ -779,37 +766,31 @@ export async function authoring(ctx: GroupContext): Promise<void> {
           },
         ],
       };
-      const a = authorSpec(await repoRegistry(), slabs, {
-        name: "slabs",
-        production: { pixelsPerUnit: 100 },
-      });
-      expect(a.appearance.patches.length).toBe(3);
-      const partA = a.lowered.parts.find((x) => x.component.endsWith("slab_a"))
-        ?.part as string;
-      const partB = a.lowered.parts.find((x) => x.component.endsWith("slab_b"))
-        ?.part as string;
-      const key = await realizeKey(ctx, {
-        key: "slabs",
-        patches: a.appearance.patches.length,
-        request: {
-          bundle: a.lowered.bundle,
-          target: { kind: "asset", id: a.lowered.assetId },
+      const reg = await repoRegistry();
+      const options = { name: "slabs", production: { pixelsPerUnit: 100 } };
+      const a = authorSpec(reg, slabs, options);
+      expect(a.appearance.report.layers.length).toBe(3);
+      const plain = authorSpec(reg, { ...slabs, effects: [] }, options);
+      const [key, plainKey] = [
+        await realizeKey(ctx, {
           key: "slabs",
-          authoring: a.wire,
-        },
-      });
-      const front = async () => {
-        const r = await op<PreviewResult>(ctx.page, "preview", {
-          key,
-          mode: "orientation",
-          views: ["front"],
-          pixelsPerUnit: 100,
-          sheet: false,
-        });
-        if (!r.ok) throw new Error(r.failure.message);
-        const v = r.preview.views[0];
-        return { png: decodePng(b64(v?.png as string)), offset: v?.offset };
-      };
+          request: {
+            bundle: a.lowered.bundle,
+            target: { kind: "asset", id: a.lowered.assetId },
+            key: "slabs",
+            authoring: a.wire,
+          },
+        }),
+        await realizeKey(ctx, {
+          key: "slabs_plain",
+          request: {
+            bundle: plain.lowered.bundle,
+            target: { kind: "asset", id: plain.lowered.assetId },
+            key: "slabs_plain",
+          },
+        }),
+      ];
+      const front = () => frontView(ctx, key);
       const f1 = await front();
       expect([f1.png.width, f1.png.height]).toEqual([70, 20]);
       const cell = (x: number, y: number) => hex(pixelAt(f1.png, x, 19 - y));
@@ -818,72 +799,57 @@ export async function authoring(ctx: GroupContext): Promise<void> {
       expect(cell(52, 17)).toBe("808890"); // B same cell: base (no bleed across owners)
       expect(cell(67, 2)).toBe("20a040"); // B bottom-right green
       expect(cell(57, 2)).toBe("808890");
-      const before = await op<{
-        uploads: number;
-        prepared: number;
-        gpuTextures: number;
-      }>(ctx.page, "detailInfo", key);
-      await front();
-      await front();
-      const after = await op<{
-        uploads: number;
-        prepared: number;
-        gpuTextures: number;
-      }>(ctx.page, "detailInfo", key);
-      expect(after.uploads).toBe(before.uploads); // not per view
-      expect(after.prepared).toBe(1);
-      expect(after.gpuTextures).toBe(before.gpuTextures);
-
-      // Native +X face: real mesh vertices, actual UV mapping, opaque generated texture.
-      const probe = await sampleEastFace(ctx, partA, 17, 9);
-      expect(probe.rgba.slice(0, 3)).toEqual(rgb("#2040C0"));
-      expect(probe.alphaOpaque).toBe(true);
-      const outside = await sampleEastFace(ctx, partA, 5, 9);
-      expect(outside.rgba.slice(0, 3)).toEqual(rgb("#808890"));
-      const unselected = await sampleEastFace(ctx, partB, 17, 9).catch(
-        () => null,
+      // Same registration and coverage as the plain form; only colors differ.
+      const p1 = await frontView(ctx, plainKey);
+      expect(p1.offset).toEqual(f1.offset);
+      expect(await planeDigest(p1.png, "alpha")).toBe(
+        await planeDigest(f1.png, "alpha"),
       );
-      expect(
-        unselected === null || unselected.texture?.startsWith("mat:") === true,
-      ).toBe(true);
+      const before = await detailInfo(ctx, key);
+      await front();
+      await front();
+      const after = await detailInfo(ctx, key);
+      expect(before?.gpuTextures).toBe(2);
+      expect(after?.uploads).toBe(before?.uploads); // not per view
+      expect(after?.gpuTextures).toBe(2);
+      expect(await detailInfo(ctx, plainKey)).toBeNull();
 
-      // Ordinary save / reopen through the real codec: embedded textures, opaque, UVs retained.
-      const file = join(art, "slabs.bbmodel");
-      await rm(file, { force: true });
-      const saved = await op<{ ok: boolean }>(ctx.page, "save", {
-        key,
-        path: file,
-      });
-      expect(saved.ok).toBe(true);
-      const model = JSON.parse(await readFile(file, "utf8")) as {
-        textures: { name: string; source: string }[];
-        elements: {
-          name: string;
-          faces: Record<string, { uv: number[]; texture: number | null }>;
-        }[];
+      // Native faces, textures and UVs are those of the plain model, in memory and on disk.
+      const native = await nativeState(ctx, key);
+      expect(native).toEqual(await nativeState(ctx, plainKey));
+      expect(native.textures.some((t) => t.startsWith("detail:"))).toBe(false);
+      const save = async (k: string) => {
+        const file = join(art, `${k}.bbmodel`);
+        await rm(file, { force: true });
+        const saved = await op<{ ok: boolean }>(ctx.page, "save", {
+          key: k,
+          path: file,
+        });
+        expect(saved.ok).toBe(true);
+        const data = JSON.parse(await readFile(file, "utf8")) as {
+          textures: { name: string; source: string }[];
+          elements: {
+            name: string;
+            faces: Record<string, { uv: number[]; texture: number | null }>;
+          }[];
+        };
+        return {
+          file,
+          textures: data.textures.map((t) => [t.name, t.source]),
+          elements: data.elements.map((e) => [e.name, e.faces]),
+        };
       };
-      const details = model.textures.filter((t) =>
-        t.name.startsWith("detail:"),
-      );
-      expect(details.length).toBe(3);
-      for (const t of details) {
-        expect(t.source.startsWith("data:image/png;base64,")).toBe(true);
-        const img = decodePng(
-          b64(t.source.slice("data:image/png;base64,".length)),
-        );
-        let opaque = 0;
-        for (let i = 3; i < img.data.length; i += 4)
-          if (img.data[i] === 255) opaque++;
-        expect(opaque).toBe(img.width * img.height);
-      }
-      const slabA = model.elements.find((e) => e.name.endsWith(`:${partA}#0`));
-      expect(slabA?.faces.east?.texture).not.toBeNull();
-      expect(slabA?.faces.west?.texture).not.toBe(slabA?.faces.east?.texture); // untouched faces keep their material
+      const [detailed, bare] = [await save(key), await save(plainKey)];
+      expect(detailed.textures).toEqual(bare.textures);
+      expect(detailed.elements).toEqual(bare.elements);
       await op(ctx.page, "release", key);
-      const opened = await op<{ ok: boolean }>(ctx.page, "open", file);
+      await op(ctx.page, "release", plainKey);
+      expect(await liveDetail(ctx)).toBe(0);
+      const opened = await op<{ ok: boolean }>(ctx.page, "open", detailed.file);
       expect(opened.ok).toBe(true);
-      const again = await sampleEastFace(ctx, partA, 17, 9);
-      expect(again.rgba.slice(0, 3)).toEqual(rgb("#2040C0"));
+      expect(
+        await ctx.page.evaluate(() => Texture.all.map((t) => t.name).sort()),
+      ).toEqual(native.textures);
     },
   );
 
@@ -1069,11 +1035,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
       const state = async () => ({
         open: await countOpen(ctx),
         selected: await selected(),
-        info: await op<{ gpuTextures: number } | null>(
-          ctx.page,
-          "detailInfo",
-          "shop",
-        ),
+        info: await detailInfo(ctx, "shop"),
         summary: (
           await op<{
             ok: boolean;
@@ -1107,133 +1069,103 @@ export async function authoring(ctx: GroupContext): Promise<void> {
       }
 
       // Malformed extension on a real owned key with replace: refused before any native change.
-      const bad = {
-        ...(a.wire as unknown as Json),
-        bindings: [
-          {
-            asset: a.lowered.assetId,
-            part: a.appearance.bindings[0]?.part,
-            box: 0,
-            face: "south",
-            patch: "nope",
-          },
-        ],
-      };
-      const refused = await op<{ ok: boolean; failure?: { code: string } }>(
-        ctx.page,
-        "realize",
-        req({ replace: true, authoring: bad }),
-      );
-      expect(refused.ok).toBe(false);
-      expect(refused.failure?.code).toBe("authoring.invalid");
-      expect(await state()).toEqual(base);
-      const oversized = {
-        ...(a.wire as unknown as Json),
-        patches: [
-          {
-            ...((a.wire as unknown as { patches: Json[] }).patches[0] as Json),
-            width: 70000,
-            height: 70000,
-          },
-        ],
-      };
-      const refused2 = await op<{ ok: boolean; failure?: { code: string } }>(
-        ctx.page,
-        "realize",
-        req({ replace: true, authoring: oversized }),
-      );
-      expect(refused2.failure?.code).toBe("authoring.invalid");
-      expect(await state()).toEqual(base);
-
-      // Controlled native failure after the first generated texture exists: candidate closes, prior stays.
-      await ctx.page.evaluate(() => {
-        const original = Texture.prototype.add;
-        (
-          globalThis as { __detailAdds?: number; __restoreAdd?: () => void }
-        ).__detailAdds = 0;
-        (globalThis as { __restoreAdd?: () => void }).__restoreAdd = () => {
-          Texture.prototype.add = original;
-        };
-        Texture.prototype.add = function (this: Texture, ...args: unknown[]) {
-          if (String(this.name).startsWith("detail:")) {
-            const g = globalThis as unknown as { __detailAdds: number };
-            g.__detailAdds++;
-            if (g.__detailAdds === 2)
-              throw new Error("injected texture failure");
-          }
-          return (original as (...a: unknown[]) => Texture).apply(this, args);
-        } as typeof Texture.prototype.add;
-      });
-      let injected: {
-        ok: boolean;
-        failure?: { code: string; message: string };
-      };
-      try {
-        injected = await op(ctx.page, "realize", req({ replace: true }));
-      } finally {
-        await ctx.page.evaluate(() =>
-          (globalThis as { __restoreAdd?: () => void }).__restoreAdd?.(),
+      const wire = a.wire as NonNullable<typeof a.wire>;
+      const binding = wire.bindings[0] as (typeof wire.bindings)[number];
+      const layer = wire.layers[0] as (typeof wire.layers)[number];
+      for (const authoring of [
+        { ...wire, bindings: [{ ...binding, layers: ["nope"] }] },
+        { ...wire, bindings: [{ ...binding, part: "nope" }] },
+        {
+          ...wire,
+          layers: [
+            { ...layer, width: 70000, height: 70000 },
+            ...wire.layers.slice(1),
+          ],
+        },
+      ]) {
+        const r = await op<{ ok: boolean; failure?: { code: string } }>(
+          ctx.page,
+          "realize",
+          req({ replace: true, authoring }),
         );
+        expect(r.ok).toBe(false);
+        expect(r.failure?.code).toBe("authoring.invalid");
+        expect(await state()).toEqual(base);
       }
-      expect(injected.ok).toBe(false);
-      expect(injected.failure?.message).toContain("injected texture failure");
-      expect(
-        await ctx.page.evaluate(
-          () => (globalThis as { __detailAdds?: number }).__detailAdds,
-        ),
-      ).toBe(2);
-      expect(await state()).toEqual(base); // candidate closed (no extra project), previous project and selection intact
 
-      // Two owners; replacing one keeps the other's cached resources; release removes only its own.
+      // Two owners; replacing one keeps the other's cached textures; release removes only its own.
       const other = await op<{ ok: boolean }>(
         ctx.page,
         "realize",
         req({ key: "shop2" }),
       );
       expect(other.ok).toBe(true);
-      for (const k of ["shop", "shop2"]) {
-        const r = await op<PreviewResult>(ctx.page, "preview", {
-          key: k,
-          mode: "orientation",
-          views: ["front"],
-          pixelsPerUnit: 16,
-          sheet: false,
-        });
-        expect(r.ok).toBe(true);
-      }
-      expect(
-        (await op<{ gpuTextures: number }>(ctx.page, "detailInfo", "shop"))
-          .gpuTextures,
-      ).toBe(a.appearance.patches.length);
-      expect(await op<number>(ctx.page, "detailLiveCount")).toBe(2);
+      for (const k of ["shop", "shop2"]) await frontView(ctx, k, 16);
+      const loaded = (await detailInfo(ctx, "shop"))?.gpuTextures as number;
+      expect(loaded).toBeGreaterThan(0);
+      expect(await liveDetail(ctx)).toBe(2);
       const replaced = await op<{
         ok: boolean;
         summary: { projectUuid: string };
       }>(ctx.page, "realize", req({ replace: true }));
       expect(replaced.ok).toBe(true);
       expect(replaced.summary.projectUuid).not.toBe(uuid0);
-      expect(await op<number>(ctx.page, "detailLiveCount")).toBe(2); // old state disposed, new one prepared
-      expect(
-        (await op<{ gpuTextures: number }>(ctx.page, "detailInfo", "shop"))
-          .gpuTextures,
-      ).toBe(0);
-      expect(
-        (await op<{ gpuTextures: number }>(ctx.page, "detailInfo", "shop2"))
-          .gpuTextures,
-      ).toBe(a.appearance.patches.length);
+      expect(await liveDetail(ctx)).toBe(2); // old state disposed, new one prepared
+      expect((await detailInfo(ctx, "shop"))?.gpuTextures).toBe(0);
+      expect((await detailInfo(ctx, "shop2"))?.gpuTextures).toBe(loaded);
+
+      // A renderer allocation error is reported, leaves nothing cached and a retry succeeds.
+      await ctx.page.evaluate(() => {
+        const proto = WebGL2RenderingContext.prototype;
+        const { getError, drawElements } = proto;
+        let armed = true;
+        // only the private offscreen canvas: the editor's viewport draws with the same prototype
+        let drew: WebGL2RenderingContext | null = null;
+        proto.drawElements = function (...args) {
+          if (!(this.canvas as HTMLCanvasElement).isConnected) drew = this;
+          return drawElements.apply(this, args);
+        };
+        proto.getError = function () {
+          if (armed && drew === this) {
+            armed = false;
+            getError.call(this);
+            return this.OUT_OF_MEMORY;
+          }
+          return getError.call(this);
+        };
+        (globalThis as { __restoreGl?: () => void }).__restoreGl = () => {
+          Object.assign(proto, { getError, drawElements });
+        };
+      });
+      let failed: PreviewResult;
+      try {
+        failed = await op<PreviewResult>(ctx.page, "preview", {
+          key: "shop",
+          mode: "orientation",
+          views: ["front"],
+          pixelsPerUnit: 16,
+          sheet: false,
+        });
+      } finally {
+        await ctx.page.evaluate(() =>
+          (globalThis as { __restoreGl?: () => void }).__restoreGl?.(),
+        );
+      }
+      expect(failed.ok).toBe(false);
+      if (!failed.ok) expect(failed.failure.code).toBe("preview.render-failed");
+      expect((await detailInfo(ctx, "shop"))?.gpuTextures).toBe(0);
+      await frontView(ctx, "shop", 16);
+      expect((await detailInfo(ctx, "shop"))?.gpuTextures).toBe(loaded);
+
       expect((await op<{ ok: boolean }>(ctx.page, "release", "shop2")).ok).toBe(
         true,
       );
-      expect(await op<number>(ctx.page, "detailLiveCount")).toBe(1);
-      expect(await op(ctx.page, "detailInfo", "shop2")).toBeNull();
-      expect(
-        (await op<{ gpuTextures: number }>(ctx.page, "detailInfo", "shop"))
-          .gpuTextures,
-      ).toBe(0);
+      expect(await liveDetail(ctx)).toBe(1);
+      expect(await detailInfo(ctx, "shop2")).toBeNull();
       expect((await op<{ ok: boolean }>(ctx.page, "release", "shop")).ok).toBe(
         true,
       );
-      expect(await op<number>(ctx.page, "detailLiveCount")).toBe(0);
+      expect(await liveDetail(ctx)).toBe(0);
     },
   );
 
@@ -1276,7 +1208,6 @@ export async function authoring(ctx: GroupContext): Promise<void> {
         });
         const k = await realizeKey(ctx, {
           key,
-          patches: a.appearance.patches.length,
           request: {
             bundle: a.lowered.bundle,
             target: { kind: "asset", id: a.lowered.assetId },
@@ -1304,7 +1235,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
       const ab = await make("g_ab", [A1, B1]);
       const ba = await make("g_ba", [B1, A1]);
 
-      // Same physical geometry: identical element identities, same cube count; only textures differ.
+      // Same physical geometry and the same native project; only the renderer colors differ.
       const counts = await Promise.all(
         [base.k, ab.k, ba.k].map((k) =>
           op<{
@@ -1319,8 +1250,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
         counts[0]?.description.summary.counts.cubes,
       );
       expect(counts[1]?.description.summary.counts.textures).toBe(
-        (counts[0]?.description.summary.counts.textures as number) +
-          ab.a.appearance.patches.length,
+        counts[0]?.description.summary.counts.textures,
       );
 
       const px = (
@@ -1375,67 +1305,10 @@ export async function authoring(ctx: GroupContext): Promise<void> {
         expect(qAt(fr, x, y)).toBe(want);
       }
 
-      // Native texture on the partially covered south face: opaque, exact patch pixels, real UVs.
-      const gp = ab.a.lowered.parts.find((x) => x.key === "g")?.part as string;
-      const south = ab.a.appearance.report.find(
-        (r) => r.part === gp && r.face === "south" && r.regions.length > 0,
-      );
-      expect(south?.stepCm).toBe(1);
-      const abUuid = (
-        await op<{ description: { summary: { projectUuid: string } } }>(
-          ctx.page,
-          "describe",
-          ab.k,
-        )
-      ).description.summary.projectUuid;
-      await ctx.page.evaluate(async (u) => {
-        ModelProject.all.find((x) => x.uuid === u)?.select();
-      }, abUuid);
-      const probe = await ctx.page.evaluate(
-        ({ name, box }) => {
-          const cube = Cube.all.find((c) => c.name.endsWith(`:${name}#${box}`));
-          if (!cube) throw new Error(`no cube ${name}`);
-          const f = cube.faces.south;
-          const tex = Texture.all.find((t) => t.uuid === f?.texture);
-          if (!tex) throw new Error("no texture on south");
-          const c = tex.canvas;
-          const d = (
-            c.getContext("2d") as CanvasRenderingContext2D
-          ).getImageData(0, 0, c.width, c.height);
-          let opaque = true;
-          for (let i = 3; i < d.data.length; i += 4)
-            if (d.data[i] !== 255) opaque = false;
-          return {
-            texture: tex.name,
-            size: [c.width, c.height],
-            opaque,
-            pixels: [...d.data],
-          };
-        },
-        { name: gp, box: south?.box ?? 0 },
-      );
-      expect(probe.texture.startsWith("detail:")).toBe(true);
-      expect(probe.size).toEqual([30, 10]);
-      expect(probe.opaque).toBe(true);
-      const at = (x: number, y: number): string => {
-        const o = ((9 - y) * 30 + x) * 4;
-        return hex(probe.pixels.slice(o, o + 3));
-      };
-      expect(at(7, 2)).toBe("c03020");
-      expect(at(12, 2)).toBe("20a040");
-      expect(at(2, 2)).toBe("b0a090");
-      // Untargeted faces keep ordinary material textures.
-      const other = await ctx.page.evaluate(
-        ({ name, box }) => {
-          const cube = Cube.all.find((c) => c.name.endsWith(`:${name}#${box}`));
-          const tex = Texture.all.find(
-            (t) => t.uuid === cube?.faces.north?.texture,
-          );
-          return tex?.name ?? null;
-        },
-        { name: gp, box: south?.box ?? 0 },
-      );
-      expect(other?.startsWith("detail:")).toBe(false);
+      // The partially covered faces keep their material textures and UVs.
+      const native = await nativeState(ctx, base.k);
+      expect(await nativeState(ctx, ab.k)).toEqual(native);
+      expect(await nativeState(ctx, ba.k)).toEqual(native);
       for (const k of [base.k, ab.k, ba.k])
         expect((await op<{ ok: boolean }>(ctx.page, "release", k)).ok).toBe(
           true,
@@ -1688,12 +1561,9 @@ export default model({
             })
           ).ok,
         ).toBe(true);
-      const n = a.appearance.patches.length;
-      expect(
-        (await op<{ gpuTextures: number }>(ctx.page, "detailInfo", "gone"))
-          .gpuTextures,
-      ).toBe(n);
-      expect(await op<number>(ctx.page, "detailLiveCount")).toBe(2);
+      const n = (await detailInfo(ctx, "gone"))?.gpuTextures as number;
+      expect(n).toBeGreaterThan(0);
+      expect(await liveDetail(ctx)).toBe(2);
       const goneUuid = (
         await op<{ description: { summary: { projectUuid: string } } }>(
           ctx.page,
@@ -1713,69 +1583,211 @@ export default model({
         "listProjects",
       );
       expect(listed.ownedKeys).toEqual(["stays"]);
-      expect(await op<number>(ctx.page, "detailLiveCount")).toBe(1);
-      expect(await op(ctx.page, "detailInfo", "gone")).toBeNull();
-      expect(
-        (await op<{ gpuTextures: number }>(ctx.page, "detailInfo", "stays"))
-          .gpuTextures,
-      ).toBe(n);
+      expect(await liveDetail(ctx)).toBe(1);
+      expect(await detailInfo(ctx, "gone")).toBeNull();
+      expect((await detailInfo(ctx, "stays"))?.gpuTextures).toBe(n);
 
       // Invalid decoded payloads are refused before the candidate exists; the prior project stays.
-      const wire = a.wire as unknown as { patches: Json[]; bindings: Json[] };
-      const p0 = wire.patches[0] as {
-        width: number;
-        height: number;
-        data: string;
-      };
-      const bytes = p0.width * p0.height * 4;
+      const wire = a.wire as NonNullable<typeof a.wire>;
+      const l0 = wire.layers[0] as (typeof wire.layers)[number];
+      const bytes = l0.width * l0.height * 4;
       const open0 = await countOpen(ctx);
       const sel0 = await ctx.page.evaluate(() => Project?.uuid ?? null);
-      const refuse = async (patch0: Json): Promise<void> => {
+      const refuse = async (authoring: unknown): Promise<void> => {
         const r = await op<{
           ok: boolean;
           failure?: { code: string; message: string };
-        }>(
-          ctx.page,
-          "realize",
-          req("stays", {
-            replace: true,
-            authoring: { ...wire, patches: [patch0, ...wire.patches.slice(1)] },
-          }),
-        );
+        }>(ctx.page, "realize", req("stays", { replace: true, authoring }));
         expect(r.ok).toBe(false);
         expect(r.failure?.code).toBe("authoring.invalid");
         expect(await countOpen(ctx)).toBe(open0);
         expect(await ctx.page.evaluate(() => Project?.uuid ?? null)).toBe(sel0);
-        expect(
-          (await op<{ gpuTextures: number }>(ctx.page, "detailInfo", "stays"))
-            .gpuTextures,
-        ).toBe(n);
+        expect((await detailInfo(ctx, "stays"))?.gpuTextures).toBe(n);
       };
-      const toB64 = (u: Uint8Array): string =>
-        Buffer.from(u).toString("base64");
-      await refuse({ ...p0, data: toB64(new Uint8Array(bytes - 3)) }); // base64 is valid, decoded length is wrong
-      const a128 = new Uint8Array(bytes);
-      a128[3] = 128;
-      await refuse({ ...p0, data: toB64(a128) });
-      await refuse({ ...p0, data: "!".repeat(p0.data.length) });
-      const maxDim = await ctx.page.evaluate(() => {
-        const gl = document
-          .createElement("canvas")
-          .getContext("webgl2") as WebGL2RenderingContext;
-        return gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+      const withData = (data: string) => ({
+        ...wire,
+        layers: [{ ...l0, data }, ...wire.layers.slice(1)],
       });
-      const wide = maxDim + 1;
-      await refuse({
-        ...p0,
-        width: wide,
-        height: 1,
-        data: toB64(new Uint8Array(wide * 4)),
-      });
+      await refuse(withData(toBase64(new Uint8Array(bytes - 4)))); // valid base64, wrong length
+      const tag = new Uint8Array(bytes);
+      tag[3] = 7;
+      await refuse(withData(toBase64(tag)));
+      await refuse(withData("!".repeat(l0.data.length)));
+      await refuse({ ...wire, version: 1 });
       expect((await op<{ ok: boolean }>(ctx.page, "release", "stays")).ok).toBe(
         true,
       );
-      expect(await op<number>(ctx.page, "detailLiveCount")).toBe(0);
+      expect(await liveDetail(ctx)).toBe(0);
     },
+  );
+
+  // -------------------------------------------------------------------------------------------------
+  await ctx.scenario(
+    "authoring",
+    "appearance sampling is unchanged by a large translation of the model",
+    async () => {
+      // 2^17 + 17 cm along x: native geometry is still far finer than the 1 cm cells there.
+      const reg = await repoRegistry();
+      const render = async (key: string, x: number) => {
+        const a = authorSpec(
+          reg,
+          {
+            regions: [
+              {
+                id: "front",
+                kind: "planar_region",
+                role: "exterior_surface",
+                positionCm: [x - 100, 0, 2],
+                sizeCm: [200, 2],
+                stepCm: 1,
+                targets: ["tile"],
+              },
+            ],
+            children: [
+              {
+                key: "tile",
+                use: "model.block",
+                parameters: { size_cm: [4, 2, 2], material: "#808080" },
+                positionCm: [x, 0, 0],
+              },
+            ],
+            effects: [
+              {
+                region: "front",
+                use: "detailing.pattern",
+                parameters: {
+                  kind: "fill",
+                  rect_cm: [101, 0, 102, 2],
+                  color: "#C03020",
+                },
+              },
+              {
+                region: "front",
+                use: "detailing.pattern",
+                parameters: {
+                  kind: "fill",
+                  rect_cm: [102, 0, 103, 2],
+                  color: "#20A040",
+                },
+              },
+            ],
+          },
+          // front only: along a side view the translation is depth, which a range cannot follow
+          { name: "tile", production: { sources: [TILE_VIEWS] } },
+        );
+        await realizeKey(ctx, {
+          key,
+          request: {
+            bundle: a.lowered.bundle,
+            target: { kind: "asset", id: a.lowered.assetId },
+            key,
+            authoring: a.wire,
+          },
+        });
+        const pkg = await produceTo(ctx, key, "tile_front", join(art, key));
+        const sp = spriteOf(
+          pkg.manifest,
+          short(pkg.manifest.layers[0]?.id as string),
+          0,
+        );
+        const out = {
+          size: [sp.width, sp.height],
+          color: await pkg.png(sp.colorPath as string),
+          depth: await pkg.png(sp.depthPath as string),
+        };
+        await op(ctx.page, "release", key);
+        return out;
+      };
+      const near = await render("tile_near", 0);
+      const far = await render("tile_far", 2 ** 17 + 17);
+      expect(near.size).toEqual([4, 2]);
+      expect(far.size).toEqual(near.size);
+      for (const y of [0, 1])
+        expect([0, 1, 2, 3].map((x) => hex(pixelAt(far.color, x, y)))).toEqual([
+          "808080",
+          "c03020",
+          "20a040",
+          "808080",
+        ]);
+      expect(Buffer.from(far.color.data)).toEqual(Buffer.from(near.color.data));
+      expect(Buffer.from(far.depth.data)).toEqual(Buffer.from(near.depth.data));
+    },
+  );
+
+  // -------------------------------------------------------------------------------------------------
+  await ctx.scenario(
+    "authoring",
+    "221 ordered one-cell layers on one tiny face all apply",
+    async () => {
+      const color = (i: number) => `#${i.toString(16).padStart(2, "0")}2040`;
+      const a = authorSpec(
+        await repoRegistry(),
+        {
+          regions: [
+            {
+              id: "dot",
+              kind: "planar_region",
+              role: "exterior_surface",
+              positionCm: [0, 0, 2],
+              sizeCm: [1, 1],
+              stepCm: 1,
+              targets: ["chip"],
+            },
+          ],
+          children: [
+            {
+              key: "chip",
+              use: "model.block",
+              parameters: { size_cm: [2, 2, 2], material: "#808080" },
+            },
+          ],
+          // the last layer adds on top of the 220th replacement: a truncated list cannot match
+          effects: [
+            ...Array.from({ length: 220 }, (_, i) => ({
+              region: "dot",
+              use: "detailing.pattern",
+              parameters: { kind: "fill", color: color(i) },
+            })),
+            {
+              region: "dot",
+              use: "detailing.pattern",
+              parameters: { kind: "fill", color: "#204060" },
+            },
+          ],
+        },
+        { name: "chip", production: { pixelsPerUnit: 100 } },
+      );
+      expect(a.appearance.report.layers.length).toBe(221);
+      const key = await realizeKey(ctx, {
+        key: "chip",
+        request: {
+          bundle: a.lowered.bundle,
+          target: { kind: "asset", id: a.lowered.assetId },
+          key: "chip",
+          authoring: a.wire,
+        },
+      });
+      const f = await frontView(ctx, key);
+      expect([f.png.width, f.png.height]).toEqual([2, 2]);
+      expect(hex(pixelAt(f.png, 0, 1))).toBe("204060");
+      expect(hex(pixelAt(f.png, 1, 0))).toBe("808080");
+      expect((await detailInfo(ctx, key))?.layers).toBe(221);
+      await op(ctx.page, "release", key);
+    },
+  );
+
+  // -------------------------------------------------------------------------------------------------
+  await ctx.scenario(
+    "authoring",
+    "a mark follows a moving instance through an animated composition; depth is unchanged",
+    () => movingMark(ctx, art),
+  );
+
+  // -------------------------------------------------------------------------------------------------
+  await ctx.scenario(
+    "authoring",
+    "scoped partitions: kept, mapped and collapsed groups in actual production",
+    () => partitionOrder(ctx, art),
   );
 
   await ctx.scenario(
@@ -1783,6 +1795,286 @@ export default model({
     "can contrast: separate appearance, exact color and depth pixels at two densities",
     () => canContrast(ctx, art),
   );
+}
+
+const TILE_VIEWS = bundleOf("workspace/tile_views.ts", [
+  production({
+    key: "tile_front",
+    elevation: 0,
+    views: [{ name: "front", azimuth: 0 }],
+    pixelsPerUnit: 100,
+    fps: 1,
+    depthRange: [-2, 2],
+    lightingSpace: "world",
+    ambient: 1,
+    channels: ["color", "depth"],
+  }),
+]);
+
+// ---- animated mark and scoped partitions --------------------------------------------------------------
+
+async function movingMark(ctx: GroupContext, art: string): Promise<void> {
+  const target = { kind: "composition", id: "contrast.ts#moving_follow" };
+  const views = bundleOf("workspace/mark_views.ts", [
+    production({
+      key: "mark_views",
+      elevation: 30,
+      views: [{ name: "oblique", azimuth: 20 }],
+      pixelsPerUnit: 48,
+      fps: 5,
+      depthRange: [-8, 8],
+      lightingSpace: "world",
+      ambient: 1,
+      channels: ["color", "depth"],
+    }),
+  ]);
+  const bundle = mergeBundles([coordinated(), views]);
+  // One red 2 m cell exactly on every face of the sliding prop, in the prop asset's rest space.
+  const plan = planOf(coordinated(), target as never);
+  const prop = plan.instances.find((i) => i.name === "prop");
+  if (!prop) throw new Error("no prop");
+  const frames = restFrames(prop);
+  type V = [number, number, number];
+  const axes: Record<(typeof FACE_NAMES)[number], [V, V]> = {
+    south: [
+      [1, 0, 0],
+      [0, 1, 0],
+    ],
+    north: [
+      [-1, 0, 0],
+      [0, 1, 0],
+    ],
+    east: [
+      [0, 0, -1],
+      [0, 1, 0],
+    ],
+    west: [
+      [0, 0, 1],
+      [0, 1, 0],
+    ],
+    up: [
+      [1, 0, 0],
+      [0, 0, -1],
+    ],
+    down: [
+      [1, 0, 0],
+      [0, 0, 1],
+    ],
+  };
+  const faces = prop.parts.flatMap((part) =>
+    part.boxes.flatMap((b, box) =>
+      FACE_NAMES.map((face) => {
+        const frame = frames.get(part.bone);
+        if (!frame) throw new Error(`no bone ${part.bone}`);
+        const rect = faceRect(frame, part, b, face);
+        const [u, v] = axes[face];
+        // the corner the (u, v) cell grid starts from; the plane coordinate is the face's own
+        const origin = rect.min.map((lo, k) =>
+          u[k] === -1 || v[k] === -1 ? (rect.max[k] as number) : lo,
+        );
+        const id = `f${box}_${part.name}_${face}`;
+        return {
+          layer: {
+            id,
+            region: id,
+            origin,
+            u,
+            v,
+            width: 1,
+            height: 1,
+            stepCm: 100,
+            data: toBase64(new Uint8Array([208, 16, 16, CELL_REPLACE])),
+          },
+          binding: {
+            asset: prop.asset,
+            part: part.name,
+            box,
+            face,
+            layers: [id],
+          },
+        };
+      }),
+    ),
+  );
+  const authoring = {
+    version: AUTHORING_WIRE_VERSION,
+    layers: faces.map((f) => f.layer),
+    bindings: faces.map((f) => f.binding),
+  };
+  const run = async (key: string, extra: Json) => {
+    await realizeKey(ctx, {
+      key,
+      request: { bundle, target, key, ...extra },
+    });
+    const pkg = await produceTo(ctx, key, "mark_views", join(art, key));
+    const sprites = await Promise.all(
+      pkg.manifest.sprites.map(async (s) => ({
+        id: `${short(s.layerId)}/${s.frameIndex}`,
+        layer: short(s.layerId),
+        frame: s.frameIndex,
+        at: [s.width, s.height, ...s.offset],
+        color: await pkg.png(s.colorPath as string),
+        depth: await pkg.png(s.depthPath as string),
+      })),
+    );
+    return sprites.sort((a, b) => a.id.localeCompare(b.id));
+  };
+  const plain = await run("mark_plain", {});
+  const marked = await run("mark_on", { authoring });
+  expect(marked.map((s) => [s.id, s.at])).toEqual(
+    plain.map((s) => [s.id, s.at]),
+  );
+  const red = (png: Decoded): number => {
+    let n = 0;
+    for (let i = 0; i < png.data.length; i += 4)
+      if (png.data[i] === 208 && png.data[i + 1] === 16) n++;
+    return n;
+  };
+  const places = new Set<string>();
+  let markedSprites = 0;
+  for (const [i, s] of marked.entries()) {
+    const p = plain[i] as (typeof plain)[number];
+    expect(Buffer.from(s.depth.data).equals(Buffer.from(p.depth.data))).toBe(
+      true,
+    );
+    expect(await planeDigest(s.color, "alpha")).toBe(
+      await planeDigest(p.color, "alpha"),
+    );
+    expect(red(p.color)).toBe(0);
+    if (red(s.color) === 0) {
+      // the actor's layers are exactly the plain ones
+      expect(Buffer.from(s.color.data).equals(Buffer.from(p.color.data))).toBe(
+        true,
+      );
+      continue;
+    }
+    markedSprites++;
+    places.add(s.at.join(","));
+  }
+  expect(markedSprites).toBeGreaterThanOrEqual(5); // every sampled frame shows the prop
+  expect(places.size).toBeGreaterThan(1); // and the mark moved with it
+  // Out-of-order random access: the same time renders the same pixels.
+  const at = async (times: number[]) => {
+    const r = await op<PreviewResult>(ctx.page, "preview", {
+      key: "mark_on",
+      mode: "profile",
+      profile: "mark_views",
+      times,
+      sheet: false,
+    });
+    if (!r.ok) throw new Error(r.failure.message);
+    return r.preview.views.map((v) => v.png);
+  };
+  const forward = await at([0.2, 0.8]);
+  const backward = await at([0.8, 0.2]);
+  expect(forward.length).toBe(2);
+  expect(backward).toEqual([forward[1], forward[0]] as string[]);
+  expect(forward[0]).not.toBe(forward[1] as string);
+  for (const key of ["mark_plain", "mark_on"])
+    await op(ctx.page, "release", key);
+  expect(await liveDetail(ctx)).toBe(0);
+}
+
+/** Two equal-depth overlapping blocks in two appliances: group identity, order and priority. */
+async function partitionOrder(ctx: GroupContext, art: string): Promise<void> {
+  const unit = (key: string, structure: number, color: string) =>
+    model({
+      key,
+      partitions: [
+        { name: "structure", priority: structure },
+        { name: "contents", priority: structure + 1 },
+      ],
+      partition: "structure",
+      pieces: [{ key: "body", sizeCm: [10, 10, 10], material: color }],
+    });
+  const reg = await repoRegistry();
+  const layers = async (
+    key: string,
+    spec: Partial<ModelSpec>,
+    second: Json = {},
+  ) => {
+    const a = authorSpec(
+      reg,
+      {
+        ...spec,
+        children: [
+          { key: "shelf", use: unit("shelf_unit", 0, "#C03020") },
+          {
+            key: "fridge",
+            use: unit("fridge_unit", 2, "#20A040"),
+            positionCm: [5, 0, 0],
+            ...second,
+          },
+        ],
+      },
+      { name: key, production: { pixelsPerUnit: 100 } },
+    );
+    await realizeKey(ctx, {
+      key,
+      request: {
+        bundle: a.lowered.bundle,
+        target: { kind: "asset", id: a.lowered.assetId },
+        key,
+      },
+    });
+    const pkg = await produceTo(ctx, key, `${key}_production`, join(art, key));
+    const out = await Promise.all(
+      [...pkg.manifest.layers]
+        .sort((x, y) => x.priority - y.priority)
+        .map(async (l) => {
+          const s = spriteOf(pkg.manifest, short(l.id), 0);
+          return {
+            layer: short(l.id),
+            priority: l.priority,
+            x: s.offset[0],
+            width: s.width,
+            first: hex(pixelAt(await pkg.png(s.colorPath as string), 0, 0)),
+          };
+        }),
+    );
+    await op(ctx.page, "release", key);
+    return out;
+  };
+  expect(await layers("kept", {})).toEqual([
+    {
+      layer: "p_5_shelf_9_structure",
+      priority: 0,
+      x: 0,
+      width: 10,
+      first: "c03020",
+    },
+    {
+      layer: "p_6_fridge_9_structure",
+      priority: 1,
+      x: 5,
+      width: 10,
+      first: "20a040",
+    },
+  ]);
+  const declared = {
+    partitions: [
+      { name: "fixtures", priority: 5 },
+      { name: "stock", priority: 9 },
+    ],
+  };
+  expect(
+    (
+      await layers("mapped", declared, {
+        partitionMap: { structure: "stock" },
+      })
+    ).map((l) => [l.layer, l.priority]),
+  ).toEqual([
+    ["stock", 9],
+    ["p_5_shelf_9_structure", 10],
+  ]);
+  expect(
+    (await layers("collapsed", declared, { partition: "fixtures" })).map(
+      (l) => [l.layer, l.priority, l.width],
+    ),
+  ).toEqual([
+    ["fixtures", 5, 10],
+    ["p_5_shelf_9_structure", 10, 10],
+  ]);
 }
 
 // ---- the can contrast: one readable source, two configured cans, independent pixel oracles -----------
@@ -1827,7 +2119,6 @@ async function canContrast(ctx: GroupContext, art: string): Promise<void> {
     );
     await realizeKey(ctx, {
       key,
-      patches: a.appearance.patches.length,
       request: {
         bundle: a.lowered.bundle,
         target: { kind: "asset", id: a.lowered.assetId },

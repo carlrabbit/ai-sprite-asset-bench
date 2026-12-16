@@ -34,10 +34,13 @@ import {
 } from "../preview/sheet";
 import { layoutInstance } from "../realize/layout";
 import {
-  type DetailFace,
+  type BoundFace,
+  type CubeGeometry,
   type DetailState,
   detailKey,
   disposeAllDetail,
+  type PoolTextures,
+  restAttribute,
 } from "./detail";
 import { hostApi } from "./native";
 import { HOST_SCALE, type InstanceNatives, type Owned } from "./realizer";
@@ -110,7 +113,7 @@ interface ThreeNs {
   };
   BufferAttribute: new (a: Float32Array, n: number) => unknown;
   DataTexture: new (
-    d: Uint8Array,
+    d: Uint8Array | Float32Array,
     w: number,
     h: number,
     f: number,
@@ -135,6 +138,7 @@ interface ThreeNs {
   NearestFilter: number;
   RGBAFormat: number;
   UnsignedByteType: number;
+  FloatType: number;
   LinearEncoding: number;
 }
 interface RenderTarget {
@@ -211,26 +215,67 @@ void main() {
   vWorld = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
-/** Detail variant: the same world position plus the prepared patch coordinate. */
+/** Detail variant: the same world position plus the face-local rest point (cm) of the vertex. */
 const DETAIL_VERTEX = `
+attribute vec3 rest;
 varying vec3 vWorld;
-varying vec2 vUv;
+varying highp vec3 vRest;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorld = w.xyz;
-  vUv = uv;
+  vRest = rest;
   gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+/**
+ * The ordered fold of ../authoring/regional.ts (sampleLayers) over the face's layer list. Table
+ * texels per layer: (u, width), (v, height), (cell start x, y, step); then list entries
+ * (layer, anchor U, anchor V). Cell addressing is integer: only the face-local point is a float.
+ */
+const DETAIL_FUNCTIONS = `
+uniform highp sampler2D cellData;
+uniform highp sampler2D tableData;
+uniform highp int listStart;
+uniform highp int listCount;
+highp vec4 tableTexel(highp int i) {
+  highp int w = textureSize(tableData, 0).x;
+  return texelFetch(tableData, ivec2(i % w, i / w), 0);
+}
+vec3 layered(vec3 base) {
+  vec3 c = floor(base * 255.0 + 0.5);
+  bool wrote = false;
+  highp int cellsWide = textureSize(cellData, 0).x;
+  for (highp int n = 0; n < listCount; n++) {
+    highp vec4 e = tableTexel(listStart + n);
+    highp int at = int(e.x) * 3;
+    highp vec4 u = tableTexel(at);
+    highp vec4 v = tableTexel(at + 1);
+    highp vec4 first = tableTexel(at + 2);
+    highp int size = int(first.z);
+    // integer origins and steps: floor((s + x) / size) == floor((s + floor(x)) / size)
+    highp int iu = int(e.y) + int(floor(dot(u.xyz, vRest)));
+    highp int iv = int(e.z) + int(floor(dot(v.xyz, vRest)));
+    if (iu < 0 || iv < 0 || iu >= int(u.w) * size || iv >= int(v.w) * size) continue;
+    highp int index = int(first.x) + (iv / size) * int(u.w) + iu / size;
+    ivec2 cell = ivec2(index % cellsWide, int(first.y) + index / cellsWide);
+    vec4 t = floor(texelFetch(cellData, cell, 0) * 255.0 + 0.5);
+    if (t.a > 191.0) c = t.rgb;
+    else if (t.a > 95.0) c = min(c + t.r, vec3(255.0));
+    else if (t.a > 31.0) c = max(c - t.r, vec3(0.0));
+    else continue;
+    wrote = true;
+  }
+  return wrote ? c / 255.0 : base;
 }`;
 /** Fragment shader specialized to the profile's light count (no fixed semantic maximum). */
 const fragmentShader = (lightCount: number, detail = false): string => `
 precision highp float;
 varying vec3 vWorld;
-${detail ? "varying vec2 vUv;\nuniform sampler2D detail;" : ""}
 uniform vec3 baseSrgb;
 uniform float flatColor;
 uniform float ambient;
 ${lightCount > 0 ? `uniform vec4 lights[${lightCount}];` : ""}
 uniform vec3 toCamera;
+${detail ? `varying highp vec3 vRest;${DETAIL_FUNCTIONS}` : ""}
 vec3 toLinear(vec3 c) {
   return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
 }
@@ -239,7 +284,7 @@ vec3 toSrgb(vec3 c) {
 }
 void main() {
   vec3 base = baseSrgb;
-${detail ? "  vec4 d = texture2D(detail, vUv);\n  if (d.a > 0.5) base = d.rgb;" : ""}
+${detail ? "  base = layered(baseSrgb);" : ""}
   vec3 col = base;
   if (flatColor < 0.5) {
     vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
@@ -288,7 +333,7 @@ export interface SceneCube {
   /** World-space corners (physical units). */
   readonly corners: readonly Vec3[];
   /** Prepared appearance detail for some faces of this cube (authoring extension). */
-  readonly detail?: readonly DetailFace[];
+  readonly detail?: readonly BoundFace[];
   readonly detailState?: DetailState;
 }
 
@@ -446,40 +491,62 @@ export interface ViewJob {
   readonly elevation: number;
 }
 
-/** Cached nearest-filtered RGBA data texture of a prepared patch (uploaded once per owner, shared by every view). */
-function detailTexture(state: DetailState, patchId: string): unknown {
-  const have = state.gpu.get(patchId);
+/** Nearest-filtered cell and layer-table textures of one pool (uploaded once per owner, shared by every view). */
+function poolTextures(state: DetailState, index: number): PoolTextures {
+  const have = state.gpu.get(index);
   if (have) return have;
   const T = three();
-  const p = state.wire.patches.find((x) => x.id === patchId);
-  if (!p)
+  const pool = state.packed.pools[index];
+  if (!pool)
     throw new PreviewError(
       "preview.detail-missing",
-      `appearance patch '${patchId}' is not part of this project`,
+      `appearance pool ${index} is not part of this project`,
     );
   const limit = renderer().capabilities.maxTextureSize;
-  if (p.width > limit || p.height > limit)
+  const side = Math.max(
+    pool.cellsWidth,
+    pool.cellsHeight,
+    pool.tableWidth,
+    pool.tableHeight,
+  );
+  if (side > limit)
     throw new PreviewError(
       "preview.too-large",
-      `appearance patch '${patchId}' is ${p.width}x${p.height} cells, above the renderer's texture limit of ${limit}`,
+      `the appearance needs a ${side} texel texture side, above the renderer's limit of ${limit}`,
     );
-  const t = new T.DataTexture(
-    p.rgba,
-    p.width,
-    p.height,
-    T.RGBAFormat,
+  const make = (
+    data: Uint8Array | Float32Array,
+    width: number,
+    height: number,
+    type: number,
+  ) => {
+    const t = new T.DataTexture(data, width, height, T.RGBAFormat, type);
+    t.minFilter = T.NearestFilter;
+    t.magFilter = T.NearestFilter;
+    t.generateMipmaps = false;
+    t.flipY = false;
+    t.needsUpdate = true;
+    t.onUpdate = () => {
+      state.stats.uploads++;
+    };
+    return t;
+  };
+  const cells = make(
+    pool.cells,
+    pool.cellsWidth,
+    pool.cellsHeight,
     T.UnsignedByteType,
   );
-  t.minFilter = T.NearestFilter;
-  t.magFilter = T.NearestFilter;
-  t.generateMipmaps = false;
-  t.flipY = false;
-  t.needsUpdate = true;
-  t.onUpdate = () => {
-    state.stats.uploads++;
-  };
-  state.gpu.set(patchId, t);
-  return t;
+  let table: ReturnType<typeof make>;
+  try {
+    table = make(pool.table, pool.tableWidth, pool.tableHeight, T.FloatType);
+  } catch (e) {
+    cells.dispose();
+    throw e;
+  }
+  const made = { cells, table };
+  state.gpu.set(index, made);
+  return made;
 }
 
 /**
@@ -579,12 +646,21 @@ export function renderView(
       transparent: false,
     });
   };
-  /** Same lighting as the base material, with the patch color sampled before lighting. */
+  /** Same lighting as the base material; the face's region layers are folded before lighting. */
   const makeDetailMaterial = (
     color: readonly [number, number, number],
     world: readonly WorldLight[],
-    texture: unknown,
+    state: DetailState,
+    list: number,
   ) => {
+    const at = state.packed.lists[list];
+    if (!at)
+      throw new PreviewError(
+        "preview.detail-missing",
+        `appearance layer list ${list} is not part of this project`,
+      );
+    const tex = poolTextures(state, at.pool);
+    drawnDetail.add(state);
     const lightArray = world.map(
       (l) =>
         new T.Vector4(
@@ -605,7 +681,10 @@ export function renderView(
         ambient: { value: lighting.ambient },
         ...(world.length > 0 ? { lights: { value: lightArray } } : {}),
         toCamera: { value: toCamera },
-        detail: { value: texture },
+        cellData: { value: tex.cells },
+        tableData: { value: tex.table },
+        listStart: { value: at.start },
+        listCount: { value: at.count },
       },
       blending: T.NoBlending,
       side: T.DoubleSide,
@@ -629,6 +708,7 @@ export function renderView(
   let target: RenderTarget | undefined;
   const depthMaterials: { dispose(): void }[] = [];
   const privateGeometries: { dispose(): void }[] = [];
+  const drawnDetail = new Set<DetailState>();
   const detailMaterials = new Map<string, ReturnType<typeof makeMaterial>>();
   try {
     for (const c of scene) {
@@ -645,34 +725,39 @@ export function renderView(
       let geometry: unknown = c.mesh.geometry;
       let material: unknown = m;
       if (c.detail && c.detail.length > 0 && c.detailState) {
-        // Private geometry sharing positions/index/groups with the native cube plus a patch
-        // coordinate attribute; bound faces use a detail material, the others the base material.
+        // Private geometry sharing the native positions and index, with one draw group per face
+        // (a uniformly textured cube has only one natively) and the asset rest point per vertex.
         const native = c.mesh.geometry as Geometry;
         const g = new T.BufferGeometry();
         g.setAttribute("position", native.attributes.position);
         g.setIndex(native.index);
-        g.groups = (native.groups ?? []).map((x) => ({ ...x }));
-        const uv = new Float32Array(48);
+        g.groups = [0, 1, 2, 3, 4, 5].map((f) => ({
+          start: f * 6,
+          count: 6,
+          materialIndex: f,
+        }));
         const mats: unknown[] = [m, m, m, m, m, m];
+        privateGeometries.push(g);
+        g.setAttribute(
+          "rest",
+          new T.BufferAttribute(
+            restAttribute(
+              native as unknown as CubeGeometry,
+              `${c.instance}/${c.partition}`,
+              c.detail,
+            ),
+            3,
+          ),
+        );
         for (const f of c.detail) {
-          f.uv.forEach((st, k) => {
-            uv[(f.faceIndex * 4 + k) * 2] = st[0];
-            uv[(f.faceIndex * 4 + k) * 2 + 1] = st[1];
-          });
-          const dk = `${key}|${f.patch}`;
+          const dk = `${key}|${f.list}`;
           let dm = detailMaterials.get(dk);
           if (!dm) {
-            dm = makeDetailMaterial(
-              c.color,
-              world,
-              detailTexture(c.detailState, f.patch),
-            );
+            dm = makeDetailMaterial(c.color, world, c.detailState, f.list);
             detailMaterials.set(dk, dm);
           }
           mats[f.faceIndex] = dm;
         }
-        g.setAttribute("uv", new T.BufferAttribute(uv, 2));
-        privateGeometries.push(g);
         geometry = g;
         material = mats;
       }
@@ -721,7 +806,26 @@ export function renderView(
     });
     r.setClearColor(0x000000, 0);
     r.setRenderTarget(target);
+    const context = r.getContext();
+    // Discard errors raised before this pass, so the check reports this draw only.
+    while (context.getError() !== context.NO_ERROR)
+      if (context.isContextLost()) break;
     r.render(sceneGraph, camera);
+    const glError = context.getError();
+    // A texture that failed to allocate stays marked as uploaded: drop it so a later render retries.
+    if (glError !== context.NO_ERROR)
+      for (const state of drawnDetail) {
+        for (const t of state.gpu.values()) {
+          t.cells.dispose();
+          t.table.dispose();
+        }
+        state.gpu.clear();
+      }
+    if (glError !== context.NO_ERROR)
+      throw new PreviewError(
+        "preview.render-failed",
+        `the graphics context rejected the render (GL error ${glError})`,
+      );
     const raw = new Uint8Array(crop.width * crop.height * 4);
     r.readRenderTargetPixels(target, 0, 0, crop.width, crop.height, raw);
 
