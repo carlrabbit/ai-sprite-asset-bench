@@ -3,7 +3,7 @@
 > Planner-seeded completeness inventory. The ready milestone is authoritative; this is not a proof matrix.
 
 **Milestone:** docs/milestones/M0012-localized-appearance-and-composition.md
-**Updated:** 2026-12-16 (A1; Step 1 investigated, awaiting owner decision; Step 2 draft)
+**Updated:** 2026-12-16 (A2; Step 1 investigated, appearance decision accepted; Step 2 draft)
 
 ## Effective Step 1 obligations
 
@@ -19,7 +19,7 @@
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|
 | AC-01 | Localized ordered appearance evaluation and consumer boundary independent of physical face resolution/geometry. | provisional | Await Step 1 decision and ready amendment. |
-| AC-02 | A1: selected native/hybrid appearance realization/publication route preserving native geometry, rigs, FK/IK, animation, persistence and lifetime guarantees. | provisional | Await Step 1 decision and ready amendment. |
+| AC-02 | A2: renderer-only localized preview/production; remove native procedural detail texture/UV baking and persistence, including optional variants; preserve native base materials, geometry, rigs, FK/IK, animation, ordinary save/reopen, ownership and resource lifetime. | provisional | Await Step 1 decision and ready amendment. |
 | AC-03 | Descriptive exact orientation/frames, supported default, explicit override and maintained sources. | provisional | Await Step 1 decision and ready amendment. |
 | AC-04 | Actionable economical placement explanations and inspection/reporting. | provisional | Await Step 1 decision and ready amendment. |
 | AC-05 | Local partition scopes, explicit parent mappings and deterministic registered outputs. | provisional | Await Step 1 decision and ready amendment. |
@@ -28,7 +28,7 @@
 
 ## Implementation progress / resume context
 
-A1 narrows INV-02 and provisional AC-02 before execution; shell-only excluded by owner due to native animation. No IDs added or removed; original baseline retained in Git. Step 1 executed 2026-12-16 from planning revision `6447db6`; INV-01–INV-03 and DOC-01 complete. At the decision checkpoint: AWAITING HUMAN REVIEW, PR draft. Next: owner decides report §7, then a ready amendment for Step 2. Step 2 scope becomes effective only with a ready amendment after owner decision; reconcile IDs and preserve investigation history. No milestone COMPLETE until all effective delivery obligations are done.
+A1 narrows INV-02 and provisional AC-02 before execution; shell-only excluded by owner due to native animation. No IDs added or removed; original baseline retained in Git. Step 1 executed 2026-12-16 from planning revision `6447db6`; INV-01–INV-03 and DOC-01 complete. At the decision checkpoint: owner accepted appearance direction with A2, superseding report §7 items 1–2 (no native bake, renderer-only); INV entries retained as completed historical evidence. AC-02 refined in place before authorization; no IDs added/removed. Next: remaining design decisions and concrete Step 2 ready amendment. PR draft. Step 2 scope becomes effective only with a ready amendment after owner decision; reconcile IDs and preserve investigation history. No milestone COMPLETE until all effective delivery obligations are done.
 
 ## Completion accounting
 
