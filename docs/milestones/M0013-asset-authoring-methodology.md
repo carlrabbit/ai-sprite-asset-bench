@@ -2,7 +2,7 @@
 
 **ID:** M0013
 **State:** done (planner delivery; owner review/merge pending)
-**Type:** documentation
+**Type:** documentation with owner-approved static configuration correction (A1)
 **Baseline:** `769d0ca2f8f9dff7b833ec152eecfd611791e385` (M0012 accepted)
 **Responsibility:** planner-owned documentation task. No separate framework implementer or executable production assignment.
 
@@ -38,3 +38,11 @@ Review all three prompts against the same can/window/shelf examples and document
 Delivered all four documentation obligations after the planner-seeded ready revision `51998a89b1aff487d8bfeca2aa84d98808e86f71`. Three project-local task templates and an index, revised modeling/review guidance, direct host route, MCP guide navigation, AGENTS/project guidance and research/milestone status. Can/window/shelf sources inspected at M0012 baseline. The guide and review compare prior choices to current representations without banning ordinary TypeScript. Existing MCP text imports include the changed modeling/review/guide/models topics; next matched build embeds them, no runtime changes required. The prompts remain repository-local Markdown (not new MCP topics).
 
 Planner reviewed the content against the retrospective discriminators and source/host entrypoints; candidate local file links checked programmatically as part of delivery. No native run, build, new executable example or new FRESH production performed. Existing framework behavior unchanged. Design decisions: three compact templates under docs/prompts, one common methodology for both variants, no fourth overlapping implementation template, later production uses normal execution handoff; qualitative effectiveness remains unverified. Owner review/merge pending.
+
+## A1 — Owner-approved review corrections (2026-12-16)
+
+The owner accepted the independent review and authorized the following bounded corrections on PR #16. Original prompts and modeling/review methodology remain accepted; no new modeling, framework behavior, test harness or milestone. DOC-04 includes a copyable, current TypeScript-based [owned host seed](../seeds/owned-native-production.md), repository-only [library discovery and contribution guidance](../../library/README.md), links from both prompts, compact can manifest list formatting and current README/specification navigation/architecture. **CFG-01** includes maintained production-local TypeScript in the existing root TypeScript and Biome configurations; the owner explicitly approved this small configuration exception to the original documentation-only scope. No product code or new tests.
+
+Review seed against actual owned-host and CLI source (current helper signatures, scoped permissions, authenticated direct CLI, qualified TS profiles, retention before cleanup, no fixed run budget); verify references, JSON config and inclusion paths. Do not claim native execution from source review. No executable checkout or Blockbench in this planner context; actual typecheck/lint and catalog checks on the future production-local source belong in the next equipped execution, before acceptance, using existing commands. Seed and configuration are source-reviewed, not runtime-certified. No full framework suite or research repeat is required solely for this amendment.
+
+Owner review/merge remains pending. Later independent productions evaluate methodology effectiveness.

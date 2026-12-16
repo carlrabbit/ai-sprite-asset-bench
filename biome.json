@@ -9,6 +9,7 @@
       "scripts/**",
       "library/**/*.ts",
       "examples/**/*.ts",
+      "productions/**/*.ts",
       "*.json",
       "!bun.lock"
     ]
