@@ -1,5 +1,5 @@
 // PLANNING SEED ONLY; copy/adapt each reusable into its own model folder.
-import { defineModel, integer, string, model, type PieceInput, type RegionInput, type EffectInput, type Vec3 } from "ai-sprite-asset-bench/author";
+import { defineModel, integer, string, bool, model, type PieceInput, type RegionInput, type EffectInput, type Vec3 } from "ai-sprite-asset-bench/author";
 const pine="#23594B", graphite="#303B3B", oak="#B98C52", cream="#E8DFC8", metal="#A6B1B0", rail="#DDA34D";
 const b=(key:string,minCm:Vec3,sizeCm:Vec3,material:string):PieceInput=>({key,minCm,sizeCm,material});
 const surface=(id:string,positionCm:Vec3,sizeCm:readonly[number,number]):RegionInput=>({id,kind:"planar_region",role:"exterior_surface",positionCm,sizeCm,stepCm:1});
@@ -61,7 +61,7 @@ export const wallBay=defineModel({
  const w=p.width_cm;
  const pieces:PieceInput[]=[b("back",[4,0,0],[w-8,190,4],p.board_color),b("left",[0,0,0],[4,190,50],p.frame_color),b("right",[w-4,0,0],[4,190,50],p.frame_color),b("kick",[4,0,4],[w-8,12,46],pine),b("header",[4,183,4],[w-8,7,46],pine)];
  const regions:RegionInput[]=[],effects:EffectInput[]=[];
- const levels=[15,55,95,135,170];
+ const levels=[15,55,95,130,165];
  for(const [i,y] of levels.entries()){
   pieces.push(b("board_"+i,[4,y,4],[w-8,3,46],p.board_color),b("rail_"+i,[4,y+3,47],[w-8,3,3],rail));
   regions.push(support("tier_"+i,[4,y+3,46],[w-8,42,(levels[i+1]??183)-y-3]),surface("price_"+i,[4,y+3,50],[w-8,3]));
@@ -105,7 +105,7 @@ export const cooler=defineModel({
 // Real slatted produce crate with 2 cm deck and four corner posts. Fruit sits on the deck.
 // Slats on each side stop before posts; no overlapping side solids. Opening width 52, depth 32.
 export const produceCrate=defineModel({
- wood_color:string({default:oak}),frame_color:string({default:"#71593C"})
+ wood_color:string({default:oak}),frame_color:string({default:"#71593C"}),display_insert:bool({default:false})
 },p=>({pieces:[
  b("bottom",[0,0,0],[60,2,40],p.wood_color),
  ...[[0,0],[56,0],[0,36],[56,36]].map(([x,z],i)=>b("post_"+i,[x!,2,z!],[4,16,4],p.frame_color)),
@@ -113,12 +113,13 @@ export const produceCrate=defineModel({
   b("front_"+i,[4,y,38],[52,5,2],p.wood_color),b("back_"+i,[4,y,0],[52,5,2],p.wood_color),
   b("left_"+i,[0,y,4],[2,5,32],p.wood_color),b("right_"+i,[58,y,4],[2,5,32],p.wood_color),
  ]),
- ],regions:[support("contents",[4,2,36],[52,32,14])]}));
+ ...(p.display_insert?[b("raised_insert",[4,6,4],[52,2,32],p.frame_color),b("insert_support_l",[4,2,4],[4,4,32],p.frame_color),b("insert_support_r",[52,2,4],[4,4,32],p.frame_color)]:[]),
+ ],regions:[support("contents",[4,p.display_insert?8:2,36],[52,32,p.display_insert?17:14])]}));
 
 // Three crates on a tiered commercial produce table; flat actual supports on two terrace levels.
 // Front row crates fit 60x40 exactly; supports 64x42. Back raised row sits 15cm higher.
 export const produceTable=model({key:"produce_table",pieces:[
- ...[[5,5],[227,5],[5,112],[227,112]].map(([x,z],i)=>b("leg_"+i,[x!,0,z!],[8,65,8],graphite)),
+ ...[[5,5],[227,5],[5,112],[227,112]].map(([x,z],i)=>b("leg_"+i,[x!,0,z!],[8,i<2?80:65,8],graphite)),
  b("lower_deck",[13,15,13],[214,3,99],oak),
  b("front_deck",[0,65,62],[240,4,63],oak),
  b("rear_deck",[0,80,0],[240,4,62],oak),
