@@ -39,7 +39,22 @@ export const retailBottle = defineModel(
       {
         region: "label",
         use: "detailing.pattern",
-        parameters: { kind: "fill", rect_cm: [1, 2, 5, 4], color: "#F5E9CE" },
+        parameters: {
+          kind: "rows",
+          rows: [
+            "======",
+            "......",
+            "..++..",
+            ".+@@+.",
+            ".+@@+.",
+            ".++++.",
+            "..++..",
+            "......",
+            "......",
+            "======",
+          ],
+          symbols: { "=": "#DCD4AE", "+": "#F9E8BF", "@": "#627A50" },
+        },
       },
     ],
   }),

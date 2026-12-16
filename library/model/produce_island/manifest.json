@@ -1,0 +1,13 @@
+{
+  "id": "model.retail.produce_island",
+  "kind": "fixed_model",
+  "summary": "Timber produce island with graduated divided trays and horizontal load decks.",
+  "category": "furniture.table",
+  "provides": [
+    "storage_volume"
+  ],
+  "uses": [
+    "detailing.pattern"
+  ],
+  "source": "model.ts#asset"
+}

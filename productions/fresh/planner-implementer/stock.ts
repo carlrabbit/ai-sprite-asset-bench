@@ -56,27 +56,6 @@ export function populate(
   };
 }
 
-function produce(key: string, color: string, leaf: string, size: number) {
-  return model({
-    key,
-    pieces: [
-      piece("base", [2, 0, 2], [size - 4, 2, size - 4], color),
-      piece("body_x", [0, 2, 2], [size, size - 5, size - 4], color),
-      piece("body_z_front", [2, 2, size - 2], [size - 4, size - 5, 2], color),
-      piece("body_z_back", [2, 2, 0], [size - 4, size - 5, 2], color),
-      piece("crown", [2, size - 3, 2], [size - 4, 3, size - 4], color),
-      piece(
-        "leaf",
-        [Math.floor(size / 2), size, 3],
-        [3, 2, Math.floor(size / 2)],
-        leaf,
-      ),
-    ],
-  });
-}
-export const apple = produce("apple", "#B84434", "#60733F", 10);
-export const cabbage = produce("cabbage", "#71914F", "#B5BA69", 19);
-
 export const reserveRack = model({
   key: "reserve_rack",
   partitions: groups,
@@ -110,15 +89,12 @@ export const stagedPallet = model({
   key: "staged_pallet",
   partitions: groups,
   partition: "structure",
-  pieces: [
-    ...[0, 44, 88].map((x) =>
-      piece(`runner_${x}`, [x, 0, 0], [12, 8, 80], "#7C6147"),
-    ),
-    ...[0, 17, 34, 51, 68].map((z) =>
-      piece(`board_${z}`, [0, 8, z], [100, 4, 12], "#A37C56"),
-    ),
-    piece("load_board", [2, 12, 2], [96, 2, 76], "#A7835C"),
+  children: [
+    {
+      key: "pallet",
+      use: "model.transport.deck_pallet",
+      partition: "structure",
+    },
+    populate("staged", "pallet:load", shipping.use, 4, shipping.parameters),
   ],
-  regions: [support("load", [2, 14, 78], [96, 76, 45])],
-  children: [populate("staged", "load", shipping.use, 4, shipping.parameters)],
 });

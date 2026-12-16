@@ -1,0 +1,7 @@
+{
+  "id": "model.street.rimmed_planter",
+  "kind": "fixed_model",
+  "summary": "Terracotta vessel with inset soil and a pruned stepped shrub.",
+  "category": "containers.rigid_container.pot",
+  "source": "model.ts#asset"
+}

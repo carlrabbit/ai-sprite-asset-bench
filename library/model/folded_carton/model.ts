@@ -38,12 +38,33 @@ export const foldedCarton = defineModel(
       {
         region: "print",
         use: "detailing.pattern",
-        parameters: { kind: "fill", rect_cm: [0, 0, w - 2, 4], color: print },
+        parameters: { kind: "fill", rect_cm: [0, 1, w - 2, 4], color: print },
       },
       {
         region: "print",
         use: "detailing.pattern",
-        parameters: { kind: "fill", rect_cm: [2, 6, w - 4, 9], color: print },
+        parameters: { kind: "fill", rect_cm: [1, 6, w - 3, 11], color: print },
+      },
+      {
+        region: "print",
+        use: "detailing.pattern",
+        parameters: {
+          kind: "rows",
+          origin_cm: [Math.floor((w - 7) / 2), 6],
+          rows: ["..+..", ".+++.", "+++++", ".+++.", "..+.."],
+          symbols: { "+": "#F5E7BA" },
+        },
+      },
+      {
+        region: "print",
+        use: "detailing.pattern",
+        parameters: {
+          kind: "stripes",
+          rect_cm: [2, 0, w - 4, 1],
+          width_cm: 1,
+          period_cm: 2,
+          color: "#726654",
+        },
       },
     ],
   }),

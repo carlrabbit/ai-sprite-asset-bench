@@ -1,35 +1,64 @@
 import { model } from "ai-sprite-asset-bench/author";
-import { piece } from "./stock";
+import { piece, type Vec } from "./stock";
 
+const chalkboard = model({
+  key: "fresh_pavement_menu",
+  pieces: [
+    piece("front_panel", [0, 17, 26], [49, 59, 5], "#405747"),
+    piece("back_panel", [0, 17, 6], [49, 59, 5], "#41594A"),
+    piece("hinge", [0, 76, 6], [49, 5, 25], "#896949"),
+    ...[0, 44].flatMap((x, i) => [
+      piece(`front_foot_${i}`, [x, 0, 27], [5, 17, 5], "#926D4A"),
+      piece(`back_foot_${i}`, [x, 0, 4], [5, 17, 5], "#926D4A"),
+    ]),
+    piece("tray", [3, 23, 31], [43, 3, 3], "#B9996A"),
+  ],
+  regions: [
+    {
+      id: "menu",
+      kind: "planar_region",
+      role: "signage_surface",
+      positionCm: [0, 26, 31],
+      sizeCm: [49, 49],
+      stepCm: 1,
+    },
+  ],
+  effects: [
+    {
+      region: "menu",
+      use: "detailing.text",
+      parameters: { text: "FRESH", origin_cm: [10, 32], color: "#EEDFC0" },
+    },
+    {
+      region: "menu",
+      use: "detailing.text",
+      parameters: { text: "DAILY", origin_cm: [10, 13], color: "#B7C991" },
+    },
+  ],
+});
 export const exterior = model({
   key: "street_and_service",
-  pieces: [
-    ...[120, 242].flatMap((x) => [
-      piece(`bench_foot_${x}`, [x, 0, 877], [12, 41, 43], "#44504B"),
-      piece(`bench_post_${x}`, [x, 41, 879], [10, 43, 9], "#44504B"),
-    ]),
-    ...[875, 890, 905].map((z) =>
-      piece(`seat_${z}`, [108, 41, z], [158, 6, 13], "#AC7C50"),
-    ),
-    ...[60, 74].map((y) =>
-      piece(`back_${y}`, [108, y, 888], [158, 10, 5], "#AC7C50"),
-    ),
-    ...[72, 315].flatMap((x) => [
-      piece(`planter_${x}`, [x, 0, 875], [42, 32, 42], "#9C543F"),
-      piece(`rim_${x}`, [x - 2, 32, 873], [46, 6, 46], "#BC7557"),
-      piece(`shrub_${x}`, [x + 5, 38, 881], [32, 16, 30], "#436341"),
-      piece(`growth_${x}`, [x + 10, 54, 886], [22, 13, 22], "#5E794B"),
-    ]),
-    ...[125, 184].flatMap((x) => [
-      piece(`bin_${x}`, [x, 0, -94], [44, 70, 44], "#4C5754"),
-      piece(`lid_${x}`, [x - 2, 70, -96], [48, 6, 48], "#64756B"),
-      piece(`handle_${x}`, [x + 12, 76, -77], [20, 4, 10], "#333A37"),
-    ]),
-    ...[442, 479].flatMap((x) => [
-      piece(`truck_wheel_${x}`, [x, 0, -55], [8, 18, 18], "#333A36"),
-      piece(`truck_upright_${x}`, [x + 2, 18, -48], [5, 83, 5], "#976447"),
-    ]),
-    piece("truck_handle", [444, 101, -48], [42, 6, 5], "#333A36"),
-    piece("truck_toe", [444, 6, -43], [42, 4, 30], "#976447"),
+  children: [
+    {
+      key: "bench",
+      use: "model.street.slatted_bench",
+      positionCm: [137, 0, 872],
+    },
+    ...[72, 315].map((x) => ({
+      key: `planter_${x}`,
+      use: "model.street.rimmed_planter",
+      positionCm: [x, 0, 867] as Vec,
+    })),
+    { key: "menu", use: chalkboard, positionCm: [604, 0, 881] },
+    ...[116, 170].map((x) => ({
+      key: `bin_${x}`,
+      use: "model.street.service_bin",
+      positionCm: [x, 0, -94] as Vec,
+    })),
+    {
+      key: "truck",
+      use: "model.handling.hand_truck",
+      positionCm: [440, 0, -75],
+    },
   ],
 });

@@ -1,158 +1,154 @@
 import { model } from "ai-sprite-asset-bench/author";
+import { bottle, carton, groups, populate, type Vec } from "./stock";
 
-import { apple, bottle, cabbage, groups, populate, support } from "./stock";
-
-export const checkout = model({
-  key: "checkout",
-  pieces: [
-    { key: "base", sizeCm: [160, 80, 60], material: "material.dark_wood" },
-    {
-      key: "top",
-      minCm: [0, 80, 0],
-      sizeCm: [160, 5, 60],
-      material: "material.cream",
-    },
-    {
-      key: "till_base",
-      minCm: [20, 85, 15],
-      sizeCm: [35, 5, 30],
-      material: "material.ink",
-    },
-    {
-      key: "display_stem",
-      minCm: [30, 90, 25],
-      sizeCm: [8, 15, 8],
-      material: "material.ink",
-    },
-    {
-      key: "display",
-      minCm: [20, 105, 23],
-      sizeCm: [28, 20, 5],
-      material: "material.ink",
-    },
-  ],
-});
-
+export const checkout = "model.retail.checkout";
 export const produceTable = model({
-  key: "produce_table",
+  key: "market_produce",
   partitions: groups,
   partition: "structure",
-  regions: [
-    support("apple_bin", [5, 75, 95], [48, 90, 25]),
-    support("greens_bin", [57, 75, 95], [48, 90, 25]),
-  ],
   children: [
-    populate("apples", "apple_bin", apple, 20),
-    populate("greens", "greens_bin", cabbage, 8),
-  ],
-  pieces: [
-    ...[
-      [0, 0],
-      [100, 0],
-      [0, 90],
-      [100, 90],
-    ].map(([x, z], i) => ({
-      key: `leg_${i}`,
-      minCm: [x, 0, z] as [number, number, number],
-      sizeCm: [10, 70, 10] as [number, number, number],
-      material: "material.oak",
-    })),
     {
-      key: "base",
-      minCm: [0, 70, 0],
-      sizeCm: [110, 5, 100],
-      material: "material.oak",
+      key: "stand",
+      use: "model.retail.produce_island",
+      partition: "structure",
     },
-    {
-      key: "front",
-      minCm: [0, 75, 95],
-      sizeCm: [110, 15, 5],
-      material: "material.dark_wood",
-    },
-    {
-      key: "back",
-      minCm: [0, 75, 0],
-      sizeCm: [110, 15, 5],
-      material: "material.dark_wood",
-    },
-    {
-      key: "left",
-      minCm: [0, 75, 5],
-      sizeCm: [5, 15, 90],
-      material: "material.dark_wood",
-    },
-    {
-      key: "right",
-      minCm: [105, 75, 5],
-      sizeCm: [5, 15, 90],
-      material: "material.dark_wood",
-    },
-    {
-      key: "divider",
-      minCm: [53, 75, 5],
-      sizeCm: [4, 15, 90],
-      material: "material.dark_wood",
-    },
+    populate("red_apples", "stand:apple_bin", "model.produce.apple", 18, {
+      skin: "#AC4238",
+    }),
+    populate("greens", "stand:greens_bin", "model.produce.savoy", 8),
   ],
 });
 
-export const coldCase = model({
-  key: "cold_case",
-  partitions: [
-    { name: "structure", priority: 0 },
-    { name: "contents", priority: 1 },
-  ],
+export function coldCase(header: string, cap: string) {
+  return model({
+    key: `case_${header.toLowerCase()}`,
+    partitions: groups,
+    partition: "structure",
+    children: [
+      {
+        key: "case",
+        use: "model.refrigeration.open_case",
+        parameters: { header },
+        partition: "structure",
+      },
+      ...[0, 1, 2, 3].map((i) =>
+        i === 1
+          ? populate(`cold_stock_${i}`, `case:tier_${i}`, carton.use, 6, {
+              board: "#E0E2CA",
+              print: cap,
+            })
+          : populate(
+              `cold_stock_${i}`,
+              `case:tier_${i}`,
+              bottle.use,
+              i === 3 ? 8 : 9,
+              { body: "#DFE5D2", cap, label: cap },
+            ),
+      ),
+    ],
+  });
+}
+
+const cans = [
+  {
+    use: "model.container.drink_can",
+    parameters: { body_color: "#A14F39", label_color: "#E1BD79", mark: "F" },
+  },
+  {
+    use: "model.container.drink_can",
+    parameters: { body_color: "#3A7668", label_color: "#D6C18F", mark: "G" },
+  },
+];
+const pantry = [
+  carton,
+  { ...carton, parameters: { board: "#C7B890", print: "#536F52" } },
+];
+const drinks = [
+  bottle,
+  {
+    ...bottle,
+    parameters: { body: "#9E6442", cap: "#E9DEC2", label: "#CBB465" },
+  },
+];
+
+export function aisleBay(run: number, bay: number) {
+  return model({
+    key: `aisle_${run}_bay_${bay}`,
+    partitions: groups,
+    partition: "structure",
+    children: [
+      {
+        key: "rack",
+        use: "model.shelf.gondola_bay",
+        parameters: { rail: run === 0 ? "#507565" : "#936D56" },
+        partition: "structure",
+      },
+      ...["front", "back"].flatMap((side, direction) =>
+        [0, 1, 2, 3].map((tier) => {
+          const family = (run + bay + direction + tier) % 3;
+          return {
+            key: `${side}_${tier}`,
+            partition: "contents",
+            place: {
+              use: "placement.supported_population",
+              region: `rack:${side}_${tier}`,
+              candidates: family === 0 ? cans : family === 1 ? pantry : drinks,
+              count: family === 1 ? (bay === 0 ? 9 : 7) : tier === 0 ? 21 : 15,
+              options: { gap_cm: 2 },
+              select: {
+                use: "selection.uniform",
+                options: { seed: 40 + run * 12 + bay * 4 + tier },
+              },
+              requireAll: true,
+            },
+          };
+        }),
+      ),
+    ],
+  });
+}
+
+export const wallBay = model({
+  key: "wall_pantry",
+  partitions: groups,
   partition: "structure",
-  regions: [10, 50, 90, 130].map((y, i) => ({
-    id: `tier_${i}`,
-    kind: "box",
-    role: "storage_volume",
-    positionCm: [5, y + 3, 60],
-    frame: { up: "+y", front: "+z" },
-    sizeCm: [90, 55, 37],
-    support: true,
-  })),
-  children: [10, 50, 90, 130].map((_, i) => ({
-    key: `cold_stock_${i}`,
-    partition: "contents",
-    place: {
-      use: "placement.supported_population",
-      region: `tier_${i}`,
-      candidates: [
-        {
-          use: bottle.use,
-          parameters: {
-            body: "#DEDFCF",
-            label: "#547F70",
-            cap: "#BDD3C3",
-          },
-        },
-      ],
-      count: 8,
-      options: { gap_cm: 1 },
-      requireAll: true,
-    },
-  })),
-  pieces: [
-    { key: "back", sizeCm: [100, 200, 5], material: "material.ink" },
-    { key: "left", sizeCm: [5, 200, 60], material: "material.mortar" },
+  children: [
     {
-      key: "right",
-      minCm: [95, 0, 0],
-      sizeCm: [5, 200, 60],
-      material: "material.mortar",
+      key: "rack",
+      use: "model.shelf.standard",
+      parameters: {
+        width_cm: 100,
+        depth_cm: 40,
+        height_cm: 175,
+        tiers: 4,
+        material: "material.oak",
+      },
+      partition: "structure",
     },
+    ...[0, 1, 2, 3].map((i) =>
+      populate(`stock_${i}`, `rack:compartment_${i}`, carton.use, 8, {
+        board: i % 2 ? "#D6BC84" : "#B4C4A5",
+        print: "#6B503D",
+      }),
+    ),
+  ],
+});
+
+export const at = (x: number, y: number, z: number): Vec => [x, y, z];
+
+export const windowDisplay = model({
+  key: "window_baskets",
+  partitions: groups,
+  partition: "structure",
+  children: [
     {
-      key: "header",
-      minCm: [5, 180, 0],
-      sizeCm: [90, 20, 60],
-      material: "material.cream",
+      key: "stand",
+      use: "model.retail.produce_island",
+      partition: "structure",
     },
-    ...[10, 50, 90, 130, 170].map((y, i) => ({
-      key: `shelf_${i}`,
-      minCm: [5, y, 5] as [number, number, number],
-      sizeCm: [90, 3, 55] as [number, number, number],
-      material: "material.mortar",
-    })),
+    populate("window_apples", "stand:apple_bin", "model.produce.apple", 17, {
+      skin: "#859547",
+    }),
+    populate("window_savoy", "stand:greens_bin", "model.produce.savoy", 7),
   ],
 });

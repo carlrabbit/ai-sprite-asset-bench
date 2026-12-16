@@ -1,0 +1,7 @@
+{
+  "id": "model.produce.apple",
+  "kind": "parametric_model",
+  "summary": "Lobed orchard apple with a recessed crown and separate skin, stem and leaf.",
+  "category": "goods.food.fresh_food.fruit",
+  "source": "model.ts#asset"
+}

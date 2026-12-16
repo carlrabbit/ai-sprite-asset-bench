@@ -1,20 +1,24 @@
 {
-  "source": "model.container.retail_bottle",
-  "package": ".tmp/production-package-2GuNQ9",
-  "pixelsPerUnit": 280,
-  "elevation": 15,
-  "azimuth": 0,
-  "offset": [
-    0,
-    -65
+  "package": ".tmp/production-package-HV77B2",
+  "variants": [
+    "produce",
+    "contrast"
   ],
   "size": [
-    65,
-    71
+    424,
+    194
   ],
+  "offset": [
+    -17,
+    -91
+  ],
+  "pixelsPerUnit": 650,
+  "azimuth": 25,
+  "elevation": 25,
   "originalLabel": "#D4A45C",
-  "changedLabel": "#AC6359",
-  "changedColorPixels": 393,
-  "unchangedCoveredControlPixels": 1367,
-  "identicalDepth": true
+  "changedLabel": "#A85542",
+  "changedColorPixelsWithinBottle": 1134,
+  "unchangedCoveredPixelsOutsideBottle": 32901,
+  "identicalDepth": true,
+  "identicalCoverage": true
 }
