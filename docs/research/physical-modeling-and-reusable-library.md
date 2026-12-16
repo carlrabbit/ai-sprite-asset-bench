@@ -462,6 +462,8 @@ Agreed formats: existing DSL for model geometry; TypeScript for procedural algor
 
 ## FRESH remodeling experiment (agreed direction, 2026-12-15)
 
+**Subsequent evidence (2026-12-16):** the owner chose independent parallel variants from the same M0008 baseline, without reusing M0009 additions in M0010. Both reported native publication; the intended authoring methodology was not adequately validated. See [production authoring retrospectives](fresh-production-authoring-retrospectives.md) for the actual starting conditions, source comparison, participant findings, limitations and open decisions. The following original sequence and roadmap are historical planning context, not a current dependency or completion statement.
+
 Treat FRESH as the first genuine asset production using the new modeling framework, with an experimental mindset rather than a quantitative benchmark. The primary goal is a complete, reusable, game-ready grocery store; identify practical friction while producing it. Use the preserved original FRESH as design reference and retain its overall complexity (shell, openings, floor, roof and rooftop equipment, shelving and stock, refrigeration, checkout, exterior, signage, appearances and production). Do not require pixel-identical reproduction or impose aesthetic scoring.
 
 ### Two sequential authoring variants

@@ -11,6 +11,7 @@ Planning evidence only; not implementation authority. Selectively adopted from p
 | Layered sprite output and per-pixel depth | [Sprite production](research/sprite-production.md) | Export contract defined |
 | Reusable rigs/animations, FK/IK and compositions | [Animation and interactions](research/animation-and-interactions.md) | Animation architecture selected |
 | Physical modeling, in-house reusable library, design vocabulary and scannable metadata | [Physical modeling and reusable library](research/physical-modeling-and-reusable-library.md) | Spatial authoring, library/discovery or metadata format contracts are designed |
+| FRESH M0009/M0010 production authoring, three participant retrospectives, format/appearance and source economy | [FRESH production authoring retrospectives](research/fresh-production-authoring-retrospectives.md) | Representative geometry/appearance authoring evidence or library consolidation decisions |
 | M0007 completed surface-detail rendering investigation | [Accepted results and native artifacts](research/references/M0007-surface-detail-rendering/README.md) | Appearance renderer integration, resource lifetime or host/API changes |
 | Dependency rights | [Licensing](research/licensing.md) | Dependency or redistribution plan changes |
 
