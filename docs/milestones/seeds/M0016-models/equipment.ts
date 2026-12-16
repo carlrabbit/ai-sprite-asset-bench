@@ -20,8 +20,8 @@ const fanGrille=geometry({key:"fan_grille",size:[7,1,7],cellCm:10,originCm:[-20,
 ]});
 export const condenser=model({key:"condenser",pieces:[
  ...[[5,5],[100,5],[5,65],[100,65]].map(([x,z],i)=>b("foot_"+i,[x!,0,z!],[15,8,15],graphite)),
- b("base",[0,8,0],[120,8,85],"#76817E"),b("case",[4,16,4],[112,44,77],"#B1BAB4"),
- b("top_edge",[0,60,0],[120,4,85],"#C4CBC0"),
+ b("base",[0,8,0],[120,8,85],"#76817E"),b("case",[4,16,4],[112,40,77],"#B1BAB4"),
+ b("top_edge",[0,56,0],[120,4,85],"#C4CBC0"),
  b("fan_hub",[50,70,40],[10,5,10],metal),
  b("service_panel",[94,18,81],[20,35,3],"#8B9690"),
  b("service_handle",[100,31,84],[8,3,2],graphite),
@@ -34,9 +34,7 @@ export const condenser=model({key:"condenser",pieces:[
  {region:"left_grille",use:"detailing.pattern",parameters:{kind:"stripes",axis:"v",width_cm:2,period_cm:4,color:graphite}},
  {region:"service_print",use:"detailing.text",parameters:{text:"AC",color:graphite,origin_cm:[4,23],scale:1}}
  ]});
-// Fan grille occupies y60..70; top_edge originally y60..64 would overlap.
-// Adopt top_edge as a thin cap ending at y60, or recess grille into actual opening; retain
-// octagonal silhouette/contrast and hub without coincident geometry. Use model-local geometry origin.
+// Fan grille occupies y60..70, rests on top edge ending at y60; hub sits at y70.
 export const vent=model({key:"vent",pieces:[
  b("flashing",[0,0,0],[45,3,45],metal),
  b("stack",[8,3,8],[29,46,29],"#778580"),
@@ -60,21 +58,7 @@ export const pallet=model({key:"pallet",pieces:[
  ],regions:[support("load",[0,14,80],[100,80,95])]
 });
 // Pallet support is a load-bearing deck made of slats; stock boxes bridge slat gaps.
-const wheel=geometry({key:"truck_wheel",size:[1,9,9],cellCm:1,palette:{T:"#3C4240",H:"#97A4A0"},operations:[
- slices("x",0,[
- "..TTTTT..",
- ".TTTTTTT.",
- "TTTTTTTTT",
- "TTTHHHTTT",
- "TTTHHHTTT",
- "TTTHHHTTT",
- "TTTTTTTTT",
- ".TTTTTTT.",
- "..TTTTT..",
- ])
-]});
-// For 18cm wheels adopt this map magnified 2x in Y/Z and width 5cm (1cm cell).
-// Exact reusable wheel section below expressed as physical pieces for easy attachment.
+// 18 cm stepped wheels expressed in physical pieces; hub protrudes 1cm.
 export const handTruck=model({key:"hand_truck",pieces:[
  b("toe_plate",[5,4,14],[35,3,28],metal),
  b("upright_l",[7,12,10],[4,91,4],graphite),b("upright_r",[34,12,10],[4,91,4],graphite),
@@ -117,9 +101,8 @@ export const planter=model({key:"planter",pieces:[
  ])
 ]});
 export const bollard=model({key:"bollard",pieces:[
- b("foot",[0,0,0],[18,4,18],graphite),b("post",[4,4,4],[10,80,10],"#DDA34D"),b("stripe",[4,55,4],[10,10,10],graphite),b("cap",[3,84,3],[12,4,12],graphite)
+ b("foot",[0,0,0],[18,4,18],graphite),b("post_lower",[4,4,4],[10,51,10],"#DDA34D"),b("stripe",[4,55,4],[10,10,10],graphite),b("post_upper",[4,65,4],[10,19,10],"#DDA34D"),b("cap",[3,84,3],[12,4,12],graphite)
 ]});
-// Use material band instead of overlapping post geometry for stripe; split post into lower/upper.
 export const shoppingBasket=model({key:"shopping_basket",pieces:[
  b("base",[0,0,0],[42,2,26],pine),
  ...[[0,0],[39,0],[0,23],[39,23]].map(([x,z],i)=>b("post_"+i,[x!,2,z!],[3,22,3],pine)),
