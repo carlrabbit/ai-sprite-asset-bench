@@ -1,0 +1,11 @@
+{
+  "id": "model.checkout_counter",
+  "kind": "fixed_model",
+  "summary": "Grocery checkout with conveyor belt, scanner, cashier-facing register and payment terminal.",
+  "category": "furniture.service_furniture.counter",
+  "uses": [
+    "detailing.pattern",
+    "detailing.text"
+  ],
+  "source": "model.ts#checkout"
+}

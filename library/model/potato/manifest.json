@@ -1,0 +1,7 @@
+{
+  "id": "model.potato",
+  "kind": "fixed_model",
+  "summary": "Irregular low potato with rounded shoulders and skin tones.",
+  "category": "goods.food.fresh_food.vegetable",
+  "source": "model.ts#potato"
+}

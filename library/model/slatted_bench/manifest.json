@@ -1,0 +1,7 @@
+{
+  "id": "model.slatted_bench",
+  "kind": "fixed_model",
+  "summary": "Timber slat bench with dark supports, back and arms.",
+  "category": "furniture.seating.bench",
+  "source": "model.ts#bench"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "model.refrigerated_merchandiser",
+  "kind": "parametric_model",
+  "summary": "Open-front refrigerated merchandiser with five supports, a compressor grille, canopy and controls.",
+  "category": "appliances.refrigeration.refrigerated_display",
+  "uses": [
+    "detailing.pattern",
+    "detailing.text"
+  ],
+  "source": "model.ts#cooler"
+}

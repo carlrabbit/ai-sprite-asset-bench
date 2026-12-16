@@ -1,0 +1,10 @@
+{
+  "id": "model.tiered_produce_table",
+  "kind": "fixed_model",
+  "summary": "Two-height commercial produce table with six supported crate positions and front price holders.",
+  "category": "furniture.table",
+  "uses": [
+    "detailing.text"
+  ],
+  "source": "model.ts#produceTable"
+}

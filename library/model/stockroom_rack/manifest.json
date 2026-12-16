@@ -1,0 +1,7 @@
+{
+  "id": "model.stockroom_rack",
+  "kind": "parametric_model",
+  "summary": "Four-level adjustable-width stockroom rack with standing shelf supports.",
+  "category": "furniture.shelving",
+  "source": "model.ts#stockRack"
+}
