@@ -1,12 +1,8 @@
 // Versioned declarative appearance extension carried by the realize request. Plain JSON; patch
 // pixels are base64 RGBA8. Validated completely before any native mutation.
 
-import {
-  type Appearance,
-  type FaceName,
-  MAX_APPEARANCE_BYTES,
-  MAX_PATCH_CELLS,
-} from "./appearance";
+import { fitsBase64 } from "../domain/representation";
+import type { Appearance, FaceName } from "./appearance";
 import type { V3 } from "./spatial";
 
 declare const btoa: (s: string) => string;
@@ -97,7 +93,7 @@ export type WireResult =
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const ID = /^[A-Za-z0-9_]{1,64}$/;
-const PART = /^[A-Za-z][A-Za-z0-9_]{0,255}$/;
+const PART = /^[A-Za-z][A-Za-z0-9_]*$/;
 const intVec = (v: unknown): v is V3 =>
   Array.isArray(v) && v.length === 3 && v.every((x) => Number.isSafeInteger(x));
 const unitAxis = (v: V3): boolean =>
@@ -119,11 +115,8 @@ export function validateWire(x: unknown): WireResult {
     return no(
       `unsupported version ${JSON.stringify(x.version)}; this host speaks version ${AUTHORING_WIRE_VERSION}`,
     );
-  if (!Array.isArray(x.patches) || x.patches.length > 8192)
-    return no("patches must be a list of at most 8192 entries");
-  if (!Array.isArray(x.bindings) || x.bindings.length > 65536)
-    return no("bindings must be a list of at most 65536 entries");
-  let total = 0;
+  if (!Array.isArray(x.patches)) return no("patches must be a list");
+  if (!Array.isArray(x.bindings)) return no("bindings must be a list");
   const ids = new Set<string>();
   for (const [n, p] of (x.patches as unknown[]).entries()) {
     if (!isObj(p)) return no(`patches[${n}] must be an object`);
@@ -161,10 +154,10 @@ export function validateWire(x: unknown): WireResult {
       !Number.isSafeInteger(height) ||
       (width as number) < 1 ||
       (height as number) < 1 ||
-      (width as number) * (height as number) > MAX_PATCH_CELLS
+      !fitsBase64((width as number) * (height as number) * 4)
     )
       return no(
-        `patches[${n}] size ${String(width)}x${String(height)} is not within 1..${MAX_PATCH_CELLS} cells`,
+        `patches[${n}] size ${String(width)}x${String(height)} is not a representable image`,
       );
     if (![1, 10, 100].includes(p.stepCm as number))
       return no(`patches[${n}].stepCm must be 1, 10 or 100`);
@@ -179,11 +172,6 @@ export function validateWire(x: unknown): WireResult {
       (pad < 2 && p.data.endsWith("=".repeat(pad + 1)))
     )
       return no(`patches[${n}].data is not ${bytes} bytes of base64 RGBA8`);
-    total += bytes;
-    if (total > MAX_APPEARANCE_BYTES)
-      return no(
-        `decoded appearance data exceeds ${MAX_APPEARANCE_BYTES} bytes`,
-      );
   }
   const seen = new Set<string>();
   for (const [n, b] of (x.bindings as unknown[]).entries()) {
@@ -191,11 +179,7 @@ export function validateWire(x: unknown): WireResult {
     for (const k of Object.keys(b))
       if (!["asset", "part", "box", "face", "patch"].includes(k))
         return no(`bindings[${n}] has unknown field '${k}'`);
-    if (
-      typeof b.asset !== "string" ||
-      b.asset.length === 0 ||
-      b.asset.length > 256
-    )
+    if (typeof b.asset !== "string" || b.asset.length === 0)
       return no(`bindings[${n}].asset must be a declaration id`);
     if (typeof b.part !== "string" || !PART.test(b.part))
       return no(`bindings[${n}].part is not a valid part name`);
@@ -232,6 +216,10 @@ export function validateWire(x: unknown): WireResult {
   }
   return {
     ok: true,
-    value: { patches, bindings: x.bindings as WireBinding[], bytes: total },
+    value: {
+      patches,
+      bindings: x.bindings as WireBinding[],
+      bytes: patches.reduce((n, p) => n + p.rgba.length, 0),
+    },
   };
 }

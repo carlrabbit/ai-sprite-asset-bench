@@ -1,7 +1,7 @@
 // Pure realization planning: resolved DSL model + target -> everything a host adapter must build.
 // No Blockbench dependency. Units are physical (DSL) units; the host scale lives in the adapter.
 
-import { eulerMatrix, mulMat, type Vec3 } from "../dsl/math";
+import { eulerMatrix, mulMat, type Vec3 } from "../domain/math";
 import type {
   ContractChain,
   DeclId,
@@ -17,7 +17,7 @@ import type {
   ResolvedPose,
   ResolvedRig,
   SpaceName,
-} from "../dsl/model";
+} from "../domain/model";
 import { cuboidPhysical, decomposeCuboids } from "./cuboids";
 import {
   apply,

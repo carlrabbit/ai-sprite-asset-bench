@@ -4,7 +4,7 @@
  * Expected physical values are computed by hand from the documented source.
  */
 import { expect } from "bun:test";
-import { exampleDocuments } from "../../tests/fixtures/realization/example";
+import { exampleBundle } from "../../tests/fixtures/realization/example";
 import { expectNear, type GroupContext, realizeOk } from "../context";
 import { bb, type FrameJson } from "../probe";
 
@@ -14,30 +14,30 @@ interface Faces {
 
 export async function example(ctx: GroupContext): Promise<void> {
   const { page } = ctx;
-  const entry = (e: string) => ({ snapshot: exampleDocuments(), entries: [e] });
+  const entry = () => ({ bundle: exampleBundle() });
 
   await ctx.scenario(
     "example",
     "green worker: physical sizes, cuboid reduction, sides, bones and attachments",
     async () => {
       const r = await realizeOk(page, {
-        ...entry("worker.voxel"),
+        ...entry(),
         target: { kind: "asset", id: "green_worker" },
       });
       const w = "green_worker";
-      // 12 solid pieces are one cuboid each; the 180-cell head (hair, skin, eyes) takes 10: 22 in total.
+      // 12 solid pieces are one cuboid each; the head (hair, skin, eyes) takes 10: 22 in total.
       expect(r.summary.counts.cubes).toBe(22);
       expect(
         (await bb<string[]>(page, "cubes")).filter((n) => n.includes(":head#")),
       ).toHaveLength(10);
-      // Torso (density 8): 4x4x2 cells = 0.5 x 0.5 x 0.25; head (density 16): 6x6x5 = 0.375 x 0.375 x 0.3125.
+      // Torso: 4x4x2 cells of 10 cm = 0.4 x 0.4 x 0.2; head: 30x30x25 cells of 1 cm = 0.3 x 0.3 x 0.25.
       const torso = await bb<{ lo: number[]; hi: number[] }>(
         page,
         "bounds",
         `${w}/body:torso#0`,
       );
-      expectNear(torso.lo, [-0.25, 0.75, -0.125], 1e-6, "torso lo");
-      expectNear(torso.hi, [0.25, 1.25, 0.125], 1e-6, "torso hi");
+      expectNear(torso.lo, [-0.2, 0.6, -0.1], 1e-6, "torso lo");
+      expectNear(torso.hi, [0.2, 1, 0.1], 1e-6, "torso hi");
       let lo = [Infinity, Infinity, Infinity];
       let hi = [-Infinity, -Infinity, -Infinity];
       for (const n of (await bb<string[]>(page, "cubes")).filter((c) =>
@@ -47,8 +47,8 @@ export async function example(ctx: GroupContext): Promise<void> {
         lo = lo.map((v, i) => Math.min(v, b.lo[i] as number));
         hi = hi.map((v, i) => Math.max(v, b.hi[i] as number));
       }
-      expectNear(lo, [-0.1875, 1.25, -0.15625], 1e-6, "head lo");
-      expectNear(hi, [0.1875, 1.625, 0.15625], 1e-6, "head hi");
+      expectNear(lo, [-0.15, 1, -0.125], 1e-6, "head lo");
+      expectNear(hi, [0.15, 1.3, 0.125], 1e-6, "head hi");
 
       // Face direction +Z: both eyes sit in the front-most cell layer; anatomical left is +X.
       const eyes: { lo: number[]; hi: number[] }[] = [];
@@ -56,26 +56,21 @@ export async function example(ctx: GroupContext): Promise<void> {
         c.includes(":head#"),
       )) {
         const f = await bb<Faces>(page, "faces", n);
-        if (f.south?.texture === "mat:geometry.voxel#eyes")
+        if (f.south?.texture === "mat:geometry.ts#eyes")
           eyes.push(await bb(page, "bounds", n));
       }
       expect(eyes).toHaveLength(2);
       eyes.sort((a, b) => (a.lo[0] as number) - (b.lo[0] as number));
       expectNear(
         eyes[0]?.lo ?? [],
-        [-0.125, 1.4375, 0.09375],
+        [-0.1, 1.15, 0.075],
         1e-6,
         "right eye lo (-X)",
       );
-      expectNear(
-        eyes[0]?.hi ?? [],
-        [-0.0625, 1.5, 0.15625],
-        1e-6,
-        "right eye hi",
-      );
+      expectNear(eyes[0]?.hi ?? [], [-0.05, 1.2, 0.125], 1e-6, "right eye hi");
       expectNear(
         eyes[1]?.lo ?? [],
-        [0.0625, 1.4375, 0.09375],
+        [0.05, 1.15, 0.075],
         1e-6,
         "left eye lo (+X)",
       );
@@ -84,25 +79,25 @@ export async function example(ctx: GroupContext): Promise<void> {
       // Bones: anatomical right is -X, left is +X; hierarchy and part attachment stay native.
       expectNear(
         await bb(page, "pos", `${w}/right_upper_arm`),
-        [-0.3125, 1.1875, 0],
+        [-0.25, 0.95, 0],
         1e-6,
         "right shoulder",
       );
       expectNear(
         await bb(page, "pos", `${w}/left_upper_arm`),
-        [0.3125, 1.1875, 0],
+        [0.25, 0.95, 0],
         1e-6,
         "left shoulder",
       );
       expectNear(
         await bb(page, "pos", `${w}/right_hand`),
-        [-0.3125, 0.4375, 0],
+        [-0.25, 0.35, 0],
         1e-6,
         "right hand",
       );
       expectNear(
         await bb(page, "pos", `${w}/left_leg`),
-        [0.125, 0.75, 0],
+        [0.1, 0.6, 0],
         1e-6,
         "left leg",
       );
@@ -134,13 +129,13 @@ export async function example(ctx: GroupContext): Promise<void> {
       ]);
       expectNear(
         await bb(page, "pos", `${w}/pole:right_arm`),
-        [-0.8, 0.8, -0.2],
+        [-0.64, 0.64, -0.16],
         1e-6,
         "right pole",
       );
       expectNear(
         await bb(page, "pos", `${w}/pole:left_arm`),
-        [0.8, 0.8, -0.2],
+        [0.64, 0.64, -0.16],
         1e-6,
         "left pole",
       );
@@ -157,7 +152,7 @@ export async function example(ctx: GroupContext): Promise<void> {
       const sig = async (asset: string) => {
         await ctx.resetProjects();
         await realizeOk(page, {
-          ...entry("worker.voxel"),
+          ...entry(),
           target: { kind: "asset", id: asset },
         });
         const cubes = (await bb<string[]>(page, "cubes"))
@@ -199,7 +194,7 @@ export async function example(ctx: GroupContext): Promise<void> {
     "green reach composition: five partitions, prop placement, preserved motion",
     async () => {
       const r = await realizeOk(page, {
-        ...entry("scene.voxel"),
+        ...entry(),
         target: { kind: "composition", id: "green_reach" },
         options: { staticInspection: true },
       });
@@ -232,8 +227,8 @@ export async function example(ctx: GroupContext): Promise<void> {
       expect(colls.flatMap((c) => c.children).sort()).toEqual(
         (await bb<string[]>(page, "cubes")).sort(),
       );
-      // The crate prop: placed at (-0.5375,0.525,0.1625), 3 cells of density 8 = 0.375, handle anchor at
-      // (0.1875,0.375,0.1875) from the prop origin = (-0.35,0.9,0.35).
+      // The crate prop: placed at (-0.43,0.42,0.13), 3 cells of 10 cm = 0.3, handle anchor at
+      // (0.15,0.3,0.15) from the prop origin = (-0.28,0.72,0.28).
       let lo = [Infinity, Infinity, Infinity];
       let hi = [-Infinity, -Infinity, -Infinity];
       for (const n of by["prop:body@0"] ?? []) {
@@ -241,11 +236,11 @@ export async function example(ctx: GroupContext): Promise<void> {
         lo = lo.map((v, i) => Math.min(v, b.lo[i] as number));
         hi = hi.map((v, i) => Math.max(v, b.hi[i] as number));
       }
-      expectNear(lo, [-0.5375, 0.525, 0.1625], 1e-6, "crate lo");
-      expectNear(hi, [-0.1625, 0.9, 0.5375], 1e-6, "crate hi");
+      expectNear(lo, [-0.43, 0.42, 0.13], 1e-6, "crate lo");
+      expectNear(hi, [-0.13, 0.72, 0.43], 1e-6, "crate hi");
       expectNear(
         (await bb<FrameJson>(page, "frame", "prop/@handle")).t,
-        [-0.35, 0.9, 0.35],
+        [-0.28, 0.72, 0.28],
         1e-6,
         "handle",
       );
@@ -258,7 +253,7 @@ export async function example(ctx: GroupContext): Promise<void> {
       expect(r.motion.constraints).toHaveLength(1);
       expectNear(
         await bb(page, "pos", "actor/right_hand"),
-        [-0.3125, 0.4375, 0],
+        [-0.25, 0.35, 0],
         1e-6,
         "rest pose, not evaluated at 0.4/0.8 s",
       );
@@ -270,7 +265,7 @@ export async function example(ctx: GroupContext): Promise<void> {
     "blue reach composition realizes with the blue shirt",
     async () => {
       await realizeOk(page, {
-        ...entry("scene.voxel"),
+        ...entry(),
         target: { kind: "composition", id: "blue_reach" },
         options: { staticInspection: true },
       });

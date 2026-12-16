@@ -32,6 +32,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, parse, resolve, sep } from "node:path";
+import { BRIDGE_PROTOCOL } from "../src/bridge/protocol";
 import { PRODUCT_VERSION } from "../src/bridge/version";
 
 const root = resolve(import.meta.dir, "..");
@@ -197,9 +198,11 @@ try {
     }
   const docs: [string, string][] = [
     ["docs/AUTHORING.md", "authoring-guide.md"],
-    ["docs/DSL.md", "dsl-compiler.md"],
-    ["docs/specs/dsl-grammar.md", "dsl-grammar.md"],
-    ["docs/specs/dsl-semantics.md", "dsl-semantics.md"],
+    ["docs/API.md", "api.md"],
+    ["docs/PHYSICAL-AUTHORING.md", "physical-authoring.md"],
+    ["docs/MODELING.md", "modeling.md"],
+    ["docs/REVIEW.md", "review.md"],
+    ["docs/specs/dsl-semantics.md", "domain-semantics.md"],
     ["docs/specs/sprite-production.md", "sprite-production.md"],
     [
       "docs/examples/articulated-character.md",
@@ -235,7 +238,7 @@ Version ${PRODUCT_VERSION}, build ${buildCommit}. Nothing here changes your mach
     }
   };
   await walk(stage);
-  const manifestText = `${JSON.stringify({ name: NAME, version: PRODUCT_VERSION, commit: buildCommit, dirty, bridgeProtocol: 1, files }, null, 2)}\n`;
+  const manifestText = `${JSON.stringify({ name: NAME, version: PRODUCT_VERSION, commit: buildCommit, dirty, bridgeProtocol: BRIDGE_PROTOCOL, files }, null, 2)}\n`;
 
   // 3. Decide, before writing anything, that every output is ours to create or replace.
   const owned = await inspectDestination();

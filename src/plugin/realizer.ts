@@ -2,7 +2,7 @@
 // for static poses and runs one native IK solve per targeted chain. All geometry and transform
 // decisions come from the pure plan/layout; this file only talks to the host.
 
-import type { Vec3 } from "../dsl/math";
+import type { Vec3 } from "../domain/math";
 import { compose, type Frame, invert } from "../realize/frames";
 import { layoutInstance, type NativeInstanceLayout } from "../realize/layout";
 import { names } from "../realize/names";

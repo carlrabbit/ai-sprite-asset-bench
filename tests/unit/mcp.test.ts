@@ -1,7 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
 import { endpointFromEnv } from "../../src/mcp/client";
 import {
   BUILD,
@@ -13,47 +10,6 @@ import {
   topicByName,
 } from "../../src/mcp/reference";
 import { createMcpServer, TOOL_NAMES } from "../../src/mcp/server";
-import {
-  normalizeDocumentName,
-  readWorkspace,
-  WorkspaceError,
-} from "../../src/mcp/workspace";
-
-describe("workspace sources", () => {
-  let dir = "";
-  beforeAll(async () => {
-    dir = await mkdtemp(join(tmpdir(), "ws unit "));
-    await mkdir(join(dir, "library"), { recursive: true });
-    await writeFile(join(dir, "a.voxel"), "A");
-    await writeFile(join(dir, "library", "b.voxel"), "B");
-  });
-  afterAll(() => rm(dir, { recursive: true, force: true }));
-
-  test("normalizes names and rejects escapes", () => {
-    expect(normalizeDocumentName("./library\\b.voxel")).toBe("library/b.voxel");
-    expect(() => normalizeDocumentName("../x.voxel")).toThrow(WorkspaceError);
-    expect(() => normalizeDocumentName("")).toThrow(WorkspaceError);
-  });
-
-  test("reads exactly the listed files, keyed by logical names", async () => {
-    const ws = await readWorkspace(
-      { root: dir, files: ["a.voxel", "library/b.voxel"] },
-      process.cwd(),
-    );
-    expect(ws.snapshot).toEqual({ "a.voxel": "A", "library/b.voxel": "B" });
-  });
-
-  test("missing, escaping and duplicate files fail with codes", async () => {
-    const code = async (files: string[]) =>
-      readWorkspace({ root: dir, files }, process.cwd()).then(
-        () => "ok",
-        (e: WorkspaceError) => e.code,
-      );
-    expect(await code(["nope.voxel"])).toMatch(/^workspace\./);
-    expect(await code(["../outside.voxel"])).toBe("workspace.path-escapes");
-    expect(await code(["a.voxel", "./a.voxel"])).toBe("workspace.duplicate");
-  });
-});
 
 describe("reference", () => {
   test("every topic has text and the index lists all of them", () => {

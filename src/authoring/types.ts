@@ -1,6 +1,7 @@
 // Shared authoring contracts. Authoritative physical intent is integer centimeters in a
 // component-local frame (+Y up, +Z forward). Everything here is plain, serializable data.
 
+import type { Declarations } from "../domain/declarations";
 import type { Box, Frame, V3 } from "./spatial";
 
 export type Scalar = string | number | boolean;
@@ -23,34 +24,16 @@ export interface Piece {
 }
 
 /**
- * Where a source reference is read from: the reusable library root or a bounded authoring workspace
- * (the current production's own files), plus the directory of the selected source document.
- */
-export interface SourceRef {
-  readonly root: "library" | "workspace";
-  /** Directory of the selected document, relative to its root ("" = the root). */
-  readonly dir: string;
-}
-
-/** A reference to a concrete voxel geometry declared in a current `.voxel` source document. */
-export interface VoxelRef {
-  readonly key: string;
-  /** `path.voxel#name`: the path is relative to the directory of the model source document that declares it. */
-  readonly ref: string;
-}
-
-/**
  * A resolved concrete voxel geometry: real per-cell occupancy and materials evaluated by the
  * existing volume evaluator, on its own 100/10/1 cm grid. Bounds are of occupied cells only.
  */
 export interface VoxelGeo {
   readonly key: string;
-  /** Qualified declaration id inside the generated workspace: `<doc key>#<name>`. */
+  /** Declaration id of the geometry in the lowered bundle. */
   readonly ref: string;
-  readonly doc: string;
   readonly name: string;
-  /** Source document closure (workspace key -> text), including the geometry's own document. */
-  readonly docs: Readonly<Record<string, string>>;
+  /** The geometry declaration and its closure (materials, included geometry). */
+  readonly declarations: readonly Declarations[];
   readonly cellCm: CellCm;
   /** Occupied bounds in the component-local frame (integer cm, half-open). */
   readonly bounds: Box;

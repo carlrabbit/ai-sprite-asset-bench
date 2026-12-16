@@ -1,5 +1,9 @@
 import { expect } from "bun:test";
-import { compile, formatDiagnostic } from "../../../src/dsl";
+import {
+  type Bundle,
+  compileBundle,
+  formatDiagnostic,
+} from "../../../src/domain";
 import type { Vec3 } from "../../../src/realize/frames";
 import { apply, basis, compose, frameOf } from "../../../src/realize/frames";
 import {
@@ -11,12 +15,11 @@ import {
 } from "../../../src/realize/plan";
 
 export function planOf(
-  files: Record<string, string>,
-  entry: string,
+  bundle: Bundle,
   target: RealizeTarget,
   options?: RealizeOptions,
 ): RealizationPlan {
-  const r = compile(files, { entries: [entry] });
+  const r = compileBundle(bundle);
   if (!r.ok) throw new Error(r.diagnostics.map(formatDiagnostic).join("\n"));
   const p = planRealization(r.model, target, options);
   if (!p.ok)

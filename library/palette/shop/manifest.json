@@ -2,8 +2,5 @@
   "id": "palette.shop",
   "kind": "palette",
   "summary": "Colors of the miniature shop.",
-  "entries": {
-    "floor": "#7A6A58",
-    "goods": "#C03020"
-  }
+  "source": "palette.ts#shopPalette"
 }

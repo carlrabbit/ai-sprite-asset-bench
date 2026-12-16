@@ -2,262 +2,298 @@
 // and the worked example without changing them; nothing here is a generated native model.
 
 import {
-  eulerMatrix,
-  type Mat3,
-  mulMat,
+  animation,
+  appearance,
+  asset,
+  bundleOf,
+  composition,
+  fill,
+  follow,
+  geometry,
+  instance,
+  layer,
+  material,
+  part,
+  plant,
+  pose,
+  reach,
+  rig,
+  rigContract,
+  rotate,
+  translate,
   type Vec3,
-} from "../../../src/dsl/math";
+} from "../../../src/author/index";
+import type { Bundle } from "../../../src/domain";
+import { eulerMatrix, type Mat3, mulMat } from "../../../src/domain/math";
 import { compose, type Frame, frameOf } from "../../../src/realize/frames";
-import { exampleDocuments } from "./example";
-import { ikSeed, transformSeed } from "./seeds";
+import { evaluateModules, exampleModules } from "./example";
+import { ikDefs, transformDefs } from "./seeds";
 
 /** Transform probe: the M0003 `hinge` rig (translated, rotated parent; child rest rotation X 90). */
-export function hingeMotion(): Record<string, string> {
-  const base = transformSeed()["transform.voxel"] as string;
-  return {
-    "transform.voxel": `${base}
-animation sweep
-    contract hinge
-    duration 1
-    loop false
-    rotate child
-        at 0.2 0 170 0
-        at 0.8 0 -170 0
-    translate child
-        interpolation step
-        at 0 0 0 0
-        at 0.5 1 0 0
-        at 1 1 1 0
-    translate root
-        at 0 0 0 0
-        at 1 2 0 0
-animation sweep_loop
-    contract hinge
-    duration 1
-    loop true
-    rotate child
-        at 0.2 0 170 0
-        at 0.8 0 -170 0
-    translate root
-        at 0 0 0 0
-        at 1 2 0 0
-composition sweep_rest
-    instance a
-        asset hinge_asset
-        position 10 0 -2
-        rotation 0 90 0
-composition rest_identity
-    instance a
-        asset hinge_asset
-composition sweep_scene
-    instance a
-        asset hinge_asset
-        position 10 0 -2
-        rotation 0 90 0
-        play sweep at 0
-composition sweep_loop_scene
-    instance a
-        asset hinge_asset
-        play sweep_loop at 0
-composition sweep_late_scene
-    instance a
-        asset hinge_asset
-        play sweep at 0.25
-`,
-  };
+export function hingeMotion(): Bundle {
+  const base = transformDefs();
+  const { hinge, hinge_asset } = base;
+  const sweep = animation({
+    key: "sweep",
+    contract: hinge,
+    duration: 1,
+    loop: false,
+    tracks: [
+      rotate("child", [
+        [0.2, [0, 170, 0]],
+        [0.8, [0, -170, 0]],
+      ]),
+      translate(
+        "child",
+        [
+          [0, [0, 0, 0]],
+          [0.5, [1, 0, 0]],
+          [1, [1, 1, 0]],
+        ],
+        { interpolation: "step" },
+      ),
+      translate("root", [
+        [0, [0, 0, 0]],
+        [1, [2, 0, 0]],
+      ]),
+    ],
+  });
+  const sweep_loop = animation({
+    key: "sweep_loop",
+    contract: hinge,
+    duration: 1,
+    loop: true,
+    tracks: [
+      rotate("child", [
+        [0.2, [0, 170, 0]],
+        [0.8, [0, -170, 0]],
+      ]),
+      translate("root", [
+        [0, [0, 0, 0]],
+        [1, [2, 0, 0]],
+      ]),
+    ],
+  });
+  const sweep_rest = composition({
+    key: "sweep_rest",
+    instances: [
+      instance("a", hinge_asset, {
+        position: [10, 0, -2],
+        rotation: [0, 90, 0],
+      }),
+    ],
+  });
+  const rest_identity = composition({
+    key: "rest_identity",
+    instances: [instance("a", hinge_asset)],
+  });
+  const sweep_scene = composition({
+    key: "sweep_scene",
+    instances: [
+      instance("a", hinge_asset, {
+        position: [10, 0, -2],
+        rotation: [0, 90, 0],
+        play: { animation: sweep, start: 0 },
+      }),
+    ],
+  });
+  const sweep_loop_scene = composition({
+    key: "sweep_loop_scene",
+    instances: [
+      instance("a", hinge_asset, { play: { animation: sweep_loop, start: 0 } }),
+    ],
+  });
+  const sweep_late_scene = composition({
+    key: "sweep_late_scene",
+    instances: [
+      instance("a", hinge_asset, { play: { animation: sweep, start: 0.25 } }),
+    ],
+  });
+  return bundleOf("transform.ts", [
+    ...Object.values(base),
+    sweep,
+    sweep_loop,
+    sweep_rest,
+    rest_identity,
+    sweep_scene,
+    sweep_loop_scene,
+    sweep_late_scene,
+  ]);
 }
 
 /**
  * IK probe: the M0003 `arm` rig (rotated root bone, rotated instance). Tracks name one world path
  * three ways (asset, local, composition space); the runner computes the equivalent coordinates
- * from the existing frame math and substitutes them for the `@ASSET@`, `@LOCAL@`, `@COMP@` keys.
+ * from the existing frame math and passes them in.
  */
 export function ikMotion(coords: {
   asset: [number, number, number][];
   local: [number, number, number][];
   comp: [number, number, number][];
-}): Record<string, string> {
-  const base = (ikSeed()["ik.voxel"] as string).split("\ncomposition ")[0];
-  const keys = (pts: [number, number, number][]): string =>
-    pts
-      .map(
-        (p, i) =>
-          `        at ${(i / (pts.length - 1)).toFixed(2)} ${p[0]} ${p[1]} ${p[2]}`,
-      )
-      .join("\n");
-  const clip = (name: string, space: string, pts: typeof coords.asset) =>
-    `animation ${name}
-    contract arm
-    duration 1
-    loop false
-    rotate root
-        at 0 0 0 0
-        at 1 0 0 30
-    target reach space ${space}
-${keys(pts)}
-`;
-  return {
-    "ik.voxel": `${base}
-${clip("move_asset", "asset", coords.asset)}${clip("move_local", "local", coords.local)}${clip("move_comp", "composition", coords.comp)}
-animation fk_chain
-    contract arm
-    duration 1
-    loop false
-    rotate shoulder
-        at 0 0 0 50
-        at 1 0 0 50
-    target reach space asset
-        at 0 1 2 1
-        at 1 1 2 1
-animation reach_far
-    contract arm
-    duration 1
-    loop false
-    target reach space local
-        at 0 1 2 0
-        at 1 10 1 0
-composition rest_scene
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-composition asset_scene
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-        play move_asset at 0
-composition local_scene
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-        play move_local at 0
-composition comp_scene
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-        play move_comp at 0
-composition fk_chain_scene
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-        play fk_chain at 0
-composition far_scene
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-        play reach_far at 0
-`,
-  };
+}): Bundle {
+  const base = ikDefs();
+  const { arm, arm_asset } = base;
+  const move_asset = animation({
+    key: "move_asset",
+    contract: arm,
+    duration: 1,
+    loop: false,
+    tracks: [
+      rotate("root", [
+        [0, [0, 0, 0]],
+        [1, [0, 0, 30]],
+      ]),
+      reach("reach", "asset", [
+        [0, coords.asset[0] as Vec3],
+        [1, coords.asset[1] as Vec3],
+      ]),
+    ],
+  });
+  const move_local = animation({
+    key: "move_local",
+    contract: arm,
+    duration: 1,
+    loop: false,
+    tracks: [
+      rotate("root", [
+        [0, [0, 0, 0]],
+        [1, [0, 0, 30]],
+      ]),
+      reach("reach", "local", [
+        [0, coords.local[0] as Vec3],
+        [1, coords.local[1] as Vec3],
+      ]),
+    ],
+  });
+  const move_comp = animation({
+    key: "move_comp",
+    contract: arm,
+    duration: 1,
+    loop: false,
+    tracks: [
+      rotate("root", [
+        [0, [0, 0, 0]],
+        [1, [0, 0, 30]],
+      ]),
+      reach("reach", "composition", [
+        [0, coords.comp[0] as Vec3],
+        [1, coords.comp[1] as Vec3],
+      ]),
+    ],
+  });
+  const fk_chain = animation({
+    key: "fk_chain",
+    contract: arm,
+    duration: 1,
+    loop: false,
+    tracks: [
+      rotate("shoulder", [
+        [0, [0, 0, 50]],
+        [1, [0, 0, 50]],
+      ]),
+      reach("reach", "asset", [
+        [0, [1, 2, 1]],
+        [1, [1, 2, 1]],
+      ]),
+    ],
+  });
+  const reach_far = animation({
+    key: "reach_far",
+    contract: arm,
+    duration: 1,
+    loop: false,
+    tracks: [
+      reach("reach", "local", [
+        [0, [1, 2, 0]],
+        [1, [10, 1, 0]],
+      ]),
+    ],
+  });
+  const rest_scene = composition({
+    key: "rest_scene",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+      }),
+    ],
+  });
+  const asset_scene = composition({
+    key: "asset_scene",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+        play: { animation: move_asset, start: 0 },
+      }),
+    ],
+  });
+  const local_scene = composition({
+    key: "local_scene",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+        play: { animation: move_local, start: 0 },
+      }),
+    ],
+  });
+  const comp_scene = composition({
+    key: "comp_scene",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+        play: { animation: move_comp, start: 0 },
+      }),
+    ],
+  });
+  const fk_chain_scene = composition({
+    key: "fk_chain_scene",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+        play: { animation: fk_chain, start: 0 },
+      }),
+    ],
+  });
+  const far_scene = composition({
+    key: "far_scene",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+        play: { animation: reach_far, start: 0 },
+      }),
+    ],
+  });
+  return bundleOf("ik.ts", [
+    ...Object.values(base).filter((d) => d.$def !== "composition"),
+    move_asset,
+    move_local,
+    move_comp,
+    fk_chain,
+    reach_far,
+    rest_scene,
+    asset_scene,
+    local_scene,
+    comp_scene,
+    fk_chain_scene,
+    far_scene,
+  ]);
 }
 
-/** Coordinated-motion contrast documents; they import the unchanged worked example. */
-export function coordinated(): Record<string, string> {
-  return {
-    ...exampleDocuments(),
-    "contrast.voxel": `import "scene.voxel" as s
-import "worker.voxel" as w
-import "motion.voxel" as m
-import "humanoid.voxel" as h
-
-// The prop's anchor moves: the root slides and turns about its own pivot, so the handle (offset
-// from the pivot) sweeps a path. The fixed final target of the example cannot pass this by accident.
-animation slide
-    contract s.prop
-    duration 0.8
-    loop false
-    translate root
-        at 0 0 0 0
-        at 0.8 0.05 0.05 0
-    rotate root
-        at 0 0 0 0
-        at 0.8 0 90 0
-
-// Time-zero clip that is not the rest pose: torso turned, hand already raised.
-animation raised
-    contract h.humanoid
-    duration 1
-    loop false
-    rotate torso
-        at 0 0 25 0
-        at 1 0 25 0
-    target right_arm space asset
-        at 0 -0.35 0.9 0.35
-        at 0.5 -0.3 0.7 0.4
-        at 1 -0.2 0.8 0.3
-    event at 0 start
-    event at 1 done
-
-// Hand moves during the plant interval; plant must hold the hand where it was when the interval began.
-animation looping
-    contract h.humanoid
-    duration 0.5
-    loop true
-    event at 0 step
-    event at 0.25 mid
-    event at 0.5 wrap
-    event at 0.25 mid_second
-
-animation drifting
-    contract h.humanoid
-    duration 1
-    loop false
-    target right_arm space asset
-        at 0 -0.35 0.9 0.35
-        at 1 -0.15 0.6 0.45
-    event at 0.5 mid
-    event at 0.5 mid_second
-
-composition moving_follow
-    duration 1.2
-    instance actor
-        asset w.green_worker
-        position 0.05 0 0
-        rotation 0 20 0
-        play m.reach at 0.1
-    instance prop
-        asset s.crate
-        position -0.5375 0.525 0.1625
-        play slide at 0
-    follow actor.right_arm to prop.handle during 0.5..0.9
-
-composition far_follow
-    duration 1
-    instance actor
-        asset w.green_worker
-        play m.reach at 0
-    instance prop
-        asset s.crate
-        position 3 0 0
-    follow actor.right_arm to prop.handle during 0.2..0.6
-
-composition aligned_start
-    duration 1
-    instance actor
-        asset w.green_worker
-        position 0.1 0 -0.05
-        rotation 0 40 0
-        play raised at 0
-    instance prop
-        asset s.crate
-        align handle to actor.right_grip
-
-composition plant_scene
-    duration 1.2
-    instance actor
-        asset w.green_worker
-        play drifting at 0.2
-    plant actor.right_arm during 0.5..0.9
-`,
-  };
+/** Coordinated-motion contrast declarations beside the unchanged worked example. */
+export function coordinated(): Bundle {
+  return evaluateModules(
+    { ...exampleModules(), "contrast.ts": CONTRAST },
+    "contrast.ts",
+  );
 }
 
 /** The IK arm at rest in a rotated placement (no pose, no clip): the project native timelines animate. */
-export function ikRest(): Record<string, string> {
+export function ikRest(): Bundle {
   return ikMotion({
     asset: [
       [1, 2, 1],
@@ -274,22 +310,149 @@ export function ikRest(): Record<string, string> {
   });
 }
 
-/** Intentionally invalid compositions (separate documents: compilation has no partial success). */
-export function invalidCompositions(): Record<string, string> {
-  const head = `import "scene.voxel" as s
-import "worker.voxel" as w
-import "motion.voxel" as m
-`;
-  return {
-    ...exampleDocuments(),
-    "conflict.voxel":
-      head +
-      "composition conflicting\n    duration 1\n    instance actor\n        asset w.green_worker\n        play m.reach at 0\n    instance prop\n        asset s.crate\n        position -0.5375 0.525 0.1625\n    follow actor.right_arm to prop.handle during 0.2..0.6\n    plant actor.right_arm during 0.6..0.9\n\n",
-    "cycle.voxel":
-      head +
-      "composition cyclic\n    duration 1\n    instance a\n        asset w.green_worker\n        play m.reach at 0\n    instance b\n        asset w.blue_worker\n        position 1 0 0\n        play m.reach at 0\n    follow a.right_arm to b.right_grip during 0.2..0.6\n    follow b.right_arm to a.right_grip during 0.3..0.5\n\n",
-  };
+/** Intentionally invalid compositions (separate bundles: compilation has no partial success). */
+export function invalidComposition(name: "conflicting" | "cyclic"): Bundle {
+  return evaluateModules(
+    { ...exampleModules(), "invalid.ts": INVALID[name] },
+    "invalid.ts",
+  );
 }
+
+const CONTRAST = `import { animation, composition, follow, instance, plant, reach, rotate, translate } from "ai-sprite-asset-bench/author";
+import { humanoid } from "./humanoid";
+import { reachClip } from "./motion";
+import { crate_asset, prop } from "./scene";
+import { blue_worker, green_worker } from "./worker";
+
+export * from "./scene";
+
+// The prop's anchor moves: the root slides and turns about its own pivot, so the handle (offset
+// from the pivot) sweeps a path. The fixed final target of the example cannot pass this by accident.
+export const slide = animation({
+  key: "slide",
+  contract: prop,
+  duration: 0.8,
+  loop: false,
+  tracks: [
+    translate("root", [[0, [0, 0, 0]], [0.8, [0.04, 0.04, 0]]]),
+    rotate("root", [[0, [0, 0, 0]], [0.8, [0, 90, 0]]]),
+  ],
+});
+
+// Time-zero clip that is not the rest pose: torso turned, hand already raised.
+export const raised = animation({
+  key: "raised",
+  contract: humanoid,
+  duration: 1,
+  loop: false,
+  tracks: [
+    rotate("torso", [[0, [0, 25, 0]], [1, [0, 25, 0]]]),
+    reach("right_arm", "asset", [[0, [-0.28, 0.72, 0.28]], [0.5, [-0.24, 0.56, 0.32]], [1, [-0.16, 0.64, 0.24]]]),
+  ],
+  events: [{ time: 0, name: "start" }, { time: 1, name: "done" }],
+});
+
+export const looping = animation({
+  key: "looping",
+  contract: humanoid,
+  duration: 0.5,
+  loop: true,
+  events: [
+    { time: 0, name: "step" },
+    { time: 0.25, name: "mid" },
+    { time: 0.5, name: "wrap" },
+    { time: 0.25, name: "mid_second" },
+  ],
+});
+
+// Hand moves during the plant interval; plant must hold the hand where it was when the interval began.
+export const drifting = animation({
+  key: "drifting",
+  contract: humanoid,
+  duration: 1,
+  loop: false,
+  tracks: [reach("right_arm", "asset", [[0, [-0.28, 0.72, 0.28]], [1, [-0.12, 0.48, 0.36]]])],
+  events: [{ time: 0.5, name: "mid" }, { time: 0.5, name: "mid_second" }],
+});
+
+export const moving_follow = composition({
+  key: "moving_follow",
+  duration: 1.2,
+  instances: [
+    instance("actor", green_worker, { position: [0.04, 0, 0], rotation: [0, 20, 0], play: { animation: reachClip, start: 0.1 } }),
+    instance("prop", crate_asset, { position: [-0.43, 0.42, 0.13], play: { animation: slide, start: 0 } }),
+  ],
+  constraints: [follow("actor", "right_arm", { instance: "prop", anchor: "handle" }, 0.5, 0.9)],
+});
+
+export const far_follow = composition({
+  key: "far_follow",
+  duration: 1,
+  instances: [
+    instance("actor", green_worker, { play: { animation: reachClip, start: 0 } }),
+    instance("prop", crate_asset, { position: [2.4, 0, 0] }),
+  ],
+  constraints: [follow("actor", "right_arm", { instance: "prop", anchor: "handle" }, 0.2, 0.6)],
+});
+
+export const aligned_start = composition({
+  key: "aligned_start",
+  duration: 1,
+  instances: [
+    instance("actor", green_worker, { position: [0.08, 0, -0.04], rotation: [0, 40, 0], play: { animation: raised, start: 0 } }),
+    instance("prop", crate_asset, { align: { anchor: "handle", target: { instance: "actor", anchor: "right_grip" } } }),
+  ],
+});
+
+export const plant_scene = composition({
+  key: "plant_scene",
+  duration: 1.2,
+  instances: [instance("actor", green_worker, { play: { animation: drifting, start: 0.2 } })],
+  constraints: [plant("actor", "right_arm", 0.5, 0.9)],
+});
+
+export { blue_worker };
+`;
+
+const INVALID = {
+  conflicting: `import { composition, follow, instance, plant } from "ai-sprite-asset-bench/author";
+import { reachClip } from "./motion";
+import { crate_asset } from "./scene";
+import { blue_worker, green_worker } from "./worker";
+
+export const conflicting = composition({
+  key: "conflicting",
+  duration: 1,
+  instances: [
+    instance("actor", green_worker, { play: { animation: reachClip, start: 0 } }),
+    instance("prop", crate_asset, { position: [-0.43, 0.42, 0.13] }),
+  ],
+  constraints: [
+    follow("actor", "right_arm", { instance: "prop", anchor: "handle" }, 0.2, 0.6),
+    plant("actor", "right_arm", 0.6, 0.9),
+  ],
+});
+export { blue_worker };
+`,
+  cyclic: `import { composition, follow, instance, plant } from "ai-sprite-asset-bench/author";
+import { reachClip } from "./motion";
+import { crate_asset } from "./scene";
+import { blue_worker, green_worker } from "./worker";
+
+export const cyclic = composition({
+  key: "cyclic",
+  duration: 1,
+  instances: [
+    instance("a", green_worker, { play: { animation: reachClip, start: 0 } }),
+    instance("b", blue_worker, { position: [0.8, 0, 0], play: { animation: reachClip, start: 0 } }),
+  ],
+  constraints: [
+    follow("a", "right_arm", { instance: "b", anchor: "right_grip" }, 0.2, 0.6),
+    follow("b", "right_arm", { instance: "a", anchor: "right_grip" }, 0.3, 0.5),
+  ],
+});
+`,
+} as const;
 
 // ---- A2 F6: dependent native chains and interacting plants ----------------------------------------
 // One compact rig: U (b1..b3) upstream of D (b3..b5): D's root b3 is U's end, so U's solve rotates
@@ -315,214 +478,300 @@ export const CHAIN_POINTS = {
 export function chainSeed(comp: {
   U0: readonly number[];
   U1: readonly number[];
-}): Record<string, string> {
-  const v = (p: readonly number[]) => p.join(" ");
-  return {
-    "chains.voxel": `material gray
-    color #777777
-geometry joint
-    size 1 1 1
-    density 4
-    fill gray all
-rig_contract chain
-    bone root parent none
-    bone b1 parent root
-    bone b2 parent b1
-    bone b3 parent b2
-    bone b4 parent b3
-    bone b5 parent b4
-    bone c1 parent root
-    bone c2 parent c1
-    bone c3 parent c2
-    anchor tip on b5
-    anchor knee on b3
-    ik arm_u root b1 end b3
-    ik arm_d root b3 end b5
-    ik arm_e root c1 end c3
-    ik arm_f root b2 end b4
-rig chain_rig
-    contract chain
-    bone root
-        position 0 0 0
-    bone b1
-        position 0 1 0
-    bone b2
-        position 1 0 0
-    bone b3
-        position 1 0 0
-    bone b4
-        position 1 0 0
-    bone b5
-        position 0.5 0.5 0
-    bone c1
-        position 0 0 1
-    bone c2
-        position 1 0 0
-    bone c3
-        position 1 0 0
-    anchor tip
-        position 0 0 0
-    anchor knee
-        position 0 0 0
-    ik arm_u
-        pole 1 1 3
-    ik arm_d
-        pole 3 1 3
-    ik arm_e
-        pole 1 3 1
-    ik arm_f
-        pole 2 3 0
-appearance chain_appearance
-    rig chain_rig
-    layer body
-        priority 0
-        part p_b1
-            geometry joint
-            attach b1
-        part p_b2
-            geometry joint
-            attach b2
-        part p_b3
-            geometry joint
-            attach b3
-        part p_b4
-            geometry joint
-            attach b4
-        part p_b5
-            geometry joint
-            attach b5
-        part p_c1
-            geometry joint
-            attach c1
-        part p_c2
-            geometry joint
-            attach c2
-        part p_c3
-            geometry joint
-            attach c3
-asset chain_asset
-    appearance chain_appearance
-rig_contract prop_contract
-    bone root parent none
-    anchor handle on root
-rig prop_rig
-    contract prop_contract
-    bone root
-        position 0 0 0
-    anchor handle
-        position 0.25 0 0
-appearance prop_appearance
-    rig prop_rig
-    layer body
-        priority 0
-        part p_root
-            geometry joint
-            attach root
-asset prop_asset
-    appearance prop_appearance
-animation dep_asset
-    contract chain
-    duration 1
-    loop false
-    target arm_u space composition
-        at 0 ${v(comp.U0)}
-        at 1 ${v(comp.U1)}
-    target arm_d space asset
-        at 0 ${v(CHAIN_POINTS.DA)}
-        at 1 ${v(CHAIN_POINTS.DA)}
-    target arm_e space asset
-        at 0 ${v(CHAIN_POINTS.EA)}
-        at 1 ${v(CHAIN_POINTS.EA)}
-animation dep_local
-    contract chain
-    duration 2
-    loop false
-    target arm_u space composition
-        at 0 ${v(comp.U0)}
-        at 1 ${v(comp.U1)}
-    target arm_d space local
-        at 0 ${v(CHAIN_POINTS.DL)}
-        at 1 ${v(CHAIN_POINTS.DL)}
-pose e_pose
-    contract chain
-    target arm_e space asset position ${v(CHAIN_POINTS.EA)}
-animation u_asset
-    contract chain
-    duration 1
-    loop false
-    target arm_u space asset
-        at 0 ${v(CHAIN_POINTS.UA0)}
-        at 1 ${v(CHAIN_POINTS.UA1)}
-animation overlap
-    contract chain
-    duration 1
-    loop false
-    target arm_u space asset
-        at 0 ${v(CHAIN_POINTS.UA0)}
-        at 1 ${v(CHAIN_POINTS.UA0)}
-    target arm_f space asset
-        at 0 ${v(CHAIN_POINTS.FA)}
-        at 1 ${v(CHAIN_POINTS.FA)}
-animation slide
-    contract prop_contract
-    duration 1
-    loop false
-    translate root
-        at 0 0 0 0
-        at 1 0 0.1 0.05
-composition dep_scene
-    duration 1
-    instance actor
-        asset chain_asset
-        position ${v(CHAIN_PLACE.position)}
-        rotation ${v(CHAIN_PLACE.rotation)}
-        play dep_asset at 0
-composition dep_local_scene
-    duration 1
-    instance actor
-        asset chain_asset
-        position ${v(CHAIN_PLACE.position)}
-        rotation ${v(CHAIN_PLACE.rotation)}
-        play dep_local at 0
-composition plant_free
-    duration 1
-    instance actor
-        asset chain_asset
-    instance prop
-        asset prop_asset
-        position 1.15 1.3 0.6
-        play slide at 0
-    follow actor.arm_u to prop.handle during 0.2..0.9
-composition plant_scene
-    duration 1
-    instance actor
-        asset chain_asset
-    instance prop
-        asset prop_asset
-        position 1.15 1.3 0.6
-        play slide at 0
-    follow actor.arm_u to prop.handle during 0.2..0.9
-    plant actor.arm_d during 0.4..0.9
-composition plant_scene_reversed
-    duration 1
-    instance actor
-        asset chain_asset
-    instance prop
-        asset prop_asset
-        position 1.15 1.3 0.6
-        play slide at 0
-    plant actor.arm_d during 0.4..0.9
-    follow actor.arm_u to prop.handle during 0.2..0.9
-composition plant_static
-    duration 1
-    instance actor
-        asset chain_asset
-    instance prop
-        asset prop_asset
-        position 1.15 1.3 0.6
-    plant actor.arm_d during 0.4..0.9
-`,
-  };
+}): Bundle {
+  const gray = material("gray", "#777777");
+  const joint = geometry({
+    key: "joint",
+    size: [25, 25, 25],
+    cellCm: 1,
+    operations: [fill(gray)],
+  });
+  const chain = rigContract({
+    key: "chain",
+    bones: [
+      { name: "root", parent: null },
+      { name: "b1", parent: "root" },
+      { name: "b2", parent: "b1" },
+      { name: "b3", parent: "b2" },
+      { name: "b4", parent: "b3" },
+      { name: "b5", parent: "b4" },
+      { name: "c1", parent: "root" },
+      { name: "c2", parent: "c1" },
+      { name: "c3", parent: "c2" },
+    ],
+    anchors: [
+      { name: "tip", bone: "b5" },
+      { name: "knee", bone: "b3" },
+    ],
+    chains: [
+      { name: "arm_u", root: "b1", end: "b3" },
+      { name: "arm_d", root: "b3", end: "b5" },
+      { name: "arm_e", root: "c1", end: "c3" },
+      { name: "arm_f", root: "b2", end: "b4" },
+    ],
+  });
+  const chain_rig = rig({
+    key: "chain_rig",
+    contract: chain,
+    bones: [
+      { name: "root", position: [0, 0, 0] },
+      { name: "b1", position: [0, 1, 0] },
+      { name: "b2", position: [1, 0, 0] },
+      { name: "b3", position: [1, 0, 0] },
+      { name: "b4", position: [1, 0, 0] },
+      { name: "b5", position: [0.5, 0.5, 0] },
+      { name: "c1", position: [0, 0, 1] },
+      { name: "c2", position: [1, 0, 0] },
+      { name: "c3", position: [1, 0, 0] },
+    ],
+    anchors: [
+      { name: "tip", position: [0, 0, 0] },
+      { name: "knee", position: [0, 0, 0] },
+    ],
+    chains: [
+      { name: "arm_u", pole: [1, 1, 3] },
+      { name: "arm_d", pole: [3, 1, 3] },
+      { name: "arm_e", pole: [1, 3, 1] },
+      { name: "arm_f", pole: [2, 3, 0] },
+    ],
+  });
+  const chain_appearance = appearance({
+    key: "chain_appearance",
+    rig: chain_rig,
+    layers: [
+      layer("body", 0, [
+        part("p_b1", joint, { attach: "b1" }),
+        part("p_b2", joint, { attach: "b2" }),
+        part("p_b3", joint, { attach: "b3" }),
+        part("p_b4", joint, { attach: "b4" }),
+        part("p_b5", joint, { attach: "b5" }),
+        part("p_c1", joint, { attach: "c1" }),
+        part("p_c2", joint, { attach: "c2" }),
+        part("p_c3", joint, { attach: "c3" }),
+      ]),
+    ],
+  });
+  const chain_asset = asset({
+    key: "chain_asset",
+    appearance: chain_appearance,
+  });
+  const prop_contract = rigContract({
+    key: "prop_contract",
+    bones: [{ name: "root", parent: null }],
+    anchors: [{ name: "handle", bone: "root" }],
+  });
+  const prop_rig = rig({
+    key: "prop_rig",
+    contract: prop_contract,
+    bones: [{ name: "root", position: [0, 0, 0] }],
+    anchors: [{ name: "handle", position: [0.25, 0, 0] }],
+  });
+  const prop_appearance = appearance({
+    key: "prop_appearance",
+    rig: prop_rig,
+    layers: [layer("body", 0, [part("p_root", joint, { attach: "root" })])],
+  });
+  const prop_asset = asset({ key: "prop_asset", appearance: prop_appearance });
+  const dep_asset = animation({
+    key: "dep_asset",
+    contract: chain,
+    duration: 1,
+    loop: false,
+    tracks: [
+      reach("arm_u", "composition", [
+        [0, comp.U0 as Vec3],
+        [1, comp.U1 as Vec3],
+      ]),
+      reach("arm_d", "asset", [
+        [0, [...CHAIN_POINTS.DA]],
+        [1, [...CHAIN_POINTS.DA]],
+      ]),
+      reach("arm_e", "asset", [
+        [0, [...CHAIN_POINTS.EA]],
+        [1, [...CHAIN_POINTS.EA]],
+      ]),
+    ],
+  });
+  const dep_local = animation({
+    key: "dep_local",
+    contract: chain,
+    duration: 2,
+    loop: false,
+    tracks: [
+      reach("arm_u", "composition", [
+        [0, comp.U0 as Vec3],
+        [1, comp.U1 as Vec3],
+      ]),
+      reach("arm_d", "local", [
+        [0, [...CHAIN_POINTS.DL]],
+        [1, [...CHAIN_POINTS.DL]],
+      ]),
+    ],
+  });
+  const e_pose = pose({
+    key: "e_pose",
+    contract: chain,
+    targets: [
+      { chain: "arm_e", space: "asset", position: [...CHAIN_POINTS.EA] },
+    ],
+  });
+  const u_asset = animation({
+    key: "u_asset",
+    contract: chain,
+    duration: 1,
+    loop: false,
+    tracks: [
+      reach("arm_u", "asset", [
+        [0, [...CHAIN_POINTS.UA0]],
+        [1, [...CHAIN_POINTS.UA1]],
+      ]),
+    ],
+  });
+  const overlap = animation({
+    key: "overlap",
+    contract: chain,
+    duration: 1,
+    loop: false,
+    tracks: [
+      reach("arm_u", "asset", [
+        [0, [...CHAIN_POINTS.UA0]],
+        [1, [...CHAIN_POINTS.UA0]],
+      ]),
+      reach("arm_f", "asset", [
+        [0, [...CHAIN_POINTS.FA]],
+        [1, [...CHAIN_POINTS.FA]],
+      ]),
+    ],
+  });
+  const slide = animation({
+    key: "slide",
+    contract: prop_contract,
+    duration: 1,
+    loop: false,
+    tracks: [
+      translate("root", [
+        [0, [0, 0, 0]],
+        [1, [0, 0.1, 0.05]],
+      ]),
+    ],
+  });
+  const dep_scene = composition({
+    key: "dep_scene",
+    duration: 1,
+    instances: [
+      instance("actor", chain_asset, {
+        position: [...CHAIN_PLACE.position],
+        rotation: [...CHAIN_PLACE.rotation],
+        play: { animation: dep_asset, start: 0 },
+      }),
+    ],
+  });
+  const dep_local_scene = composition({
+    key: "dep_local_scene",
+    duration: 1,
+    instances: [
+      instance("actor", chain_asset, {
+        position: [...CHAIN_PLACE.position],
+        rotation: [...CHAIN_PLACE.rotation],
+        play: { animation: dep_local, start: 0 },
+      }),
+    ],
+  });
+  const plant_free = composition({
+    key: "plant_free",
+    duration: 1,
+    instances: [
+      instance("actor", chain_asset),
+      instance("prop", prop_asset, {
+        position: [1.15, 1.3, 0.6],
+        play: { animation: slide, start: 0 },
+      }),
+    ],
+    constraints: [
+      follow(
+        "actor",
+        "arm_u",
+        { instance: "prop", anchor: "handle" },
+        0.2,
+        0.9,
+      ),
+    ],
+  });
+  const plant_scene = composition({
+    key: "plant_scene",
+    duration: 1,
+    instances: [
+      instance("actor", chain_asset),
+      instance("prop", prop_asset, {
+        position: [1.15, 1.3, 0.6],
+        play: { animation: slide, start: 0 },
+      }),
+    ],
+    constraints: [
+      follow(
+        "actor",
+        "arm_u",
+        { instance: "prop", anchor: "handle" },
+        0.2,
+        0.9,
+      ),
+      plant("actor", "arm_d", 0.4, 0.9),
+    ],
+  });
+  const plant_scene_reversed = composition({
+    key: "plant_scene_reversed",
+    duration: 1,
+    instances: [
+      instance("actor", chain_asset),
+      instance("prop", prop_asset, {
+        position: [1.15, 1.3, 0.6],
+        play: { animation: slide, start: 0 },
+      }),
+    ],
+    constraints: [
+      plant("actor", "arm_d", 0.4, 0.9),
+      follow(
+        "actor",
+        "arm_u",
+        { instance: "prop", anchor: "handle" },
+        0.2,
+        0.9,
+      ),
+    ],
+  });
+  const plant_static = composition({
+    key: "plant_static",
+    duration: 1,
+    instances: [
+      instance("actor", chain_asset),
+      instance("prop", prop_asset, { position: [1.15, 1.3, 0.6] }),
+    ],
+    constraints: [plant("actor", "arm_d", 0.4, 0.9)],
+  });
+  return bundleOf("chains.ts", [
+    gray,
+    joint,
+    chain,
+    chain_rig,
+    chain_appearance,
+    chain_asset,
+    prop_contract,
+    prop_rig,
+    prop_appearance,
+    prop_asset,
+    dep_asset,
+    dep_local,
+    e_pose,
+    u_asset,
+    overlap,
+    slide,
+    dep_scene,
+    dep_local_scene,
+    plant_free,
+    plant_scene,
+    plant_scene_reversed,
+    plant_static,
+  ]);
 }
 
 /** A world frame as plain JSON (translation and the three basis vectors), as the host probe reports it. */

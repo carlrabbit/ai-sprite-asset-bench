@@ -1,0 +1,11 @@
+{
+  "id": "model.container.drink_can",
+  "kind": "parametric_model",
+  "summary": "Small 9x12x9 cm drink can: octagonal body, metal rims, configurable printed label and maker's mark.",
+  "category": "containers.rigid_container.can",
+  "uses": [
+    "detailing.pattern",
+    "detailing.text"
+  ],
+  "source": "model.ts#drinkCan"
+}

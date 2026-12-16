@@ -2,19 +2,11 @@
   "id": "selection.uniform",
   "kind": "selection",
   "summary": "Equal-probability deterministic draws.",
-  "parameters": [
-    {
-      "name": "seed",
-      "type": "seed",
-      "required": true,
-      "description": "Explicit integer seed."
-    }
-  ],
   "context": [
     {
       "name": "eligible",
       "description": "The number of eligible candidates; supplied by the invoking placement (its `candidates` list)."
     }
   ],
-  "implementation": "../../impl/index.ts#uniformSelection"
+  "source": "operation.ts#uniform"
 }

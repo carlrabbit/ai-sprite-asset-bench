@@ -1,0 +1,232 @@
+// Poses and animations: typed, statically validated motion definitions (no solving).
+
+import { type Ctx, splitId, suggest } from "./context";
+import type { InputOf } from "./declarations";
+import type { DiagnosticExtras } from "./diagnostics";
+import type {
+  ResolvedAnimation,
+  ResolvedEvent,
+  ResolvedPose,
+  ResolvedTrack,
+} from "./model";
+import { resolveContract } from "./rigs";
+
+export function resolvePose(
+  ctx: Ctx,
+  node: InputOf<"pose">,
+): ResolvedPose | undefined {
+  return ctx.cached(node.id, () => {
+    const { document, name } = splitId(node.id);
+    let ok = true;
+    const fail = (
+      code: string,
+      message: string,
+      extras: DiagnosticExtras = {},
+    ): void => {
+      ctx.error(code, message, { declaration: node.id, ...extras });
+      ok = false;
+    };
+    const cf = ctx.lookup(node.contract, "rig_contract", "pose 'contract'", {
+      declaration: node.id,
+    });
+    const contract = cf ? resolveContract(ctx, cf) : undefined;
+    if (!contract) return undefined;
+    const bones = new Set(contract.bones.map((b) => b.name));
+    const chains = new Set(contract.chains.map((c) => c.name));
+    const seen = new Set<string>();
+    const check = (kind: "rotate" | "translate" | "target", id: string) => {
+      const pool = kind === "target" ? chains : bones;
+      if (!pool.has(id)) {
+        fail(
+          "motion.unknown-target",
+          `pose '${name}' ${kind}s unknown ${kind === "target" ? "IK chain" : "bone"} '${id}' of contract '${contract.name}'${suggest(id, pool)}`,
+          { member: id, expected: [...pool].join(", ") },
+        );
+        return false;
+      }
+      if (seen.has(`${kind}:${id}`)) {
+        fail(
+          "motion.duplicate-channel",
+          `pose sets '${kind} ${id}' more than once (one value per property/target)`,
+          { member: id },
+        );
+        return false;
+      }
+      seen.add(`${kind}:${id}`);
+      return true;
+    };
+    const rotations = (node.rotations ?? []).filter((r) =>
+      check("rotate", r.bone),
+    );
+    const translations = (node.translations ?? []).filter((r) =>
+      check("translate", r.bone),
+    );
+    const targets = (node.targets ?? []).filter((t) =>
+      check("target", t.chain),
+    );
+    if (!ok) return undefined;
+    return {
+      kind: "pose",
+      id: node.id,
+      name,
+      document,
+      contract: contract.id,
+      rotations,
+      translations,
+      targets,
+    };
+  });
+}
+
+export function resolveAnimation(
+  ctx: Ctx,
+  node: InputOf<"animation">,
+): ResolvedAnimation | undefined {
+  return ctx.cached(node.id, () => {
+    const { document, name } = splitId(node.id);
+    let ok = true;
+    const fail = (
+      code: string,
+      message: string,
+      extras: DiagnosticExtras = {},
+    ): void => {
+      ctx.error(code, message, { declaration: node.id, ...extras });
+      ok = false;
+    };
+    const cf = ctx.lookup(
+      node.contract,
+      "rig_contract",
+      "animation 'contract'",
+      { declaration: node.id },
+    );
+    const contract = cf ? resolveContract(ctx, cf) : undefined;
+    if (!contract) return undefined;
+    const D = node.duration;
+    if (!(D > 0))
+      fail(
+        "motion.duration",
+        `animation duration must be positive (found ${D})`,
+        { expected: "> 0", actual: String(D) },
+      );
+    const bones = new Set(contract.bones.map((b) => b.name));
+    const chains = new Set(contract.chains.map((c) => c.name));
+
+    let basePose: string | null = null;
+    if (node.basePose !== undefined) {
+      const pf = ctx.lookup(node.basePose, "pose", "animation base 'pose'", {
+        declaration: node.id,
+      });
+      const pose = pf ? resolvePose(ctx, pf) : undefined;
+      if (!pose) ok = false;
+      else if (pose.contract !== contract.id)
+        fail(
+          "motion.contract-mismatch",
+          `base pose '${pose.name}' is for contract '${pose.contract}', but this animation uses '${contract.id}'`,
+          { expected: contract.id, actual: pose.contract },
+        );
+      else basePose = pose.id;
+    }
+
+    const events: ResolvedEvent[] = [];
+    for (const e of node.events ?? []) {
+      if (e.time < 0 || e.time > D)
+        fail(
+          "motion.event-time",
+          `event '${e.name}' at ${e.time} is outside the clip [0, ${D}]`,
+          { member: e.name, expected: `0..${D}`, actual: String(e.time) },
+        );
+      else
+        events.push({ time: e.time, name: e.name, payload: e.payload ?? null });
+    }
+    const tracks: ResolvedTrack[] = [];
+    const seen = new Set<string>();
+    for (const t of node.tracks ?? []) {
+      const pool = t.property === "target" ? chains : bones;
+      if (!pool.has(t.target)) {
+        fail(
+          "motion.unknown-target",
+          `${t.property} track names unknown ${t.property === "target" ? "IK chain" : "bone"} '${t.target}' of contract '${contract.name}'${suggest(t.target, pool)}`,
+          { member: t.target, expected: [...pool].join(", ") },
+        );
+        continue;
+      }
+      if ((t.property === "target") !== (t.space !== undefined)) {
+        fail(
+          "motion.target-space",
+          "a target track names its space; rotate and translate tracks have none",
+          { member: t.target },
+        );
+        continue;
+      }
+      const key = `${t.property}:${t.target}`;
+      if (seen.has(key)) {
+        fail(
+          "motion.duplicate-track",
+          `more than one '${t.property} ${t.target}' track (one track per property/target)`,
+          { member: t.target },
+        );
+        continue;
+      }
+      seen.add(key);
+      let good = true;
+      let prev = Number.NEGATIVE_INFINITY;
+      for (const k of t.keys) {
+        if (k.time < 0 || k.time > D) {
+          fail(
+            "motion.key-range",
+            `key time ${k.time} is outside the clip [0, ${D}]`,
+            { member: t.target, expected: `0..${D}`, actual: String(k.time) },
+          );
+          good = false;
+        } else if (k.time <= prev) {
+          fail(
+            "motion.key-order",
+            `key times must be strictly increasing (${k.time} follows ${prev})`,
+            {
+              member: t.target,
+              expected: `> ${prev}`,
+              actual: String(k.time),
+            },
+          );
+          good = false;
+        } else prev = k.time;
+      }
+      if (!good) continue;
+      tracks.push({
+        property: t.property,
+        target: t.target,
+        space: t.space ?? null,
+        interpolation: t.interpolation ?? "linear",
+        keys: t.keys,
+      });
+    }
+    if (!ok) return undefined;
+    // stable sort by time keeps declaration order for simultaneous events
+    const ordered = events
+      .map((e, i) => ({ e, i }))
+      .sort((a, b) => a.e.time - b.e.time || a.i - b.i)
+      .map((x) => x.e);
+    const root = contract.root;
+    return {
+      kind: "animation",
+      id: node.id,
+      name,
+      document,
+      contract: contract.id,
+      duration: D,
+      loop: node.loop,
+      basePose,
+      tracks,
+      events: ordered,
+      rootMotion: {
+        bone: root,
+        translate: tracks.some(
+          (t) => t.property === "translate" && t.target === root,
+        ),
+        rotate: tracks.some(
+          (t) => t.property === "rotate" && t.target === root,
+        ),
+      },
+    };
+  });
+}

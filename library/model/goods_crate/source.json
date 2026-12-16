@@ -1,4 +1,0 @@
-{
-  "pieces": [{ "key": "body", "min_cm": [0, 0, 0], "size_cm": [20, 15, 10], "material": "material.brick_red" }],
-  "intent": { "purpose": "stock item displayed on a shelf" }
-}

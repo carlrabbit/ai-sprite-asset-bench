@@ -2,63 +2,9 @@
   "id": "construction.shelving",
   "kind": "construction",
   "summary": "Side supports, optional back and boards with one storage compartment above each usable board.",
-  "parameters": [
-    {
-      "name": "width_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "depth_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "height_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "side_cm",
-      "type": "integer",
-      "default": 2,
-      "min": 0
-    },
-    {
-      "name": "back_cm",
-      "type": "integer",
-      "default": 0,
-      "min": 0
-    },
-    {
-      "name": "board_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "tiers",
-      "type": "integer",
-      "min": 1
-    },
-    {
-      "name": "board_bottoms_cm",
-      "type": "list"
-    },
-    {
-      "name": "material",
-      "type": "string",
-      "required": true
-    },
-    {
-      "name": "cell_cm",
-      "type": "enum",
-      "allowed": [1, 10, 100]
-    }
+  "provides": [
+    "storage_volume",
+    "shelf_support"
   ],
-  "provides": ["storage_volume", "shelf_support"],
-  "implementation": "../../impl/index.ts#shelving"
+  "source": "operation.ts#shelvingConstruction"
 }

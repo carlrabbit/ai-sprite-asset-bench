@@ -3,42 +3,9 @@
   "kind": "parametric_model",
   "summary": "Open shelf with side supports and evenly spaced boards; each compartment is a placement volume.",
   "category": "furniture.shelving",
-  "parameters": [
-    {
-      "name": "width_cm",
-      "type": "integer",
-      "default": 120,
-      "min": 40,
-      "max": 400
-    },
-    {
-      "name": "depth_cm",
-      "type": "integer",
-      "default": 40,
-      "min": 20,
-      "max": 120
-    },
-    {
-      "name": "height_cm",
-      "type": "integer",
-      "default": 104,
-      "min": 40,
-      "max": 300
-    },
-    {
-      "name": "tiers",
-      "type": "integer",
-      "default": 2,
-      "min": 1,
-      "max": 8
-    },
-    {
-      "name": "material",
-      "type": "reference",
-      "default": "material.oak",
-      "refKinds": ["material"]
-    }
+  "provides": [
+    "storage_volume",
+    "shelf_support"
   ],
-  "provides": ["storage_volume", "shelf_support"],
-  "implementation": "../../impl/index.ts#shelfStandard"
+  "source": "model.ts#shelfStandard"
 }

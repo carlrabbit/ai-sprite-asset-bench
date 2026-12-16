@@ -4,9 +4,7 @@ import {
   combineFailures,
   findBlockbenchExecutable,
   parseDevToolsActivePort,
-  RUN_BUDGET_MS,
   STOP_BUDGETS,
-  TEST_TIMEOUT_MS,
   waitFor,
 } from "../../integration/host";
 
@@ -82,8 +80,5 @@ describe("budget composition", () => {
       STOP_BUDGETS.forceMs +
       STOP_BUDGETS.verifyMs;
     expect(CLEANUP_BUDGET_MS).toBeGreaterThan(phases);
-    expect(TEST_TIMEOUT_MS).toBeGreaterThanOrEqual(
-      RUN_BUDGET_MS + CLEANUP_BUDGET_MS,
-    );
   });
 });

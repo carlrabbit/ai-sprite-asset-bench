@@ -2,21 +2,6 @@
   "id": "placement.seeded_distribution",
   "kind": "placement",
   "summary": "Seeded random positions; needs an explicit count. Accepted boxes are reserved immediately.",
-  "parameters": [
-    {
-      "name": "seed",
-      "type": "seed",
-      "required": true,
-      "description": "Explicit integer seed."
-    },
-    {
-      "name": "attempts",
-      "type": "integer",
-      "min": 1,
-      "default": 32,
-      "description": "Attempts per requested item."
-    }
-  ],
   "context": [
     {
       "name": "region",
@@ -43,5 +28,5 @@
       "description": "Optional selection operation ({use, options}); default is the first eligible candidate."
     }
   ],
-  "implementation": "../../impl/index.ts#seededPlacement"
+  "source": "operation.ts#seededDistribution"
 }

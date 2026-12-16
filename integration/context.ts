@@ -15,7 +15,7 @@ import type {
   RealizeRequest,
   RealizeResult,
 } from "../src/plugin/operations";
-import { ROOT, waitFor } from "./host";
+import { ROOT, SCENARIO_TIMEOUT_MS, supervise, waitFor } from "./host";
 import { installProbe } from "./probe";
 
 export const PRODUCT_ID = "ai_sprite_asset_bench";
@@ -84,19 +84,21 @@ export async function makeContext(
       await resetProjects(page);
     },
     async scenario(group, name, body) {
-      await ctx.ensureProduct();
-      await ctx.resetProjects();
-      const t0 = performance.now();
-      try {
-        await body();
-      } finally {
+      await supervise(`${group}/${name}`, SCENARIO_TIMEOUT_MS, async () => {
+        await ctx.ensureProduct();
         await ctx.resetProjects();
-        records.push({
-          group,
-          scenario: name,
-          ms: Math.round(performance.now() - t0),
-        });
-      }
+        const t0 = performance.now();
+        try {
+          await body();
+        } finally {
+          await ctx.resetProjects();
+          records.push({
+            group,
+            scenario: name,
+            ms: Math.round(performance.now() - t0),
+          });
+        }
+      });
     },
   };
   return ctx;

@@ -1,13 +1,15 @@
 // Pure topic extraction over the authoritative documents. The server embeds the documents it was
-// built with and slices them here; there is no second grammar to maintain.
+// built with and slices them here; there is no second copy to maintain.
 
 export interface Documents {
-  readonly grammar: string;
+  readonly api: string;
   readonly semantics: string;
   readonly production: string;
+  readonly models: string;
+  readonly modeling: string;
+  readonly review: string;
   readonly example: string;
   readonly guide: string;
-  readonly compiler: string;
 }
 
 export interface Topic {
@@ -40,197 +42,99 @@ export function sections(md: string): Map<string, string> {
   return out;
 }
 
-/** The EBNF rules of the grammar document, in order, keyed by rule name. */
-export function ebnfRules(grammar: string): Map<string, string> {
-  const m = /```ebnf\n([\s\S]*?)```/.exec(normalize(grammar));
-  const rules = new Map<string, string>();
-  if (!m) return rules;
-  let name: string | null = null;
-  let buf: string[] = [];
-  for (const line of (m[1] as string).split("\n")) {
-    const start = /^([A-Za-z]\w*)\s*=/.exec(line);
-    if (start) {
-      if (name) rules.set(name, buf.join("\n"));
-      name = start[1] as string;
-      buf = [line];
-    } else if (name && line.trim() !== "") buf.push(line);
-  }
-  if (name) rules.set(name, buf.join("\n"));
-  return rules;
-}
+/** Area slices: sections of the API reference plus the matching semantics. */
+const AREAS = {
+  geometry: {
+    api: ["Materials and slots", "Geometry"],
+    semantics: ["2. Units and transforms", "3. Geometry"],
+  },
+  rigging: {
+    api: ["Rigging"],
+    semantics: ["4. Rigs, appearances and assets"],
+  },
+  appearance: {
+    api: ["Materials and slots", "Appearance and assets"],
+    semantics: ["4. Rigs, appearances and assets"],
+  },
+  motion: { api: ["Motion"], semantics: ["5. Poses and animation"] },
+  composition: { api: ["Composition"], semantics: ["6. Composition"] },
+} as const;
 
-/** Bullets of "Declaration cardinality and defaults" whose text starts with one of `prefixes`. */
-export function cardinality(
-  grammar: string,
-  prefixes: readonly string[],
-): string[] {
-  const sec =
-    sections(grammar).get("Declaration cardinality and defaults") ?? "";
-  return sec
-    .split("\n")
-    .filter((l) => prefixes.some((p) => l.startsWith(`- ${p}`)));
-}
-
-const GRAMMAR_RULES: Record<string, readonly string[]> = {
-  common: [
-    "document",
-    "import",
-    "declaration",
-    "ref",
-    "anchorRef",
-    "integerRange",
-    "timeRange",
-    "vec",
-    "bool",
-    "axis",
-    "space",
-    "interp",
-  ],
-  geometry: [
-    "material",
-    "palette",
-    "paletteEntry",
-    "geometry",
-    "geomField",
-    "parameters",
-    "parameter",
-    "param",
-    "ival",
-    "nval",
-    "mval",
-    "ivec",
-    "gvec",
-    "region",
-    "inlinePalette",
-    "localEntry",
-    "geometryUse",
-    "binding",
-    "operation",
-    "slices",
-    "slice",
-  ],
-  rigging: ["contract", "contractItem", "rig", "rigItem", "transform"],
-  appearance: [
-    "appearance",
-    "appearanceItem",
-    "layer",
-    "layerItem",
-    "sublayer",
-    "part",
-    "asset",
-    "bounds",
-  ],
-  motion: [
-    "pose",
-    "poseItem",
-    "animation",
-    "animationItem",
-    "vectorTrack",
-    "targetTrack",
-    "key",
-  ],
-  composition: ["composition", "compositionField", "instance", "constraint"],
-  production: [
-    "production",
-    "productionField",
-    "views",
-    "view",
-    "lightingSpace",
-    "channel",
-  ],
-};
-const CARDINALITY: Record<string, readonly string[]> = {
-  geometry: ["Concrete geometry", "Template"],
-  rigging: ["Contract"],
-  appearance: ["Appearance"],
-  motion: ["Pose"],
-  composition: ["Composition"],
-  production: ["Production"],
-};
-const SEMANTIC_SECTIONS: Record<string, readonly string[]> = {
-  geometry: ["3. Geometry"],
-  rigging: ["4. Rigs, appearances and assets", "2. Units and transforms"],
-  appearance: ["4. Rigs, appearances and assets"],
-  motion: ["5. Poses and animation"],
-  composition: ["6. Composition"],
-};
 const PRODUCTION_SECTIONS = [
-  "Output and compatibility",
-  "Shared production profiles and views",
+  "Ownership",
+  "Profile and views",
+  "Sampling and output",
   "Projection and registration",
-  "Lighting reference space",
-  "Orientation preview",
-  "Sampling and root motion",
-  "Color and depth",
-  "Sprite package and metadata",
+  "Lighting",
+  "Depth contract",
 ];
 
-export const TOPIC_SUMMARIES: Record<
-  string,
-  { title: string; summary: string }
-> = {
+const TOPIC_SUMMARIES: Record<string, { title: string; summary: string }> = {
   guide: {
-    title: "Agent authoring guide",
+    title: "Authoring guide",
     summary:
-      "The authoring loop, source/import rules, orientation and preview conventions, limits and tool conventions. Start here.",
+      "The agent loop, source selection, orientation, profile and preview conventions. Start here.",
+  },
+  api: {
+    title: "TypeScript API",
+    summary: "Every declaration and helper of ai-sprite-asset-bench/author.",
   },
   geometry: {
     title: "Geometry and materials",
-    summary:
-      "Materials, palettes, voxel geometry operations, slices, templates: grammar rules, cardinality and semantics.",
+    summary: "Materials, slots, voxel geometry, maps and operations; units.",
   },
   rigging: {
-    title: "Rig contracts and rigs",
-    summary:
-      "Bones, anchors, IK chains; units, transforms and Euler convention.",
+    title: "Rigs",
+    summary: "Rig contracts, concrete rigs, anchors and IK chains.",
   },
   appearance: {
-    title: "Appearances, layers and assets",
-    summary: "Layers, priorities, sublayers, parts, variants, assets, bounds.",
+    title: "Appearance and assets",
+    summary: "Parts, layers, render partitions, surface effects and assets.",
   },
   motion: {
     title: "Poses and animation",
-    summary:
-      "Static poses, IK targets, animations and events; clips and constraints are evaluated at exact times (evaluate, set_time, preview times).",
+    summary: "Poses, tracks, IK targets, events and evaluation order.",
   },
   composition: {
-    title: "Compositions",
-    summary:
-      "Instances, placement, alignment by anchor, follow/plant constraints.",
+    title: "Composition",
+    summary: "Instances, alignment, follow and plant constraints.",
   },
   production: {
-    title: "Production profiles and orientation",
+    title: "Production profiles",
     summary:
-      "Profile grammar plus the camera, scale, view, lighting, sampling, depth and sprite-package (manifest) contract that preview and the produce tool follow.",
+      "Profile declaration plus the projection, lighting and depth contract that preview and the produce tool follow.",
+  },
+  models: {
+    title: "Physical models and the library",
+    summary:
+      "Physical model composition, the command-line pipeline and the reusable library.",
+  },
+  modeling: {
+    title: "Modeling guidance",
+    summary: "Habits that keep asset sources legible, editable and reusable.",
+  },
+  review: {
+    title: "Review guidance",
+    summary: "How to check an asset's source and rendered result.",
   },
   example: {
     title: "Worked example",
-    summary:
-      "A complete multi-file articulated character with every document in full.",
-  },
-  grammar: {
-    title: "Complete grammar",
-    summary: "The whole DSL grammar document (large; prefer the slice topics).",
+    summary: "A complete multi-module articulated character with every source.",
   },
   semantics: {
-    title: "Complete semantics",
+    title: "Complete domain semantics",
     summary:
-      "The whole DSL semantics document (large; prefer the slice topics).",
+      "The whole domain semantics document (large; prefer the slice topics).",
   },
   "production-contract": {
     title: "Complete sprite production contract",
     summary:
       "The whole sprite production contract (partitions, projection, registration, lighting, sampling, depth, package and manifest; atlas packing is the engine's).",
   },
-  compiler: {
-    title: "Compiler and diagnostics",
-    summary:
-      "Compiler entry, snapshot/import rules, declaration ids and diagnostic structure.",
-  },
 };
 
 export function buildTopics(docs: Documents): Topic[] {
-  const rules = ebnfRules(docs.grammar);
+  const api = sections(docs.api);
   const sem = sections(docs.semantics);
   const prod = sections(docs.production);
   const topics: Topic[] = [];
@@ -238,51 +142,32 @@ export function buildTopics(docs: Documents): Topic[] {
     const meta = TOPIC_SUMMARIES[name] as { title: string; summary: string };
     topics.push({ name, ...meta, text });
   };
+  const pick = (from: Map<string, string>, titles: readonly string[]) =>
+    titles.map((t) => from.get(t)).filter((x): x is string => Boolean(x));
   add("guide", normalize(docs.guide).trim());
-  const slice = (name: keyof typeof GRAMMAR_RULES): string => {
-    const own = GRAMMAR_RULES[name] ?? [];
-    const ebnf = [...own, ...(name === "geometry" ? [] : [])]
-      .map((r) => rules.get(r))
-      .filter((x): x is string => Boolean(x))
-      .join("\n");
-    const card = cardinality(docs.grammar, CARDINALITY[name] ?? []).join("\n");
-    const semText = (SEMANTIC_SECTIONS[name] ?? [])
-      .map((s) => sem.get(s))
-      .filter((x): x is string => Boolean(x))
-      .join("\n\n");
-    const parts = [
-      `# ${(TOPIC_SUMMARIES[name] as { title: string }).title}`,
-      "## Grammar (EBNF; shared helper rules at the end of this topic)",
-      `\`\`\`ebnf\n${ebnf}\n\`\`\``,
-    ];
-    if (card) parts.push("## Cardinality and defaults", card);
-    if (semText) parts.push("## Semantics", semText);
-    return parts.join("\n\n");
-  };
-  for (const name of [
-    "geometry",
-    "rigging",
-    "appearance",
-    "motion",
-    "composition",
-  ] as const) {
-    const common = (GRAMMAR_RULES.common ?? [])
-      .map((r) => rules.get(r))
-      .filter((x): x is string => Boolean(x))
-      .join("\n");
+  add("api", normalize(docs.api).trim());
+  for (const [name, area] of Object.entries(AREAS))
     add(
       name,
-      `${slice(name)}\n\n## Shared helper rules\n\n\`\`\`ebnf\n${common}\n\`\`\``,
+      [
+        `# ${TOPIC_SUMMARIES[name]?.title}`,
+        ...pick(api, area.api),
+        ...pick(sem, area.semantics),
+      ].join("\n\n"),
     );
-  }
-  const prodSem = PRODUCTION_SECTIONS.map((s) => prod.get(s))
-    .filter((x): x is string => Boolean(x))
-    .join("\n\n");
-  add("production", `${slice("production")}\n\n## Contract\n\n${prodSem}`);
+  add(
+    "production",
+    [
+      `# ${TOPIC_SUMMARIES.production?.title}`,
+      ...pick(api, ["Production"]),
+      ...pick(prod, PRODUCTION_SECTIONS),
+    ].join("\n\n"),
+  );
+  add("models", normalize(docs.models).trim());
+  add("modeling", normalize(docs.modeling).trim());
+  add("review", normalize(docs.review).trim());
   add("example", normalize(docs.example).trim());
-  add("grammar", normalize(docs.grammar).trim());
   add("semantics", normalize(docs.semantics).trim());
   add("production-contract", normalize(docs.production).trim());
-  add("compiler", normalize(docs.compiler).trim());
   return topics;
 }

@@ -1,5 +1,11 @@
 import { resolve } from "node:path";
 import {
+  fill,
+  type GeometryDef,
+  geometry,
+  material,
+} from "../../../src/author/values";
+import {
   type LoadedRegistry,
   loadRegistry,
 } from "../../../src/authoring/registry";
@@ -35,18 +41,15 @@ export function registryWith(
 }
 
 /** Fixture G: a 3x2x1 voxel geometry on a 10 cm grid; sand in a row of three, one blue cell above the first. */
-export const FIXTURE_G = `material sand
-    color #B0A090
-
-material blue
-    color #2040C0
-
-geometry lshape
-    size 3 2 1
-    density 10
-    fill sand from 0 0 0 to 2 0 0
-    fill blue from 0 1 0 to 0 1 0
-`;
+export const FIXTURE_G: GeometryDef = geometry({
+  key: "lshape",
+  size: [3, 2, 1],
+  cellCm: 10,
+  operations: [
+    fill(material("sand", "#B0A090"), { from: [0, 0, 0], to: [2, 0, 0] }),
+    fill(material("blue", "#2040C0"), { from: [0, 1, 0], to: [0, 1, 0] }),
+  ],
+});
 
 /** Reads a nested key path from parsed JSON; a missing step fails with the path (useful assertion diagnostics). */
 export function at(value: unknown, ...path: (string | number)[]): unknown {

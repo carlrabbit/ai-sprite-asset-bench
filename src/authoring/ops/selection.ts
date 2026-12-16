@@ -1,8 +1,8 @@
 // Deterministic candidate selection over an ordered eligible list with an explicit seed.
 
+import type { Picker } from "../../author/physical";
 import { Xorshift32 } from "../rng";
 import { AuthoringError } from "../types";
-import type { Picker } from "./contracts";
 
 export type SelectMode = "first" | "uniform" | "weighted";
 

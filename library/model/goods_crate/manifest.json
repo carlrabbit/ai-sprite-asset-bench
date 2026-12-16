@@ -8,5 +8,5 @@
     "height_cm": 15,
     "width_cm": 20
   },
-  "source": "source.json"
+  "source": "model.ts#goodsCrate"
 }

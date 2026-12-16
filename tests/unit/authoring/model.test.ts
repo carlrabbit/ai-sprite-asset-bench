@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { model } from "../../../src/author/index";
+import type { ModelSpec } from "../../../src/author/physical";
 import { author } from "../../../src/authoring/asset";
 import {
   flatten,
@@ -6,8 +8,8 @@ import {
   resolveSpec,
 } from "../../../src/authoring/model";
 import { parseComponent } from "../../../src/authoring/spec";
-import { AuthoringError, type Json } from "../../../src/authoring/types";
-import { compile } from "../../../src/dsl";
+import { AuthoringError } from "../../../src/authoring/types";
+import { compileBundle } from "../../../src/domain";
 import { planRealization } from "../../../src/realize/plan";
 import { repoRegistry } from "./helpers";
 
@@ -84,9 +86,9 @@ describe("miniature shop resolution", () => {
     expect(a.diagnostics.some((d) => d.code === "place.unplaced")).toBe(true);
   });
 
-  test("generated DSL plans to exactly the authored physical boxes (independent of lowering)", async () => {
+  test("lowered declarations plan to exactly the authored physical boxes (independent of lowering)", async () => {
     const a = await shop();
-    const c = compile(a.lowered.snapshot, { entries: a.lowered.entries });
+    const c = compileBundle(a.lowered.bundle);
     expect(c.ok).toBe(true);
     if (!c.ok) return;
     const p = planRealization(c.model, {
@@ -146,23 +148,18 @@ describe("miniature shop resolution", () => {
 });
 
 /** In-memory registry for isolated resolver tests. */
-async function stub(
-  models: Record<string, { source: Json; parameters?: unknown[] }>,
-): Promise<Registry> {
+async function stub(models: Record<string, ModelSpec> = {}): Promise<Registry> {
   const real = await repoRegistry();
   return {
-    ...real,
     vocab: real.vocab,
+    colorOf: real.colorOf,
+    operation: real.operation,
     manifest: (id) =>
+      models[id] ? ({ id, kind: "assembly" } as never) : real.manifest(id),
+    definition: (id) =>
       models[id]
-        ? ({
-            id,
-            kind: "assembly",
-            parameters: models[id]?.parameters ?? [],
-          } as never)
-        : real.manifest(id),
-    source: (id) => models[id]?.source ?? real.source(id),
-    implementation: (id) => (models[id] ? undefined : real.implementation(id)),
+        ? model({ key: id.replaceAll(".", "_"), ...models[id] })
+        : real.definition(id),
   };
 }
 const ctxOf = (registry: Registry) => ({
@@ -173,34 +170,34 @@ const ctxOf = (registry: Registry) => ({
 
 describe("component resolution rules", () => {
   test("independent grids: 100, 10, 1 cm cells and a legacy off-lattice piece", async () => {
-    const reg = await stub({});
+    const reg = await stub();
     const spec = parseComponent(
       {
         pieces: [
           {
             key: "a",
-            min_cm: [0, 0, 0],
-            size_cm: [200, 100, 100],
+            minCm: [0, 0, 0],
+            sizeCm: [200, 100, 100],
             material: "#808080",
           },
           {
             key: "b",
-            min_cm: [200, 0, 0],
-            size_cm: [30, 20, 10],
+            minCm: [200, 0, 0],
+            sizeCm: [30, 20, 10],
             material: "#808080",
           },
           {
             key: "c",
-            min_cm: [233, 3, 0],
-            size_cm: [3, 3, 3],
+            minCm: [233, 3, 0],
+            sizeCm: [3, 3, 3],
             material: "#808080",
           },
           {
             key: "d",
-            min_cm: [300, 0, 0],
-            size_cm: [40, 40, 40],
+            minCm: [300, 0, 0],
+            sizeCm: [40, 40, 40],
             material: "#808080",
-            cell_cm: 10,
+            cellCm: 10,
           },
         ],
       },
@@ -211,23 +208,26 @@ describe("component resolution rules", () => {
     const { lower } = await import("../../../src/authoring/lower");
     const lowered = lower(flat, "t", (m) => m);
     expect(lowered.cellOfPiece).toEqual([100, 10, 1, 10]);
-    const dsl = Object.values(lowered.snapshot)[0] as string;
-    expect(dsl).toContain("density 1\n"); // 100 cm cells
-    expect(dsl).toContain("density 100\n"); // 1 cm cells
-    expect(dsl).toContain("origin -2.33 -0.03 0"); // the off-lattice piece keeps its own lattice
+    const geometries = lowered.bundle.declarations.flatMap((d) =>
+      d.kind === "geometry" ? [d] : [],
+    );
+    expect(geometries.map((g) => g.cellCm)).toContain(100); // 100 cm cells
+    expect(geometries.map((g) => g.cellCm)).toContain(1); // 1 cm cells
+    // the off-lattice piece keeps its own lattice
+    expect(geometries.map((g) => g.originCm)).toContainEqual([-233, -3, 0]);
   });
 
   test("a piece that is not whole cells of an explicit grid is rejected", async () => {
-    const reg = await stub({});
+    const reg = await stub();
     const spec = parseComponent(
       {
         pieces: [
           {
             key: "a",
-            min_cm: [0, 0, 0],
-            size_cm: [25, 10, 10],
+            minCm: [0, 0, 0],
+            sizeCm: [25, 10, 10],
             material: "#808080",
-            cell_cm: 10,
+            cellCm: 10,
           },
         ],
       },
@@ -240,20 +240,20 @@ describe("component resolution rules", () => {
   });
 
   test("intentionally overlapping independent solids are accepted (no global overlap policy)", async () => {
-    const reg = await stub({});
+    const reg = await stub();
     const spec = parseComponent(
       {
         pieces: [
           {
             key: "a",
-            min_cm: [0, 0, 0],
-            size_cm: [10, 10, 10],
+            minCm: [0, 0, 0],
+            sizeCm: [10, 10, 10],
             material: "#808080",
           },
           {
             key: "b",
-            min_cm: [5, 0, 0],
-            size_cm: [10, 10, 10],
+            minCm: [5, 0, 0],
+            sizeCm: [10, 10, 10],
             material: "#808080",
           },
         ],
@@ -270,16 +270,12 @@ describe("component resolution rules", () => {
 
   test("component cycles are reported with the chain", async () => {
     const reg = await stub({
-      "assembly.loop.a": {
-        source: { children: [{ key: "x", use: "assembly.loop.b" }] },
-      },
-      "assembly.loop.b": {
-        source: { children: [{ key: "y", use: "assembly.loop.a" }] },
-      },
+      "assembly.loop.a": { children: [{ key: "x", use: "assembly.loop.b" }] },
+      "assembly.loop.b": { children: [{ key: "y", use: "assembly.loop.a" }] },
     });
     const { resolveUse } = await import("../../../src/authoring/model");
     expect(() =>
-      resolveUse(ctxOf(reg), "assembly.loop.a", undefined, undefined, "t"),
+      resolveUse(ctxOf(reg), { use: "assembly.loop.a" }, "t"),
     ).toThrow(/assembly.loop.a -> assembly.loop.b -> assembly.loop.a/);
   });
 
@@ -299,32 +295,28 @@ describe("component resolution rules", () => {
     ).toThrow(/unknown reusable/);
   });
 
-  test("an unbound $slot and an unknown variant are errors", async () => {
+  test("an unbound material slot and an unknown variant are errors", async () => {
+    const { slot } = await import("../../../src/author/index");
     const reg = await stub({
       "assembly.slot": {
-        source: {
-          pieces: [
-            {
-              key: "a",
-              min_cm: [0, 0, 0],
-              size_cm: ["$missing", 1, 1],
-              material: "#808080",
-            },
-          ],
-        },
+        pieces: [{ key: "a", sizeCm: [1, 1, 1], material: slot("missing") }],
       },
     });
     const { resolveUse } = await import("../../../src/authoring/model");
+    expect(() => {
+      const flat = flatten(
+        resolveUse(ctxOf(reg), { use: "assembly.slot" }, "t"),
+        "t",
+      );
+      return flat;
+    }).toThrow(/slot 'missing' has no assignment/);
     expect(() =>
-      resolveUse(ctxOf(reg), "assembly.slot", undefined, undefined, "t"),
-    ).toThrow(/not a bound parameter/);
-    expect(() =>
-      resolveUse(ctxOf(reg), "assembly.slot", undefined, "nope", "t"),
+      resolveUse(ctxOf(reg), { use: "assembly.slot", variant: "nope" }, "t"),
     ).toThrow(/no variant 'nope'/);
   });
 
   test("a child cannot use both placement and attach; sibling keys are unique", async () => {
-    const reg = await stub({});
+    const reg = await stub();
     expect(() =>
       parseComponent(
         {
@@ -333,7 +325,7 @@ describe("component resolution rules", () => {
               key: "a",
               inline: {},
               attach: { frame: "f", to: "g" },
-              position_cm: [0, 0, 0],
+              positionCm: [0, 0, 0],
             },
           ],
         },
@@ -358,38 +350,20 @@ describe("component resolution rules", () => {
   test("an envelope that is smaller than the occupied bounds is rejected", async () => {
     const reg = await stub({
       "assembly.env": {
-        source: {
-          envelope: { min_cm: [0, 0, 0], size_cm: [5, 5, 5] },
-          pieces: [
-            {
-              key: "a",
-              min_cm: [0, 0, 0],
-              size_cm: [10, 10, 10],
-              material: "#808080",
-            },
-          ],
-        },
+        envelope: { minCm: [0, 0, 0], sizeCm: [5, 5, 5] },
+        pieces: [{ key: "a", sizeCm: [10, 10, 10], material: "#808080" }],
       },
     });
     const { resolveUse } = await import("../../../src/authoring/model");
-    expect(() =>
-      resolveUse(ctxOf(reg), "assembly.env", undefined, undefined, "t"),
-    ).toThrow(/exceed the declared envelope/);
+    expect(() => resolveUse(ctxOf(reg), { use: "assembly.env" }, "t")).toThrow(
+      /exceed the declared envelope/,
+    );
   });
 
   test("rotated children keep their own local grid and the correct world box", async () => {
     const reg = await stub({
       "assembly.bar": {
-        source: {
-          pieces: [
-            {
-              key: "b",
-              min_cm: [0, 0, 0],
-              size_cm: [40, 10, 10],
-              material: "#808080",
-            },
-          ],
-        },
+        pieces: [{ key: "b", sizeCm: [40, 10, 10], material: "#808080" }],
       },
     });
     const spec = parseComponent(
@@ -398,8 +372,8 @@ describe("component resolution rules", () => {
           {
             key: "r",
             use: "assembly.bar",
-            position_cm: [100, 0, 0],
-            quarter_turns: [0, 1, 0],
+            positionCm: [100, 0, 0],
+            quarterTurns: [0, 1, 0],
           },
         ],
       },

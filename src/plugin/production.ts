@@ -6,7 +6,7 @@
 // Everything here is synchronous (scoped fs sync variants): no await can interleave another
 // selected-project mutation with a capture section, and failure cleanup is straightforward.
 
-import type { ResolvedModel, ResolvedProduction } from "../dsl";
+import type { ResolvedModel, ResolvedProduction } from "../domain";
 import { type CameraBasis, cameraBasis } from "../preview/camera";
 import {
   depthSpan,
@@ -20,7 +20,6 @@ import {
   type PathWidths,
   projectedPerDirection,
   spritePath,
-  spritePeakBytes,
   tidy,
   tidyVec,
 } from "../preview/production";
@@ -365,7 +364,7 @@ export interface CaptureContext {
   readonly widths: PathWidths;
   readonly writer: PackageWriter;
   /** Raw-memory budget for ONE sprite's simultaneous buffers, PNG encoding included (written as captured). */
-  readonly rawBudget: number;
+  readonly maxImageBytes: number;
 }
 
 export const basesOf = (profile: ResolvedProduction): CameraBasis[] =>
@@ -436,9 +435,8 @@ export function captureFrame(
           profile.pixelsPerUnit,
           lighting,
           0,
-          c.rawBudget,
+          c.maxImageBytes,
           depth,
-          (w, h) => spritePeakBytes(w, h, depth !== undefined),
         );
       } catch (e) {
         if (e instanceof PreviewError)

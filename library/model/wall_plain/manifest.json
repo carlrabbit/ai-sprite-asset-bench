@@ -3,34 +3,5 @@
   "kind": "parametric_model",
   "summary": "Plain wall with optional openings.",
   "category": "architecture",
-  "parameters": [
-    {
-      "name": "width_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "height_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "thickness_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "material",
-      "type": "string",
-      "required": true
-    },
-    {
-      "name": "openings",
-      "type": "list"
-    }
-  ],
-  "implementation": "../../impl/index.ts#wall"
+  "source": "model.ts#wallPlain"
 }

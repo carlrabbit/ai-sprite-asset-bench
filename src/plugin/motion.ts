@@ -6,9 +6,9 @@
 // Everything here runs synchronously against the selected native project: callers wrap it in
 // `inProject` inside the exclusive operation lane.
 
-import type { Quat, Vec3 } from "../dsl/math";
-import { matQuat } from "../dsl/math";
-import type { ResolvedModel } from "../dsl/model";
+import type { Quat, Vec3 } from "../domain/math";
+import { matQuat } from "../domain/math";
+import type { ResolvedModel } from "../domain/model";
 import type { Frame } from "../realize/frames";
 import { activeConstraints, sceneEvents } from "../realize/motion";
 import {
@@ -348,7 +348,7 @@ export function eventsFor(
   plan: RealizationPlan,
   from: number,
   to: number,
-  maxBytes = Number.POSITIVE_INFINITY,
+  maxBytes?: number,
 ) {
   const clips = plan.motion.clips.flatMap((c) => {
     const anim = session.model.find("animation", c.animation);
@@ -356,7 +356,7 @@ export function eventsFor(
       ? [{ instance: c.instance, animation: anim, start: c.start }]
       : [];
   });
-  return sceneEvents(clips, from, to, undefined, maxBytes);
+  return sceneEvents(clips, from, to, maxBytes);
 }
 
 export { activeConstraints };

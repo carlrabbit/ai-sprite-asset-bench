@@ -3,6 +3,7 @@
  * replacement of an owned generated project, failure isolation and unrelated-project safety.
  */
 import { expect } from "bun:test";
+import { EDITOR_MAX_STRING_LENGTH } from "../../src/domain/representation";
 import { ikSeed, transformSeed } from "../../tests/fixtures/realization/seeds";
 import {
   expectNear,
@@ -16,9 +17,6 @@ import {
 import { waitFor } from "../host";
 import { bb } from "../probe";
 import { fixtureLifecycle } from "../scenarios";
-
-const T = "transform.voxel";
-const I = "ik.voxel";
 
 /** Everything native about one project, read without selecting anything (state only). */
 const nativeState = (page: GroupContext["page"], uuid: string) =>
@@ -90,6 +88,29 @@ const unrelatedState = (page: GroupContext["page"], uuid: string) =>
 
 export async function lifecycle(ctx: GroupContext): Promise<void> {
   const { page } = ctx;
+
+  await ctx.scenario(
+    "lifecycle",
+    "the representation limit for text is the editor's own longest string",
+    async () => {
+      // Concatenation ropes: nothing near these lengths is materialized.
+      const actual = await page.evaluate((max) => {
+        // three UTF-8 bytes per character: the limit is in characters
+        const fits = "\u65e5".repeat(max).length;
+        let beyond = "no error";
+        try {
+          "x".repeat(max + 1);
+        } catch (e) {
+          beyond = (e as Error).name;
+        }
+        return { fits, beyond };
+      }, EDITOR_MAX_STRING_LENGTH);
+      expect(actual).toEqual({
+        fits: EDITOR_MAX_STRING_LENGTH,
+        beyond: "RangeError",
+      });
+    },
+  );
 
   await ctx.scenario(
     "lifecycle",
@@ -169,7 +190,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
           : null;
       }, ACTION);
       expect(labelled).toEqual({
-        name: "Realize voxel DSL target...",
+        name: "Realize asset bundle...",
         hasClick: true,
       });
       const r = await page.evaluate(
@@ -183,8 +204,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
               };
             }
           ).AiSpriteAssetBench.realizeFromForm({
-            files,
-            entry: "transform.voxel",
+            bundle: files,
             kind: "asset",
             target: "teal_asset",
             pose: "",
@@ -192,7 +212,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
         transformSeed(),
       );
       expect(r.ok).toBe(true);
-      expect(r.summary?.key).toBe("asset:transform.voxel#teal_asset");
+      expect(r.summary?.key).toBe("asset:transform.ts#teal_asset");
       expect(await bb(page, "count", "teal_asset/root")).toBe(1);
     },
   );
@@ -202,10 +222,9 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
     "replacement: new generation replaces only the owned project",
     async () => {
       const unrelated = await createUnrelated(page);
-      const snapshot = transformSeed();
+      const bundle = transformSeed();
       const first = await realizeOk(page, {
-        snapshot,
-        entries: [T],
+        bundle,
         target: { kind: "asset", id: "hinge_asset" },
       });
       const projectsAfterFirst = (await bb<{ open: number }>(page, "project"))
@@ -214,8 +233,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
 
       // Without authorization an owned target is not replaced.
       const denied = await realize(page, {
-        snapshot,
-        entries: [T],
+        bundle,
         target: { kind: "asset", id: "hinge_asset" },
       });
       expect(denied.ok).toBe(false);
@@ -225,12 +243,11 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       expect((await bb<{ open: number }>(page, "project")).open).toBe(2);
 
       // Revised source: copper recoloured and the plate swapped for the pin; replacement authorized.
-      const revised = {
-        [T]: (snapshot[T] as string).replace("#B87333", "#112233"),
-      };
+      const revised = structuredClone(bundle);
+      for (const d of revised.declarations)
+        if (d.kind === "material" && d.color === "#B87333") d.color = "#112233";
       const next = await realizeOk(page, {
-        snapshot: revised,
-        entries: [T],
+        bundle: revised,
         target: { kind: "asset", id: "hinge_asset" },
         replace: true,
       });
@@ -247,7 +264,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
         "textures",
       );
       expect(
-        textures.find((t) => t.name === "mat:transform.voxel#copper")?.rgb,
+        textures.find((t) => t.name === "mat:transform.ts#copper")?.rgb,
       ).toBe("#112233");
       expect(textures).toHaveLength(2);
       expect(await bb(page, "count", "hinge_asset/root")).toBe(1);
@@ -267,18 +284,21 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
     async () => {
       const unrelated = await createUnrelated(page);
       const good = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       const goodCubes = await bb<string[]>(page, "cubes");
 
-      const broken = {
-        [T]: `${transformSeed()[T]}\ngeometry broken\n    size 0 1 1\n`,
-      };
+      const broken = transformSeed();
+      broken.declarations.push({
+        kind: "geometry",
+        id: "transform.ts#broken",
+        size: [0, 1, 1],
+        cellCm: 1,
+        operations: [],
+      });
       const bad = await realize(page, {
-        snapshot: broken,
-        entries: [T],
+        bundle: broken,
         target: { kind: "asset", id: "hinge_asset" },
         replace: true,
       });
@@ -289,8 +309,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       expect(f.message.length).toBeGreaterThan(10);
 
       const wrong = await realize(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "no_such_asset" },
         replace: true,
       });
@@ -301,8 +320,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       );
 
       const notAnAsset = await realize(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "composition", id: "hinge_asset" },
         replace: true,
       });
@@ -336,8 +354,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
     async () => {
       const unrelated = await createUnrelated(page);
       const good = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       const before = (await bb<{ open: number }>(page, "project")).open;
@@ -355,8 +372,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       let failed: { ok: boolean; failure?: Failure };
       try {
         failed = (await realize(page, {
-          snapshot: transformSeed(),
-          entries: [T],
+          bundle: transformSeed(),
           target: { kind: "asset", id: "hinge_asset" },
           replace: true,
         })) as typeof failed;
@@ -386,8 +402,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       expect(
         (
           await realize(page, {
-            snapshot: transformSeed(),
-            entries: [T],
+            bundle: transformSeed(),
             target: { kind: "asset", id: "hinge_asset" },
             replace: true,
           })
@@ -401,8 +416,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
     "a named pose on a nonselected owned project changes only that project",
     async () => {
       const a = await realizeOk(page, {
-        snapshot: ikSeed(),
-        entries: [I],
+        bundle: ikSeed(),
         target: { kind: "asset", id: "arm_asset" },
       });
       const aUuid = a.summary.projectUuid;
@@ -459,8 +473,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
     "a pose that cannot select its project fails without touching either project",
     async () => {
       const a = await realizeOk(page, {
-        snapshot: ikSeed(),
-        entries: [I],
+        bundle: ikSeed(),
         target: { kind: "asset", id: "arm_asset" },
       });
       const unrelated = await createUnrelated(page);
@@ -532,8 +545,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       };
       try {
         r = (await realize(page, {
-          snapshot: transformSeed(),
-          entries: [T],
+          bundle: transformSeed(),
           target: { kind: "composition", id: "aligned" },
         })) as typeof r;
       } finally {
@@ -584,8 +596,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       let r: { ok: boolean; failure?: Failure };
       try {
         r = (await realize(page, {
-          snapshot: transformSeed(),
-          entries: [T],
+          bundle: transformSeed(),
           target: { kind: "asset", id: "hinge_asset" },
         })) as typeof r;
       } finally {
@@ -609,13 +620,11 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
     "release and replacement await real closure and report a refused close",
     async () => {
       const a = await realizeOk(page, {
-        snapshot: ikSeed(),
-        entries: [I],
+        bundle: ikSeed(),
         target: { kind: "asset", id: "arm_asset" },
       });
       const b = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       const unrelated = await createUnrelated(page);
@@ -680,8 +689,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
         page,
         "realize",
         {
-          snapshot: ikSeed(),
-          entries: [I],
+          bundle: ikSeed(),
           target: { kind: "asset", id: "arm_asset" },
           replace: true,
         },
@@ -707,8 +715,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
         page,
         "realize",
         {
-          snapshot: ikSeed(),
-          entries: [I],
+          bundle: ikSeed(),
           target: { kind: "asset", id: "arm_asset" },
           replace: true,
         },
@@ -740,8 +747,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
     "a candidate that vanishes while the previous project closes is never reported as success",
     async () => {
       const a = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       const unrelated = await createUnrelated(page);
@@ -767,8 +773,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
         [a.summary.projectUuid, a.summary.key] as const,
       );
       const r = await op<{ ok: boolean; failure?: Failure }>(page, "realize", {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
         replace: true,
       });
@@ -784,8 +789,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       expect(
         (
           await realize(page, {
-            snapshot: transformSeed(),
-            entries: [T],
+            bundle: transformSeed(),
             target: { kind: "asset", id: "hinge_asset" },
           })
         ).ok,
@@ -798,8 +802,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
     "an open candidate whose final selection is refused stays owned and says so",
     async () => {
       const a = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       const unrelated = await createUnrelated(page);
@@ -827,8 +830,7 @@ export async function lifecycle(ctx: GroupContext): Promise<void> {
       };
       try {
         r = (await op(page, "realize", {
-          snapshot: transformSeed(),
-          entries: [T],
+          bundle: transformSeed(),
           target: { kind: "asset", id: "hinge_asset" },
           replace: true,
         })) as typeof r;

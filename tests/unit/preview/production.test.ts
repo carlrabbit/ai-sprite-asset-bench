@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { deflateSync } from "node:zlib";
-import type { ResolvedAnimation } from "../../../src/dsl/model";
+import type { ResolvedAnimation } from "../../../src/domain/model";
 import { cameraBasis, cropBounds } from "../../../src/preview/camera";
 import {
   depthBytes,
@@ -18,11 +18,9 @@ import {
   ManifestBudget,
   oneCycle,
   pathWidths,
-  pngEncodePeakBytes,
   projectedPerDirection,
   quantizeDepth,
   spritePath,
-  spritePeakBytes,
   timedFrameCount,
 } from "../../../src/preview/production";
 import { eventOccurrences } from "../../../src/realize/motion";
@@ -204,23 +202,6 @@ describe("paths and metadata helpers", () => {
       [0.5, 3.5, 4],
     ] as const)
       expect(depthPrecision(a, b, e).representable).toBe(true);
-  });
-  test("PNG allocation bound covers the stored fallback and a worst-case deflate", () => {
-    const [w, h] = [37, 23];
-    const raw = h * (w * 4 + 1);
-    const bound = pngEncodePeakBytes(w, h);
-    // At least the scanlines plus the stored stream, its chunk copy and the final file.
-    expect(bound).toBeGreaterThan(raw + 3 * (raw + 6));
-    // Actual allocations of the real encoder (stored fallback = worst case) stay below the bound.
-    const out = encodePngBytes(
-      w,
-      h,
-      new Uint8Array(w * h * 4).map((_, i) => (i * 7919) % 251),
-    );
-    expect(raw + (raw + 6 + 5) * 2 + out.length).toBeLessThanOrEqual(bound);
-    expect(out.length).toBeLessThanOrEqual(bound);
-    expect(spritePeakBytes(w, h, true)).toBe(4 * w * h * 4 + bound);
-    expect(spritePeakBytes(w, h, false)).toBe(2 * w * h * 4 + bound);
   });
   test("the manifest budget counts actual serialized bytes with escapes", () => {
     const plain = { name: "e", payload: "aaaa" };

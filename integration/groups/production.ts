@@ -19,6 +19,19 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { bundleOf } from "../../src/author/bundle";
+import {
+  appearance,
+  asset,
+  geometry,
+  layer,
+  material,
+  part,
+  point,
+  rig,
+  rigContract,
+} from "../../src/author/index";
+import type { Bundle } from "../../src/domain";
 import type {
   Description,
   PreviewResult,
@@ -33,11 +46,9 @@ import {
   quantizeDepth,
 } from "../../src/preview/production";
 import {
-  EXAMPLE_PROFILE,
-  PRODUCTION_ENTRIES,
+  exampleWithProfile,
   productionSeed,
 } from "../../tests/fixtures/production/seed";
-import { exampleDocuments } from "../../tests/fixtures/realization/example";
 import {
   type Decoded,
   decodePng,
@@ -46,13 +57,13 @@ import {
 } from "../../tests/support/png";
 import { type GroupContext, op, realizeOk } from "../context";
 import { ROOT } from "../host";
+import { seedWorkspace } from "../workspace";
 import { call, callOk, connectServer, startBridge, stopBridge } from "./mcp";
 
-const STACK = { kind: "asset", id: "stack.voxel#stack" } as const;
+const STACK = { kind: "asset", id: "stack.ts#stack" } as const;
 const stackReq = (extra: Record<string, unknown> = {}): never =>
   ({
-    snapshot: productionSeed(),
-    entries: [...PRODUCTION_ENTRIES],
+    bundle: productionSeed(),
     ...extra,
   }) as never;
 
@@ -260,9 +271,9 @@ export async function production(ctx: GroupContext): Promise<void> {
       await expectClosedPackage(pkg);
       const m = pkg.manifest;
       expect(m).toMatchObject({
-        sourceId: "stack.voxel#stack",
+        sourceId: "stack.ts#stack",
         target: { kind: "asset", poseId: null, animationId: null },
-        profileId: "profiles.voxel#sprites",
+        profileId: "stack.ts#sprites",
         durationSeconds: null,
         loop: false,
       });
@@ -314,8 +325,8 @@ export async function production(ctx: GroupContext): Promise<void> {
       ]);
       expect(m.instances[0]).toMatchObject({
         id: "stack",
-        assetId: "stack.voxel#stack",
-        appearanceId: "stack.voxel#stack_appearance",
+        assetId: "stack.ts#stack",
+        appearanceId: "stack.ts#stack_appearance",
       });
 
       // Front: exact crops on the common lattice and the independent byte oracles.
@@ -556,7 +567,7 @@ export async function production(ctx: GroupContext): Promise<void> {
         { index: 2, timeSeconds: 0.8, durationSeconds: 0 },
       ]);
       expect(ap.manifest).toMatchObject({ durationSeconds: 0.8, loop: false });
-      expect(ap.manifest.target.animationId).toBe("stack.voxel#drift_once");
+      expect(ap.manifest.target.animationId).toBe("stack.ts#drift_once");
       const inst = ap.manifest.instances[0];
       expect(inst?.samples.map((s) => s.root.position)).toEqual([
         [0, 0, 0],
@@ -641,16 +652,14 @@ export async function production(ctx: GroupContext): Promise<void> {
     "production",
     "synchronized worked-example package: timing, membership, anchors and variants",
     async () => {
-      const docs = { ...exampleDocuments(), "prod.voxel": EXAMPLE_PROFILE };
-      const entries = ["scene.voxel", "prod.voxel"];
+      const docs = exampleWithProfile();
       const key = (id: string) =>
         realizeOk(page, {
-          snapshot: docs,
-          entries,
+          bundle: docs,
           target: { kind: "composition", id },
         }).then((r) => r.summary.key);
-      const green = await key("scene.voxel#green_reach");
-      const blue = await key("scene.voxel#blue_reach");
+      const green = await key("scene.ts#green_reach");
+      const blue = await key("scene.ts#blue_reach");
       const gDir = join(root, "reach-green");
       const bDir = join(root, "reach-blue");
       const g = await produceOk(ctx, {
@@ -686,7 +695,7 @@ export async function production(ctx: GroupContext): Promise<void> {
       expect(m).toMatchObject({
         durationSeconds: 0.8,
         loop: false,
-        sourceId: "scene.voxel#green_reach",
+        sourceId: "scene.ts#green_reach",
       });
       expect(m.layers.map((l) => [l.id, l.priority])).toEqual([
         ["actor/body", 0],
@@ -704,8 +713,8 @@ export async function production(ctx: GroupContext): Promise<void> {
         },
       ]);
       expect(m.instances.map((i) => [i.id, i.assetId])).toEqual([
-        ["actor", "worker.voxel#green_worker"],
-        ["prop", "scene.voxel#crate"],
+        ["actor", "worker.ts#green_worker"],
+        ["prop", "scene.ts#crate"],
       ]);
       expect(m.instances[0]?.footprint).not.toBeNull();
       // Anchors come from the native frames: the prop handle is fixed, the grip reaches it.
@@ -713,21 +722,21 @@ export async function production(ctx: GroupContext): Promise<void> {
         s.anchors.find((a) => a.name === "handle"),
       );
       for (const a of handle ?? []) {
-        expect(a?.position[0]).toBeCloseTo(-0.35, 6);
-        expect(a?.position[1]).toBeCloseTo(0.9, 6);
-        expect(a?.position[2]).toBeCloseTo(0.35, 6);
+        expect(a?.position[0]).toBeCloseTo(-0.28, 6);
+        expect(a?.position[1]).toBeCloseTo(0.72, 6);
+        expect(a?.position[2]).toBeCloseTo(0.28, 6);
       }
       const grip = m.instances[0]?.samples.map((s) =>
         s.anchors.find((a) => a.name === "right_grip"),
       );
       for (const i of [1, 2]) {
-        expect(grip?.[i]?.position[0]).toBeCloseTo(-0.35, 2);
-        expect(grip?.[i]?.position[1]).toBeCloseTo(0.9, 2);
-        expect(grip?.[i]?.position[2]).toBeCloseTo(0.35, 2);
+        expect(grip?.[i]?.position[0]).toBeCloseTo(-0.28, 2);
+        expect(grip?.[i]?.position[1]).toBeCloseTo(0.72, 2);
+        expect(grip?.[i]?.position[2]).toBeCloseTo(0.28, 2);
       }
-      expect(grip?.[0]?.position[2]).toBeLessThan(0.1); // not yet reached at t=0
+      expect(grip?.[0]?.position[2]).toBeLessThan(0.08); // not yet reached at t=0
       const basis0 = cameraBasis(0, 45);
-      const want = project([-0.35, 0.9, 0.35], [0, 0, 0], basis0, 8);
+      const want = project([-0.28, 0.72, 0.28], [0, 0, 0], basis0, 10);
       expect(handle?.[0]?.projected[0]?.[0]).toBeCloseTo(want.x, 6);
       expect(handle?.[0]?.projected[0]?.[1]).toBeCloseTo(want.y, 6);
       // Motion is real: the reaching arm's partition changes across frames, the static prop's does not.
@@ -773,7 +782,7 @@ export async function production(ctx: GroupContext): Promise<void> {
           await bp.bytes(stb.depthPath as string),
         ),
       ).toBe(true);
-      expect(bp.manifest.sourceId).toBe("scene.voxel#blue_reach");
+      expect(bp.manifest.sourceId).toBe("scene.ts#blue_reach");
 
       // Representative inspectable artifacts (ignored by Git), not fixtures.
       const art = join(ROOT, ".tmp", "m0006-artifacts");
@@ -819,15 +828,20 @@ export async function production(ctx: GroupContext): Promise<void> {
           "produce",
         );
 
-        const snapshot = productionSeed();
+        const workspace = await seedWorkspace(
+          join(root, "mcp ws"),
+          "stack.ts",
+          "production",
+        );
         const realizeVia = async (anim: string, key: string, time?: number) =>
           (
             await callOk(c, "realize", {
-              snapshot,
-              entries: [...PRODUCTION_ENTRIES],
+              workspace,
+              sources: ["stack.ts"],
               key,
               target: {
-                ...STACK,
+                kind: STACK.kind,
+                id: "workspace/stack.ts#stack",
                 animation: anim,
                 ...(time !== undefined ? { time } : {}),
               },
@@ -915,9 +929,8 @@ export async function production(ctx: GroupContext): Promise<void> {
         const lateKey = await realizeVia("approach", "late", 0.2);
         // An unrelated project is the selected one; production must give the selection back.
         const other = await realizeOk(page, {
-          snapshot: previewlessOther(),
-          entries: ["other.voxel"],
-          target: { kind: "asset", id: "other.voxel#o" },
+          bundle: previewlessOther(),
+          target: { kind: "asset", id: "other.ts#o" },
         });
         const otherUuid = other.summary.projectUuid;
         await page.evaluate(
@@ -1092,29 +1105,24 @@ export async function production(ctx: GroupContext): Promise<void> {
 const pkg2 = (p: Package, path: string) => p.png(path);
 
 /** A second, unrelated one-cell asset (the project production must not disturb). */
-function previewlessOther(): Record<string, string> {
-  return {
-    "other.voxel": `material m
-    color #808080
-geometry g
-    size 1 1 1
-    density 1
-    point m at 0 0 0
-rig_contract c
-    bone root parent none
-rig r
-    contract c
-    bone root
-        position 0 0 0
-appearance a
-    rig r
-    layer l
-        priority 0
-        part p
-            geometry g
-            attach root
-asset o
-    appearance a
-`,
-  };
+function previewlessOther(): Bundle {
+  const m = material("m", "#808080");
+  const g = geometry({
+    key: "g",
+    size: [1, 1, 1],
+    cellCm: 100,
+    operations: [point(m, [0, 0, 0])],
+  });
+  const c = rigContract({ key: "c", bones: [{ name: "root", parent: null }] });
+  const r = rig({
+    key: "r",
+    contract: c,
+    bones: [{ name: "root", position: [0, 0, 0] }],
+  });
+  const a = appearance({
+    key: "a",
+    rig: r,
+    layers: [layer("l", 0, [part("p", g, { attach: "root" })])],
+  });
+  return bundleOf("other.ts", [asset({ key: "o", appearance: a })]);
 }

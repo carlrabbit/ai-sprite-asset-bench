@@ -8,7 +8,7 @@ import {
   matQuat,
   type Quat,
   type Vec3,
-} from "../dsl/math";
+} from "../domain/math";
 import type {
   ResolvedAnimation,
   ResolvedConstraint,
@@ -16,9 +16,9 @@ import type {
   ResolvedPose,
   ResolvedTrack,
   SpaceName,
-} from "../dsl/model";
+} from "../domain/model";
+import { EDITOR_MAX_STRING_LENGTH } from "../domain/representation";
 import { matrixToEuler } from "./frames";
-import { jsonBytes } from "./utf8";
 
 /**
  * Numerical policy. Time is never snapped, rounded to a grid or compared through an epsilon:
@@ -41,6 +41,9 @@ import { jsonBytes } from "./utf8";
  * functions throw `MotionRangeError`; they never return an invalid or non-finite value.
  */
 /** Largest representable loop quotient (iteration count) treated as exact. */
+/** Length of a value's JSON form, in the units of the editor's string limit. */
+const jsonChars = (value: unknown): number => JSON.stringify(value).length;
+
 export const MAX_ITERATIONS = 2 ** 50;
 
 export class MotionRangeError extends Error {
@@ -414,14 +417,6 @@ export interface EventOccurrence {
 }
 
 /**
- * Largest number of occurrences one request may return: every occurrence is bounded by 1 KiB of
- * the bridge's 128 MiB frame budget (name, payload, instance and animation ids included for any
- * realistic authored text). A larger interval is refused with a request to narrow it; nothing is
- * truncated.
- */
-export const MAX_EVENT_OCCURRENCES = 128 * 1024;
-
-/**
  * Occurrences of one clip's events inside the closed composition interval [from, to] (an
  * occurrence exactly at an endpoint is included). Pure and independent of seek history.
  *
@@ -442,8 +437,7 @@ export function eventOccurrences(
   start: number,
   from: number,
   to: number,
-  capacity = MAX_EVENT_OCCURRENCES,
-  maxBytes = Number.POSITIVE_INFINITY,
+  maxChars = EDITOR_MAX_STRING_LENGTH,
 ): EventOccurrence[] {
   const D = animation.duration;
   const list = animation.events;
@@ -478,27 +472,20 @@ export function eventOccurrences(
     first = Math.max(0, Math.floor(lo) - 1);
     last = Math.floor(hi) + 1;
   }
-  const perIteration = list.length - dropped.size;
-  const count = (last - first + 1) * perIteration;
-  if (count > capacity)
-    throw new MotionRangeError(
-      "motion.events-too-many",
-      `the event interval [${from}, ${to}] of '${animation.id}' can hold up to ${count} occurrences, more than the ${capacity} one response can carry; request a narrower interval`,
-    );
   // Authored names and payloads have no length bound, so the count alone does not bound the bytes
-  // the occurrences serialize to. Estimate them (exact UTF-8 of the strings, a fixed allowance for
+  // the occurrences serialize to. Estimate them (exact JSON length of the strings, a fixed allowance for
   // the numeric fields) before anything is allocated.
-  const fixed = 128 + jsonBytes(instance) + jsonBytes(animation.id);
+  const fixed = 128 + jsonChars(instance) + jsonChars(animation.id);
   let perPeriod = 0;
   list.forEach((e, i) => {
     if (!dropped.has(i))
-      perPeriod += fixed + jsonBytes(e.name) + jsonBytes(e.payload);
+      perPeriod += fixed + jsonChars(e.name) + jsonChars(e.payload);
   });
   const estimate = (last - first + 1) * perPeriod;
-  if (estimate > maxBytes)
+  if (estimate > maxChars)
     throw new MotionRangeError(
       "motion.events-too-many",
-      `the event interval [${from}, ${to}] of '${animation.id}' would serialize to about ${Math.round(estimate / 1048576)} MiB of occurrences, more than the remaining ${Math.max(0, Math.round(maxBytes / 1048576))} MiB of one response; request a narrower interval`,
+      `the event interval [${from}, ${to}] of '${animation.id}' would serialize to about ${estimate} characters of occurrences, more than the remaining ${Math.max(0, maxChars)} of one response; request a narrower interval`,
     );
   const out: EventOccurrence[] = [];
   for (let k = first; k <= last; k++) {
@@ -538,8 +525,7 @@ export function sceneEvents(
   }[],
   from: number,
   to: number,
-  capacity = MAX_EVENT_OCCURRENCES,
-  maxBytes = Number.POSITIVE_INFINITY,
+  maxChars = EDITOR_MAX_STRING_LENGTH,
 ): EventOccurrence[] {
   const rank = new Map(clips.map((c, i) => [c.instance, i]));
   const all: EventOccurrence[] = [];
@@ -551,16 +537,15 @@ export function sceneEvents(
       c.start,
       from,
       to,
-      capacity - all.length,
-      maxBytes - bytes,
+      maxChars - bytes,
     );
     for (const o of got)
       bytes +=
         128 +
-        jsonBytes(o.instance) +
-        jsonBytes(o.animation) +
-        jsonBytes(o.name) +
-        jsonBytes(o.payload);
+        jsonChars(o.instance) +
+        jsonChars(o.animation) +
+        jsonChars(o.name) +
+        jsonChars(o.payload);
     all.push(...got);
   }
   return all.sort(

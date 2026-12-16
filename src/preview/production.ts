@@ -3,6 +3,7 @@
 // versioned manifest shape. Host independent: no editor, no files, no rendering. The plugin
 // (src/plugin/production.ts) renders and writes; everything checkable without a host lives here.
 
+import { EDITOR_MAX_STRING_LENGTH } from "../domain/representation";
 import { type CameraBasis, project, type Vec3 } from "./camera";
 
 export const MANIFEST_SCHEMA_VERSION = 1;
@@ -96,37 +97,6 @@ export function depthOf(p: Vec3, origin: Vec3, basis: CameraBasis): number {
     (p[2] - origin[2]) * basis.C[2]
   );
 }
-
-/**
- * Conservative peak bytes of ONE PNG encoding of a w x h RGBA image by `encodePngBytes`, with
- * nothing assumed about compression: the filtered scanlines, the compressed stream (the larger of
- * the stored-block fallback and zlib's worst-case bound), the IDAT chunk copy and the final file
- * all counted as alive at once. The caller's RGBA input is not included.
- */
-export function pngEncodePeakBytes(width: number, height: number): number {
-  const raw = height * (width * 4 + 1);
-  const stored = 2 + raw + Math.max(1, Math.ceil(raw / 65535)) * 5 + 4;
-  const zlibWorst =
-    raw +
-    Math.ceil(raw / 4096) +
-    Math.ceil(raw / 16384) +
-    Math.ceil(raw / 2 ** 25) +
-    19;
-  const z = Math.max(stored, zlibWorst);
-  return raw + z + (z + 12) + (8 + 25 + (z + 12) + 12);
-}
-
-/**
- * Conservative peak raw memory of one sprite: the render readbacks and retained copies (two RGBA
- * buffers per channel for the readback and the retained image, color plus depth) with every
- * buffer assumed uncollected, plus one PNG encoding at its worst case.
- */
-export const spritePeakBytes = (
-  width: number,
-  height: number,
-  depth: boolean,
-): number =>
-  (depth ? 4 : 2) * (width * height * 4) + pngEncodePeakBytes(width, height);
 
 /** q = floor(((d - dMin) / (dMax - dMin)) * 65535 + 0.5); outside 0..65535 means out of range. */
 export function quantizeDepth(d: number, min: number, max: number): number {
@@ -479,12 +449,8 @@ export function projectedPerDirection(
 export const layerId = (instance: string, partition: string): string =>
   `${instance}/${partition}`;
 
-/**
- * Conservative estimate of the serialized manifest. The package is one JSON string, so the limit
- * is the engine's own string capacity (about 512 MiB of UTF-16 units); a production whose
- * metadata alone would exceed what can be held is refused before any image is rendered.
- */
-export const MANIFEST_BYTE_LIMIT = 2 ** 28;
+/** The manifest is one JSON document that the editor builds as one string (UTF-16 code units). */
+export const MANIFEST_CHAR_LIMIT = EDITOR_MAX_STRING_LENGTH;
 
 /** Serialized size (JSON string units) of a manifest fragment, escapes included. */
 export const jsonBytes = (value: unknown): number =>
@@ -497,7 +463,7 @@ export const jsonBytes = (value: unknown): number =>
  */
 export class ManifestBudget {
   used = 0;
-  constructor(readonly limit: number = MANIFEST_BYTE_LIMIT) {}
+  constructor(readonly limit: number = MANIFEST_CHAR_LIMIT) {}
   /** Adds the fragment (plus a separator); false once the limit is exceeded. */
   add(value: unknown): boolean {
     this.used += jsonBytes(value) + 1;

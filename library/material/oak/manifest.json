@@ -2,5 +2,5 @@
   "id": "material.oak",
   "kind": "material",
   "summary": "Oak timber.",
-  "color": "#9B754C"
+  "source": "material.ts#oak"
 }

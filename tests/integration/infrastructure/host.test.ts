@@ -13,6 +13,7 @@ import {
   identifyRoot,
   launchHost,
   stopHost,
+  supervise,
   TMP_ROOT,
   withHost,
 } from "../../../integration/host";
@@ -254,7 +255,45 @@ describe("withHost: exceptions after spawn still reach owned cleanup", () => {
     expect(await alive(m)).toEqual([]); // the spawned child was stopped through its handle
   }, 40_000);
 
-  test("a body that exceeds the run budget is stopped and cleaned up", async () => {
+  test("independent steps have no aggregate deadline, however long they add up to", async () => {
+    const m = marker();
+    const steps: number[] = [];
+    const { value } = await withHost(
+      { exe: process.execPath, label: "cdp", leadingArgs: sleeper(m) },
+      async () => {
+        for (let i = 0; i < 4; i++)
+          await supervise(`step ${i}`, 600, async () => {
+            await Bun.sleep(300);
+            steps.push(i);
+          });
+        return steps.length;
+      },
+    );
+    expect(value).toBe(4); // 1.2 s of work under a 0.6 s per-step watchdog
+    expect(await alive(m)).toEqual([]);
+  }, 40_000);
+
+  test("a hung step fails the run, is cleaned up, and leaves unrelated processes alone", async () => {
+    const m = marker();
+    const mUnrelated = marker();
+    const unrelated = Bun.spawn([process.execPath, ...sleeper(mUnrelated)], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+    spawned.push(unrelated);
+    const before = new Set(profiles());
+    await expect(
+      withHost(
+        { exe: process.execPath, label: "cdp", leadingArgs: sleeper(m) },
+        () => supervise("stuck", 700, () => new Promise<void>(() => {})),
+      ),
+    ).rejects.toThrow(/hung: no completion after 700 ms: stuck/);
+    expect(await alive(m)).toEqual([]);
+    expect(profiles().filter((p) => !before.has(p))).toEqual([]);
+    expect(unrelated.exitCode).toBeNull();
+  }, 40_000);
+
+  test("a hung root identity lookup is bounded and cleaned up", async () => {
     const m = marker();
     const before = new Set(profiles());
     await expect(
@@ -263,11 +302,12 @@ describe("withHost: exceptions after spawn still reach owned cleanup", () => {
           exe: process.execPath,
           label: "cdp",
           leadingArgs: sleeper(m),
-          runBudgetMs: 700,
+          lookup: () => new Promise<never>(() => {}),
+          startupTimeoutMs: 700,
         },
-        () => new Promise<void>(() => {}),
+        async () => "body must not run",
       ),
-    ).rejects.toThrow(/timed out after 700 ms: startup and scenarios/);
+    ).rejects.toThrow(/root identity lookup/);
     expect(await alive(m)).toEqual([]);
     expect(profiles().filter((p) => !before.has(p))).toEqual([]);
   }, 40_000);

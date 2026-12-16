@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { eulerMatrix, mulVec } from "../../../src/dsl/math";
-import type { ResolvedAnimation, ResolvedTrack } from "../../../src/dsl/model";
+import { eulerMatrix, mulVec } from "../../../src/domain/math";
+import type {
+  ResolvedAnimation,
+  ResolvedTrack,
+} from "../../../src/domain/model";
 import {
   clipClock,
   eventOccurrences,
@@ -275,7 +278,7 @@ describe("F2 safe event enumeration", () => {
   });
   test("a late normal interval does not enumerate earlier iterations", () => {
     const a = anim(true, [ev(0.25, "x")]);
-    const o = eventOccurrences("i", a, 0, 1_000_000, 1_000_002, 10);
+    const o = eventOccurrences("i", a, 0, 1_000_000, 1_000_002);
     expect(o.map((e) => e.iteration)).toEqual([1_000_000, 1_000_001]);
   });
   test("delayed start and zero-width interval", () => {
@@ -287,10 +290,10 @@ describe("F2 safe event enumeration", () => {
   });
   test("capacity refusal names a narrower interval and never truncates", () => {
     const a = anim(true, [ev(0.1, "x"), ev(0.2, "y")]);
-    expect(() => eventOccurrences("i", a, 0, 0, 1e6, 1000)).toThrow(
+    expect(() => eventOccurrences("i", a, 0, 0, 1e6, 100_000)).toThrow(
       /narrower interval/,
     );
-    expect(eventOccurrences("i", a, 0, 0, 10, 1000).length).toBe(20 + 0);
+    expect(eventOccurrences("i", a, 0, 0, 10, 100_000).length).toBe(20 + 0);
   });
   test("equal names with different payloads and duplicate multiplicity are preserved", () => {
     const a = anim(true, [

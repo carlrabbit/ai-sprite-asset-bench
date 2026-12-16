@@ -1,51 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createServer, type Server, type Socket } from "node:net";
-import {
-  BRIDGE_PROTOCOL,
-  encodeFrame,
-  FrameDecoder,
-} from "../../../src/bridge/protocol";
+import type { Server, Socket } from "node:net";
 import { BridgeClient } from "../../../src/mcp/client";
-
-/** A minimal stand-in bridge: hello, `status`, and `slow` (answered only when released). */
-function fakeBridge() {
-  const sockets: Socket[] = [];
-  const held: (() => void)[] = [];
-  const server: Server = createServer((socket) => {
-    sockets.push(socket);
-    const decoder = new FrameDecoder();
-    socket.on("error", () => {});
-    socket.on("data", (chunk) => {
-      for (const m of decoder.push(chunk) as {
-        id: number;
-        op: string;
-      }[]) {
-        const reply = (result: unknown) =>
-          socket.write(encodeFrame({ id: m.id, ok: true, result }));
-        if (m.op === "hello")
-          reply({
-            protocol: BRIDGE_PROTOCOL,
-            plugin: { id: "p", version: "0.0.0", commit: "development" },
-            host: { name: "Blockbench", version: "x" },
-            operations: ["status", "slow"],
-          });
-        else if (m.op === "slow") held.push(() => reply({ slow: true }));
-        else reply({ socket: sockets.indexOf(socket) });
-      }
-    });
-  });
-  return {
-    sockets,
-    held,
-    server,
-    listen: () =>
-      new Promise<number>((resolve) =>
-        server.listen(0, "127.0.0.1", () =>
-          resolve((server.address() as { port: number }).port),
-        ),
-      ),
-  };
-}
+import { fakeBridge } from "./fake-bridge";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const servers: Server[] = [];

@@ -2,5 +2,5 @@
   "id": "material.plaster",
   "kind": "material",
   "summary": "Warm plaster wall base.",
-  "color": "#B0A090"
+  "source": "material.ts#plaster"
 }

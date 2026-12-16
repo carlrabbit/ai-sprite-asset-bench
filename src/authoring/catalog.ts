@@ -3,7 +3,7 @@
 
 import { compactLine, normalizeEol } from "./json";
 import type { Library, LoadedManifest } from "./library";
-import type { Json } from "./types";
+import type { Json, ParamSpec } from "./types";
 
 export const CATALOG_PATH = "catalog.jsonl";
 const ORDER = [
@@ -33,33 +33,27 @@ export interface CatalogRecord {
   readonly suitability?: Record<string, Json>;
   readonly properties?: Record<string, Json>;
   readonly provides?: readonly string[];
-  /** Compact parameter summary: name -> "type[min..max]|enum". */
-  readonly parameters?: Record<string, string>;
+  /**
+   * Complete parameter metadata derived from the definition's one configuration schema, so that
+   * planners and `describe` need not evaluate any module.
+   */
+  readonly parameters?: readonly ParamSpec[];
   readonly uses?: readonly string[];
   /** Authoritative technical data derived by resolution where available. */
   readonly technical?: Record<string, Json>;
   readonly summary?: string;
 }
 
-function summarizeParam(p: {
-  type: string;
-  min?: number;
-  max?: number;
-  allowed?: readonly unknown[];
-  required?: boolean;
-}): string {
-  let s = p.type;
-  if (p.allowed) s += `{${p.allowed.join("|")}}`;
-  else if (p.min !== undefined || p.max !== undefined)
-    s += `[${p.min ?? ""}..${p.max ?? ""}]`;
-  return p.required ? `${s}!` : s;
+/** What catalog generation derives by evaluating one reusable's definition. */
+export interface Derived {
+  readonly parameters?: readonly ParamSpec[];
+  readonly technical?: Record<string, Json>;
 }
-
-export type Derive = (m: LoadedManifest) => Record<string, Json> | undefined;
+export type Derive = (m: LoadedManifest) => Derived;
 
 export function recordOf(m: LoadedManifest, derive?: Derive): CatalogRecord {
   const x = m.manifest;
-  const technical = derive?.(m);
+  const { parameters, technical } = derive?.(m) ?? {};
   return {
     id: x.id,
     kind: x.kind,
@@ -74,13 +68,7 @@ export function recordOf(m: LoadedManifest, derive?: Derive): CatalogRecord {
       ? { properties: x.properties as Record<string, Json> }
       : {}),
     ...(x.provides ? { provides: x.provides } : {}),
-    ...(x.parameters?.length
-      ? {
-          parameters: Object.fromEntries(
-            x.parameters.map((p) => [p.name, summarizeParam(p)]),
-          ),
-        }
-      : {}),
+    ...(parameters?.length ? { parameters } : {}),
     ...(x.uses ? { uses: x.uses } : {}),
     ...(technical && Object.keys(technical).length ? { technical } : {}),
     ...(x.summary ? { summary: x.summary } : {}),
@@ -163,4 +151,27 @@ export function checkCatalog(
     );
   problems.push("run 'bun run asset -- catalog generate' to regenerate");
   return { ok: false, problems };
+}
+
+/** Records that no longer describe their manifest (derived fields are not re-evaluated here). */
+export function staleRecords(
+  lib: Library,
+  records: readonly CatalogRecord[],
+): string[] {
+  const identity = (r: CatalogRecord): string => {
+    const { parameters: _p, technical: _t, ...rest } = r;
+    return compactLine(rest as unknown as Json, ORDER);
+  };
+  const have = new Map(records.map((r) => [r.id, r]));
+  const problems: string[] = [];
+  for (const m of lib.manifests) {
+    const r = have.get(m.manifest.id);
+    if (!r) problems.push(`missing catalog record '${m.manifest.id}'`);
+    else if (identity(r) !== identity(recordOf(m)))
+      problems.push(`stale catalog record '${m.manifest.id}'`);
+  }
+  for (const id of have.keys())
+    if (!lib.byId.has(id))
+      problems.push(`catalog record '${id}' has no manifest`);
+  return problems;
 }

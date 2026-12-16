@@ -1,6 +1,7 @@
-// End-to-end pure authoring: reusable/inline root -> resolved tree -> flat asset -> generated
-// DSL snapshot -> prepared appearance -> wire extension. No process, host or bridge involved.
+// End-to-end pure authoring: reusable or typed root model -> resolved tree -> flat asset -> typed
+// declaration bundle -> prepared appearance -> wire extension. No process, host or bridge involved.
 
+import type { ModelRef } from "../author/physical";
 import { planRealization, type RealizationPlan } from "../realize/plan";
 import { type Appearance, prepareAppearance } from "./appearance";
 import type { RGB } from "./effects";
@@ -10,39 +11,18 @@ import {
   type FlatAsset,
   flatten,
   type Resolved,
-  resolveSpec,
   resolveUse,
 } from "./model";
 import type { LoadedRegistry } from "./registry";
-import type { FileSource } from "./source";
-import { parseComponent } from "./spec";
-import { AuthoringError, type Diagnostic, type Json } from "./types";
-import { createVoxelLoader } from "./voxels";
+import { AuthoringError, type Diagnostic } from "./types";
 import { type AuthoringWire, toWire } from "./wire";
 
-/**
- * A bounded authoring workspace: the current production's own files (model JSON, geometry and
- * profile documents), distinct from the reusable library. Only the selected import closure is read.
- */
-export interface AuthorWorkspace {
-  readonly files: FileSource;
-  /** Workspace-relative directory of the selected inline model document ("" = the workspace root). */
-  readonly dir: string;
-}
-
 export interface AuthorRequest {
-  /** A reusable model id; or `inline` component JSON. */
-  readonly use?: string;
-  readonly inline?: Json;
-  /**
-   * The workspace that holds the inline model's source files. Relative voxel references of the inline
-   * model (and of components nested inline in it) resolve from `workspace.dir`; reusables invoked from it
-   * resolve from their own library source. Without a workspace an inline model resolves from the library root.
-   */
-  readonly workspace?: AuthorWorkspace;
-  readonly parameters?: Record<string, Json>;
+  /** A reusable model id, or a typed model or configured use from a selected source. */
+  readonly use: ModelRef;
+  readonly parameters?: Readonly<Record<string, unknown>>;
   readonly variant?: string;
-  /** DSL asset identifier (default derived from the reusable id). */
+  /** Asset identifier (default derived from the reusable id or model key). */
   readonly name?: string;
   readonly production?: ProductionOptions;
 }
@@ -58,44 +38,34 @@ export interface Authored {
   readonly diagnostics: readonly Diagnostic[];
 }
 
-export const defaultName = (use: string | undefined): string =>
-  use ? `a_${use.replace(/[^A-Za-z0-9]/g, "_")}` : "a_inline";
+export const defaultName = (use: ModelRef): string => {
+  if (typeof use === "string") return `a_${use.replace(/[^A-Za-z0-9]/g, "_")}`;
+  if (use.$def === "use") return defaultName(use.model);
+  return use.$def === "model" ? `a_${use.key}` : "a_model";
+};
 
 export function author(reg: LoadedRegistry, req: AuthorRequest): Authored {
   const diagnostics: Diagnostic[] = [];
-  const registry: LoadedRegistry = req.workspace
-    ? {
-        ...reg,
-        voxel: createVoxelLoader({
-          library: reg.librarySource,
-          workspace: req.workspace.files,
-        }),
-      }
-    : reg;
-  const ctx: Context = {
-    registry,
-    diagnostics,
-    stack: [],
-    ...(req.workspace && req.inline !== undefined
-      ? { source: { root: "workspace", dir: req.workspace.dir } }
-      : {}),
-  };
+  const ctx: Context = { registry: reg, diagnostics, stack: [] };
   const name = req.name ?? defaultName(req.use);
   let resolved: Resolved;
-  if ((req.use === undefined) === (req.inline === undefined))
-    throw new AuthoringError(
-      "author.source",
-      "give exactly one of use or inline",
-    );
-  if (req.use !== undefined)
-    resolved = resolveUse(ctx, req.use, req.parameters, req.variant, name);
-  else
-    resolved = resolveSpec(
+  let flat: FlatAsset;
+  try {
+    resolved = resolveUse(
       ctx,
-      parseComponent(req.inline as Json, reg.vocab, name),
+      { use: req.use, parameters: req.parameters, variant: req.variant },
       name,
     );
-  const flat = flatten(resolved, name);
+    flat = flatten(resolved, name);
+  } catch (e) {
+    // nesting is bounded by the runtime's stack, not by a chosen depth
+    if (e instanceof RangeError && /call stack/i.test(e.message))
+      throw new AuthoringError(
+        "model.too-deep",
+        `component nesting of '${name}' exhausted the runtime stack; a model that keeps using itself never ends`,
+      );
+    throw e;
+  }
   const lowered = lower(flat, name, reg.colorOf, req.production);
   const planned = planRealization(lowered.model, {
     kind: "asset",
@@ -124,7 +94,7 @@ export function author(reg: LoadedRegistry, req: AuthorRequest): Authored {
     lowered.parts,
     plan,
     rgbOf,
-    (id) => reg.operation("detailing", id),
+    (id) => reg.operation("detailing", id).def,
     diagnostics,
   );
   const wire =

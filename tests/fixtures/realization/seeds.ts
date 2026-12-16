@@ -1,334 +1,574 @@
-// Small, immutable-by-convention source seeds. Each caller gets a fresh snapshot.
+// Small typed source seeds. Each caller gets fresh definitions.
 // These are authored inputs, not generated native model snapshots.
-export function voxelSeed(): Record<string, string> {
-  return {
-    "geometry.voxel": `material red
-    color #A04030
-material same_red
-    color #A04030
-material blue
-    color #3050A0
-geometry solid
-    size 3 3 3
-    density 4
-    fill red all
-geometry mixed
-    size 3 2 2
-    density 2
-    origin 0.25 0.5 0.75
-    palette
-        R red
-        S same_red
-        B blue
-    slices z
-        0
-            RS.
-            RR.
-        1
-            .B.
-            R..
-geometry empty
-    size 2 2 2
-    density 8
-`,
-  };
-}
 
-export function transformSeed(): Record<string, string> {
-  return {
-    "transform.voxel": `material copper
-    color #B87333
-material teal
-    color #287F83
-geometry block
-    size 2 1 1
-    density 2
-    origin 0.25 0.5 0.75
-    fill copper all
-geometry pin
-    size 1 1 1
-    density 4
-    fill teal all
-rig_contract hinge
-    bone root parent none
-    bone child parent root
-    anchor socket on child
-rig hinge_rig
-    contract hinge
-    bone root
-        position 1 2 3
-        rotation 0 0 90
-    bone child
-        position 2 1 0
-        rotation 90 0 0
-    anchor socket
-        position 1 0 2
-        rotation 0 90 0
-appearance hinge_appearance
-    rig hinge_rig
-    layer shell
-        priority 0
-        part plate
-            geometry block
-            attach child
-            position 0 1 2
-            rotation 0 90 0
-    layer trim
-        priority 10
-        part base_pin
-            geometry pin
-            attach root
-        sublayer default
-            part child_pin
-                geometry pin
-                attach child
-appearance teal_variant
-    based_on hinge_appearance
-    replace layer shell
-        priority 0
-        part plate
-            geometry pin
-            attach child
-            position 0 1 2
-            rotation 0 90 0
-asset hinge_asset
-    appearance hinge_appearance
-asset teal_asset
-    appearance teal_variant
-pose shifted
-    contract hinge
-    translate child 1 0 0
-    rotate child 0 0 90
-rig_contract marker
-    bone root parent none
-    anchor plug on root
-rig marker_rig
-    contract marker
-    bone root
-        position 0 0 0
-    anchor plug
-        position 1 0 0
-        rotation 0 0 90
-appearance marker_appearance
-    rig marker_rig
-    layer body
-        priority 0
-        part pin
-            geometry pin
-            attach root
-asset marker_asset
-    appearance marker_appearance
-composition pair
-    instance a
-        asset hinge_asset
-        position 10 0 -2
-        rotation 0 90 0
-    instance b
-        asset hinge_asset
-        position -3 1 2
-composition aligned
-    instance a
-        asset hinge_asset
-        position 10 0 -2
-        rotation 0 90 0
-    instance marker
-        asset marker_asset
-        align plug to a.socket
-composition posed
-    instance a
-        asset hinge_asset
-        position 10 0 -2
-        rotation 0 90 0
-        pose shifted
-    instance b
-        asset hinge_asset
-        position -3 1 2
-`,
-  };
-}
+import {
+  appearance,
+  asset,
+  bundleOf,
+  composition,
+  fill,
+  geometry,
+  instance,
+  type Layer,
+  layer,
+  material,
+  part,
+  pose,
+  rig,
+  rigContract,
+  slices,
+  sublayer,
+} from "../../../src/author/index";
+import type { Bundle } from "../../../src/domain";
 
-export function ikSeed(): Record<string, string> {
+/** Cell-level oracles: 10 cm cells, so the cell structure stays small and hand-checkable. */
+export function voxelDefs() {
+  const red = material("red", "#A04030");
+  const same_red = material("same_red", "#A04030");
+  const blue = material("blue", "#3050A0");
+  const solid = geometry({
+    key: "solid",
+    size: [3, 3, 3],
+    cellCm: 10,
+    operations: [fill(red)],
+  });
+  const mixed = geometry({
+    key: "mixed",
+    size: [3, 2, 2],
+    cellCm: 10,
+    originCm: [25, 50, 75],
+    palette: { R: red, S: same_red, B: blue },
+    operations: [
+      slices(
+        "z",
+        0,
+        `
+          RS.
+          RR.
+        `,
+      ),
+      slices(
+        "z",
+        1,
+        `
+          .B.
+          R..
+        `,
+      ),
+    ],
+  });
+  const empty = geometry({
+    key: "empty",
+    size: [2, 2, 2],
+    cellCm: 10,
+    operations: [],
+  });
   return {
-    "ik.voxel": `material gray
-    color #777777
-material gold
-    color #D9A441
-geometry joint
-    size 1 1 1
-    density 4
-    fill gray all
-geometry tip
-    size 1 1 1
-    density 8
-    fill gold all
-rig_contract arm
-    bone root parent none
-    bone shoulder parent root
-    bone elbow parent shoulder
-    bone hand parent elbow
-    bone sibling parent root
-    anchor grip on hand
-    ik reach root shoulder end hand
-rig arm_rig
-    contract arm
-    bone root
-        position 1 0 2
-        rotation 0 90 0
-    bone shoulder
-        position 0 1 0
-    bone elbow
-        position 1 0 0
-    bone hand
-        position 0.75 0 0
-    bone sibling
-        position 0 0 1
-    anchor grip
-        position 0 0 0
-    ik reach
-        pole 3 1 2
-appearance arm_appearance
-    rig arm_rig
-    layer body
-        priority 0
-        part shoulder_joint
-            geometry joint
-            attach shoulder
-        part elbow_joint
-            geometry joint
-            attach elbow
-        part hand_joint
-            geometry joint
-            attach hand
-        part sibling_joint
-            geometry joint
-            attach sibling
-    layer trim
-        priority 10
-        part hand_tip
-            geometry tip
-            attach hand
-asset arm_asset
-    appearance arm_appearance
-pose local_target
-    contract arm
-    target reach space local position 1 2 0
-pose asset_target
-    contract arm
-    target reach space asset position 1 2 1
-pose scene_target
-    contract arm
-    target reach space composition position 2 1 4
-pose unreachable
-    contract arm
-    target reach space local position 10 1 0
-composition rest_scene
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-composition local_scene
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-        pose local_target
-composition asset_scene
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-        pose asset_target
-composition target_scene
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-        pose scene_target
-composition unreachable_scene
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-        pose unreachable
-`,
+    red,
+    same_red,
+    blue,
+    solid,
+    mixed,
+    empty,
   };
 }
+export const voxelSeed = (): Bundle =>
+  bundleOf("geometry.ts", Object.values(voxelDefs()));
+
+export function transformDefs() {
+  const copper = material("copper", "#B87333");
+  const teal = material("teal", "#287F83");
+  const block = geometry({
+    key: "block",
+    size: [2, 1, 1],
+    cellCm: 10,
+    originCm: [25, 50, 75],
+    operations: [fill(copper)],
+  });
+  const pin = geometry({
+    key: "pin",
+    size: [1, 1, 1],
+    cellCm: 1,
+    operations: [fill(teal)],
+  });
+  const hinge = rigContract({
+    key: "hinge",
+    bones: [
+      { name: "root", parent: null },
+      { name: "child", parent: "root" },
+    ],
+    anchors: [{ name: "socket", bone: "child" }],
+  });
+  const hinge_rig = rig({
+    key: "hinge_rig",
+    contract: hinge,
+    bones: [
+      { name: "root", position: [1, 2, 3], rotation: [0, 0, 90] },
+      { name: "child", position: [2, 1, 0], rotation: [90, 0, 0] },
+    ],
+    anchors: [{ name: "socket", position: [1, 0, 2], rotation: [0, 90, 0] }],
+  });
+  const hinge_appearance = appearance({
+    key: "hinge_appearance",
+    rig: hinge_rig,
+    layers: [
+      layer("shell", 0, [
+        part("plate", block, {
+          attach: "child",
+          position: [0, 1, 2],
+          rotation: [0, 90, 0],
+        }),
+      ]),
+      layer(
+        "trim",
+        10,
+        [part("base_pin", pin, { attach: "root" })],
+        [sublayer("default", [part("child_pin", pin, { attach: "child" })])],
+      ),
+    ],
+  });
+  const teal_variant = appearance({
+    key: "teal_variant",
+    rig: hinge_rig,
+    layers: [
+      layer("shell", 0, [
+        part("plate", pin, {
+          attach: "child",
+          position: [0, 1, 2],
+          rotation: [0, 90, 0],
+        }),
+      ]),
+      hinge_appearance.layers[1] as Layer,
+    ],
+  });
+  const hinge_asset = asset({
+    key: "hinge_asset",
+    appearance: hinge_appearance,
+  });
+  const teal_asset = asset({ key: "teal_asset", appearance: teal_variant });
+  const shifted = pose({
+    key: "shifted",
+    contract: hinge,
+    rotations: [{ bone: "child", value: [0, 0, 90] }],
+    translations: [{ bone: "child", value: [1, 0, 0] }],
+  });
+  const marker = rigContract({
+    key: "marker",
+    bones: [{ name: "root", parent: null }],
+    anchors: [{ name: "plug", bone: "root" }],
+  });
+  const marker_rig = rig({
+    key: "marker_rig",
+    contract: marker,
+    bones: [{ name: "root", position: [0, 0, 0] }],
+    anchors: [{ name: "plug", position: [1, 0, 0], rotation: [0, 0, 90] }],
+  });
+  const marker_appearance = appearance({
+    key: "marker_appearance",
+    rig: marker_rig,
+    layers: [layer("body", 0, [part("pin", pin, { attach: "root" })])],
+  });
+  const marker_asset = asset({
+    key: "marker_asset",
+    appearance: marker_appearance,
+  });
+  const pair = composition({
+    key: "pair",
+    instances: [
+      instance("a", hinge_asset, {
+        position: [10, 0, -2],
+        rotation: [0, 90, 0],
+      }),
+      instance("b", hinge_asset, { position: [-3, 1, 2] }),
+    ],
+  });
+  const aligned = composition({
+    key: "aligned",
+    instances: [
+      instance("a", hinge_asset, {
+        position: [10, 0, -2],
+        rotation: [0, 90, 0],
+      }),
+      instance("marker", marker_asset, {
+        align: { anchor: "plug", target: { instance: "a", anchor: "socket" } },
+      }),
+    ],
+  });
+  const posed = composition({
+    key: "posed",
+    instances: [
+      instance("a", hinge_asset, {
+        position: [10, 0, -2],
+        rotation: [0, 90, 0],
+        pose: shifted,
+      }),
+      instance("b", hinge_asset, { position: [-3, 1, 2] }),
+    ],
+  });
+  return {
+    copper,
+    teal,
+    block,
+    pin,
+    hinge,
+    hinge_rig,
+    hinge_appearance,
+    teal_variant,
+    hinge_asset,
+    teal_asset,
+    shifted,
+    marker,
+    marker_rig,
+    marker_appearance,
+    marker_asset,
+    pair,
+    aligned,
+    posed,
+  };
+}
+export const transformSeed = (): Bundle =>
+  bundleOf("transform.ts", Object.values(transformDefs()));
+
+export function ikDefs() {
+  const gray = material("gray", "#777777");
+  const gold = material("gold", "#D9A441");
+  const joint = geometry({
+    key: "joint",
+    size: [1, 1, 1],
+    cellCm: 10,
+    operations: [fill(gray)],
+  });
+  const tip = geometry({
+    key: "tip",
+    size: [1, 1, 1],
+    cellCm: 10,
+    operations: [fill(gold)],
+  });
+  const arm = rigContract({
+    key: "arm",
+    bones: [
+      { name: "root", parent: null },
+      { name: "shoulder", parent: "root" },
+      { name: "elbow", parent: "shoulder" },
+      { name: "hand", parent: "elbow" },
+      { name: "sibling", parent: "root" },
+    ],
+    anchors: [{ name: "grip", bone: "hand" }],
+    chains: [{ name: "reach", root: "shoulder", end: "hand" }],
+  });
+  const arm_rig = rig({
+    key: "arm_rig",
+    contract: arm,
+    bones: [
+      { name: "root", position: [1, 0, 2], rotation: [0, 90, 0] },
+      { name: "shoulder", position: [0, 1, 0] },
+      { name: "elbow", position: [1, 0, 0] },
+      { name: "hand", position: [0.75, 0, 0] },
+      { name: "sibling", position: [0, 0, 1] },
+    ],
+    anchors: [{ name: "grip", position: [0, 0, 0] }],
+    chains: [{ name: "reach", pole: [3, 1, 2] }],
+  });
+  const arm_appearance = appearance({
+    key: "arm_appearance",
+    rig: arm_rig,
+    layers: [
+      layer("body", 0, [
+        part("shoulder_joint", joint, { attach: "shoulder" }),
+        part("elbow_joint", joint, { attach: "elbow" }),
+        part("hand_joint", joint, { attach: "hand" }),
+        part("sibling_joint", joint, { attach: "sibling" }),
+      ]),
+      layer("trim", 10, [part("hand_tip", tip, { attach: "hand" })]),
+    ],
+  });
+  const arm_asset = asset({ key: "arm_asset", appearance: arm_appearance });
+  const local_target = pose({
+    key: "local_target",
+    contract: arm,
+    targets: [{ chain: "reach", space: "local", position: [1, 2, 0] }],
+  });
+  const asset_target = pose({
+    key: "asset_target",
+    contract: arm,
+    targets: [{ chain: "reach", space: "asset", position: [1, 2, 1] }],
+  });
+  const scene_target = pose({
+    key: "scene_target",
+    contract: arm,
+    targets: [{ chain: "reach", space: "composition", position: [2, 1, 4] }],
+  });
+  const unreachable = pose({
+    key: "unreachable",
+    contract: arm,
+    targets: [{ chain: "reach", space: "local", position: [10, 1, 0] }],
+  });
+  const rest_scene = composition({
+    key: "rest_scene",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+      }),
+    ],
+  });
+  const local_scene = composition({
+    key: "local_scene",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+        pose: local_target,
+      }),
+    ],
+  });
+  const asset_scene = composition({
+    key: "asset_scene",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+        pose: asset_target,
+      }),
+    ],
+  });
+  const target_scene = composition({
+    key: "target_scene",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+        pose: scene_target,
+      }),
+    ],
+  });
+  const unreachable_scene = composition({
+    key: "unreachable_scene",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+        pose: unreachable,
+      }),
+    ],
+  });
+  return {
+    gray,
+    gold,
+    joint,
+    tip,
+    arm,
+    arm_rig,
+    arm_appearance,
+    arm_asset,
+    local_target,
+    asset_target,
+    scene_target,
+    unreachable,
+    rest_scene,
+    local_scene,
+    asset_scene,
+    target_scene,
+    unreachable_scene,
+  };
+}
+export const ikSeed = (): Bundle => bundleOf("ik.ts", Object.values(ikDefs()));
 
 /**
  * IK arm plus an oriented marker (plug anchor at local (1,0,0), rotated 90 about Z), composed so
  * that an anchor moved by a named IK pose takes part in alignment (A2 evaluated-anchor cases).
- * Reuses the IK seed's arm declarations unchanged.
  */
-export function alignSeed(): Record<string, string> {
-  const arm = (ikSeed()["ik.voxel"] as string).split("\ncomposition ")[0];
+export function alignDefs() {
+  const gray = material("gray", "#777777");
+  const gold = material("gold", "#D9A441");
+  const joint = geometry({
+    key: "joint",
+    size: [1, 1, 1],
+    cellCm: 10,
+    operations: [fill(gray)],
+  });
+  const tip = geometry({
+    key: "tip",
+    size: [1, 1, 1],
+    cellCm: 10,
+    operations: [fill(gold)],
+  });
+  const arm = rigContract({
+    key: "arm",
+    bones: [
+      { name: "root", parent: null },
+      { name: "shoulder", parent: "root" },
+      { name: "elbow", parent: "shoulder" },
+      { name: "hand", parent: "elbow" },
+      { name: "sibling", parent: "root" },
+    ],
+    anchors: [{ name: "grip", bone: "hand" }],
+    chains: [{ name: "reach", root: "shoulder", end: "hand" }],
+  });
+  const arm_rig = rig({
+    key: "arm_rig",
+    contract: arm,
+    bones: [
+      { name: "root", position: [1, 0, 2], rotation: [0, 90, 0] },
+      { name: "shoulder", position: [0, 1, 0] },
+      { name: "elbow", position: [1, 0, 0] },
+      { name: "hand", position: [0.75, 0, 0] },
+      { name: "sibling", position: [0, 0, 1] },
+    ],
+    anchors: [{ name: "grip", position: [0, 0, 0] }],
+    chains: [{ name: "reach", pole: [3, 1, 2] }],
+  });
+  const arm_appearance = appearance({
+    key: "arm_appearance",
+    rig: arm_rig,
+    layers: [
+      layer("body", 0, [
+        part("shoulder_joint", joint, { attach: "shoulder" }),
+        part("elbow_joint", joint, { attach: "elbow" }),
+        part("hand_joint", joint, { attach: "hand" }),
+        part("sibling_joint", joint, { attach: "sibling" }),
+      ]),
+      layer("trim", 10, [part("hand_tip", tip, { attach: "hand" })]),
+    ],
+  });
+  const arm_asset = asset({ key: "arm_asset", appearance: arm_appearance });
+  const local_target = pose({
+    key: "local_target",
+    contract: arm,
+    targets: [{ chain: "reach", space: "local", position: [1, 2, 0] }],
+  });
+  const asset_target = pose({
+    key: "asset_target",
+    contract: arm,
+    targets: [{ chain: "reach", space: "asset", position: [1, 2, 1] }],
+  });
+  const scene_target = pose({
+    key: "scene_target",
+    contract: arm,
+    targets: [{ chain: "reach", space: "composition", position: [2, 1, 4] }],
+  });
+  const unreachable = pose({
+    key: "unreachable",
+    contract: arm,
+    targets: [{ chain: "reach", space: "local", position: [10, 1, 0] }],
+  });
+  const marker = rigContract({
+    key: "marker",
+    bones: [{ name: "root", parent: null }],
+    anchors: [{ name: "plug", bone: "root" }],
+  });
+  const marker_rig = rig({
+    key: "marker_rig",
+    contract: marker,
+    bones: [{ name: "root", position: [0, 0, 0] }],
+    anchors: [{ name: "plug", position: [1, 0, 0], rotation: [0, 0, 90] }],
+  });
+  const marker_appearance = appearance({
+    key: "marker_appearance",
+    rig: marker_rig,
+    layers: [layer("body", 0, [part("pin", tip, { attach: "root" })])],
+  });
+  const marker_asset = asset({
+    key: "marker_asset",
+    appearance: marker_appearance,
+  });
+  const grip_follow = composition({
+    key: "grip_follow",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+        pose: asset_target,
+      }),
+      instance("tool", marker_asset, {
+        align: {
+          anchor: "plug",
+          target: { instance: "actor", anchor: "grip" },
+        },
+      }),
+      instance("bystander", marker_asset, { position: [9, 9, 9] }),
+    ],
+  });
+  const grip_rest = composition({
+    key: "grip_rest",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+      }),
+      instance("tool", marker_asset, {
+        align: {
+          anchor: "plug",
+          target: { instance: "actor", anchor: "grip" },
+        },
+      }),
+    ],
+  });
+  const arm_follows_post = composition({
+    key: "arm_follows_post",
+    instances: [
+      instance("post", marker_asset, {
+        position: [6, 0, 1],
+        rotation: [0, 90, 0],
+      }),
+      instance("actor", arm_asset, {
+        pose: asset_target,
+        align: { anchor: "grip", target: { instance: "post", anchor: "plug" } },
+      }),
+    ],
+  });
+  const scene_follow = composition({
+    key: "scene_follow",
+    instances: [
+      instance("actor", arm_asset, {
+        position: [4, 0, 3],
+        rotation: [0, 0, 90],
+        pose: scene_target,
+      }),
+      instance("tool", marker_asset, {
+        align: {
+          anchor: "plug",
+          target: { instance: "actor", anchor: "grip" },
+        },
+      }),
+    ],
+  });
+  const coupled = composition({
+    key: "coupled",
+    instances: [
+      instance("post", marker_asset, {
+        position: [6, 0, 1],
+        rotation: [0, 90, 0],
+      }),
+      instance("actor", arm_asset, {
+        pose: scene_target,
+        align: { anchor: "grip", target: { instance: "post", anchor: "plug" } },
+      }),
+    ],
+  });
   return {
-    "align.voxel": `${arm}
-rig_contract marker
-    bone root parent none
-    anchor plug on root
-rig marker_rig
-    contract marker
-    bone root
-        position 0 0 0
-    anchor plug
-        position 1 0 0
-        rotation 0 0 90
-appearance marker_appearance
-    rig marker_rig
-    layer body
-        priority 0
-        part pin
-            geometry tip
-            attach root
-asset marker_asset
-    appearance marker_appearance
-composition grip_follow
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-        pose asset_target
-    instance tool
-        asset marker_asset
-        align plug to actor.grip
-    instance bystander
-        asset marker_asset
-        position 9 9 9
-composition grip_rest
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-    instance tool
-        asset marker_asset
-        align plug to actor.grip
-composition arm_follows_post
-    instance post
-        asset marker_asset
-        position 6 0 1
-        rotation 0 90 0
-    instance actor
-        asset arm_asset
-        pose asset_target
-        align grip to post.plug
-composition scene_follow
-    instance actor
-        asset arm_asset
-        position 4 0 3
-        rotation 0 0 90
-        pose scene_target
-    instance tool
-        asset marker_asset
-        align plug to actor.grip
-composition coupled
-    instance post
-        asset marker_asset
-        position 6 0 1
-        rotation 0 90 0
-    instance actor
-        asset arm_asset
-        pose scene_target
-        align grip to post.plug
-`,
+    gray,
+    gold,
+    joint,
+    tip,
+    arm,
+    arm_rig,
+    arm_appearance,
+    arm_asset,
+    local_target,
+    asset_target,
+    scene_target,
+    unreachable,
+    marker,
+    marker_rig,
+    marker_appearance,
+    marker_asset,
+    grip_follow,
+    grip_rest,
+    arm_follows_post,
+    scene_follow,
+    coupled,
   };
 }
+export const alignSeed = (): Bundle =>
+  bundleOf("align.ts", Object.values(alignDefs()));

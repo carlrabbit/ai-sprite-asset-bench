@@ -8,8 +8,9 @@
 // Pure math (camera basis, lattice framing, lighting convention, sheet layout) lives in
 // ../preview and is unit tested without the editor.
 
-import { rgbaBytes } from "../bridge/budget";
-import type { ResolvedProduction } from "../dsl";
+import { imageFits } from "../bridge/budget";
+import type { ResolvedProduction } from "../domain";
+import { MAX_BUFFER_BYTES } from "../domain/representation";
 import {
   type CameraBasis,
   cameraBasis,
@@ -493,10 +494,8 @@ export function renderView(
   pixelsPerUnit: number,
   lighting: Lighting,
   padding: number,
-  rawBudget = Number.POSITIVE_INFINITY,
+  maxImageBytes = MAX_BUFFER_BYTES,
   depthSpec?: DepthSpec,
-  /** Peak bytes to reserve for a view of the given size; production includes its PNG encoding. */
-  peakBytes?: (width: number, height: number) => number,
 ): ViewRender {
   const T = three();
   const origin: Vec3 = [0, 0, 0];
@@ -515,17 +514,11 @@ export function renderView(
       "preview.too-large",
       `the view needs ${crop.width}x${crop.height} pixels at ${pixelsPerUnit} pixels per unit, above the renderer limit of ${limit}; use a smaller pixels_per_unit`,
     );
-  // Two RGBA buffers of this size exist at once while a view is read back (the target readback and
-  // the retained copy), so both must fit what is left of the raw image budget; decided from the
-  // crop dimensions, before any buffer exists.
-  const buffers = depthSpec ? 4 : 2;
-  const peak =
-    peakBytes?.(crop.width, crop.height) ??
-    buffers * rgbaBytes(crop.width, crop.height);
-  if (peak > rawBudget)
+  // decided from the crop dimensions, before any buffer exists
+  if (!imageFits(crop.width, crop.height, maxImageBytes))
     throw new PreviewError(
       "preview.response-too-large",
-      `the view needs ${crop.width}x${crop.height} pixels (${Math.round(rgbaBytes(crop.width, crop.height) / 1048576)} MiB raw RGBA, about ${Math.round(peak / 1048576)} MiB at peak while rendering and encoding), more than the ${Math.max(0, Math.round(rawBudget / 1048576))} MiB of raw image memory left for this request; use a smaller pixels_per_unit or request fewer views or times per call`,
+      `the view needs ${crop.width}x${crop.height} pixels, more raw RGBA than the ${maxImageBytes} bytes one image buffer can hold; use a smaller pixels_per_unit`,
     );
   const depth = depthExtent(
     corners.map(

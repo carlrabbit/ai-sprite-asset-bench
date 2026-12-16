@@ -3,20 +3,17 @@
 // commands talk to the authenticated editor bridge directly; they never print the token.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import {
-  type Authored,
-  type AuthorRequest,
-  type AuthorWorkspace,
-  author,
-} from "../authoring/asset";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+import { selectBundles, selectModel } from "../author/select";
+import { type Authored, type AuthorRequest, author } from "../authoring/asset";
 import {
   CATALOG_PATH,
   checkCatalog,
   generateCatalog,
   parseCatalog,
-  recordOf,
+  staleRecords,
 } from "../authoring/catalog";
+import { catalogDerive } from "../authoring/derive";
 import {
   checkCompatibility,
   discover,
@@ -33,7 +30,6 @@ import { formatJson } from "../authoring/json";
 import { type LoadedRegistry, loadRegistry } from "../authoring/registry";
 import { sizeOf } from "../authoring/spatial";
 import { AuthoringError, type Json, type Scalar } from "../authoring/types";
-import { readClosure, workspaceKey } from "../authoring/voxels";
 import {
   BridgeClient,
   BridgeUnavailable,
@@ -58,17 +54,17 @@ Discovery (pure, no editor needed)
   describe <id>                         manifest, record, dependencies, resolved defaults
   compatible <id> [--param k=v] [--fits W,H,D [--any-orientation]] [--region role[:count]] [--prop key:op:value]
 Resolution (pure)
-  resolve  --use <id> [--param k=v ...] [--variant v] [--name n] [--detail] [--dsl-out file]
-  resolve  --spec <model.json>          inline component JSON instead of a reusable
+  resolve  --use <id> [--param k=v ...] [--variant v] [--name n] [--detail] [--bundle-out file.json]
+  resolve  --spec <source.ts#export>    a model, configurable model or configured use of the production
   inspect  [model options] [--component path ...] [--region ref ...]   only the selected interfaces: frames, intent and region
            geometry (box: 8 corners, planar/face: 4 corners + normal, frame: origin/axes; designated support face)
            [--profile id]   with a selection: project its origin, corners and frame-axis tips through the profile
            [--project x,y,z [--profile id]]   asset-frame cm point -> origin-relative pixels and depth per view
-  Model options: --workspace <dir> bounds the current production's own files (default: the --spec file's directory,
-           else the current directory); relative voxel references in --spec resolve from the --spec file's directory,
-           inside the workspace. --profile-source <file.voxel> (repeatable, inside the workspace) adds source-owned
-           production documents with their import closure under the key workspace/<workspace-relative path>;
-           select a profile by unique name or qualified id (workspace/profiles/a.voxel#name) on preview/produce/inspect.
+  Model options: --workspace <dir> bounds the current production's own sources (default: the --spec file's directory,
+           else the current directory). Selected sources are trusted TypeScript evaluated by Bun.
+           --profile-source <source.ts[#export]> (repeatable, inside the workspace) adds source-owned declarations
+           under workspace/<workspace-relative path>; select a profile by unique name or qualified id
+           (workspace/profiles/a.ts#name) on preview/produce/inspect.
            --library <dir> is the separate reusable library root.
 Catalog
   catalog generate | check | format
@@ -122,66 +118,52 @@ function parseValue(text: string): Json {
     return text;
   }
 }
-function modelRequest(io: Io, p: Parsed): AuthorRequest {
+function paramsOf(p: Parsed): Record<string, Json> {
   const params: Record<string, Json> = {};
   for (const kv of many(p, "param")) {
     const i = kv.indexOf("=");
     if (i < 1) throw new UsageError(`--param expects name=value; got '${kv}'`);
     params[kv.slice(0, i)] = parseValue(kv.slice(i + 1));
   }
+  return params;
+}
+function modelRequest(io: Io, p: Parsed): AuthorRequest {
+  const params = paramsOf(p);
   const use = one(p, "use");
   const spec = one(p, "spec");
   const name = one(p, "name");
   const variant = one(p, "variant");
-  // The workspace: the bounded root of the current production's own files (model JSON, geometry and
-  // profile documents), separate from the reusable library. Default: the selected model's directory,
-  // else the current directory.
-  const specAbs = spec ? resolve(io.cwd, spec) : undefined;
-  const wsRoot = resolve(
+  if ((use === undefined) === (spec === undefined))
+    throw new UsageError(
+      "give --use <reusable id> or --spec <source.ts#export>",
+    );
+  // The workspace: the bounded root of the current production's own sources, separate from the
+  // reusable library. Default: the selected model's directory, else the current directory.
+  const specFile = spec?.split("#")[0];
+  const workspace = resolve(
     io.cwd,
-    one(p, "workspace") ?? (specAbs ? dirname(specAbs) : io.cwd),
+    one(p, "workspace") ??
+      (specFile ? dirname(resolve(io.cwd, specFile)) : io.cwd),
   );
-  const inWorkspace = (abs: string, what: string): string => {
-    const rel = relative(wsRoot, abs);
-    if (rel === "" || rel.startsWith("..") || isAbsolute(rel))
-      throw new UsageError(
-        `${what} '${abs}' is outside the workspace '${wsRoot}'; choose a workspace that contains it (--workspace <dir>)`,
-      );
-    return rel.split(sep).join("/");
-  };
-  const files = new DiskSource(wsRoot);
-  const profileKeys = many(p, "profile-source").map((f) =>
-    workspaceKey(inWorkspace(resolve(io.cwd, f), "profile source")),
-  );
-  const docs = profileKeys.length
-    ? readClosure({ workspace: files }, profileKeys)
-    : {};
+  const profiles = many(p, "profile-source");
+  const sources = profiles.length
+    ? selectBundles(
+        workspace,
+        profiles,
+        io.cwd,
+        "workspace/",
+        one(p, "library") ?? join(io.repoRoot, "library"),
+      )
+    : [];
   const production =
-    one(p, "ppu") || profileKeys.length
+    one(p, "ppu") || sources.length
       ? {
           ...(one(p, "ppu") ? { pixelsPerUnit: Number(one(p, "ppu")) } : {}),
-          ...(profileKeys.length
-            ? { documents: docs, profiles: [...new Set(profileKeys)] }
-            : {}),
+          ...(sources.length ? { sources } : {}),
         }
       : undefined;
-  if (specAbs) {
-    const dir = inWorkspace(specAbs, "model source")
-      .split("/")
-      .slice(0, -1)
-      .join("/");
-    const workspace: AuthorWorkspace = { files, dir };
-    return {
-      inline: JSON.parse(readFileSync(specAbs, "utf8")) as Json,
-      workspace,
-      ...(name ? { name } : {}),
-      ...(production ? { production } : {}),
-    };
-  }
-  if (!use)
-    throw new UsageError("give --use <reusable id> or --spec <model.json>");
   return {
-    use,
+    use: spec ? selectModel(workspace, spec, io.cwd) : (use as string),
     parameters: params,
     ...(variant ? { variant } : {}),
     ...(name ? { name } : {}),
@@ -279,39 +261,30 @@ async function bridge(io: Io): Promise<BridgeClient> {
   return c;
 }
 
-const TECH =
-  (reg: LoadedRegistry) =>
-  (m: {
-    manifest: {
-      id: string;
-      kind: string;
-      parameters?: readonly {
-        name: string;
-        required?: boolean;
-        default?: Json;
-      }[];
-    };
-  }): Record<string, Json> | undefined => {
-    if (
-      !["fixed_model", "parametric_model", "assembly"].includes(m.manifest.kind)
-    )
-      return undefined;
-    if (
-      m.manifest.parameters?.some((p) => p.required && p.default === undefined)
-    )
-      return undefined;
-    try {
-      const a = author(reg, { use: m.manifest.id, name: "probe" });
-      const b = a.flat.bounds;
-      return {
-        occupied_size_cm: b ? [...sizeOf(b)] : null,
-        regions: a.flat.regions.length,
-        pieces: a.flat.pieces.length,
-      };
-    } catch {
-      return undefined;
-    }
-  };
+/** The tracked catalog, refused when it does not match the manifests (never silently re-derived). */
+function trackedRecords(io: Io, p: Parsed, reg: LoadedRegistry) {
+  const root = resolve(
+    io.cwd,
+    one(p, "library") ?? join(io.repoRoot, "library"),
+  );
+  let text: string;
+  try {
+    text = readFileSync(join(root, CATALOG_PATH), "utf8");
+  } catch {
+    throw new AuthoringError(
+      "catalog.missing",
+      `${CATALOG_PATH} is missing; run 'bun run asset -- catalog generate'`,
+    );
+  }
+  const records = parseCatalog(text);
+  const stale = staleRecords(reg.library, records);
+  if (stale.length)
+    throw new AuthoringError(
+      "catalog.stale",
+      `${stale.slice(0, 5).join("; ")}; run 'bun run asset -- catalog generate'`,
+    );
+  return records;
+}
 
 export async function run(argv: readonly string[], io: Io): Promise<number> {
   let p: Parsed;
@@ -383,18 +356,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       }
       case "discover": {
         const reg = await loadReg(io, p);
-        const records = parseCatalog(
-          readFileSync(
-            join(
-              resolve(
-                io.cwd,
-                one(p, "library") ?? join(io.repoRoot, "library"),
-              ),
-              CATALOG_PATH,
-            ),
-            "utf8",
-          ),
-        );
+        const records = trackedRecords(io, p, reg);
         const text = one(p, "text")?.toLowerCase();
         const props = many(p, "prop").map(propPredicate);
         const facetMap = (flag: string): Record<string, string[]> =>
@@ -452,7 +414,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         return ok(io, {
           manifest: m.manifest,
           path: m.path,
-          record: recordOf(m, TECH(reg)),
+          record: trackedRecords(io, p, reg).find((r) => r.id === id),
           used_by: dependents,
         });
       }
@@ -490,14 +452,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         let facts: ResolvedFacts | null = null;
         let note: string | undefined;
         try {
-          const params = Object.fromEntries(
-            many(p, "param").map((kv) => [
-              kv.slice(0, kv.indexOf("=")),
-              parseValue(kv.slice(kv.indexOf("=") + 1)),
-            ]),
-          );
           facts = factsOf(
-            author(reg, { use: id, parameters: params, name: "probe" }),
+            author(reg, { use: id, parameters: paramsOf(p), name: "probe" }),
           );
         } catch (e) {
           note = (e as Error).message;
@@ -514,10 +470,14 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       case "inspect": {
         const reg = await loadReg(io, p);
         const a = author(reg, modelRequest(io, p));
-        const dsl = one(p, "dsl-out");
-        if (dsl) {
-          mkdirSync(dirname(resolve(io.cwd, dsl)), { recursive: true });
-          writeFileSync(resolve(io.cwd, dsl), a.lowered.modelText);
+        const bundleOut = one(p, "bundle-out");
+        if (bundleOut) {
+          // the data-only declarations, e.g. for the editor's own import action
+          mkdirSync(dirname(resolve(io.cwd, bundleOut)), { recursive: true });
+          writeFileSync(
+            resolve(io.cwd, bundleOut),
+            `${JSON.stringify(a.lowered.bundle)}\n`,
+          );
         }
         if (cmd === "inspect") {
           const comps = many(p, "component");
@@ -559,7 +519,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           one(p, "library") ?? join(io.repoRoot, "library"),
         );
         const reg = await loadReg(io, p);
-        const tech = TECH(reg);
+        const tech = catalogDerive(reg);
         const file = join(root, CATALOG_PATH);
         if (sub === "generate") {
           writeFileSync(file, generateCatalog(reg.library, tech));
@@ -609,8 +569,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         const c = await bridge(io);
         try {
           const r = (await c.call("realize", {
-            snapshot: a.lowered.snapshot,
-            entries: a.lowered.entries,
+            bundle: a.lowered.bundle,
             target: { kind: "asset", id: a.lowered.assetId },
             key,
             ...(has(p, "replace") ? { replace: true } : {}),
@@ -711,15 +670,11 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           );
         const c = await bridge(io);
         try {
-          const r = (await c.call(
-            "produce",
-            {
-              key,
-              profile,
-              outputDir: isAbsolute(out) ? out : resolve(io.cwd, out),
-            },
-            600_000,
-          )) as { ok: boolean; message?: string; production?: object };
+          const r = (await c.call("produce", {
+            key,
+            profile,
+            outputDir: isAbsolute(out) ? out : resolve(io.cwd, out),
+          })) as { ok: boolean; message?: string; production?: object };
           return r.ok
             ? ok(io, { production: r.production })
             : fail(

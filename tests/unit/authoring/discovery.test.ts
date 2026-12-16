@@ -23,7 +23,7 @@ function scratch(extra: Record<string, unknown> = {}): MemorySource {
     category: "furniture.shelving",
     intrinsic: { material: ["stainless_steel"] },
     properties: { shelf_count: 3 },
-    source: "m.json",
+    source: "m.ts#model",
     provides: ["storage_volume"],
   });
   put("model/cabinet", {
@@ -32,17 +32,14 @@ function scratch(extra: Record<string, unknown> = {}): MemorySource {
     category: "furniture.enclosed_storage",
     intrinsic: { material: ["metal"] },
     properties: { shelf_count: 2 },
-    source: "m.json",
+    source: "m.ts#model",
   });
   put("model/shelf_param", {
     id: "model.shelf.param",
     kind: "parametric_model",
     category: "furniture.shelving",
     properties: { shelf_count_text: "3" },
-    parameters: [
-      { name: "width_cm", type: "integer", min: 40, max: 200, required: true },
-    ],
-    implementation: "x.ts#shelf",
+    source: "m.ts#shelf",
   });
   for (const [dir, m] of Object.entries(extra)) put(dir, m);
   return mem;
@@ -189,7 +186,7 @@ describe("P4 discovery, matching and catalog freshness", () => {
         category: "furniture.enclosed_storage",
         intrinsic: { material: ["metal"] },
         properties: { shelf_count: 5 },
-        source: "m.json",
+        source: "m.ts#model",
       }),
     );
     const changed = loadLibrary(mem);
@@ -211,24 +208,24 @@ describe("P4 discovery, matching and catalog freshness", () => {
         "model/bad1": {
           id: "model.bad.one",
           kind: "fixed_model",
-          source: "m.json",
+          source: "m.ts#model",
           intrinsic: { style: ["no_such_style"] },
         },
         "model/dup": {
           id: "model.shelf.fixed",
           kind: "fixed_model",
-          source: "m.json",
+          source: "m.ts#model",
         },
         "model/axis": {
           id: "model.bad.axis",
           kind: "fixed_model",
-          source: "m.json",
+          source: "m.ts#model",
           suitability: { style: ["plain"] },
         },
         "model/uses": {
           id: "model.bad.uses",
           kind: "fixed_model",
-          source: "m.json",
+          source: "m.ts#model",
           uses: ["model.nope.nothing"],
         },
       }),

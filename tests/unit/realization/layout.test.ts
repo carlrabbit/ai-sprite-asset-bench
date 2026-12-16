@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { eulerMatrix } from "../../../src/dsl/math";
+import { eulerMatrix } from "../../../src/domain/math";
 import {
   apply,
   basis,
@@ -58,7 +58,7 @@ describe("frames", () => {
 describe("native layout (instance-local, unrotated sums)", () => {
   test("standalone transform seed", () => {
     const i = instance(
-      planOf(transformSeed(), "transform.voxel", {
+      planOf(transformSeed(), {
         kind: "asset",
         id: "hinge_asset",
       }),
@@ -72,14 +72,14 @@ describe("native layout (instance-local, unrotated sums)", () => {
     const plate = l.cubes.find((c) => c.part === "plate");
     near(plate?.origin ?? [], [3, 4, 5]);
     near(plate?.from ?? [], [2.75, 3.5, 4.25]);
-    near(plate?.to ?? [], [3.75, 4, 4.75]);
+    near(plate?.to ?? [], [2.95, 3.6, 4.35]);
     expect(plate?.rotation).toEqual([0, 90, 0]);
     expect(l.anchors[0]?.position).toEqual([4, 3, 5]);
   });
 
   test("IK controller coordinates in the chain root's parent frame", () => {
     const i = instance(
-      planOf(ikSeed(), "ik.voxel", { kind: "composition", id: "local_scene" }),
+      planOf(ikSeed(), { kind: "composition", id: "local_scene" }),
       "actor",
     );
     const c = layoutInstance(i).controllers[0];

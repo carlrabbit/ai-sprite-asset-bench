@@ -2,46 +2,8 @@
   "id": "construction.enclosure",
   "kind": "construction",
   "summary": "Rectangular enclosure of disjoint panels with explicit open faces.",
-  "parameters": [
-    {
-      "name": "width_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "height_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "depth_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "thickness_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "material",
-      "type": "string",
-      "required": true
-    },
-    {
-      "name": "cell_cm",
-      "type": "enum",
-      "allowed": [1, 10, 100]
-    },
-    {
-      "name": "open_faces",
-      "type": "list"
-    }
+  "provides": [
+    "containment_volume"
   ],
-  "provides": ["containment_volume"],
-  "implementation": "../../impl/index.ts#enclosure"
+  "source": "operation.ts#enclosureConstruction"
 }

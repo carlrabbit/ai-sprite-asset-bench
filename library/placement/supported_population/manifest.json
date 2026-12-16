@@ -2,39 +2,6 @@
   "id": "placement.supported_population",
   "kind": "placement",
   "summary": "Rows from the support corner of a supported region; items rest on the support face.",
-  "parameters": [
-    {
-      "name": "gap_cm",
-      "type": "integer",
-      "min": 0,
-      "default": 0,
-      "description": "Spacing between neighbors in cm."
-    },
-    {
-      "name": "inset_u_cm",
-      "type": "integer",
-      "min": 0,
-      "default": 0,
-      "description": "Inset from the U edges."
-    },
-    {
-      "name": "inset_v_cm",
-      "type": "integer",
-      "min": 0,
-      "default": 0,
-      "description": "Inset from the V edges."
-    },
-    {
-      "name": "group",
-      "type": "enum",
-      "allowed": [
-        "none",
-        "row"
-      ],
-      "default": "none",
-      "description": "'row': one candidate kind per row."
-    }
-  ],
   "context": [
     {
       "name": "region",
@@ -65,5 +32,5 @@
   "provides": [
     "storage_volume"
   ],
-  "implementation": "../../impl/index.ts#supportedPlacement"
+  "source": "operation.ts#supportedPopulation"
 }

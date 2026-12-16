@@ -9,7 +9,6 @@ import { ikSeed, transformSeed } from "../../tests/fixtures/realization/seeds";
 import { expectNear, type GroupContext, op, realizeOk } from "../context";
 import { bb, type FrameJson } from "../probe";
 
-const I = "ik.voxel";
 /** Measured native FABRIK precision on this host was ~6e-5 physical units; allow a documented 1e-3. */
 const IK_EPS = 1e-3;
 
@@ -30,8 +29,7 @@ export async function pose(ctx: GroupContext): Promise<void> {
     "static FK: pose, rest, pose again compose Rrest*Roffset with parent-local translation",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       const key = r.summary.key;
@@ -94,8 +92,7 @@ export async function pose(ctx: GroupContext): Promise<void> {
     "wrong pose and wrong target are diagnosed without changing the project",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       const bad = await op<{
@@ -128,8 +125,7 @@ export async function pose(ctx: GroupContext): Promise<void> {
       for (const scene of ["local_scene", "asset_scene", "target_scene"]) {
         await ctx.resetProjects();
         const r = (await realizeOk(page, {
-          snapshot: ikSeed(),
-          entries: [I],
+          bundle: ikSeed(),
           target: { kind: "composition", id: scene },
         })) as unknown as IkReply;
         expect(
@@ -202,8 +198,7 @@ export async function pose(ctx: GroupContext): Promise<void> {
     "native IK: rest is inactive and the links work in the host",
     async () => {
       await realizeOk(page, {
-        snapshot: ikSeed(),
-        entries: [I],
+        bundle: ikSeed(),
         target: { kind: "composition", id: "rest_scene" },
       });
       expectNear(
@@ -283,8 +278,7 @@ export async function pose(ctx: GroupContext): Promise<void> {
     "native IK: unreachable target is reported as unsatisfied",
     async () => {
       const r = (await realizeOk(page, {
-        snapshot: ikSeed(),
-        entries: [I],
+        bundle: ikSeed(),
         target: { kind: "composition", id: "unreachable_scene" },
       })) as unknown as IkReply;
       expect(r.ik[0]?.status).toBe("unsatisfied");
@@ -304,8 +298,7 @@ export async function pose(ctx: GroupContext): Promise<void> {
     "standalone IK pose: local and asset spaces agree; pose, rest, pose again",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: ikSeed(),
-        entries: [I],
+        bundle: ikSeed(),
         target: { kind: "asset", id: "arm_asset" },
       });
       const key = r.summary.key;
@@ -372,8 +365,7 @@ export async function pose(ctx: GroupContext): Promise<void> {
     "composition static instance pose (FK) with an unposed instance",
     async () => {
       await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "composition", id: "posed" },
       });
       expectNear(
@@ -397,5 +389,3 @@ export async function pose(ctx: GroupContext): Promise<void> {
     },
   );
 }
-
-const T = "transform.voxel";

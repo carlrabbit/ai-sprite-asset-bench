@@ -12,12 +12,12 @@ import type {
   EvaluateResult,
   PreviewResult,
 } from "../../src/plugin/operations";
-import { exampleDocuments } from "../../tests/fixtures/realization/example";
+import { exampleBundle } from "../../tests/fixtures/realization/example";
 import {
   coordinated,
   hingeMotion,
   ikRest,
-  invalidCompositions,
+  invalidComposition,
 } from "../../tests/fixtures/realization/motion";
 import { decodePng, fromBase64 } from "../../tests/support/png";
 import { type GroupContext, op, realize, realizeOk } from "../context";
@@ -74,11 +74,10 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "standalone clip: FK/root motion evaluated at exact times in any order",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: hingeMotion(),
-        entries: ["transform.voxel"],
+        bundle: hingeMotion(),
         target: {
           kind: "asset",
-          id: "transform.voxel#hinge_asset",
+          id: "transform.ts#hinge_asset",
           animation: "sweep",
           time: 0,
         },
@@ -118,9 +117,8 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "invalid times and non-animated targets are rejected without side effects",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: hingeMotion(),
-        entries: ["transform.voxel"],
-        target: comp("transform.voxel#sweep_scene"),
+        bundle: hingeMotion(),
+        target: comp("transform.ts#sweep_scene"),
       });
       const key = r.summary.key;
       for (const bad of [-1, 1e9]) {
@@ -132,9 +130,8 @@ export async function motion(ctx: GroupContext): Promise<void> {
         expect(e.failure.code).toBe("motion.time-invalid");
       }
       const rest = await realizeOk(page, {
-        snapshot: hingeMotion(),
-        entries: ["transform.voxel"],
-        target: { kind: "asset", id: "transform.voxel#hinge_asset" },
+        bundle: hingeMotion(),
+        target: { kind: "asset", id: "transform.ts#hinge_asset" },
       });
       const e = (await op(page, "evaluate", {
         key: rest.summary.key,
@@ -149,9 +146,8 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "follow tracks a moving anchor only inside its window; random access is stable",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: coordinated(),
-        entries: ["contrast.voxel"],
-        target: comp("contrast.voxel#moving_follow"),
+        bundle: coordinated(),
+        target: comp("contrast.ts#moving_follow"),
       });
       const key = r.summary.key;
       const times = [0.9, 0.2, 0.5, 0.7, 0.5, 0.2, 1.1, 0.9];
@@ -200,9 +196,8 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "an unreachable follow reports the shortfall at that time",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: coordinated(),
-        entries: ["contrast.voxel"],
-        target: comp("contrast.voxel#far_follow"),
+        bundle: coordinated(),
+        target: comp("contrast.ts#far_follow"),
       });
       const e = await evaluate(ctx, r.summary.key, [0.1, 0.4]);
       expect(
@@ -222,9 +217,8 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "initial alignment is frozen from time zero and not re-solved while playing",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: coordinated(),
-        entries: ["contrast.voxel"],
-        target: comp("contrast.voxel#aligned_start"),
+        bundle: coordinated(),
+        target: comp("contrast.ts#aligned_start"),
       });
       const e = await evaluate(ctx, r.summary.key, [0, 0.5, 1, 0]);
       expect(
@@ -254,9 +248,8 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "plant holds the start-of-interval position; cold seeks agree with sequential ones",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: coordinated(),
-        entries: ["contrast.voxel"],
-        target: comp("contrast.voxel#plant_scene"),
+        bundle: coordinated(),
+        target: comp("contrast.ts#plant_scene"),
       });
       const key = r.summary.key;
       const hand = (e: { samples: Sampled[] }, i: number) =>
@@ -278,13 +271,11 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "conflicting and cyclic schedules are diagnosed, never order-dependent",
     async () => {
       for (const [id, code] of [
-        ["conflict.voxel#conflicting", /conflict|ambiguous|overlap/],
-        ["cycle.voxel#cyclic", /cycle|depend/],
+        ["conflicting", /conflict|ambiguous|overlap/],
+        ["cyclic", /cycle|depend/],
       ] as const) {
-        const entry = id.split("#")[0] as string;
         const r = await realize(page, {
-          snapshot: invalidCompositions(),
-          entries: [entry],
+          bundle: invalidComposition(id),
           target: comp(id),
         });
         // Either the compiler/planner or the evaluator refuses; never a silent result.
@@ -308,9 +299,8 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "events: closed interval, loop seam, metadata only",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: coordinated(),
-        entries: ["contrast.voxel"],
-        target: comp("contrast.voxel#moving_follow"),
+        bundle: coordinated(),
+        target: comp("contrast.ts#moving_follow"),
       });
       const e = await evaluate(ctx, r.summary.key, [0], { from: 0, to: 1.2 });
       expect(Array.isArray(e.events?.occurrences)).toBe(true);
@@ -324,9 +314,8 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "ik rest scene still solves at time zero (native chain tolerance)",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: ikRest(),
-        entries: ["ik.voxel"],
-        target: comp("ik.voxel#fk_chain_scene"),
+        bundle: ikRest(),
+        target: comp("ik.ts#fk_chain_scene"),
       });
       expect(r.ik.every((o) => o.status === "satisfied")).toBe(true);
       const e = await evaluate(ctx, r.summary.key, [0, 0.5, 1]);
@@ -340,11 +329,10 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "set_time moves the editor model; set_pose ends clip inspection",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: hingeMotion(),
-        entries: ["transform.voxel"],
+        bundle: hingeMotion(),
         target: {
           kind: "asset",
-          id: "transform.voxel#hinge_asset",
+          id: "transform.ts#hinge_asset",
           animation: "sweep",
         },
       });
@@ -382,11 +370,10 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "playback lifecycle: progresses, pauses, resumes, ends and cannot be revived by stale ticks",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: hingeMotion(),
-        entries: ["transform.voxel"],
+        bundle: hingeMotion(),
         target: {
           kind: "asset",
-          id: "transform.voxel#hinge_asset",
+          id: "transform.ts#hinge_asset",
           animation: "sweep",
         },
       });
@@ -455,9 +442,8 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "temporal preview: time-major sheet, nonmutating, deterministic",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: exampleDocuments(),
-        entries: ["scene.voxel"],
-        target: comp("scene.voxel#green_reach"),
+        bundle: exampleBundle(),
+        target: comp("scene.ts#green_reach"),
       });
       const key = r.summary.key;
       const run = async (
@@ -528,9 +514,8 @@ export async function motion(ctx: GroupContext): Promise<void> {
     "a failed evaluation restores the previous time and pose",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: coordinated(),
-        entries: ["contrast.voxel"],
-        target: comp("contrast.voxel#moving_follow"),
+        bundle: coordinated(),
+        target: comp("contrast.ts#moving_follow"),
       });
       const key = r.summary.key;
       await op(page, "setTime", { key, time: 0.7 });

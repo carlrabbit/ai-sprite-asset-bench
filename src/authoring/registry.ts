@@ -1,14 +1,21 @@
-// Library-backed registry. Loading reads only the vocabulary and manifests (metadata); model
-// sources, voxel geometry documents and trusted implementations are read/imported lazily, only
-// for the reusables a resolution actually selects, so metadata commands never execute generators.
+// Library-backed registry. Loading reads only the vocabulary and manifests (metadata); the trusted
+// TypeScript definition of a reusable is evaluated lazily, only for the reusables a resolution
+// actually selects, so metadata commands never execute library code.
 
+import { paramSpecs } from "../author/config";
+import type {
+  ConfigurableModel,
+  ConstructionDef,
+  ModelDef,
+  OperationDef,
+} from "../author/physical";
+import type { LoadedManifest } from "./library";
 import { type Library, loadLibrary } from "./library";
-import type { Manifest } from "./manifest";
-import type { Implementation, Registry } from "./model";
+import { ownColor } from "./materials";
+import type { OperationKind, OperationOf, Registry } from "./model";
 import { joinConfined } from "./registry-paths";
 import type { FileSource } from "./source";
-import { AuthoringError, type Diagnostic, type Json } from "./types";
-import { createVoxelLoader } from "./voxels";
+import { AuthoringError, type Diagnostic, type ParamSpec } from "./types";
 
 /** Import `exportName` of the module at library-relative `relPath` (synchronous: Bun `require`). */
 export type Importer = (
@@ -20,14 +27,17 @@ export type Importer = (
 export interface LoadedRegistry extends Registry {
   readonly library: Library;
   readonly diagnostics: readonly Diagnostic[];
-  /** The library root's file source (used to bind a request-specific workspace). */
   readonly librarySource: FileSource;
-  /** `#RRGGBB` for a color literal, a `material.*` id or a `palette.*:entry` reference. */
-  colorOf(material: string): string;
   has(id: string): boolean;
+  /** Parameter metadata from the reusable's one configuration schema (evaluates its module). */
+  parametersOf(id: string): readonly ParamSpec[];
 }
 
 const dirOf = (p: string): string => p.slice(0, p.lastIndexOf("/") + 1);
+const HEX = /^#[0-9A-Fa-f]{6}$/;
+const MODEL_DEFS = ["model", "configurable", "construction"];
+const tagOf = (v: unknown): string | undefined =>
+  (v as { $def?: string } | null | undefined)?.$def;
 
 export function loadRegistry(
   src: FileSource,
@@ -35,18 +45,21 @@ export function loadRegistry(
 ): LoadedRegistry {
   const library = loadLibrary(src);
   const diagnostics: Diagnostic[] = [...library.diagnostics];
-  const sources = new Map<string, Json>();
-  const impls = new Map<string, Implementation>();
+  const exports = new Map<string, unknown>();
   const entry = (id: string) => library.byId.get(id);
 
-  const source = (id: string): Json | undefined => {
-    const e = entry(id);
-    if (!e || e.manifest.source === undefined) return undefined;
-    const hit = sources.get(id);
-    if (hit !== undefined) return hit;
-    let text: string | null;
+  const load = (e: LoadedManifest): unknown => {
+    const id = e.manifest.id;
+    if (exports.has(id)) return exports.get(id);
+    const ref = e.manifest.source;
+    const hash = ref.lastIndexOf("#");
+    let value: unknown;
     try {
-      text = src.read(joinConfined(dirOf(e.path), e.manifest.source));
+      value = importer(
+        e.path,
+        joinConfined(dirOf(e.path), ref.slice(0, hash)),
+        ref.slice(hash + 1),
+      );
     } catch (err) {
       throw new AuthoringError(
         "registry.source",
@@ -54,125 +67,122 @@ export function loadRegistry(
         e.path,
       );
     }
-    if (text === null)
+    if (value === undefined)
       throw new AuthoringError(
         "registry.source",
-        `${id}: source '${e.manifest.source}' not found`,
+        `${id}: '${ref}' exports no '${ref.slice(hash + 1)}'`,
         e.path,
       );
-    let parsed: Json;
-    try {
-      parsed = JSON.parse(text) as Json;
-    } catch (err) {
-      throw new AuthoringError(
-        "registry.source",
-        `${id}: source is not valid JSON: ${(err as Error).message}`,
-        e.path,
-      );
-    }
-    sources.set(id, parsed);
-    return parsed;
+    exports.set(id, value);
+    return value;
   };
 
-  const implementation = (id: string): Implementation | undefined => {
+  const wrong = (e: LoadedManifest, expected: string): never => {
+    throw new AuthoringError(
+      "registry.source",
+      `${e.manifest.id} is a ${e.manifest.kind}, but '${e.manifest.source}' does not export ${expected}`,
+      e.path,
+    );
+  };
+
+  const definition = (
+    id: string,
+  ): ModelDef | ConfigurableModel | ConstructionDef => {
     const e = entry(id);
-    if (!e || e.manifest.implementation === undefined) return undefined;
-    const hit = impls.get(id);
-    if (hit) return hit;
-    const m = /^(.+)#([A-Za-z_][A-Za-z0-9_]*)$/.exec(e.manifest.implementation);
-    if (!m)
+    if (!e)
       throw new AuthoringError(
-        "registry.implementation",
-        `${id}: implementation must be 'path.ts#export'; got '${e.manifest.implementation}'`,
-        e.path,
+        "model.unknown-reusable",
+        `unknown reusable '${id}'`,
       );
-    let fn: unknown;
-    try {
-      fn = importer(
-        e.path,
-        joinConfined(dirOf(e.path), m[1] as string),
-        m[2] as string,
-      );
-    } catch (err) {
+    const value = load(e);
+    const tag = tagOf(value);
+    if (!tag || !MODEL_DEFS.includes(tag))
+      wrong(e, "a model or construction definition");
+    const def = value as ModelDef | ConfigurableModel | ConstructionDef;
+    const parameters =
+      def.$def === "model" ? [] : Object.keys(def.config ?? {});
+    if (e.manifest.kind === "fixed_model" && parameters.length > 0)
+      wrong(e, "a fixed model (a fixed model has no parameters)");
+    if (e.manifest.kind === "parametric_model" && parameters.length === 0)
+      wrong(e, "a configurable model with parameters");
+    return def;
+  };
+
+  const operation = <K extends OperationKind>(kind: K, id: string) => {
+    const e = entry(id);
+    if (!e || e.manifest.kind !== kind) {
+      const ids = library.manifests
+        .filter((m) => m.manifest.kind === kind)
+        .map((m) => m.manifest.id);
       throw new AuthoringError(
-        "registry.implementation",
-        `${id}: ${(err as Error).message}`,
-        e.path,
+        "operation.unknown",
+        e
+          ? `'${id}' is a ${e.manifest.kind}, not a ${kind} operation (${kind} operations: ${ids.join(", ") || "none"})`
+          : `unknown ${kind} operation '${id}' (${kind} operations: ${ids.join(", ") || "none"})`,
       );
     }
-    if (typeof fn !== "function")
-      throw new AuthoringError(
-        "registry.implementation",
-        `${id}: export '${m[2]}' of '${m[1]}' is not a function`,
-        e.path,
-      );
-    impls.set(id, fn as Implementation);
-    return fn as Implementation;
+    const value = load(e);
+    if (tagOf(value) !== kind) wrong(e, `a ${kind} definition`);
+    return {
+      manifest: e.manifest,
+      def: value as OperationOf<K> & OperationDef,
+    };
   };
 
   const colorOf = (material: string): string => {
-    if (/^#[0-9A-Fa-f]{6}$/.test(material)) return material.toUpperCase();
+    const own = ownColor(material);
+    if (own) return own;
     const colon = material.indexOf(":");
     const id = colon < 0 ? material : material.slice(0, colon);
-    const m: Manifest | undefined = entry(id)?.manifest;
-    if (!m)
+    const e = entry(id);
+    if (!e)
       throw new AuthoringError(
         "material.unknown",
         `unknown material '${material}'`,
       );
-    if (m.kind === "material" && m.color) return m.color.toUpperCase();
-    if (m.kind === "palette" && colon >= 0) {
-      const c = m.entries?.[material.slice(colon + 1)];
-      if (c) return c.toUpperCase();
+    const kind = e.manifest.kind;
+    if (kind === "material" && colon < 0) {
+      const v = load(e) as { $def?: string; color?: string };
+      if (v.$def !== "material" || !HEX.test(v.color ?? ""))
+        wrong(e, "a material definition");
+      return (v.color as string).toUpperCase();
+    }
+    if (kind === "palette" && colon >= 0) {
+      const key = material.slice(colon + 1);
+      const entries = load(e) as Record<string, string | { color?: string }>;
+      const c = Object.hasOwn(entries, key) ? entries[key] : undefined;
+      const color = typeof c === "string" ? c : c?.color;
+      if (color && HEX.test(color)) return color.toUpperCase();
       throw new AuthoringError(
         "material.unknown-entry",
-        `palette '${id}' has no entry '${material.slice(colon + 1)}'`,
+        `palette '${id}' has no entry '${key}'`,
       );
     }
     throw new AuthoringError(
       "material.not-a-material",
-      `'${material}' is a ${m.kind}, not a material or palette entry`,
+      `'${material}' is a ${kind}, not a material or palette entry`,
     );
+  };
+
+  const parametersOf = (id: string): readonly ParamSpec[] => {
+    const e = entry(id);
+    if (!e || ["material", "palette"].includes(e.manifest.kind)) return [];
+    const value = load(e) as { $def?: string; config?: never };
+    if (value.$def === "model") return [];
+    if (!value.config) wrong(e, "a definition with a configuration schema");
+    return paramSpecs(value.config as never);
   };
 
   return {
     vocab: library.vocab,
     library,
     diagnostics,
-    manifest: (id) => entry(id)?.manifest,
-    source,
-    implementation,
     librarySource: src,
-    sourceDir: (id) => {
-      const e = entry(id);
-      return e?.manifest.source === undefined
-        ? ""
-        : dirOf(joinConfined(dirOf(e.path), e.manifest.source));
-    },
-    voxel: createVoxelLoader({ library: src }),
-    operation: (kind, id) => {
-      const e = entry(id);
-      if (!e || e.manifest.kind !== kind) {
-        const ids = library.manifests
-          .filter((m) => m.manifest.kind === kind)
-          .map((m) => m.manifest.id);
-        throw new AuthoringError(
-          "operation.unknown",
-          e
-            ? `'${id}' is a ${e.manifest.kind}, not a ${kind} operation (${kind} operations: ${ids.join(", ") || "none"})`
-            : `unknown ${kind} operation '${id}' (${kind} operations: ${ids.join(", ") || "none"})`,
-        );
-      }
-      const fn = implementation(id);
-      if (!fn)
-        throw new AuthoringError(
-          "operation.no-implementation",
-          `${kind} operation '${id}' declares no implementation`,
-          e.path,
-        );
-      return { manifest: e.manifest, fn: fn as never };
-    },
+    manifest: (id) => entry(id)?.manifest,
+    definition,
+    operation,
     colorOf,
+    parametersOf,
     has: (id) => library.byId.has(id),
   };
 }

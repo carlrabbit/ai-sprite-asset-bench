@@ -1,12 +1,23 @@
-// Recursive component resolution: reusable references, parameters, variants, children, frame
+// Recursive component resolution: reusable references, configuration, variants, children, frame
 // alignment, placement groups, partitions and regions. Pure and deterministic: the result is a
 // frame-free tree (`Resolved`) which `flatten` turns into asset-space pieces and regions.
 
+import { bindSchema, type Descriptor, type Schema } from "../author/config";
+import type {
+  ChildInput,
+  ConfigurableModel,
+  ConstructionDef,
+  Materials,
+  ModelDef,
+  ModelRef,
+  ModelSpec,
+  ModelUse,
+  OperationDef,
+  Picker,
+} from "../author/physical";
 import type { Manifest } from "./manifest";
-import type { OperationFn, OperationKind, Picker } from "./ops/contracts";
-import { bindOperation } from "./ops/invoke";
+import { materialKey } from "./materials";
 import { type PlaceCommon, type PlaceResult, regionOf } from "./ops/placement";
-import { bindParams, substitute } from "./params";
 import {
   alignFrames,
   type Box,
@@ -23,51 +34,43 @@ import {
   unionBox,
   type V3,
 } from "./spatial";
-import {
-  type ChildNode,
-  isObj,
-  type ParsedComponent,
-  parseComponent,
-} from "./spec";
+import { isObj, type ParsedComponent, parseComponent } from "./spec";
 import {
   AuthoringError,
-  type ComponentGeometry,
   type Diagnostic,
   type Json,
   type Piece,
   type RegionSpec,
-  type SourceRef,
   type VoxelGeo,
 } from "./types";
 import type { Vocabulary } from "./vocab";
+import { evaluateGeometry } from "./voxels";
 
-export type Implementation = (
-  params: Record<string, unknown>,
-) => ComponentGeometry;
-export type { OperationFn, OperationKind } from "./ops/contracts";
+export type OperationKind = OperationDef["$def"];
+export type OperationOf<K extends OperationKind> = Extract<
+  OperationDef,
+  { $def: K }
+>;
+export type { Descriptor, Schema };
 
-/** Everything the resolver needs from a library, with implementations already imported. */
+/** Everything the resolver needs from a library. */
 export interface Registry {
   readonly vocab: Vocabulary;
   manifest(id: string): Manifest | undefined;
-  /** Parsed source JSON of an assembly/model manifest. */
-  source(id: string): Json | undefined;
-  implementation(id: string): Implementation | undefined;
   /**
-   * Library-relative directory of the reusable's selected source document (base of the source's
-   * relative references such as voxel geometry); "" when it has no source.
+   * The trusted definition a model or construction reusable exports, evaluated on first use only.
    */
-  sourceDir(id: string): string;
-  /** A concrete voxel geometry declared in a source document (path relative to `at.dir`). */
-  voxel(at: SourceRef, key: string, ref: string): VoxelGeo;
+  definition(id: string): ModelDef | ConfigurableModel | ConstructionDef;
   /**
-   * The implementation selected by a canonical operation id of an operation kind, with its
-   * manifest. Throws an actionable diagnostic for unknown ids, wrong kinds or missing implementations.
+   * The definition of an operation reusable with its manifest. Throws an actionable diagnostic for
+   * unknown ids and wrong kinds.
    */
   operation<K extends OperationKind>(
     kind: K,
     id: string,
-  ): { manifest: Manifest; fn: OperationFn[K] };
+  ): { manifest: Manifest; def: OperationOf<K> };
+  /** `#RRGGBB` for a material key. */
+  colorOf(material: string): string;
 }
 
 export interface Resolved {
@@ -115,29 +118,13 @@ export interface PlacementReport {
   readonly capacity: number | null;
 }
 
-const MAX_DEPTH = 16;
 export const DEFAULT_PARTITION = "main";
 
 export interface Context {
   readonly registry: Registry;
   readonly diagnostics: Diagnostic[];
   readonly stack: readonly string[];
-  /** The source document that relative references (voxel geometry) of the current spec resolve against. */
-  readonly source?: SourceRef;
 }
-
-const emptyResolved = (): Resolved => ({
-  pieces: [],
-  voxels: [],
-  regions: [],
-  children: [],
-  effects: [],
-  partitions: [],
-  properties: {},
-  parameters: {},
-  placements: [],
-  bounds: null,
-});
 
 function boundsOf(
   pieces: readonly Piece[],
@@ -155,120 +142,126 @@ function boundsOf(
   return b;
 }
 
-/** Resolve a reusable model reference with parameter and variant bindings. */
+/** A model invocation: the reference plus the configuration given at the call. */
+export interface Invocation {
+  readonly use: ModelRef;
+  readonly parameters?: Readonly<Record<string, unknown>> | undefined;
+  readonly variant?: string | undefined;
+  readonly materials?: Materials | undefined;
+}
+
+const isUse = (r: ModelRef): r is ModelUse =>
+  typeof r === "object" && r !== null && r.$def === "use";
+
+/** Resolve a model reference (library id, typed model or configured use). */
 export function resolveUse(
   ctx: Context,
-  id: string,
-  given: Record<string, Json> | undefined,
-  variant: string | undefined,
+  inv: Invocation,
   at: string,
 ): Resolved {
-  const m = ctx.registry.manifest(id);
-  if (!m)
-    throw new AuthoringError(
-      "model.unknown-reusable",
-      `unknown reusable '${id}'`,
+  if (isUse(inv.use))
+    return resolveUse(
+      ctx,
+      {
+        use: inv.use.model,
+        parameters: { ...inv.use.parameters, ...inv.parameters },
+        variant: inv.variant ?? inv.use.variant,
+        materials: { ...inv.use.materials, ...inv.materials },
+      },
       at,
     );
-  if (
-    !["fixed_model", "parametric_model", "assembly", "construction"].includes(
-      m.kind,
+  let id: string | undefined;
+  let manifest: Manifest | undefined;
+  let definition: ModelDef | ConfigurableModel | ConstructionDef;
+  if (typeof inv.use === "string") {
+    id = inv.use;
+    manifest = ctx.registry.manifest(id);
+    if (!manifest)
+      throw new AuthoringError(
+        "model.unknown-reusable",
+        `unknown reusable '${id}'`,
+        at,
+      );
+    if (
+      !["fixed_model", "parametric_model", "assembly", "construction"].includes(
+        manifest.kind,
+      )
     )
-  )
-    throw new AuthoringError(
-      "model.not-a-model",
-      `'${id}' is a ${m.kind}, not a model or construction that can be used as a component`,
-      at,
-    );
-  if (ctx.stack.includes(id))
-    throw new AuthoringError(
-      "model.cycle",
-      `component cycle: ${[...ctx.stack, id].join(" -> ")}`,
-      at,
-    );
-  if (ctx.stack.length >= MAX_DEPTH)
-    throw new AuthoringError(
-      "model.too-deep",
-      `component nesting deeper than ${MAX_DEPTH}`,
-      at,
-    );
-  const inner: Context = {
-    ...ctx,
-    stack: [...ctx.stack, id],
-    source: { root: "library", dir: ctx.registry.sourceDir(id) },
-  };
-  const src = ctx.registry.source(id);
-  let variants: Record<string, Record<string, Json>> = {};
-  if (src && isObj(src) && isObj(src.variants))
-    variants = src.variants as Record<string, Record<string, Json>>;
-  let base: Record<string, Json> = {};
-  if (variant !== undefined) {
-    const v = variants[variant];
+      throw new AuthoringError(
+        "model.not-a-model",
+        `'${id}' is a ${manifest.kind}, not a model or construction that can be used as a component`,
+        at,
+      );
+    if (ctx.stack.includes(id))
+      throw new AuthoringError(
+        "model.cycle",
+        `component cycle: ${[...ctx.stack, id].join(" -> ")}`,
+        at,
+      );
+    definition = ctx.registry.definition(id);
+  } else definition = inv.use;
+  const name = id ?? (definition as ModelDef).key ?? "model";
+  const inner: Context = { ...ctx, stack: [...ctx.stack, name] };
+  const where = `${at}<${name}>`;
+  const variants =
+    definition?.$def === "configurable" ? definition.variants : {};
+  let base: Readonly<Record<string, unknown>> = {};
+  if (inv.variant !== undefined) {
+    const v = variants[inv.variant];
     if (!v)
       throw new AuthoringError(
         "model.unknown-variant",
-        `'${id}' has no variant '${variant}' (known: ${Object.keys(variants).join(", ") || "none"})`,
+        `'${name}' has no variant '${inv.variant}' (known: ${Object.keys(variants).join(", ") || "none"})`,
         at,
       );
     base = v;
   }
-  const refExists = (
-    rid: string,
-    kinds: readonly string[] | undefined,
-  ): string | null => {
-    const rm = ctx.registry.manifest(rid);
-    if (!rm) return `references unknown reusable '${rid}'`;
-    if (kinds && !kinds.includes(rm.kind))
-      return `reusable '${rid}' is a ${rm.kind}; expected ${kinds.join(" or ")}`;
-    return null;
-  };
-  const bindings = bindParams(
-    m.parameters ?? [],
-    { ...base, ...(given ?? {}) },
-    `${at}<${id}>`,
-    refExists,
+  const schema: Schema =
+    definition?.$def === "configurable" || definition?.$def === "construction"
+      ? definition.config
+      : {};
+  const bindings = bindSchema(
+    schema,
+    { ...base, ...inv.parameters },
+    where,
+    (rid, kinds) => {
+      const rm = ctx.registry.manifest(rid);
+      if (!rm) return `references unknown reusable '${rid}'`;
+      if (kinds && !kinds.includes(rm.kind))
+        return `reusable '${rid}' is a ${rm.kind}; expected ${kinds.join(" or ")}`;
+      return null;
+    },
+  ) as Record<string, Json>;
+  let spec: ModelSpec;
+  switch (definition?.$def) {
+    case "model":
+      spec = definition.spec;
+      break;
+    case "configurable":
+      spec = definition.factory(bindings);
+      break;
+    case "construction":
+      spec = { built: definition.run(bindings) };
+      break;
+    default:
+      throw new AuthoringError(
+        "model.no-source",
+        `'${name}' does not export a model, configurable model or construction`,
+        at,
+      );
+  }
+  let out = resolveSpec(
+    inner,
+    parseComponent(spec, ctx.registry.vocab, where),
+    where,
+    inv.materials,
   );
-  const impl = ctx.registry.implementation(id);
-  let out: Resolved;
-  if (impl) {
-    const g = impl(bindings as Record<string, unknown>);
-    out = {
-      ...emptyResolved(),
-      use: id,
-      pieces: g.pieces,
-      voxels: g.voxels ?? [],
-      regions: g.regions,
-      parameters: bindings,
-      properties: { ...(g.properties ?? {}), ...(m.properties ?? {}) },
-      ...(g.envelope ? { envelope: g.envelope } : {}),
-      bounds: boundsOf(g.pieces, [], g.voxels),
-    };
-  } else if (src !== undefined) {
-    const {
-      variants: _v,
-      parameters: _p,
-      ...rest
-    } = src as Record<string, Json>;
-    const spec = substitute(rest, bindings, `${at}<${id}>`);
-    out = {
-      ...resolveSpec(
-        inner,
-        parseComponent(spec, ctx.registry.vocab, `${at}<${id}>`),
-        `${at}<${id}>`,
-      ),
-      use: id,
-      parameters: bindings,
-    };
-    out = {
-      ...out,
-      properties: { ...out.properties, ...(m.properties ?? {}) },
-    };
-  } else
-    throw new AuthoringError(
-      "model.no-source",
-      `'${id}' has neither a source nor an implementation`,
-      at,
-    );
+  out = {
+    ...out,
+    ...(id ? { use: id } : {}),
+    parameters: bindings,
+    properties: { ...out.properties, ...(manifest?.properties ?? {}) },
+  };
   checkEnvelope(out, at);
   return out;
 }
@@ -328,85 +321,76 @@ function lookupRegion(l: RegionLookup, ref: string, at: string): RegionSpec {
   return { ...r, frame: compose(c.frame, r.frame) };
 }
 
-function resolveChildSource(ctx: Context, c: ChildNode, at: string): Resolved {
+function resolveChildSource(ctx: Context, c: ChildInput, at: string): Resolved {
   if (c.use !== undefined)
     return resolveUse(
       ctx,
-      c.use,
-      c.parameters as Record<string, Json> | undefined,
-      c.variant,
+      {
+        use: c.use,
+        parameters: c.parameters,
+        variant: c.variant,
+        materials: c.materials,
+      },
       at,
     );
-  const inline = c.inline as Record<string, Json>;
-  const parsed = parseComponent(inline, ctx.registry.vocab, at);
-  const r = resolveSpec(ctx, parsed, at);
+  const parsed = parseComponent(c.inline as ModelSpec, ctx.registry.vocab, at);
+  const r = resolveSpec(ctx, parsed, at, c.materials);
   checkEnvelope(r, at);
   return r;
 }
 
-function addReserved(spec: unknown, at: string): Box[] {
+function reservedBoxes(
+  spec: readonly { minCm: V3; sizeCm: V3 }[] | undefined,
+  at: string,
+): Box[] {
   if (spec === undefined) return [];
   if (!Array.isArray(spec))
     throw new AuthoringError(
       "place.bad-reserved",
-      "reserved must be a list of {min_cm, size_cm}",
+      "reserved must be a list of {minCm, sizeCm}",
       at,
     );
   return spec.map((b, i) => {
     if (!isObj(b))
       throw new AuthoringError(
         "place.bad-reserved",
-        "reserved entries need min_cm and size_cm",
+        "reserved entries need minCm and sizeCm",
         `${at}[${i}]`,
       );
     return boxOf(
-      requireVec(b.min_cm, `${at}[${i}].min_cm`),
-      requireVec(b.size_cm, `${at}[${i}].size_cm`),
+      requireVec(b.minCm, `${at}[${i}].minCm`),
+      requireVec(b.sizeCm, `${at}[${i}].sizeCm`),
     );
   });
 }
-const num = (
-  o: Record<string, Json>,
-  k: string,
-  at: string,
-): number | undefined => {
-  const v = o[k];
-  if (v === undefined) return undefined;
-  if (typeof v !== "number" || !Number.isSafeInteger(v))
-    throw new AuthoringError(
-      "place.bad-option",
-      `'${k}' must be an integer`,
-      at,
-    );
-  return v;
-};
 const strip = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+
+const PLACE_FIELDS = [
+  "use",
+  "region",
+  "candidates",
+  "options",
+  "count",
+  "select",
+  "orientations",
+  "reserved",
+  "stepCm",
+  "fixedKind",
+  "requireAll",
+  "partition",
+];
 
 /** Resolve a `place` group into one child per placed instance. */
 function resolvePlace(
   ctx: Context,
-  c: ChildNode,
+  c: ChildInput,
   lookup: RegionLookup,
   at: string,
 ): { children: Resolved["children"][number][]; report: PlacementReport } {
-  const p = c.place as Record<string, Json>;
-  const known = [
-    "use",
-    "region",
-    "candidates",
-    "options",
-    "count",
-    "select",
-    "orientations",
-    "reserved",
-    "step_cm",
-    "fixed_kind",
-    "require_all",
-    "partition",
-  ];
+  const p = c.place as NonNullable<ChildInput["place"]>;
   for (const k of Object.keys(p))
-    if (!known.includes(k))
+    if (!PLACE_FIELDS.includes(k))
       throw new AuthoringError(
         "spec.unknown-field",
         `unknown place field '${k}'`,
@@ -439,7 +423,7 @@ function resolvePlace(
   )
     throw new AuthoringError(
       "place.no-support",
-      `${op} places items on a designated support face, but region '${p.region}' has none; author \`"support": true\` on the region (support face = local Z = 0), or use an operation that does not require support`,
+      `${op} places items on a designated support face, but region '${p.region}' has none; author \`support: true\` on the region (support face = local Z = 0), or use an operation that does not require support`,
       at,
     );
   if (!Array.isArray(p.candidates) || p.candidates.length === 0)
@@ -448,24 +432,22 @@ function resolvePlace(
       "place needs a non-empty candidates list",
       at,
     );
-  const cands = (p.candidates as Json[]).map((cd, i) => {
-    if (!isObj(cd) || typeof cd.use !== "string")
+  const cands = p.candidates.map((cd, i) => {
+    if (!isObj(cd) || cd.use === undefined)
       throw new AuthoringError(
         "place.bad-candidate",
-        "candidates need {use, parameters?, variant?}",
+        "candidates need {use, parameters?, variant?, materials?}",
         `${at}.candidates[${i}]`,
       );
     const node = resolveUse(
       ctx,
-      cd.use,
-      isObj(cd.parameters) ? cd.parameters : undefined,
-      typeof cd.variant === "string" ? cd.variant : undefined,
+      cd as unknown as Invocation,
       `${at}.candidates[${i}]`,
     );
     if (!node.bounds)
       throw new AuthoringError(
         "place.empty-candidate",
-        `candidate '${cd.use}' has no occupied bounds`,
+        `candidate ${i} has no occupied bounds`,
         `${at}.candidates[${i}]`,
       );
     return {
@@ -476,26 +458,28 @@ function resolvePlace(
       } as FitCandidate,
     };
   });
-  const step = p.step_cm;
+  const step = p.stepCm;
   const stepV: V3 = Array.isArray(step)
-    ? requireVec(step, `${at}.step_cm`)
+    ? requireVec(step, `${at}.stepCm`)
     : typeof step === "number"
       ? [step, step, step]
       : [1, 1, 1];
-  const orientations = Array.isArray(p.orientations)
-    ? ((p.orientations as Json[]).map((o, i) =>
-        quarterRot(requireVec(o, `${at}.orientations[${i}]`)),
-      ) as Rot[])
-    : undefined;
-  const o = bindOperation(
-    placement.manifest,
-    (isObj(p.options) ? p.options : {}) as Record<string, Json>,
-    `${at}.options`,
+  const orientations = p.orientations?.map((o, i) =>
+    quarterRot(requireVec(o, `${at}.orientations[${i}]`)),
+  ) as Rot[] | undefined;
+  const o = bindSchema(
+    placement.def.config,
+    p.options,
+    `${at}.options <${op}>`,
   );
-  const count = num(p, "count", at);
-  const selDecl = isObj(p.select)
-    ? (p.select as Record<string, Json>)
-    : undefined;
+  const count = p.count;
+  if (count !== undefined && !Number.isSafeInteger(count))
+    throw new AuthoringError(
+      "place.bad-option",
+      "'count' must be an integer",
+      at,
+    );
+  const selDecl = p.select;
   let selector: ((n: number) => Picker) | undefined;
   if (selDecl) {
     for (const k of Object.keys(selDecl))
@@ -512,24 +496,24 @@ function resolvePlace(
         at,
       );
     const so = ctx.registry.operation("selection", selDecl.use);
-    const sopts = bindOperation(
-      so.manifest,
-      (isObj(selDecl.options) ? selDecl.options : {}) as Record<string, Json>,
-      `${at}.select`,
+    const sopts = bindSchema(
+      so.def.config,
+      selDecl.options,
+      `${at}.select <${selDecl.use}>`,
     );
-    selector = (n) => so.fn(n, sopts);
+    selector = (n) => so.def.run(n, sopts);
   }
   const common: PlaceCommon = strip({
     candidates: cands.map((x) => x.fit),
     region: regionOf(region.size, stepV, 0),
-    reserved: addReserved(p.reserved, `${at}.reserved`),
+    reserved: reservedBoxes(p.reserved, `${at}.reserved`),
     orientations,
     selector,
     count,
-    fixedKind: p.fixed_kind === true ? true : undefined,
+    fixedKind: p.fixedKind === true ? true : undefined,
   }) as PlaceCommon;
-  const res: PlaceResult = placement.fn(common, o);
-  if (p.require_all === true && res.unplaced > 0)
+  const res: PlaceResult = placement.def.run(common, o);
+  if (p.requireAll === true && res.unplaced > 0)
     throw new AuthoringError(
       "place.unplaced",
       `${res.unplaced} of ${res.requested} could not be placed: ${res.reason}`,
@@ -564,7 +548,7 @@ function resolvePlace(
 }
 
 function childFrame(
-  c: ChildNode,
+  c: ChildInput,
   node: Resolved,
   lookup: RegionLookup,
   at: string,
@@ -596,8 +580,11 @@ export function resolveSpec(
   ctx: Context,
   s: ParsedComponent,
   at: string,
+  assigned?: Materials,
 ): Resolved {
-  const regions = [...s.regions];
+  // material slots are invocation-local: the model's defaults, then this use's assignments
+  const slots: Materials = { ...s.materials, ...assigned };
+  const regions = [...(s.built?.regions ?? []), ...s.regions];
   const own = new Map(regions.map((r) => [r.id, r] as const));
   const kids: Resolved["children"][number][] = [];
   const kidMap = new Map<string, Resolved["children"][number]>();
@@ -654,11 +641,32 @@ export function resolveSpec(
       own.set(e.as, ex);
     }
   }
-  const where = ctx.source ?? { root: "library", dir: "" };
-  const voxels = s.voxels.map((v) => ctx.registry.voxel(where, v.key, v.ref));
-  const bounds = boundsOf(s.pieces, kids, voxels);
+  const pieces: Piece[] = [
+    ...(s.built?.pieces ?? []).map((p) => ({
+      ...p,
+      material: materialKey(p.material, slots, `${at}.${p.key}`),
+    })),
+    ...s.pieces.map((p) => ({
+      ...p,
+      material: materialKey(p.material, slots, `${at}.${p.key}`),
+    })),
+  ];
+  const voxels = [
+    ...(s.built?.voxels ?? []),
+    ...s.voxels.map((v) =>
+      evaluateGeometry(
+        v.geometry,
+        v.key,
+        { ...slots, ...v.materials },
+        (k) => ctx.registry.colorOf(k),
+        `${at}.${v.key}`,
+      ),
+    ),
+  ];
+  const bounds = boundsOf(pieces, kids, voxels);
+  const envelope = s.envelope ?? s.built?.envelope;
   return {
-    pieces: s.pieces,
+    pieces,
     voxels,
     regions,
     children: kids,
@@ -672,11 +680,9 @@ export function resolveSpec(
     })),
     partitions: s.partitions,
     ...(s.partition ? { partition: s.partition } : {}),
-    ...(s.envelope
-      ? { envelope: { min: s.envelope.min, max: s.envelope.max } }
-      : {}),
-    ...(s.intent ? { intent: s.intent as Record<string, Json> } : {}),
-    properties: s.properties,
+    ...(envelope ? { envelope: { min: envelope.min, max: envelope.max } } : {}),
+    ...(s.intent ? { intent: s.intent } : {}),
+    properties: { ...s.built?.properties, ...s.properties },
     parameters: {},
     placements: reports,
   };

@@ -15,9 +15,6 @@ import {
 } from "../context";
 import { bb, type FrameJson } from "../probe";
 
-const T = "transform.voxel";
-const I = "ik.voxel";
-
 type Saved =
   { ok: true; path: string; bytes: number } | { ok: false; failure: Failure };
 type Opened =
@@ -32,8 +29,7 @@ export async function persistence(ctx: GroupContext): Promise<void> {
     "posed composition: embedded textures, hierarchy, anchors, partitions survive reopen",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "composition", id: "posed" },
       });
       const path = join(ctx.artifactDir, "posed.bbmodel");
@@ -49,8 +45,8 @@ export async function persistence(ctx: GroupContext): Promise<void> {
       };
       expect(json.meta.model_format).toBe("free");
       expect(json.textures.map((t) => t.name).sort()).toEqual([
-        "mat:transform.voxel#copper",
-        "mat:transform.voxel#teal",
+        "mat:transform.ts#copper",
+        "mat:transform.ts#teal",
       ]);
       for (const t of json.textures) {
         expect(t.source.startsWith("data:image/png;base64,")).toBe(true);
@@ -109,7 +105,7 @@ export async function persistence(ctx: GroupContext): Promise<void> {
         Record<string, { texture: string; rgb: string; uv: number[] }>
       >(page, "faces", "a/shell:plate#0");
       for (const f of Object.values(faces)) {
-        expect(f.texture).toBe("mat:transform.voxel#copper");
+        expect(f.texture).toBe("mat:transform.ts#copper");
         expect(f.rgb).toBe("#B87333");
         expect(f.uv).toEqual([0, 0, 16, 16]);
       }
@@ -136,8 +132,7 @@ export async function persistence(ctx: GroupContext): Promise<void> {
     "IK setup and solved pose survive reopen",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: ikSeed(),
-        entries: [I],
+        bundle: ikSeed(),
         target: { kind: "composition", id: "target_scene" },
       });
       const path = join(ctx.artifactDir, "arm.bbmodel");
@@ -194,8 +189,7 @@ export async function persistence(ctx: GroupContext): Promise<void> {
     "save destinations and overwrite are explicit",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       const path = join(ctx.artifactDir, "explicit.bbmodel");
@@ -240,8 +234,7 @@ export async function persistence(ctx: GroupContext): Promise<void> {
     "texture bitmaps are embedded even with the global embed setting disabled",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       const path = join(ctx.artifactDir, "embed-off.bbmodel");
@@ -284,8 +277,7 @@ export async function persistence(ctx: GroupContext): Promise<void> {
     "opening is truthful: invalid content fails, an already open file is reselected",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       const good = join(ctx.artifactDir, "reopen.bbmodel");
@@ -368,8 +360,7 @@ export async function persistence(ctx: GroupContext): Promise<void> {
     "a failed write is reported and leaves the project unsaved",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       const savedBefore = await page.evaluate(() => Project.saved);

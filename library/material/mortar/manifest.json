@@ -2,5 +2,5 @@
   "id": "material.mortar",
   "kind": "material",
   "summary": "Light mortar.",
-  "color": "#C8BFAE"
+  "source": "material.ts#mortar"
 }

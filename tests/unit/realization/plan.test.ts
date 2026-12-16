@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { compile } from "../../../src/dsl";
-import { eulerMatrix } from "../../../src/dsl/math";
+import { compileBundle } from "../../../src/domain";
+import { eulerMatrix } from "../../../src/domain/math";
 import { basis } from "../../../src/realize/frames";
 import { planRealization } from "../../../src/realize/plan";
 import { ikSeed, transformSeed } from "../../fixtures/realization/seeds";
@@ -14,11 +14,9 @@ import {
   planOf,
 } from "./helpers";
 
-const T = "transform.voxel";
-
 describe("transform seed: independently derived physical expectations", () => {
   test("standalone asset", () => {
-    const plan = planOf(transformSeed(), T, {
+    const plan = planOf(transformSeed(), {
       kind: "asset",
       id: "hinge_asset",
     });
@@ -27,7 +25,7 @@ describe("transform seed: independently derived physical expectations", () => {
     near(bonePivot(i, "child"), [0, 4, 3]);
     near(partOrigin(i, "plate"), [2, 4, 4]);
     near(partCorner(i, "plate", "lo"), [2.25, 3.25, 3.5]);
-    near(partCorner(i, "plate", "hi"), [1.25, 3.75, 4]);
+    near(partCorner(i, "plate", "hi"), [2.05, 3.35, 3.6]);
     const s = anchorFrame(i, "socket");
     near(s.t, [2, 5, 3]);
     const [x, y, z] = basis(s.r);
@@ -37,7 +35,7 @@ describe("transform seed: independently derived physical expectations", () => {
   });
 
   test("two instances of one rig: distinct placement, same names", () => {
-    const plan = planOf(transformSeed(), T, {
+    const plan = planOf(transformSeed(), {
       kind: "composition",
       id: "pair",
     });
@@ -58,7 +56,7 @@ describe("transform seed: independently derived physical expectations", () => {
   });
 
   test("full-frame anchor alignment", () => {
-    const plan = planOf(transformSeed(), T, {
+    const plan = planOf(transformSeed(), {
       kind: "composition",
       id: "aligned",
     });
@@ -76,7 +74,7 @@ describe("transform seed: independently derived physical expectations", () => {
   });
 
   test("static pose: Rrest*Roffset, parent-local translation, unposed instance unchanged", () => {
-    const plan = planOf(transformSeed(), T, {
+    const plan = planOf(transformSeed(), {
       kind: "composition",
       id: "posed",
     });
@@ -96,18 +94,18 @@ describe("transform seed: independently derived physical expectations", () => {
   });
 
   test("standalone named pose equals the composition pose of the same bones", () => {
-    const plan = planOf(transformSeed(), T, {
+    const plan = planOf(transformSeed(), {
       kind: "asset",
       id: "hinge_asset",
       pose: "shifted",
     });
     const i = instance(plan, "hinge_asset");
     near(bonePivot(i, "child"), [0, 5, 3]);
-    expect(plan.target.pose).toBe("transform.voxel#shifted");
+    expect(plan.target.pose).toBe("transform.ts#shifted");
   });
 
   test("appearance variant changes only the shell geometry; partitions are instance-qualified", () => {
-    const plan = planOf(transformSeed(), T, {
+    const plan = planOf(transformSeed(), {
       kind: "asset",
       id: "teal_asset",
     });
@@ -118,18 +116,18 @@ describe("transform seed: independently derived physical expectations", () => {
       "trim/default:child_pin",
     ]);
     expect(i.parts.find((p) => p.name === "plate")?.geometry).toBe(
-      "transform.voxel#pin",
+      "transform.ts#pin",
     );
     expect(i.partitions.map((p) => [p.id, p.priority])).toEqual([
       ["shell", 0],
       ["trim", 10],
       ["trim/default", 10],
     ]);
-    expect(plan.materials.map((m) => m.id)).toEqual(["transform.voxel#teal"]);
+    expect(plan.materials.map((m) => m.id)).toEqual(["transform.ts#teal"]);
   });
 
   test("a composition with unevaluated motion needs explicit static inspection", () => {
-    const r = compile({ "m.voxel": "" }, { entries: ["m.voxel"] });
+    const r = compileBundle({ version: 1, entries: [], declarations: [] });
     expect(r.ok).toBe(true);
     if (r.ok) {
       const p = planRealization(r.model, { kind: "asset", id: "missing" });
@@ -140,9 +138,8 @@ describe("transform seed: independently derived physical expectations", () => {
 });
 
 describe("IK seed", () => {
-  const I = "ik.voxel";
   const rest = (comp: string) =>
-    instance(planOf(ikSeed(), I, { kind: "composition", id: comp }), "actor");
+    instance(planOf(ikSeed(), { kind: "composition", id: comp }), "actor");
 
   test("rest chain positions and sibling in composition space", () => {
     const a = rest("rest_scene");
@@ -191,11 +188,11 @@ describe("IK seed", () => {
 
 describe("evaluated anchor frames (static alignment after IK)", () => {
   test("placement uses the supplied evaluated anchor frames instead of FK-only ones", async () => {
-    const { compile } = await import("../../../src/dsl");
+    const { compileBundle } = await import("../../../src/domain");
     const { evaluatedAnchorKey, planRealization } = await import(
       "../../../src/realize/plan"
     );
-    const c = compile(transformSeed(), { entries: [T] });
+    const c = compileBundle(transformSeed());
     if (!c.ok) throw new Error("seed must compile");
     const target = { kind: "composition", id: "aligned" } as const;
     const fk = planRealization(c.model, target);

@@ -64,8 +64,6 @@ export type Prepared =
   | { readonly ok: true; readonly state: DetailState }
   | { readonly ok: false; readonly error: string };
 
-/** Native staging (canvas pixels for every distinct patch x base-material texture) the host will allocate. */
-export const MAX_NATIVE_STAGING_BYTES = 192 * 1024 * 1024;
 let gpuMax: number | null = null;
 /** The actual largest texture dimension this host's graphics context accepts (cached; 0 = unknown). */
 export function maxTextureDimension(): number {
@@ -85,8 +83,8 @@ export function maxTextureDimension(): number {
 
 /**
  * Validate and resolve an appearance extension against the plan, before any native mutation:
- * wire structure and decoded sizes, alpha values, the host's real texture dimension and the
- * aggregate native staging budget are all checked first, so a refusal leaves everything untouched.
+ * wire structure and decoded sizes, alpha values and the host's real texture dimension are all
+ * checked first, so a refusal leaves everything untouched.
  */
 export function prepareDetail(
   raw: unknown,
@@ -105,19 +103,6 @@ export function prepareDetail(
         };
   const r = resolveFaces(v.value, plan);
   if (!r.ok) return r;
-  const area = new Map(
-    v.value.patches.map((p) => [p.id, p.width * p.height * 4]),
-  );
-  const textures = new Map<string, number>();
-  for (const f of r.faces)
-    textures.set(`${f.patch}|${f.material}`, area.get(f.patch) ?? 0);
-  let staging = 0;
-  for (const b of textures.values()) staging += b * 2; // canvas pixels plus the encoded image
-  if (staging > MAX_NATIVE_STAGING_BYTES)
-    return {
-      ok: false,
-      error: `authoring: native texture staging would need ${staging} bytes (limit ${MAX_NATIVE_STAGING_BYTES})`,
-    };
   const state: DetailState = {
     wire: v.value,
     faces: r.faces,
