@@ -1,0 +1,94 @@
+{
+  "package": ".tmp/production-package-9fqEh7/package",
+  "profile": "workspace/profiles/fresh.ts#fresh_game",
+  "root": {
+    "position": [
+      0,
+      0,
+      0
+    ],
+    "orientation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "projected": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  "pairs": 24,
+  "depthCodeRange": [
+    25071,
+    43562
+  ],
+  "directions": [
+    {
+      "direction": "front",
+      "offset": [
+        -4,
+        -91
+      ],
+      "size": [
+        328,
+        322
+      ],
+      "newStock": 1145,
+      "removed": 1237
+    },
+    {
+      "direction": "left",
+      "offset": [
+        -320,
+        -91
+      ],
+      "size": [
+        365,
+        322
+      ],
+      "newStock": 5128,
+      "removed": 1171
+    },
+    {
+      "direction": "back",
+      "offset": [
+        -324,
+        -272
+      ],
+      "size": [
+        328,
+        309
+      ],
+      "newStock": 1196,
+      "removed": 1244
+    },
+    {
+      "direction": "right",
+      "offset": [
+        -45,
+        -317
+      ],
+      "size": [
+        365,
+        322
+      ],
+      "newStock": 3803,
+      "removed": 1149
+    }
+  ]
+}

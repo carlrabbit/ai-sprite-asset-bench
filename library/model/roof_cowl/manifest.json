@@ -1,0 +1,7 @@
+{
+  "id": "model.hvac.cowl",
+  "kind": "fixed_model",
+  "summary": "Flashed roof duct with open hood and supporting corner posts.",
+  "category": "appliances.climate_control.ventilation_unit",
+  "source": "model.ts#asset"
+}

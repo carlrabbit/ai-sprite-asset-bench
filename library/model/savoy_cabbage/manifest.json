@@ -1,0 +1,7 @@
+{
+  "id": "model.produce.savoy",
+  "kind": "fixed_model",
+  "summary": "Squat savoy cabbage with independent overlapping outer leaves and a folded pale crown.",
+  "category": "goods.food.fresh_food.vegetable",
+  "source": "model.ts#asset"
+}

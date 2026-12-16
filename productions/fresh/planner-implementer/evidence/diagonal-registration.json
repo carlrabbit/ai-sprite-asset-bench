@@ -1,0 +1,43 @@
+{
+  "package": ".tmp/production-package-9fqEh7/diagonal",
+  "profile": "workspace/profiles/inspection.ts#fresh_inspection",
+  "root": {
+    "position": [
+      0,
+      0,
+      0
+    ],
+    "orientation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "projected": [
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  "pairs": 6,
+  "depthCodeRange": [
+    33158,
+    45672
+  ],
+  "directions": [
+    {
+      "direction": "front_left",
+      "offset": [
+        -227,
+        -91
+      ],
+      "size": [
+        485,
+        416
+      ],
+      "newStock": 5499,
+      "removed": 1355
+    }
+  ]
+}

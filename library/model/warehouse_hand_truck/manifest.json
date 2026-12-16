@@ -1,0 +1,7 @@
+{
+  "id": "model.handling.hand_truck",
+  "kind": "fixed_model",
+  "summary": "Hand truck with axle-mounted stepped tires, rails and toe plate.",
+  "category": "machinery.handling_equipment",
+  "source": "model.ts#asset"
+}

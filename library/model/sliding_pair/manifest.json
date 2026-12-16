@@ -1,0 +1,10 @@
+{
+  "id": "model.door.sliding_pair",
+  "kind": "parametric_model",
+  "summary": "Open paired sliding entrance with overhead track and derived clear opening.",
+  "category": "architecture.opening_assembly.door",
+  "provides": [
+    "door_opening"
+  ],
+  "source": "model.ts#asset"
+}

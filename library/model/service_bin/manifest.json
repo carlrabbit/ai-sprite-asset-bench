@@ -1,0 +1,7 @@
+{
+  "id": "model.street.service_bin",
+  "kind": "fixed_model",
+  "summary": "Hinged-lid service bin with an inset base and lifting handle.",
+  "category": "containers.rigid_container",
+  "source": "model.ts#asset"
+}

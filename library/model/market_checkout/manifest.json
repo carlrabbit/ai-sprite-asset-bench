@@ -1,0 +1,7 @@
+{
+  "id": "model.retail.checkout",
+  "kind": "fixed_model",
+  "summary": "Asymmetric POS counter with scanning conveyor, bagging ledge and recessed operator bay.",
+  "category": "furniture.table",
+  "source": "model.ts#asset"
+}

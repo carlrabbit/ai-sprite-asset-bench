@@ -1,0 +1,10 @@
+{
+  "id": "model.transport.deck_pallet",
+  "kind": "fixed_model",
+  "summary": "Three-runner timber pallet with gapped deck and a supported load volume.",
+  "category": "containers.transport_support.pallet",
+  "provides": [
+    "storage_volume"
+  ],
+  "source": "model.ts#asset"
+}

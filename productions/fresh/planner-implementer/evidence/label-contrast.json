@@ -1,0 +1,24 @@
+{
+  "package": ".tmp/production-package-HV77B2",
+  "variants": [
+    "produce",
+    "contrast"
+  ],
+  "size": [
+    424,
+    194
+  ],
+  "offset": [
+    -17,
+    -91
+  ],
+  "pixelsPerUnit": 650,
+  "azimuth": 25,
+  "elevation": 25,
+  "originalLabel": "#D4A45C",
+  "changedLabel": "#A85542",
+  "changedColorPixelsWithinBottle": 1134,
+  "unchangedCoveredPixelsOutsideBottle": 32901,
+  "identicalDepth": true,
+  "identicalCoverage": true
+}

@@ -1,0 +1,7 @@
+{
+  "id": "model.hvac.condenser",
+  "kind": "fixed_model",
+  "summary": "Roof condenser with rail mount, recessed louvres and a guarded fan.",
+  "category": "appliances.climate_control",
+  "source": "model.ts#asset"
+}

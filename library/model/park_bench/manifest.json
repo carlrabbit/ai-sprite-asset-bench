@@ -1,0 +1,7 @@
+{
+  "id": "model.street.slatted_bench",
+  "kind": "fixed_model",
+  "summary": "Cast-frame timber bench with spaced seating and back slats.",
+  "category": "furniture.seating.bench",
+  "source": "model.ts#asset"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "model.shelf.gondola_bay",
+  "kind": "parametric_model",
+  "summary": "Two sided metal retail gondola with tapering decks, pegboard and derived support volumes.",
+  "category": "furniture.shelving",
+  "provides": [
+    "storage_volume"
+  ],
+  "uses": [
+    "detailing.pattern"
+  ],
+  "source": "model.ts#asset"
+}

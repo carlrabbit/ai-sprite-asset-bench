@@ -1,0 +1,1 @@
+{"id":"model.container.folded_carton","kind":"parametric_model","summary":"Folded paper carton with printed front and raised closure seam.","category":"containers.rigid_container.box","uses":["detailing.pattern"],"source":"model.ts#foldedCarton"}

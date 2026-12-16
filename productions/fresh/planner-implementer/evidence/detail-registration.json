@@ -1,0 +1,134 @@
+{
+  "fixture-detail.png": {
+    "pixelsPerUnit": 110,
+    "package": ".tmp/production-package-HV77B2/fixture",
+    "profile": "workspace/a1-detail.tmp.ts#fixture_detail",
+    "root": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "projected": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "pairs": 1,
+    "depthCodeRange": [
+      33451,
+      40996
+    ],
+    "directions": [
+      {
+        "direction": "three_quarter",
+        "offset": [
+          -28,
+          -203
+        ],
+        "size": [
+          467,
+          305
+        ],
+        "newStock": 0,
+        "removed": 0
+      }
+    ]
+  },
+  "merchandise-detail.png": {
+    "pixelsPerUnit": 650,
+    "package": ".tmp/production-package-HV77B2/produce",
+    "profile": "workspace/a1-detail.tmp.ts#produce_detail",
+    "root": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "projected": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "pairs": 1,
+    "depthCodeRange": [
+      32937,
+      34164
+    ],
+    "directions": [
+      {
+        "direction": "three_quarter",
+        "offset": [
+          -17,
+          -91
+        ],
+        "size": [
+          424,
+          194
+        ],
+        "newStock": 0,
+        "removed": 0
+      }
+    ]
+  },
+  "prop-detail.png": {
+    "pixelsPerUnit": 110,
+    "package": ".tmp/production-package-HV77B2/prop",
+    "profile": "workspace/a1-detail.tmp.ts#prop_detail",
+    "root": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "orientation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "projected": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "pairs": 1,
+    "depthCodeRange": [
+      33257,
+      39773
+    ],
+    "directions": [
+      {
+        "direction": "three_quarter",
+        "offset": [
+          -21,
+          -73
+        ],
+        "size": [
+          421,
+          172
+        ],
+        "newStock": 0,
+        "removed": 0
+      }
+    ]
+  }
+}

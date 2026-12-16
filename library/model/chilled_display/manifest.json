@@ -1,0 +1,13 @@
+{
+  "id": "model.refrigeration.open_case",
+  "kind": "parametric_model",
+  "summary": "Open refrigerated merchandiser with a compressor intake, illuminated hood and supported tiers.",
+  "category": "appliances.refrigeration.refrigerated_display",
+  "provides": [
+    "storage_volume"
+  ],
+  "uses": [
+    "detailing.text"
+  ],
+  "source": "model.ts#asset"
+}
