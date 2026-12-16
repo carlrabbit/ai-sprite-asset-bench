@@ -2,6 +2,11 @@
 // Production-local. Products are catalog references (library/model), so each family keeps its own source.
 // Counts are intended visible density for this shop, not a quota: supported population places them deterministically
 // on the actual support volume, and any shortfall is reported by the placement explanation.
+//
+// Visible variation is chosen by index, not by the selection seed: each tier holds one candidate, picked from its
+// family by bay (or crate) and tier index modulo the family length. Adjacent bays and alternate tiers therefore
+// change colour deliberately, and a tier never mixes families. The seed only decides which of the one candidate
+// occupies a single-candidate population, so it has no visual effect here.
 import type {
   CandidateInput,
   ChildInput,
@@ -40,6 +45,15 @@ export const populate = (key: string, region: string, t: Tier): ChildInput => ({
     requireAll: true,
   },
 });
+
+/** The family member for an index: a single-candidate array, so a tier shows exactly one variant. */
+const pick = (
+  family: readonly CandidateInput[],
+  index: number,
+): CandidateInput[] => [family[index % family.length] as CandidateInput];
+
+/** Distinct seed per bay and tier, so each population's selection is reproducible on its own. */
+const seedOf = (bay: number, t: number): number => 1000 + 10 * bay + t;
 
 // ---- Product families (library catalog ids, local colour and mark choices) -------------------------
 
@@ -113,77 +127,75 @@ export const loaf = c("model.goods.loaf");
 // ---- Tier recipes ----------------------------------------------------------------------------------
 
 // Each face has four distinct tiers; top clear height is 20 cm, so no tall cartons or bottles there.
-// Rows start at the outward support edge. Families vary across bays, not randomly across the scene.
-export const preserve = (s: number): Tier[] => [
-  tier(2, s, ...shipping),
-  tier(15, s + 1, ...cans),
-  tier(15, s + 2, ...bottles),
-  tier(13, s + 3, ...cans),
+// Rows start at the outward support edge. `bay` selects variants: the same recipe in successive bays shows
+// different colours, and within a bay the tiers alternate families.
+export const preserve = (bay: number): Tier[] => [
+  tier(2, seedOf(bay, 0), ...pick(shipping, bay)),
+  tier(15, seedOf(bay, 1), ...pick(cans, bay)),
+  tier(15, seedOf(bay, 2), ...pick(bottles, bay)),
+  tier(13, seedOf(bay, 3), ...pick(cans, bay + 1)),
 ];
-export const cereal = (s: number): Tier[] => [
-  tier(8, s, ...boxes),
-  tier(10, s + 1, ...boxes),
-  tier(9, s + 2, ...boxes),
-  tier(12, s + 3, ...cans),
+export const cereal = (bay: number): Tier[] => [
+  tier(8, seedOf(bay, 0), ...pick(boxes, bay)),
+  tier(10, seedOf(bay, 1), ...pick(boxes, bay + 1)),
+  tier(9, seedOf(bay, 2), ...pick(boxes, bay)),
+  tier(12, seedOf(bay, 3), ...pick(cans, bay + 2)),
 ];
-export const bakery = (s: number): Tier[] => [
-  tier(6, s, loaf),
-  tier(6, s + 1, loaf),
-  tier(9, s + 2, ...boxes),
-  tier(6, s + 3, loaf),
+export const bakery = (bay: number): Tier[] => [
+  tier(6, seedOf(bay, 0), loaf),
+  tier(6, seedOf(bay, 1), loaf),
+  tier(9, seedOf(bay, 2), ...pick(boxes, bay + 1)),
+  tier(6, seedOf(bay, 3), loaf),
 ];
-export const beverage = (s: number): Tier[] => [
-  tier(15, s, ...juice),
-  tier(16, s + 1, ...bottles),
-  tier(15, s + 2, ...juice),
-  tier(14, s + 3, ...cans),
+export const beverage = (bay: number): Tier[] => [
+  tier(15, seedOf(bay, 0), ...pick(juice, bay)),
+  tier(16, seedOf(bay, 1), ...pick(bottles, bay)),
+  tier(15, seedOf(bay, 2), ...pick(juice, bay + 1)),
+  tier(14, seedOf(bay, 3), ...pick(cans, bay)),
 ];
-export const wallStock = (s: number): Tier[] => [
-  tier(2, s, ...shipping),
-  tier(12, s + 1, ...cans),
-  tier(10, s + 2, ...boxes),
-  tier(10, s + 3, ...boxes),
-  tier(8, s + 4, ...cans),
+export const wallStock = (bay: number): Tier[] => [
+  tier(2, seedOf(bay, 0), ...pick(shipping, bay)),
+  tier(12, seedOf(bay, 1), ...pick(cans, bay + 1)),
+  tier(10, seedOf(bay, 2), ...pick(boxes, bay)),
+  tier(10, seedOf(bay, 3), ...pick(boxes, bay + 1)),
+  tier(8, seedOf(bay, 4), ...pick(cans, bay + 2)),
 ];
-export const chilled = (s: number, variant: number): Tier[] => [
-  tier(8, s, ...trays),
-  tier(16, s + 1, ...(variant === 0 ? milk : juice)),
-  // Tier 3 clear height is 24 cm: cartons fit, tall bottles do not.
-  tier(15, s + 2, ...(variant === 0 ? milk : bottles)),
-  tier(12, s + 3, ...(variant === 0 ? milk : juice)),
-  tier(8, s + 4, ...trays),
-];
+/** Refrigerated tiers: trays at the ends, cartons and bottles between. `variant` 0 starts with milk, 1 with juice. */
+export const chilled = (bay: number, variant: number): Tier[] => {
+  const dairy = variant === 0 ? milk : juice;
+  return [
+    tier(8, seedOf(bay, 0), ...pick(trays, bay)),
+    tier(16, seedOf(bay, 1), ...pick(dairy, bay)),
+    // Tier 3 clear height is 24 cm: cartons fit, tall bottles do not.
+    tier(
+      15,
+      seedOf(bay, 2),
+      ...(variant === 0 ? pick(milk, bay + 1) : pick(bottles, bay)),
+    ),
+    tier(12, seedOf(bay, 3), ...pick(dairy, bay + 1)),
+    tier(8, seedOf(bay, 4), ...pick(trays, bay + 1)),
+  ];
+};
 export const reserve = (): Tier[] => [
-  tier(3, 701, ...shipping),
-  tier(3, 702, ...shipping),
-  tier(3, 703, ...shipping),
-  tier(2, 704, ...shipping),
+  tier(3, 701, ...pick(shipping, 0)),
+  tier(3, 702, ...pick(shipping, 1)),
+  tier(3, 703, ...pick(shipping, 0)),
+  tier(2, 704, ...pick(shipping, 1)),
 ];
 
 /** Produce for the table and the outdoor stand: intrinsic round fruit, potato, lettuce and carrots. */
-export const appleTier = tier(
-  14,
-  601,
-  c("model.goods.apple", { skin: "#B84937" }),
-  c("model.goods.apple", { skin: "#CF6845" }),
-  c("model.goods.apple", { skin: "#8CA755" }),
-);
-export const orangeTier = tier(
-  14,
-  602,
-  c("model.goods.orange", { skin: "#E6A047" }),
-  c("model.goods.orange", { skin: "#E2B55D" }),
-);
+const apple = (skin: string) => c("model.goods.apple", { skin });
+const orange = (skin: string) => c("model.goods.orange", { skin });
+/** Red apples: the first table crate and the left stand crate. */
+export const appleTier = tier(14, 601, apple("#B84937"));
+/** Orange fruit: the second table crate and the right stand crate. */
+export const orangeTier = tier(14, 602, orange("#E6A047"));
 export const fruits: Tier[] = [
   appleTier,
   orangeTier,
   tier(10, 603, c("model.goods.potato")),
   tier(6, 604, c("model.goods.lettuce")),
   tier(6, 605, c("model.goods.carrot")),
-  tier(
-    12,
-    606,
-    c("model.goods.apple", { skin: "#A8AC57" }),
-    c("model.goods.apple", { skin: "#D2BA68" }),
-  ),
+  // Back-bin crate of green-gold apples, a different variety from the red crate.
+  tier(12, 606, apple("#A8AC57")),
 ];

@@ -1,0 +1,7 @@
+{
+  "id": "model.fixture.stock_rack",
+  "kind": "parametric_model",
+  "summary": "Metal storage rack, 190 cm high, four supported storage rows; width 100 to 180 cm.",
+  "category": "furniture.shelving",
+  "source": "model.ts#stockRack"
+}

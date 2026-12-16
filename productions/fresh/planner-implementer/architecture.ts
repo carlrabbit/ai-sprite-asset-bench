@@ -278,6 +278,18 @@ export const storefront = model({
   effects: [
     brick("front_surface", [0, 0, 1000, 55]),
     stucco("front_surface", 20),
+    // Interior department sign above the produce window line: pine panel, cream lettering (back U = 1000 - X).
+    fill("back_surface", pine, [520, 258, 670, 292]),
+    {
+      region: "back_surface",
+      use: "detailing.text",
+      parameters: {
+        text: "PRODUCE",
+        color: cream,
+        origin_cm: [526, 262],
+        scale: 3,
+      },
+    },
     {
       region: "fascia_front",
       use: "detailing.text",
@@ -311,8 +323,11 @@ export const canopy = model({
     b("rise_a", [0, 21, 24], [335, 4, 2], cream),
     b("rise_b", [0, 13, 49], [335, 4, 2], cream),
     b("valance", [0, 0, 73], [335, 9, 2], cream),
-    b("bracket_left", [10, -20, 1], [4, 20, 4], graphite),
-    b("bracket_right", [321, -20, 1], [4, 20, 4], graphite),
+    // Mounting plates run back to the storefront face (local Z -4 is world Z 800), so the canopy is fixed to the wall.
+    b("bracket_left", [10, -20, -4], [4, 20, 9], graphite),
+    b("bracket_right", [321, -20, -4], [4, 20, 9], graphite),
+    // Rear fabric rail: carries the canopy's top course back onto the wall.
+    b("fabric_rail", [0, 25, -4], [335, 4, 5], graphite),
     b("arm_left", [10, 0, 0], [4, 4, 75], graphite),
     b("arm_right", [321, 0, 0], [4, 4, 75], graphite),
   ],
@@ -365,7 +380,54 @@ export const canopy = model({
 
 // ---- Side and rear walls -----------------------------------------------------------------------
 
-const sideWall = (width: number, openings: readonly object[], seed: number) =>
+/**
+ * Clerestory window, set in its wall opening: a library window frame (5 cm, graphite) with a muted blue-grey
+ * pane recessed about 4 cm from the outer face, one central mullion and a sill that projects 4 cm.
+ * Local origin is the bottom-left of the opening; the frame sits in the wall thickness, outward at +Z.
+ */
+const clerestory = (width: number, height: number) =>
+  model({
+    key: `clerestory_${width}x${height}`,
+    pieces: [
+      b("pane", [5, 5, 14], [width - 10, height - 10, 2], "#7E9BA2"),
+      b(
+        "mullion",
+        [Math.round(width / 2) - 2, 5, 13],
+        [4, height - 10, 5],
+        graphite,
+      ),
+      b("sill", [-4, -3, 17], [width + 8, 3, 7], "#969F98"),
+    ],
+    children: [
+      {
+        key: "frame",
+        use: "model.window.frame",
+        parameters: {
+          width_cm: width,
+          height_cm: height,
+          frame_cm: 5,
+          depth_cm: 10,
+          material: graphite,
+        },
+        positionCm: [0, 0, 10],
+      },
+    ],
+  });
+const clerestory120 = clerestory(120, 55);
+/** Clerestory openings are 120 x 55 cm with their sill at Y = 235. */
+const CLERESTORY_Y = 235;
+
+/**
+ * Side or rear wall. `windows` are clerestory openings (local U of each), `effects` are appearance on the
+ * wall's surfaces; the interior back surface reads with U running from the wall's far end (wall X = W - U).
+ */
+const sideWall = (
+  width: number,
+  openings: readonly object[],
+  seed: number,
+  windows: readonly number[] = [],
+  effects: readonly EffectInput[] = [],
+) =>
   model({
     key: `wall_${seed}`,
     built: wall({
@@ -373,35 +435,140 @@ const sideWall = (width: number, openings: readonly object[], seed: number) =>
       height_cm: 325,
       thickness_cm: 20,
       material: cream,
-      openings,
+      openings: [
+        ...openings,
+        ...windows.map((u, i) => ({
+          id: `clerestory_${i}`,
+          min_cm: [u, CLERESTORY_Y],
+          size_cm: [120, 55],
+        })),
+      ],
     }),
+    children: windows.map(
+      (u, i): ChildInput => ({
+        key: `clerestory_${i}`,
+        use: clerestory120,
+        positionCm: [u, CLERESTORY_Y, 0],
+      }),
+    ),
     effects: [
       brick("front_surface", [0, 0, width, 55]),
       stucco("front_surface", seed),
+      ...effects,
     ],
   });
+
+/** Interior trim band at Y 210 to 215, pine, on the back surface; it stops short of any opening it would cross. */
+const trimBand = (
+  segments: readonly (readonly [number, number])[],
+  width: number,
+) =>
+  segments.map(
+    ([x0, x1]): EffectInput =>
+      fill("back_surface", pine, [width - x1, 210, width - x0, 215]),
+  );
+/** Department sign: a pine panel with cream lettering, drawn on the interior back surface. */
+const deptSign = (
+  width: number,
+  text: string,
+  xFrom: number,
+  xTo: number,
+  y0: number,
+  y1: number,
+  scale: number,
+): EffectInput[] => [
+  fill("back_surface", pine, [width - xTo, y0, width - xFrom, y1]),
+  {
+    region: "back_surface",
+    use: "detailing.text",
+    parameters: {
+      text,
+      color: cream,
+      origin_cm: [width - xTo + 6, y0 + 4],
+      scale,
+    },
+  },
+];
 
 export const rearWall = sideWall(
   1000,
   [{ id: "delivery", min_cm: [100, 0], size_cm: [160, 240] }],
   21,
+  [],
+  [
+    ...trimBand(
+      [
+        [0, 100],
+        [260, 1000],
+      ],
+      1000,
+    ),
+    ...deptSign(1000, "CHILLED", 600, 760, 258, 292, 3),
+    // Front (outer) face: small DELIVERY sign above the service door, clear of the rear lamp.
+    fill("front_surface", pine, [120, 276, 240, 296]),
+    {
+      region: "front_surface",
+      use: "detailing.text",
+      parameters: {
+        text: "DELIVERY",
+        color: cream,
+        origin_cm: [124, 280],
+        scale: 2,
+      },
+    },
+  ],
 );
-export const westWall = sideWall(760, [], 22);
+export const westWall = sideWall(
+  760,
+  [],
+  22,
+  [130, 430],
+  [
+    ...trimBand([[0, 760]], 760),
+    ...deptSign(760, "PANTRY", 262, 412, 258, 292, 3),
+  ],
+);
 export const eastWall = sideWall(
   760,
   [{ id: "louvre", min_cm: [600, 200], size_cm: [80, 60] }],
   23,
+  [180, 390],
+  [
+    // The band stops at the louvre (local U 600 to 680).
+    ...trimBand(
+      [
+        [0, 600],
+        [680, 760],
+      ],
+      760,
+    ),
+    ...deptSign(760, "STOCK", 520, 640, 296, 320, 2),
+  ],
 );
 
-/** Rear service door, louvre, lamps and pipe. The stock door is parked clear of the threshold. */
+/**
+ * Rear service door, louvre, lamps and pipe. Two leaves open outward at the jambs, 90 degrees to the wall:
+ * each leaf is 75 cm deep, hinged at its wall-side edge by blocks at Y 25, 115 and 205, and leaves the 150 cm
+ * threshold (X 745 to 895) clear. Handles sit near the free ends on the inward faces.
+ */
 export const serviceDetails = model({
   key: "service_details",
   pieces: [
     b("jamb_left", [740, 0, -2], [5, 240, 22], graphite),
     b("jamb_right", [895, 0, -2], [5, 240, 22], graphite),
     b("head", [745, 235, -2], [150, 5, 22], graphite),
-    b("parked_door", [905, 0, -9], [150, 235, 5], "#70807B"),
-    b("door_handle", [917, 100, -13], [4, 25, 4], metal),
+    b("door_leaf_left", [740, 0, -75], [5, 235, 75], "#70807B"),
+    b("door_leaf_right", [895, 0, -75], [5, 235, 75], "#70807B"),
+    b("door_edge_left", [740, 0, -77], [5, 235, 2], graphite),
+    b("door_edge_right", [895, 0, -77], [5, 235, 2], graphite),
+    b("door_rail_left", [740, 233, -75], [5, 2, 75], graphite),
+    b("door_rail_right", [895, 233, -75], [5, 2, 75], graphite),
+    ...[25, 115, 205].flatMap((y) => [
+      b(`hinge_left_${y}`, [735, y, -5], [5, 12, 6], metal),
+      b(`hinge_right_${y}`, [900, y, -5], [5, 12, 6], metal),
+    ]),
+    b("handle_left", [745, 100, -67], [2, 30, 4], metal),
+    b("handle_right", [893, 100, -67], [2, 30, 4], metal),
     b("louvre_back", [980, 200, 100], [5, 60, 80], graphite),
     ...Array.from({ length: 8 }, (_, i) =>
       b(`louvre_slat_${i}`, [985, 202 + 7 * i, 102], [15, 3, 76], metal),
@@ -418,7 +585,9 @@ export const serviceDetails = model({
     b("front_lamp_mount", [630, 242, 800], [22, 20, 5], graphite),
     b("front_lamp_hood", [630, 253, 805], [22, 5, 14], graphite),
     b("front_lamp_diffuser", [634, 243, 805], [14, 10, 10], "#F2E3B6"),
-    b("rear_lamp", [810, 250, -12], [24, 12, 12], "#F2E3B6"),
+    // Lamp backing plate on the wall (Z -4 to 0); the housing mounts on the plate's outer face (Z -12 to -4).
+    b("lamp_plate", [798, 240, -4], [40, 30, 4], graphite),
+    b("rear_lamp", [810, 250, -12], [24, 12, 8], "#F2E3B6"),
   ],
 });
 

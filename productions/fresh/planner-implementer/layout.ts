@@ -2,7 +2,6 @@
 // Coordinates: X east, Z south (front, storefront at Z = 800), Y up, all in cm. Partitions are local to this root.
 import {
   type ChildInput,
-  configure,
   type Facing,
   type ModelRef,
   model,
@@ -27,16 +26,19 @@ import {
 import {
   bagging,
   checkout,
-  cooler,
-  gondola,
   gondolaEnd,
   handTruck,
   outdoorStand,
   planter,
   produceTable,
-  stockRack,
-  wallBay,
 } from "./fixtures";
+
+// Configurable fixtures are library models, referenced by catalog id. Their support region ids (tier_*,
+// front0..3, back0..3) are the names populated below.
+const GONDOLA = "model.fixture.gondola";
+const WALL_BAY = "model.fixture.wall_bay";
+const OPEN_COOLER = "model.fixture.open_cooler";
+const STOCK_RACK = "model.fixture.stock_rack";
 
 const subparts = [
   { name: "fixtures", priority: 0 },
@@ -79,20 +81,25 @@ export const gondolaStocked = (id: string, west: Tier[], east: Tier[]) =>
     partitions: subparts,
     partition: "fixtures",
     children: [
-      { key: "bay", use: gondola, partition: "fixtures" },
+      { key: "bay", use: GONDOLA, partition: "fixtures" },
       ...west.map((t, i) => populate(`west_${i}`, `bay:front${i}`, t)),
       ...east.map((t, i) => populate(`east_${i}`, `bay:back${i}`, t)),
     ],
   });
 
 /** Single-faced fixture with one population per support tier. */
-export const singleStocked = (id: string, use: ModelRef, tiers: Tier[]) =>
+export const singleStocked = (
+  id: string,
+  use: ModelRef,
+  tiers: Tier[],
+  parameters?: Record<string, unknown>,
+) =>
   model({
     key: id,
     partitions: subparts,
     partition: "fixtures",
     children: [
-      { key: "bay", use, partition: "fixtures" },
+      { key: "bay", use, parameters, partition: "fixtures" },
       ...tiers.map((t, i) => populate(`goods_${i}`, `bay:tier_${i}`, t)),
     ],
   });
@@ -109,7 +116,7 @@ for (const [row, x, western, eastern] of [
     gondolaRows.push(
       stocked(
         id,
-        gondolaStocked(id, western(100 + i * 19), eastern(200 + i * 19)),
+        gondolaStocked(id, western(i), eastern(i)),
         [x + 90, 0, 200 + 100 * i],
         { up: "+y", front: "-x" },
       ),
@@ -131,7 +138,7 @@ for (const [row, x, western, eastern] of [
 const wallRows: ChildInput[] = Array.from({ length: 3 }, (_, i) =>
   stocked(
     `wall_${i}`,
-    singleStocked(`stocked_wall_${i}`, wallBay, wallStock(300 + i * 11)),
+    singleStocked(`stocked_wall_${i}`, WALL_BAY, wallStock(i)),
     [20, 0, 310 + 100 * i],
     { up: "+y", front: "+x" },
   ),
@@ -141,11 +148,7 @@ const coolerRows: ChildInput[] = [
   ...Array.from({ length: 4 }, (_, i) =>
     stocked(
       `rear_cooler_${i}`,
-      singleStocked(
-        `stocked_rear_cooler_${i}`,
-        cooler,
-        chilled(400 + i * 13, i % 2),
-      ),
+      singleStocked(`stocked_rear_cooler_${i}`, OPEN_COOLER, chilled(i, i % 2)),
       [90 + 120 * i, 0, 20],
     ),
   ),
@@ -154,8 +157,11 @@ const coolerRows: ChildInput[] = [
       `east_cooler_${i}`,
       singleStocked(
         `stocked_east_cooler_${i}`,
-        configure(cooler, { width_cm: 110 }),
-        chilled(500 + i * 13, i % 2),
+        OPEN_COOLER,
+        chilled(i, i % 2),
+        {
+          width_cm: 110,
+        },
       ),
       [980, 0, 300 + 110 * i],
       { up: "+y", front: "-x" },
@@ -233,7 +239,9 @@ const exteriorProduce = model({
 
 // ---- Stockroom: reserve rack and loaded pallet, hand truck --------------------------------------------
 
-const reserveRack = singleStocked("stocked_reserve", stockRack, reserve());
+const reserveRack = singleStocked("stocked_reserve", STOCK_RACK, reserve(), {
+  width_cm: 160,
+});
 
 /** Pallet with two layers of shipping cases on its deck: first tier on the slats, second tier on the cases. */
 const loadedPallet = model({
@@ -398,7 +406,8 @@ export const allChildren: ChildInput[] = [
     up: "+y",
     front: "-x",
   }),
-  place("bagging", bagging, [865, 0, 690], "fixtures"),
+  // F01: narrow wall-side table east of the working strip, clear of the cashier's reach.
+  place("bagging", bagging, [950, 0, 690], "fixtures"),
   place("basket_station", basketStation, [370, 0, 700], "fixtures"),
   stocked("reserve_rack", reserveRack, [650, 0, 205], {
     up: "+y",

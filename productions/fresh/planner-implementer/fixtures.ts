@@ -1,15 +1,12 @@
-// FRESH commercial fixtures: double-faced gondola, gondola end panel, wall bay, refrigerated merchandiser,
-// produce table and outdoor stand, checkout counter, bagging station and stockroom rack.
+// FRESH production fixtures: gondola end panel, produce table and outdoor stand, checkout counter, bagging
+// table, planter and hand truck. The configurable gondola, wall bay, open-front cooler and stock rack are
+// reusable library models (library/model); this file keeps only the shop's own pieces.
 // Production-local: body material roles, edge and price treatments and dimensions belong to this shop.
 // Supports are authored with named front orientation; the composition places them in the plan.
 import {
-  defineModel,
-  type EffectInput,
-  integer,
   model,
   type PieceInput,
   type RegionInput,
-  string,
   type Vec3,
 } from "ai-sprite-asset-bench/author";
 
@@ -52,105 +49,6 @@ const support = (
   support: true,
   frame: { up: "+y", front },
 });
-const stripe = (
-  region: string,
-  color: string,
-  width_cm: number,
-  period_cm: number,
-): EffectInput => ({
-  region,
-  use: "detailing.pattern",
-  parameters: { kind: "stripes", axis: "u", color, width_cm, period_cm },
-});
-
-/**
- * Double-faced gondola bay, 100 cm wide along Z, 90 deep, 160 high. Four shelf levels, each exposed
- * on both sides with a support region per side. Rear-facing sides are mirrored with an explicit -Z front.
- */
-export const gondola = defineModel(
-  {
-    width_cm: integer({
-      default: 100,
-      min: 80,
-      max: 140,
-      description: "Bay width along the aisle.",
-    }),
-    frame_color: string({
-      default: graphite,
-      description: "Uprights and plinth.",
-    }),
-    board_color: string({
-      default: "#D1D1C4",
-      description: "Shelf boards and central spine.",
-    }),
-    rail_color: string({ default: rail, description: "Shelf edge rail." }),
-  },
-  (p) => {
-    const w = p.width_cm;
-    const pieces: PieceInput[] = [
-      b("plinth", [0, 0, 0], [w, 8, 90], p.frame_color),
-      b("kick_front", [4, 8, 83], [w - 8, 7, 5], pine),
-      b("kick_back", [4, 8, 2], [w - 8, 7, 5], pine),
-      b("spine", [4, 8, 42], [w - 8, 147, 6], p.board_color),
-      b("post_left", [0, 8, 40], [4, 152, 10], p.frame_color),
-      b("post_right", [w - 4, 8, 40], [4, 152, 10], p.frame_color),
-      b("top_cap", [4, 155, 39], [w - 8, 5, 12], pine),
-    ];
-    const regions: RegionInput[] = [];
-    const effects: EffectInput[] = [];
-    const levels = [15, 55, 95, 130];
-    for (const [i, y] of levels.entries()) {
-      const clear = (levels[i + 1] ?? 153) - y - 3;
-      for (const front of [true, false]) {
-        const k = (front ? "front" : "back") + i;
-        pieces.push(
-          b(
-            `${k}_board`,
-            [4, y, front ? 48 : 4],
-            [w - 8, 3, 38],
-            p.board_color,
-          ),
-          b(
-            `${k}_edge`,
-            [4, y + 3, front ? 84 : 4],
-            [w - 8, 3, 2],
-            p.rail_color,
-          ),
-          b(
-            `${k}_bracket_l`,
-            [4, y - 5, front ? 48 : 34],
-            [5, 5, 8],
-            p.frame_color,
-          ),
-          b(
-            `${k}_bracket_r`,
-            [w - 9, y - 5, front ? 48 : 34],
-            [5, 5, 8],
-            p.frame_color,
-          ),
-        );
-        regions.push(
-          front
-            ? support(k, [4, y + 3, 83], [w - 8, 33, clear], "+z")
-            : support(k, [w - 4, y + 3, 7], [w - 8, 33, clear], "-z"),
-        );
-        // Price cards on the outside of the real edge rail.
-        const id = `${k}_prices`;
-        regions.push(
-          front
-            ? surface(id, [4, y + 3, 86], [w - 8, 3])
-            : {
-                ...surface(id, [w - 4, y + 3, 4], [w - 8, 3]),
-                quarterTurns: [0, 2, 0],
-              },
-        );
-        effects.push(stripe(id, cream, 8, 23));
-      }
-    }
-    return { pieces, regions, effects };
-  },
-);
-
 /** Gondola end panel: slim green frame with an inset cream price panel and a sale strip. */
 export const gondolaEnd = model({
   key: "gondola_end",
@@ -182,108 +80,6 @@ export const gondolaEnd = model({
     },
   ],
 });
-
-/** Wall bay, 100x50x190 cm: back panel, base kick, five boards with price rails. */
-export const wallBay = defineModel(
-  {
-    width_cm: integer({ default: 100, min: 75, max: 140 }),
-    frame_color: string({ default: graphite }),
-    board_color: string({ default: "#D6D1C1" }),
-  },
-  (p) => {
-    const w = p.width_cm;
-    const pieces: PieceInput[] = [
-      b("back", [4, 0, 0], [w - 8, 190, 4], p.board_color),
-      b("left", [0, 0, 0], [4, 190, 50], p.frame_color),
-      b("right", [w - 4, 0, 0], [4, 190, 50], p.frame_color),
-      b("kick", [4, 0, 4], [w - 8, 12, 46], pine),
-      b("header", [4, 183, 4], [w - 8, 7, 46], pine),
-    ];
-    const regions: RegionInput[] = [];
-    const effects: EffectInput[] = [];
-    const levels = [15, 55, 95, 130, 165];
-    for (const [i, y] of levels.entries()) {
-      pieces.push(
-        b(`board_${i}`, [4, y, 4], [w - 8, 3, 46], p.board_color),
-        b(`rail_${i}`, [4, y + 3, 47], [w - 8, 3, 3], rail),
-      );
-      regions.push(
-        support(
-          `tier_${i}`,
-          [4, y + 3, 46],
-          [w - 8, 42, (levels[i + 1] ?? 183) - y - 3],
-        ),
-        surface(`price_${i}`, [4, y + 3, 50], [w - 8, 3]),
-      );
-      effects.push(stripe(`price_${i}`, cream, 8, 20));
-    }
-    return { pieces, regions, effects };
-  },
-);
-
-/**
- * Open-front refrigerated merchandiser: no opaque door hides the stock. Kick grille, hood with a
- * printed fascia, dark control panel and five open tiers with price strips.
- */
-export const cooler = defineModel(
-  {
-    width_cm: integer({ default: 120, min: 90, max: 150 }),
-    trim_color: string({ default: pine }),
-    interior_color: string({ default: "#CCDCDD" }),
-  },
-  (p) => {
-    const w = p.width_cm;
-    const pieces: PieceInput[] = [
-      b("base", [0, 0, 0], [w, 8, 70], graphite),
-      b("compressor", [4, 8, 4], [w - 8, 15, 62], "#6C7878"),
-      b("back", [5, 23, 0], [w - 10, 162, 10], p.interior_color),
-      b("left_lower", [0, 8, 0], [5, 177, 70], "#929F9F"),
-      b("right_lower", [w - 5, 8, 0], [5, 177, 70], "#929F9F"),
-      b("left_top", [0, 185, 0], [5, 20, 60], "#929F9F"),
-      b("right_top", [w - 5, 185, 0], [5, 20, 60], "#929F9F"),
-      b("hood", [5, 185, 0], [w - 10, 20, 60], p.trim_color),
-      b("diffuser", [8, 181, 12], [w - 16, 4, 38], "#F0F6E8"),
-      b("front_bumper", [5, 23, 66], [w - 10, 5, 4], graphite),
-      b("control", [w - 29, 190, 60], [21, 8, 2], graphite),
-      b("control_display", [w - 27, 192, 62], [11, 4, 1], "#90C5B5"),
-      b("control_light", [w - 13, 192, 62], [3, 3, 1], rail),
-    ];
-    const regions: RegionInput[] = [
-      surface("grille", [8, 11, 66], [w - 16, 10]),
-      surface("hood_print", [5, 185, 60], [w - 10, 20]),
-    ];
-    const effects: EffectInput[] = [
-      stripe("grille", graphite, 2, 5),
-      {
-        region: "hood_print",
-        use: "detailing.text",
-        parameters: {
-          text: "CHILLED",
-          color: "#EDF3D9",
-          origin_cm: [8, 5],
-          scale: 1,
-        },
-      },
-    ];
-    const levels = [28, 65, 102, 139, 166];
-    for (const [i, y] of levels.entries()) {
-      pieces.push(
-        b(`shelf_${i}`, [5, y, 10], [w - 10, 3, 52], p.interior_color),
-        b(`shelf_lip_${i}`, [5, y + 3, 59], [w - 10, 3, 3], graphite),
-      );
-      regions.push(
-        support(
-          `tier_${i}`,
-          [5, y + 3, 58],
-          [w - 10, 48, (levels[i + 1] ?? 181) - y - 3],
-        ),
-        surface(`price_${i}`, [5, y + 3, 62], [w - 10, 3]),
-      );
-      effects.push(stripe(`price_${i}`, "#D7E5D9", 8, 22));
-    }
-    return { pieces, regions, effects };
-  },
-);
 
 /**
  * Produce table, 240x125x100 cm: legs, lower deck and tiered terraces. Front bins face -Z with a stepped bed,
@@ -428,52 +224,22 @@ export const checkout = model({
   ],
 });
 
-/** Bagging station: oak top on four legs with a lower shelf and a metal rail. */
+/**
+ * Bagging table, 30x55 cm: a narrow oak top on four legs against the east wall, behind the register.
+ * It leaves the 80 cm cashier working strip free in front of it; the rear rail sits on the wall side.
+ */
 export const bagging = model({
   key: "bagging",
   pieces: [
-    b("leg1", [3, 0, 3], [6, 88, 6], graphite),
-    b("leg2", [61, 0, 3], [6, 88, 6], graphite),
-    b("leg3", [3, 0, 46], [6, 88, 6], graphite),
-    b("leg4", [61, 0, 46], [6, 88, 6], graphite),
-    b("shelf", [9, 23, 9], [52, 3, 37], oak),
-    b("top", [0, 88, 0], [70, 4, 55], oak),
-    b("rail", [0, 92, 0], [70, 4, 3], metal),
+    b("leg_a", [2, 0, 3], [4, 88, 4], graphite),
+    b("leg_b", [24, 0, 3], [4, 88, 4], graphite),
+    b("leg_c", [2, 0, 48], [4, 88, 4], graphite),
+    b("leg_d", [24, 0, 48], [4, 88, 4], graphite),
+    b("shelf", [6, 23, 7], [18, 3, 41], oak),
+    b("top", [0, 88, 0], [30, 4, 55], oak),
+    b("rear_rail", [27, 92, 0], [3, 4, 55], metal),
   ],
 });
-
-/** Stockroom rack: four timber-look tiers on metal posts, each a supported storage row. */
-export const stockRack = defineModel(
-  { width_cm: integer({ default: 160, min: 100, max: 180 }) },
-  ({ width_cm: w }) => {
-    const pieces: PieceInput[] = [];
-    for (const [i, [x, z]] of (
-      [
-        [0, 0],
-        [w - 4, 0],
-        [0, 56],
-        [w - 4, 56],
-      ] as const
-    ).entries())
-      pieces.push(b(`post_${i}`, [x, 0, z], [4, 190, 4], graphite));
-    const regions: RegionInput[] = [];
-    const levels = [10, 58, 106, 154];
-    for (const [i, y] of levels.entries()) {
-      pieces.push(
-        b(`board_${i}`, [4, y, 0], [w - 8, 4, 60], metal),
-        b(`rail_${i}`, [4, y - 4, 56], [w - 8, 4, 4], graphite),
-      );
-      regions.push(
-        support(
-          `tier_${i}`,
-          [4, y + 4, 55],
-          [w - 8, 50, (levels[i + 1] ?? 190) - y - 4],
-        ),
-      );
-    }
-    return { pieces, regions };
-  },
-);
 
 /** Planter, 55x55x50 cm: inset soil, staggered foliage clusters. Local to this street frontage. */
 export const planter = model({
