@@ -104,16 +104,13 @@ const loadedPallet=model({key:"loaded_pallet",partitions:subparts,partition:"fix
  // support and explicit cases or they would collide. Case dimensions 40x30x30.
  ...[[5,14,5],[50,14,5],[5,14,40],[50,14,40],[5,44,5],[50,44,5]].map((p,i)=>({key:"case_"+i,use:stockBox,parameters:{mark:i%2?"S":"F"},positionCm:p as unknown as Vec3,partition:"stock"}))
 ]});
-const basketStack=model({key:"basket_stack",children:[
- {key:"basket_low",use:shoppingBasket},
- {key:"basket_high",use:shoppingBasket,positionCm:[0,31,0]}
- ]});
-// A simple nested basket stack should actually have interleaved nested tapered walls or separated
-// physical support, not hover. For this seed use a small stand with two side-by-side baskets instead.
+// Two baskets on separate actual supports, rather than a floating imitation of nested baskets.
 const basketStation=model({key:"basket_station",pieces:[
  {key:"plinth",minCm:[0,0,0],sizeCm:[48,10,60],material:"#303B3B"},
  {key:"back",minCm:[0,10,0],sizeCm:[48,65,4],material:pine},
  {key:"upper",minCm:[0,43,4],sizeCm:[48,3,56],material:"#B98C52"},
+ {key:"bracket_l",minCm:[0,38,4],sizeCm:[3,5,56],material:"#303B3B"},
+ {key:"bracket_r",minCm:[45,38,4],sizeCm:[3,5,56],material:"#303B3B"},
  ],children:[
  {key:"low_basket",use:shoppingBasket,positionCm:[3,10,7]},
  {key:"upper_basket",use:shoppingBasket,positionCm:[3,46,7]}
@@ -147,4 +144,4 @@ export const freshRoofOff=model({key:"fresh_roof_off",partition:"ground",partiti
 export const freshRoofOnly=model({key:"fresh_roof_without_equipment",partition:"ground",partitions,children:all.filter(ch=>ch.partition!=="rooftop_equipment")});
 // Use shared common profile for registered native previews and production; only fresh is required package target.
 // Native preview variants may crop differently; use common origin/offsets when comparing. No secondary renderer.
-// Remove unused explanatory basketStack seed when adopting. No requirement to preserve these exact helpers.
+// No requirement to preserve these exact helpers.
