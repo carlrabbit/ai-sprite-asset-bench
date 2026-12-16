@@ -1,5 +1,7 @@
 # Physical asset authoring contract
 
+**M0011 source transition:** [Unified TypeScript authoring](typescript-authoring.md) is the owner-agreed target. This document's physical/spatial/appearance/operation/discovery semantics remain binding where not explicitly changed; its DSL/structured JSON, source/binding and generated-text rules describe the starting implementation and are superseded for M0011. Reconcile to actual TypeScript authoring at delivery.
+
 **Status:** owner-agreed direction promoted for M0008 planning, 2026-12-15. M0008 complete and accepted after A2, A3 and final path-confinement correction (2026-12-15); see the [authoring guide](../PHYSICAL-AUTHORING.md) and the milestone completion note for deviations and limits. Detailed technical recommendations in the [M0008 design seed](../milestones/seeds/M0008-physical-authoring-design.md) may be improved by the implementer without changing these observable contracts. The existing [DSL](dsl-semantics.md) and [sprite production](sprite-production.md) contracts remain authoritative at their boundaries.
 
 ## Authoring and physical resolution

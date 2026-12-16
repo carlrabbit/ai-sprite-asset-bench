@@ -1,6 +1,6 @@
 # Research — Unified TypeScript asset authoring architecture
 
-**Status:** owner-agreed architectural direction, 2026-12-16. Detailed design, authority promotion and implementation planning pending. The existing M0008 contracts remain operative until a planned replacement; this record is not execution authorization.
+**Status:** owner-agreed architectural direction, 2026-12-16. Detailed implementation planning promoted in [M0011](../milestones/M0011-typescript-authoring.md), with [operative target](../specs/typescript-authoring.md). Implementation pending. M0008 is the starting delivered behavior; M0011 defines the planned replacement. This research record is not execution authorization.
 
 **Last verified:** 2026-12-16, against the production research and owner discussion. No implementation or comparative trial of the proposed TypeScript API has been performed.
 
@@ -163,4 +163,7 @@ Representative assets such as a can, apple, window, shelf and stocked assembly m
 
 ## Authority promotion and retention
 
-The owner agreed to the target architecture in the 2026-12-16 discussion. The direction is retained here as a durable planning decision with rationale. Promote operative requirements to project specifications/architecture/engineering and the ready milestone when planning the coherent implementation; those documents must stand on their own. Until then, M0008 is the active contract. No production PR acceptance, library consolidation, code edits, new milestone or migration execution is implied. Revalidate only if material authoring evidence contradicts the chosen approach or the owner reopens the decision. Retain this record because it explains the departure from the former source-format decisions and the intended lifecycle properties of the replacement.
+The owner agreed to the target architecture in the 2026-12-16 discussion. The direction is retained here as a durable planning decision with rationale. Operative target requirements have now been promoted to project specifications/architecture/engineering and the ready M0011 milestone; those documents stand on their own. M0008 is the delivered migration baseline. No production PR acceptance, library consolidation, code edits or implementation execution is implied by this research record. Revalidate only if material authoring evidence contradicts the chosen approach or the owner reopens the decision. Retain this record because it explains the departure from the former source-format decisions and the intended lifecycle properties of the replacement.
+
+
+**Planning handoff (2026-12-16):** M0011 is the coherent replacement milestone on PR #14, with a planner-seeded ledger and concrete typed-boundary/configuration/migration and verification seeds. It promotes the agreed direction without adopting the unresolved research suggestions as additional product scope. No M0009/M0010 merge or remodelling is required.

@@ -1,5 +1,7 @@
 # Product architecture
 
+**M0011 target (2026-12-16):** [Unified TypeScript authoring](specs/typescript-authoring.md) replaces the scanner/parser/DSL snapshot and structured JSON source routes. Target pipeline: selected trusted TS modules in Bun → typed domain declarations and recursive physical/appearance resolution → bounded data-only declaration transport/shared semantic compiler → existing native realization, motion, preview and sprite publication. Metadata-only manifest/catalog discovery does not execute modules. Preserve existing domain algorithms, native lifecycle and output contracts. The following M0008 architecture is migration-baseline context, not a second supported target. Reconcile this document at M0011 completion.
+
 **Planning baseline:** updated 2026-12-14. Authority for logical boundaries and intended integration, not evidence that product components exist. [Product specifications](SPECS.md) and their linked contracts define observable behavior. M0001 is unchanged.
 
 ## Logical pipeline

@@ -1,5 +1,7 @@
 # DSL grammar
 
+**M0011 transition:** historical grammar for the M0008 baseline, not target authority or a compatibility requirement. See [TypeScript authoring contract](typescript-authoring.md). Retain domain capabilities, remove custom source grammar from current authoring at delivery.
+
 **Status:** authoritative planning baseline, 2026-12-13. See [semantics](dsl-semantics.md). Implemented by `src/dsl` (M0002); see the [DSL guide](../DSL.md).
 
 ## Lexical and structural conventions

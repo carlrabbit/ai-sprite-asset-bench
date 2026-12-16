@@ -1,5 +1,7 @@
 # DSL semantics
 
+**M0011 transition:** domain semantics survive; old source syntax, textual import/parser and custom parameter-binding mechanisms are superseded by [TypeScript authoring](typescript-authoring.md). Preserve geometry/rig/motion/production behavior and adapt source examples at delivery.
+
 **Status:** authoritative planning baseline, 2026-12-13. [Grammar](dsl-grammar.md) defines syntax. This defines observable behavior, not an implementation algorithm. Implemented by `src/dsl` (M0002); implementation clarifications are listed in the [DSL guide](../DSL.md).
 
 ## 1. Documents and resolution
