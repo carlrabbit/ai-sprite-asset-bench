@@ -6,7 +6,7 @@ import { ground, shellChildren, roof } from "./architecture";
 import { gondola, gondolaEnd, wallBay, cooler, checkout, bagging, produceTable, outdoorStand, produceCrate, stockRack } from "./fixtures";
 import { carton, bottle, cerealBox, apple, orange, carrot, potato, lettuce, loaf, chilledTray, stockBox } from "./merchandise";
 import { roofEquipment, pallet, handTruck, bench, bin, planter, bollard, shoppingBasket } from "./equipment";
-const pine="#23594B", cream="#E8DFC8", ochre="#DDA34D";
+const pine="#23594B";
 type Tier={candidates:readonly CandidateInput[];count:number;seed:number;gap?:number};
 const c=(use:ModelRef,parameters?:Record<string,unknown>):CandidateInput=>({use,parameters});
 const tier=(count:number,seed:number,...candidates:CandidateInput[]):Tier=>({count,seed,candidates});
@@ -33,7 +33,7 @@ const shipping=[c(stockBox,{paper:"#AC8B61",mark:"F"}),c(stockBox,{paper:"#C5AB8
 // Rows start at the outward support edge. Vary product families across bays, not random across scene.
 const preserve=(s:number):Tier[]=>[tier(2,s,...shipping),tier(15,s+1,...cans),tier(15,s+2,...bottles),tier(13,s+3,...cans)];
 const cereal=(s:number):Tier[]=>[tier(8,s,...boxes),tier(10,s+1,...boxes),tier(9,s+2,...boxes),tier(12,s+3,...cans)];
-const bakery=(s:number):Tier[]=>[tier(6,s,c(loaf)),tier(7,s+1,c(loaf)),tier(9,s+2,...boxes),tier(6,s+3,c(loaf))];
+const bakery=(s:number):Tier[]=>[tier(6,s,c(loaf)),tier(6,s+1,c(loaf)),tier(9,s+2,...boxes),tier(6,s+3,c(loaf))];
 const beverage=(s:number):Tier[]=>[tier(15,s,...juice),tier(16,s+1,...bottles),tier(15,s+2,...juice),tier(14,s+3,...cans)];
 const gondolaStocked=(id:string,west:Tier[],east:Tier[])=>model({key:id,partitions:subparts,partition:"fixtures",children:[
  {key:"bay",use:gondola,partition:"fixtures"},
@@ -126,7 +126,7 @@ const all:ChildInput[]=[
  place("ground",ground,[0,0,0],"ground"),
  ...shellChildren.map(ch=>({...ch,partition:"shell"})),
  ...rows,...wallRows,...coolerRows,
- stocked("produce",produce,[70,0,600]),
+ stocked("produce",produce,[310,0,760],{up:"+y",front:"-z"}),
  place("checkout",checkout,[865,0,625],"fixtures",{up:"+y",front:"-x"}),
  place("bagging",bagging,[865,0,690],"fixtures"),
  place("basket_station",basketStation,[370,0,700],"fixtures"),
