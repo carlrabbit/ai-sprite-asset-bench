@@ -102,6 +102,49 @@ This does not prescribe maximal centimeter detail, legible microtext on every ca
 
 Both used appearance operations successfully for architectural surfaces. Neither demonstrated the reusable merchandise workflow: fixed independently authored geometry, named target regions, configurable colors/patterns, independently configured effects per invocation/placed instance. Codex explicitly did not test targetability or per-instance parameter binding of those effects. It reports whole-slot parameter binding and no arithmetic/interpolation in DSL; it knows planar appearance patches preserve geometry/alpha/depth. Those facts are not proof that the combination cannot satisfy the contracts. Inspect the exact M0008 binding/target semantics and test the actual supported composition before choosing an architecture. Separate base material changes, surface motifs, silhouette-changing details and parameterized geometry; not every colored geometry piece is inherently incorrect.
 
+## 3a. Long-term changeability, portability and spatial legibility (owner-raised, 2026-12-16)
+
+The production review evaluated initial authoring and successful invocation, not the cost of subsequent understanding, selective transfer, modification and reuse. These are separate properties of an AI-first asset library. A semantic ID and an independently callable manifest do not imply an independently maintainable or transferable implementation.
+
+### Observed dependency structure
+
+- M0009's [retail.ts](https://github.com/carlrabbit/ai-sprite-asset-bench/blob/38a210c3a9df877c8bf5a3cba036447e6c678ac5/library/impl/retail.ts) has 450 lines and contains multiple model-specific exports. The can's `goodsCan` is a reasonably localized function, but depends on file-local `int`, `str`, `P` helpers and framework functions/types. Moving only the manifest cannot move the implementation. A selective extraction would need to retain these dependencies and adjust source/import references.
+- M0010's [fresh.ts](https://github.com/carlrabbit/ai-sprite-asset-bench/blob/697cd17bbd8bbc1d2635c95c62aa8f43b5eae8b3/library/impl/fresh.ts) has 716 lines and all 38 model implementations. The can's exported `goods_can` calls the multi-family `goods("can", p)` function. Understanding or extracting it requires following the shared `Geometry` builder, its coordinate convention, `round` helper, palette constants, label configuration table, generic face-subdivision logic and final piece renumbering. The same file includes unrelated architecture and fixtures. Simply copying the file carries unrelated content; pruning it requires determining the dependency closure, preserving behavior, and resolving references. These are static source findings, not a performed library migration.
+- A change to M0010's `round` helper may affect multiple merchandise families (including cans, jars, bottles and produce). A local can design change can be confined to its case/label entry, but editing the shared helper requires reasoning about other consumers. The dependency is incidental to model construction unless deliberately established as a general, reusable procedural contract. Neither a shared file nor shared code is inherently a defect; the concern is coupling unrelated artistic decisions and imposing code-refactoring work for asset-local changes.
+
+The relevant portability target is transfer of a selected asset or declared group to another compatible library, retaining its manifest, authoritative model/appearance sources and explicit intentional dependencies. This does not mean that assets must be executable without the framework, duplicate shared materials or algorithms, or never use imports. Distinguish intentional shared framework/library operations from private helpers and unrelated model implementations that must be manually disentangled. A different library's identity conflicts and catalog regeneration remain separate integration concerns. No migration tool or one-file-per-model mandate is approved.
+
+### Spatial legibility of actual source
+
+M0009's can can be mentally reconstructed after resolving the default dimensions, inset arithmetic, min-plus-size convention and four overlapping cuboids; its horizontal footprint is a stepped cross and its metal/label surfaces involve overlapping pieces. M0010's three `round` calls reveal stacked rims/body only once the helper is understood. The helper uses min/max coordinates (unlike M0009's min/size helper), and the front accent appears only after following a separate label tuple and geometric replacement algorithm. The source describes how to compute geometry, not an immediately readable spatial representation. Reading it is feasible for a coding agent, but requires execution-like reasoning and additional context. This is a qualitative source inspection, not measured LLM comprehension.
+
+The existing [DSL grammar](../specs/dsl-grammar.md) and [slice semantics](../specs/dsl-semantics.md) support full cross-section maps, repeated slice ranges, material palettes, fill/remove and other operations. For example, the following illustrative geometry represents the fixed 9 × 12 × 9 cm M0010 can's occupied footprint at 1 cm cells, without its appearance. Each row is an XZ slice row; the same slice repeats for every Y level:
+
+```text
+geometry can_shape
+    size 9 12 9
+    density 100
+    palette
+        M #89948D
+    slices y
+        0..11
+            ..MMMMM..
+            ..MMMMM..
+            MMMMMMMMM
+            MMMMMMMMM
+            MMMMMMMMM
+            MMMMMMMMM
+            MMMMMMMMM
+            ..MMMMM..
+            ..MMMMM..
+```
+
+The cross-section is directly visible; changing the corner profile can be expressed by changing the map. This uses documented grammar but is an unexecuted illustration, not an implemented replacement or a full appearance-binding example. The uniform material here is only to make occupancy legible; the actual can's rim colors, label and finer reusable appearance would require a separate representation/configuration whose exact workflow is still open. Slice orientation is documented (Y slices have X columns and increasing Z rows); symmetric shape avoids ambiguity. A more complex DSL using numerous fills, references or templates can also require reconstruction; dense maps can become verbose. The DSL's spatial legibility advantage is particularly strong for explicit maps and local geometry, not a blanket claim that every DSL source is easier than every TS program.
+
+### Evaluation dimensions for subsequent planning
+
+Consider initial creation economy **and** lifecycle economy: can a second agent locate and understand one asset without reading unrelated implementations; infer occupied shape and meaningful appearance from source; make a bounded local shape/color/detail change without altering unrelated assets or physical occupancy for appearance-only edits; transfer it with explicit dependencies rather than refactor a multi-model script; and verify the resulting local changes using existing resolution/inspection/publication? Representative tasks could include reading the can's source without rendering, changing its contour and separately its label, and selectively transferring it to a compatible library. Compare the actual sources and dependency closure, not just generated cuboid count or first-agent convenience. Do not treat these illustrative tasks as a quantitative benchmark, new acceptance contract or approved milestone. No extraction, authoring or comprehension trial was run for this finding.
+
 ## 4. Authoring friction: observed or reported evidence and implications
 
 | Area | Concrete evidence | Decision surface / uncertainty |
@@ -140,6 +183,7 @@ The planner not having an executable checkout, Bun or Blockbench is expected in 
 4. Which source conventions are economical and scannable for an agent (including metadata) and which repeated configurations require semantic reuse rather than formatting? No conclusion that another language, expressions, scaffolding or code generation is required.
 5. How can reusable source fidelity be designed independently of any one publication profile, with production-specific appearance or simplification handled at the appropriate boundary? Include the can's finer label content as a discriminator, rather than assuming it is unnecessary because the FRESH profile cannot resolve it.
 6. How should the planner use the available repository-facing contracts, discovery and examples, distinguish design from executable realization, and delegate unresolved calculations and validation to the implementer? Treat ordinary planner tool limitations as an input to planning, not a framework improvement objective.
+7. How do source representations and dependency boundaries affect the lifetime cost of understanding, editing and selectively transferring a reusable asset? Prefer intentional shared capabilities and local artistic decisions; assess spatial legibility independently of how easy the original author found the implementation.
 
 A bounded investigation could compare actual authoring of a can (small fixed irregular shape, independent label/configuration), apple/pepper (irregular shape), bottle (silhouette and packaging), simple carton (fixed box), window (meaningful variable dimensions), shelf (named interfaces), stocked shelf (composition/population), pavement patch (fine localized appearance independent of geometry). Use representative models whose fidelity is justified by physical design intent rather than the FRESH profile, actual resolve/inspection by the equipped implementation agent, and intentional preview if it answers a visual question. A different publication profile may expose whether meaningful reusable detail was lost; no fixed additional preview or LOD requirement is selected. Establish what works with the existing mechanisms and record precise failure cases before proposing changes. Do not rerun both stores or impose quantitative scores; these are candidate research subjects for discussion, not a ready milestone or mandatory experiment design.
 
@@ -147,7 +191,7 @@ Then consider established usability problems (orientation, diagnostics, inspecti
 
 ## Revalidation triggers
 
-Revisit when geometry/appearance binding or source contracts change; when an actual representative DSL + appearance authoring attempt succeeds or fails; when discovery/inspection contracts or the allocation of planning/implementation responsibilities change; when participant follow-up adds material evidence; when the owner reopens library consolidation or the two production acceptance reviews. Preserve pinned revisions to distinguish original evidence from later corrections. Revalidate only decision-relevant observations.
+Revisit when geometry/appearance binding or source contracts change; when an actual representative DSL + appearance authoring attempt succeeds or fails; when discovery/inspection contracts or the allocation of planning/implementation responsibilities change; when participant follow-up adds material evidence; when the owner reopens library consolidation or the two production acceptance reviews; when representative changeability, spatial-legibility or selective-transfer evidence becomes available. Preserve pinned revisions to distinguish original evidence from later corrections. Revalidate only decision-relevant observations.
 
 ## Authority promotion
 
