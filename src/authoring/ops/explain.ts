@@ -39,12 +39,24 @@ export interface CandidateExplanation {
   readonly deficit_cm: V3;
   /** Axes wide enough but holding no lattice position (step, insets or fixed alignment). */
   readonly lattice_excluded: readonly ("u" | "v")[];
-  /** Positions tried since the last accepted item (grid: over all slots); 0 = not attempted. */
+  /**
+   * Rejected tries: since the last accepted item (grid: over all slots; seeded: over the items that
+   * stayed unplaced). 0 = never tried and rejected.
+   */
   readonly attempts: number;
   readonly rejected: Readonly<Record<Rejection, number>>;
-  /** Authored `reserved` boxes and earlier items that overlapped a tried position. */
+  /** Authored `reserved` boxes that overlapped a tried position. */
   readonly blocking_reservations: readonly number[];
-  readonly blocking_items: number;
+  /** Tries rejected by an earlier item (rejections, not distinct items). */
+  readonly item_overlaps: number;
+  /** One actual box that blocked a try: an authored reservation when there was one. */
+  readonly blocker?: Blocker;
+}
+export interface Blocker {
+  readonly kind: "reserved" | "earlier-item";
+  /** Index in the authored `reserved` boxes, or among the items placed before. */
+  readonly index: number;
+  readonly box: Box;
 }
 
 /** One searched domain: the whole operation, or one edge of a boundary. */
@@ -53,6 +65,8 @@ export interface PlacementSection {
   readonly cause: StopCause;
   readonly domain: Box;
   readonly step_cm: readonly [number, number];
+  /** Seeded placement: requested items whose attempts were all rejected. */
+  readonly failed_items?: number;
   readonly candidates: readonly CandidateExplanation[];
 }
 
@@ -60,13 +74,20 @@ interface Tally {
   attempts: number;
   rejected: Record<Rejection, number>;
   reservations: Set<number>;
-  items: Set<number>;
+  itemOverlaps: number;
+  blocker?: Blocker;
 }
 
 export class Trace {
   private readonly tallies = new Map<string, Tally>();
-  /** `authored`: reserved boxes before any item of this operation was placed. */
-  constructor(readonly authored: number) {}
+  /**
+   * `authored`: reserved boxes before any item of this operation was placed. `reserved`: the live
+   * list the fit kernel indexes into.
+   */
+  constructor(
+    readonly authored: number,
+    private readonly reserved: readonly Box[] = [],
+  ) {}
   private of(candidate: number, orientation: number): Tally {
     const key = `${candidate}|${orientation}`;
     let t = this.tallies.get(key);
@@ -75,11 +96,19 @@ export class Trace {
         attempts: 0,
         rejected: { alignment: 0, outside: 0, overlap: 0 },
         reservations: new Set(),
-        items: new Set(),
+        itemOverlaps: 0,
       };
       this.tallies.set(key, t);
     }
     return t;
+  }
+  private keep(t: Tally, blocker: Blocker | undefined): void {
+    if (
+      blocker &&
+      (!t.blocker ||
+        (t.blocker.kind === "earlier-item" && blocker.kind === "reserved"))
+    )
+      t.blocker = blocker;
   }
   /** One rejected position; `blocker` is the reserved-list index for an overlap. */
   note(
@@ -92,12 +121,36 @@ export class Trace {
     t.attempts++;
     t.rejected[why]++;
     if (blocker === undefined) return;
-    if (blocker < this.authored) t.reservations.add(blocker);
-    else t.items.add(blocker);
+    const authored = blocker < this.authored;
+    if (authored) t.reservations.add(blocker);
+    else t.itemOverlaps++;
+    const box = this.reserved[blocker];
+    if (box)
+      this.keep(t, {
+        kind: authored ? "reserved" : "earlier-item",
+        index: authored ? blocker : blocker - this.authored,
+        box,
+      });
   }
   /** An item was accepted: what was rejected on the way to it does not explain a later stop. */
   accepted(): void {
     this.tallies.clear();
+  }
+  /** Add another trace's tallies (a requested item that stayed unplaced). */
+  absorb(other: Trace): void {
+    for (const [key, from] of other.tallies) {
+      const [candidate, orientation] = key.split("|").map(Number) as [
+        number,
+        number,
+      ];
+      const t = this.of(candidate, orientation);
+      t.attempts += from.attempts;
+      for (const why of ["alignment", "outside", "overlap"] as const)
+        t.rejected[why] += from.rejected[why];
+      for (const i of from.reservations) t.reservations.add(i);
+      t.itemOverlaps += from.itemOverlaps;
+      this.keep(t, from.blocker);
+    }
   }
 
   section(input: {
@@ -107,6 +160,7 @@ export class Trace {
     readonly domain: Box;
     readonly edge?: string;
     readonly seeded?: boolean;
+    readonly failedItems?: number;
   }): PlacementSection {
     const { domain, region } = input;
     const available = sizeOf(domain).map((x) =>
@@ -145,7 +199,8 @@ export class Trace {
             ? { ...t.rejected }
             : { alignment: 0, outside: 0, overlap: 0 },
           blocking_reservations: [...(t?.reservations ?? [])],
-          blocking_items: t?.items.size ?? 0,
+          item_overlaps: t?.itemOverlaps ?? 0,
+          ...(t?.blocker ? { blocker: t.blocker } : {}),
         });
       });
     });
@@ -171,12 +226,35 @@ export class Trace {
       cause,
       domain,
       step_cm: [region.step[0], region.step[1]],
+      ...(input.failedItems === undefined
+        ? {}
+        : { failed_items: input.failedItems }),
       candidates,
     };
   }
 }
 
 const AXES = ["U", "V", "W"] as const;
+
+/** The rejection categories actually seen, without claiming any of them explains every try. */
+function observed(s: PlacementSection): string {
+  const total = (why: Rejection): number =>
+    s.candidates.reduce((n, c) => n + c.rejected[why], 0);
+  const boxes = [
+    ...new Set(s.candidates.flatMap((c) => c.blocking_reservations)),
+  ];
+  const items = s.candidates.reduce((n, c) => n + c.item_overlaps, 0);
+  const by = [
+    ...(boxes.length ? [`reserved box ${boxes.join(", ")}`] : []),
+    ...(items ? [`${items} rejection(s) by earlier items`] : []),
+  ];
+  const seen = [
+    ...(total("overlap") ? [`overlap (${by.join(", ")})`] : []),
+    ...(total("alignment") ? ["alignment"] : []),
+    ...(total("outside") ? ["outside-domain"] : []),
+  ];
+  return seen.length ? `; observed ${seen.join(", ")} rejections` : "";
+}
 
 /** One concise sentence per searched domain, for warnings and errors. */
 export function describePlacement(
@@ -214,21 +292,10 @@ export function describePlacement(
               ? `${who(c)} along ${c.lattice_excluded.join(" and ")} at step ${s.step_cm.join(" x ")} cm`
               : null,
           )}`;
-        case "blocked": {
-          const boxes = [
-            ...new Set(s.candidates.flatMap((c) => c.blocking_reservations)),
-          ];
-          const items = Math.max(...s.candidates.map((c) => c.blocking_items));
-          const by = [
-            ...(boxes.length ? [`reserved box ${boxes.join(", ")}`] : []),
-            ...(items ? [`${items} earlier item(s)`] : []),
-          ];
-          return `${where}every remaining position tried overlaps ${by.join(" and ")} or leaves the domain`;
-        }
         case "attempts-exhausted":
-          return `${where}the seeded attempts found no free position`;
+          return `${where}seeded attempts exhausted for ${s.failed_items ?? 0} requested item(s)${observed(s)}`;
         default:
-          return `${where}no further slot inside the domain`;
+          return `${where}no further slot found${observed(s)}`;
       }
     })
     .join(" | ");

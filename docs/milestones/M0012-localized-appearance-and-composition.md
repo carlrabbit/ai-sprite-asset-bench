@@ -175,3 +175,16 @@ All of AC-01–AC-06 and DOC-02 are delivered.
 ### A4 review disposition (planner, 2026-12-16)
 
 Initial delivery above is retained as historical evidence, not current acceptance. Review reopens AC-01, AC-04, AC-05, AC-06 and DOC-02 as stated in A4. AC-02/AC-03 and Step 1 accepted. Technical correction ready; DOC-02 assigned to planner at closure. No A4 implementation performed yet.
+
+### A4 correction (implementer, 2026-12-16)
+
+- **AC-01.** Shader coordinates are relative to each face's integer rest corner; each list entry carries the face anchor in the layer's U/V and cells are addressed with integers. The absolute 2^23 cm limit is gone. Refused before native replacement: a layer extent or anchor offset above 2^24 cm, or a face spanning more than `min(2^24, finest step * 2^21)` cm. The table stays float32 holding only checked integers. Cell regions are still shared; lists are now shared only between faces with equal offsets.
+- **AC-04.** Explanations name the rejection categories observed. Seeded placement keeps the evidence of unplaced items (`failed_items`), including candidates rejected before a start could be drawn. `blocking_items` is replaced by `item_overlaps` (rejections) and one `blocker` with its box. Selection, random draws and placements are unchanged.
+- **AC-05.** Children expose declared groups by priority then name, then their default, then preserved groups. A child that declares partitions or names a default now exposes that default: an undeclared `main` stays `child/main` unless mapped or collapsed, where it previously joined the parent's default.
+
+**Verification.** `bun run check:static` passed (401 unit tests, the two existing lint warnings). `bun run test:integration:blockbench authoring production` passed in one launch (2229 expectations, no cleanup failures), including a new translated-model render (2^17+17 cm) with identical color and depth. `authoring-cli` infrastructure tests passed. Other earlier evidence was not rerun.
+
+**Limitations.** The 2^23 cm case is checked on the pure mirror of the shader addressing, not on the GPU: native geometry at that distance is outside this contrast. A model translated along a view direction still needs a depth range that covers it.
+
+**For DOC-02.** `docs/PHYSICAL-AUTHORING.md` should say that a child declaring partitions also exposes its implicit `main` (current text only mentions children without partitions), and may describe the explanation fields and the face-span limit above.
+

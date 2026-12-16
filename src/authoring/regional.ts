@@ -99,7 +99,9 @@ export function sampleLayers(
 
 /**
  * One pool of region cells and the face layer lists reading them: a cell stream (U-fast per layer,
- * row-wrapped) and a table of 4 texels per layer followed by one texel per list entry.
+ * row-wrapped) and a table of 3 texels per layer followed by one texel per list entry. An entry
+ * holds the face anchor's position in that layer's own U and V, so no absolute coordinate reaches
+ * the GPU and cells are shared by every face reading the layer.
  */
 export interface Pool {
   readonly cellsWidth: number;
@@ -107,8 +109,16 @@ export interface Pool {
   readonly cells: Uint8Array;
   readonly tableWidth: number;
   readonly tableHeight: number;
-  /** RGBA float texels holding integers. */
+  /** RGBA float texels holding integers no larger in magnitude than MAX_EXACT_TABLE_INTEGER. */
   readonly table: Float32Array;
+}
+/** A layer as one face reads it. */
+export interface ListEntry {
+  /** Index into the layers. */
+  readonly layer: number;
+  /** cm from the layer origin to the face anchor along the layer's U and V. */
+  readonly su: number;
+  readonly sv: number;
 }
 export interface ListRef {
   readonly pool: number;
@@ -122,31 +132,60 @@ export interface Packed {
   readonly lists: readonly ListRef[];
 }
 
-/** Largest coordinate magnitude (cm) whose doubled value stays exact in the float table. */
-export const MAX_COORDINATE_CM = 2 ** 23;
-
-const cellsOf = (l: RegionalLayer): number => l.width * l.height;
+/** Every integer up to this magnitude is exact in a 32-bit float texel. */
+export const MAX_EXACT_TABLE_INTEGER = 2 ** 24;
 
 /**
- * Pack layers and distinct ordered layer lists (indexes into `layers`) into as few pools as the
- * texture dimension allows. Lists share a pool while their union of layers fits; only one face's own
- * data exceeding the real capacity is a refusal. No effect-count quota.
+ * Largest face extent (cm) whose interpolated face-local coordinate stays within a quarter of a
+ * `stepCm` cell in 32-bit floats (spacing `span * 2^-23`), and is itself exact as an integer.
+ */
+export const maxFaceSpanCm = (stepCm: number): number =>
+  Math.min(MAX_EXACT_TABLE_INTEGER, stepCm * 2 ** 21);
+
+/** The entry of `layers[index]` for a face whose rest coordinates are relative to `anchor`. */
+export function listEntry(
+  layers: readonly RegionalLayer[],
+  index: number,
+  anchor: V3,
+): ListEntry {
+  const l = layers[index] as RegionalLayer;
+  const x = anchor[0] - l.origin[0];
+  const y = anchor[1] - l.origin[1];
+  const z = anchor[2] - l.origin[2];
+  return {
+    layer: index,
+    su: x * l.u[0] + y * l.u[1] + z * l.u[2] || 0,
+    sv: x * l.v[0] + y * l.v[1] + z * l.v[2] || 0,
+  };
+}
+
+const cellsOf = (l: RegionalLayer): number => l.width * l.height;
+const exact = (x: number): boolean =>
+  Number.isSafeInteger(x) && Math.abs(x) <= MAX_EXACT_TABLE_INTEGER;
+
+/**
+ * Pack layers and distinct ordered face lists into as few pools as the texture dimension allows.
+ * Lists share a pool while their union of layers fits; only values the GPU cannot represent exactly,
+ * or one face's own data exceeding the real capacity, are refusals. No effect-count quota.
  */
 export function packLayers(
   layers: readonly RegionalLayer[],
-  lists: readonly (readonly number[])[],
+  lists: readonly (readonly ListEntry[])[],
   maxDimension: number,
 ): { ok: true; value: Packed } | { ok: false; error: string } {
-  const capacity = maxDimension * maxDimension;
+  // texel and cell indexes are signed 32-bit integers in the shader
+  const capacity = Math.min(maxDimension * maxDimension, 2 ** 31 - 1);
   const at = (i: number): RegionalLayer => layers[i] as RegionalLayer;
   const cost = (ids: readonly number[]): number =>
     ids.reduce((s, i) => s + cellsOf(at(i)), 0);
-  for (const l of layers)
-    if (l.origin.some((x) => Math.abs(x) > MAX_COORDINATE_CM))
+  for (const l of layers) {
+    const extent = [l.width * l.stepCm, l.height * l.stepCm];
+    if (!extent.every(exact))
       return {
         ok: false,
-        error: `layer '${l.id}' starts at [${l.origin.join(", ")}] cm, beyond the ${MAX_COORDINATE_CM} cm the renderer addresses exactly`,
+        error: `layer '${l.id}' spans ${extent.join(" x ")} cm, more than the ${MAX_EXACT_TABLE_INTEGER} cm the renderer addresses exactly`,
       };
+  }
   interface Group {
     readonly layers: Set<number>;
     readonly lists: number[];
@@ -155,18 +194,25 @@ export function packLayers(
   }
   const groups: Group[] = [];
   for (const [n, list] of lists.entries()) {
-    if (cost(list) > capacity || list.length * 5 > capacity)
+    for (const e of list)
+      if (!exact(e.su) || !exact(e.sv))
+        return {
+          ok: false,
+          error: `layer '${at(e.layer).id}' is [${e.su}, ${e.sv}] cm from a face it covers, more than the ${MAX_EXACT_TABLE_INTEGER} cm the renderer addresses exactly`,
+        };
+    const ids = [...new Set(list.map((e) => e.layer))];
+    if (cost(ids) > capacity || ids.length * 3 + list.length > capacity)
       return {
         ok: false,
-        error: `the appearance of one face needs ${cost(list)} cells in ${list.length} layers, more than one ${maxDimension}x${maxDimension} texture of this graphics context holds`,
+        error: `the appearance of one face needs ${cost(ids)} cells in ${ids.length} layers, more than one ${maxDimension}x${maxDimension} texture of this graphics context holds`,
       };
     let group = groups.at(-1);
     if (group) {
       const seen = group.layers;
-      const add = list.filter((i) => !seen.has(i));
+      const add = ids.filter((i) => !seen.has(i));
       if (
         group.cells + cost(add) > capacity ||
-        group.texels + add.length * 4 + list.length > capacity
+        group.texels + add.length * 3 + list.length > capacity
       )
         group = undefined;
     }
@@ -174,11 +220,11 @@ export function packLayers(
       group = { layers: new Set(), lists: [], cells: 0, texels: 0 };
       groups.push(group);
     }
-    for (const i of list)
+    for (const i of ids)
       if (!group.layers.has(i)) {
         group.layers.add(i);
         group.cells += cellsOf(at(i));
-        group.texels += 4;
+        group.texels += 3;
       }
     group.texels += list.length;
     group.lists.push(n);
@@ -202,26 +248,25 @@ export function packLayers(
       cells.set(l.cells, start * 4);
       table.set(
         [
-          ...l.origin,
-          l.stepCm,
           ...l.u,
           l.width,
           ...l.v,
           l.height,
           start % cellsWidth,
           Math.floor(start / cellsWidth),
-          0,
+          l.stepCm,
           0,
         ],
-        k * 16,
+        k * 12,
       );
       start += cellsOf(l);
     }
-    let next = ids.length * 4;
+    let next = ids.length * 3;
     for (const n of group.lists) {
-      const list = lists[n] as readonly number[];
+      const list = lists[n] as readonly ListEntry[];
       refs[n] = { pool: p, start: next, count: list.length };
-      for (const i of list) table[next++ * 4] = local.get(i) as number;
+      for (const e of list)
+        table.set([local.get(e.layer) as number, e.su, e.sv, 0], next++ * 4);
     }
     pools.push({
       cellsWidth,

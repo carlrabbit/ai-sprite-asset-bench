@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { type ModelSpec, model } from "../../../src/author/physical";
 import { author } from "../../../src/authoring/asset";
-import { describePlacement } from "../../../src/authoring/ops/explain";
+import { describePlacement, Trace } from "../../../src/authoring/ops/explain";
 import {
   placeBoundary,
   placeGrid,
@@ -12,7 +12,12 @@ import {
   placeSupported,
   regionOf,
 } from "../../../src/authoring/ops/placement";
-import type { Box, FitCandidate } from "../../../src/authoring/spatial";
+import { Xorshift32 } from "../../../src/authoring/rng";
+import {
+  type Box,
+  type FitCandidate,
+  IDENTITY_ROT,
+} from "../../../src/authoring/spatial";
 import { AuthoringError } from "../../../src/authoring/types";
 import { must, repoRegistry } from "./helpers";
 
@@ -109,7 +114,7 @@ describe("placement explanations", () => {
     expect(r.explanation?.[0]?.cause).toBe("attempts-exhausted");
     expect(r.explanation?.[0]?.candidates[0]).toMatchObject({
       attempts: 3,
-      blocking_items: 1,
+      item_overlaps: 3,
     });
     const empty = placeLinear(
       {
@@ -120,6 +125,83 @@ describe("placement explanations", () => {
       { insetStart: 10, insetEnd: 10 },
     );
     expect(empty.explanation?.[0]?.cause).toBe("empty-domain");
+  });
+
+  test("mixed rejections are listed, none claimed to explain every try", () => {
+    const reserved = [box([0, 0, 0], [5, 5, 5])];
+    const trace = new Trace(1, [...reserved, box([5, 0, 0], [10, 5, 5])]);
+    trace.note(0, 0, "overlap", 0);
+    trace.note(0, 0, "alignment");
+    trace.note(0, 0, "outside");
+    // many hits by one earlier item stay one count and one representative box
+    for (let i = 0; i < 1000; i++) trace.note(0, 0, "overlap", 1);
+    const s = trace.section({
+      candidates: [item(2, 2, 2)],
+      orientations: [IDENTITY_ROT],
+      region: regionOf([20, 20, 10], 1),
+      domain: box([0, 0, 0], [20, 20, 10]),
+    });
+    expect(s.candidates[0]).toMatchObject({
+      attempts: 1003,
+      rejected: { alignment: 1, outside: 1, overlap: 1001 },
+      blocking_reservations: [0],
+      item_overlaps: 1000,
+      blocker: { kind: "reserved", index: 0, box: reserved[0] },
+    });
+    const text = describePlacement([s]);
+    expect(text).toBe(
+      "no further slot found; observed overlap (reserved box 0, 1000 rejection(s) by earlier items), alignment, outside-domain rejections",
+    );
+  });
+
+  const alternating = () => {
+    let n = 0;
+    return () => ({ pick: () => n++ % 2 });
+  };
+
+  test("a later seeded success keeps the earlier failed item's evidence", () => {
+    const r = placeSeeded(
+      {
+        candidates: [item(11, 1, 1), item(1, 1, 1)],
+        region: regionOf([10, 10, 10], 1),
+        selector: alternating(),
+        count: 2,
+      },
+      { seed: 9, attempts: 1 },
+    );
+    expect([r.placements.length, r.unplaced]).toEqual([1, 1]);
+    const s = must(r.explanation?.[0], "a section");
+    expect(s.failed_items).toBe(1);
+    expect(s.candidates.map((c) => [c.attempts, c.rejected.outside])).toEqual([
+      [1, 1],
+      [0, 0],
+    ]);
+    // the rejected candidate drew nothing: the placed one uses the first two draws
+    const rng = new Xorshift32(9);
+    expect(r.placements[0]?.box.min).toEqual([rng.index(10), rng.index(10), 0]);
+  });
+
+  test("a reservation-blocked seeded item is reported with its blocker", () => {
+    const reserved = [box([0, 0, 0], [1, 1, 1])];
+    const r = placeSeeded(
+      {
+        candidates: [item(10, 10, 1), item(1, 1, 1)],
+        region: regionOf([10, 10, 10], 1),
+        reserved,
+        selector: alternating(),
+        count: 2,
+      },
+      { seed: 9, attempts: 1 },
+    );
+    expect(r.placements).toHaveLength(1);
+    expect(r.explanation?.[0]?.candidates[0]).toMatchObject({
+      rejected: { overlap: 1 },
+      blocking_reservations: [0],
+      blocker: { kind: "reserved", index: 0, box: reserved[0] },
+    });
+    expect(describePlacement(r.explanation ?? [])).toBe(
+      "seeded attempts exhausted for 1 requested item(s); observed overlap (reserved box 0) rejections",
+    );
   });
 
   test("a boundary reports every searched edge", () => {

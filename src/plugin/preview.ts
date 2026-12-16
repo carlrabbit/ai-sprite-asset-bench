@@ -215,7 +215,7 @@ void main() {
   vWorld = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
-/** Detail variant: the same world position plus the asset rest point (cm) of the face vertex. */
+/** Detail variant: the same world position plus the face-local rest point (cm) of the vertex. */
 const DETAIL_VERTEX = `
 attribute vec3 rest;
 varying vec3 vWorld;
@@ -228,7 +228,8 @@ void main() {
 }`;
 /**
  * The ordered fold of ../authoring/regional.ts (sampleLayers) over the face's layer list. Table
- * texels per layer: (origin, step), (u, width), (v, height), (cell start x, y); then list entries.
+ * texels per layer: (u, width), (v, height), (cell start x, y, step); then list entries
+ * (layer, anchor U, anchor V). Cell addressing is integer: only the face-local point is a float.
  */
 const DETAIL_FUNCTIONS = `
 uniform highp sampler2D cellData;
@@ -244,16 +245,17 @@ vec3 layered(vec3 base) {
   bool wrote = false;
   highp int cellsWide = textureSize(cellData, 0).x;
   for (highp int n = 0; n < listCount; n++) {
-    highp int at = int(tableTexel(listStart + n).x) * 4;
-    highp vec4 o = tableTexel(at);
-    highp vec4 u = tableTexel(at + 1);
-    highp vec4 v = tableTexel(at + 2);
-    highp vec3 d = vRest - o.xyz;
-    highp float ru = dot(u.xyz, d);
-    highp float rv = dot(v.xyz, d);
-    if (ru < 0.0 || rv < 0.0 || ru >= u.w * o.w || rv >= v.w * o.w) continue;
-    highp vec4 first = tableTexel(at + 3);
-    highp int index = int(first.x) + int(floor(rv / o.w)) * int(u.w) + int(floor(ru / o.w));
+    highp vec4 e = tableTexel(listStart + n);
+    highp int at = int(e.x) * 3;
+    highp vec4 u = tableTexel(at);
+    highp vec4 v = tableTexel(at + 1);
+    highp vec4 first = tableTexel(at + 2);
+    highp int size = int(first.z);
+    // integer origins and steps: floor((s + x) / size) == floor((s + floor(x)) / size)
+    highp int iu = int(e.y) + int(floor(dot(u.xyz, vRest)));
+    highp int iv = int(e.z) + int(floor(dot(v.xyz, vRest)));
+    if (iu < 0 || iv < 0 || iu >= int(u.w) * size || iv >= int(v.w) * size) continue;
+    highp int index = int(first.x) + (iv / size) * int(u.w) + iu / size;
     ivec2 cell = ivec2(index % cellsWide, int(first.y) + index / cellsWide);
     vec4 t = floor(texelFetch(cellData, cell, 0) * 255.0 + 0.5);
     if (t.a > 191.0) c = t.rgb;

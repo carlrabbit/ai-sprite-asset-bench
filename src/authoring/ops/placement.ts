@@ -178,7 +178,7 @@ function linear(
   dmin[p] += o.insetPerp ?? 0;
   dmax[p] -= o.insetPerp ?? 0;
   const domain: Box = { min: dmin, max: dmax };
-  const trace = new Trace(authored);
+  const trace = new Trace(authored, reserved);
   const explain = () => [
     trace.section({
       candidates: c.candidates,
@@ -301,7 +301,7 @@ export function placeGrid(c: PlaceCommon, o: GridOptions = {}): PlaceResult {
   const sel = (c.selector ?? ((n) => new Selector(n)))(c.candidates.length);
   const placements: Placement[] = [];
   const skipped: string[] = [];
-  const trace = new Trace((c.reserved ?? []).length);
+  const trace = new Trace((c.reserved ?? []).length, reserved);
   const limit = c.count ?? Number.POSITIVE_INFINITY;
   const u0 = ceilLattice(domain.min[0], origin[0], step[0]);
   const v0 = ceilLattice(domain.min[1], origin[1], step[1]);
@@ -469,7 +469,7 @@ export function placeSupported(
   };
   const sel = (c.selector ?? ((n) => new Selector(n)))(c.candidates.length);
   const placements: Placement[] = [];
-  const trace = new Trace((c.reserved ?? []).length);
+  const trace = new Trace((c.reserved ?? []).length, reserved);
   const limit = c.count ?? Number.POSITIVE_INFINITY;
   const grouped = o.group === "row";
   let rowV = ceilLattice(domain.min[1], origin[1], step[1]);
@@ -560,8 +560,13 @@ export function placeSeeded(c: PlaceCommon, o: SeededOptions): PlaceResult {
     : new Selector(c.candidates.length, { mode: "uniform", seed: o.seed }, rng);
   const { origin, step, supportW, domain } = c.region;
   const placements: Placement[] = [];
-  const trace = new Trace((c.reserved ?? []).length);
+  const authored = (c.reserved ?? []).length;
+  // evidence of the items that stayed unplaced; a later success never erases it
+  const failed = new Trace(authored, reserved);
+  let failedItems = 0;
   for (let item = 0; item < c.count; item++) {
+    const trace = new Trace(authored, reserved);
+    let accepted = false;
     for (let k = 0; k < attempts; k++) {
       const ci = sel.pick();
       const oi = orientations.length > 1 ? rng.index(orientations.length) : 0;
@@ -571,7 +576,14 @@ export function placeSeeded(c: PlaceCommon, o: SeededOptions): PlaceResult {
       const vHi = floorLattice(domain.max[1] - size[1], origin[1], step[1]);
       const uLo = ceilLattice(domain.min[0], origin[0], step[0]);
       const vLo = ceilLattice(domain.min[1], origin[1], step[1]);
-      if (uHi < uLo || vHi < vLo) continue;
+      if (uHi < uLo || vHi < vLo) {
+        // no start to sample (no draw): too wide for the domain, else no lattice position
+        const wide =
+          size[0] > domain.max[0] - domain.min[0] ||
+          size[1] > domain.max[1] - domain.min[1];
+        trace.note(ci, oi, wide ? "outside" : "alignment");
+        continue;
+      }
       const nu = (uHi - uLo) / step[0] + 1;
       const nv = (vHi - vLo) / step[1] + 1;
       const u = uLo + rng.index(nu) * step[0];
@@ -586,11 +598,15 @@ export function placeSeeded(c: PlaceCommon, o: SeededOptions): PlaceResult {
         (_, why, blocker) => trace.note(ci, oi, why, blocker),
       );
       if (placed) {
-        trace.accepted();
+        accepted = true;
         placements.push({ ...placed, orientation: oi });
         reserved.push(placed.box);
         break;
       }
+    }
+    if (!accepted) {
+      failed.absorb(trace);
+      failedItems++;
     }
   }
   return finish(
@@ -599,12 +615,13 @@ export function placeSeeded(c: PlaceCommon, o: SeededOptions): PlaceResult {
     "attempt budget exhausted before every item fit",
     undefined,
     () => [
-      trace.section({
+      failed.section({
         candidates: c.candidates,
         orientations,
         region: c.region,
         domain,
         seeded: true,
+        failedItems,
       }),
     ],
   );

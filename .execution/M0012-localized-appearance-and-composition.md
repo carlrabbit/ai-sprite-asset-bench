@@ -18,12 +18,12 @@
 
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|
-| AC-01 | Localized ordered appearance evaluation and consumer boundary independent of physical face resolution/geometry. | pending | A4: local coordinate/metadata representation correctness; prior region bindings, fold and 221-layer case accepted as evidence. |
+| AC-01 | Localized ordered appearance evaluation and consumer boundary independent of physical face resolution/geometry. | done | A4: face-local rest coordinates and integer cell addressing; table values and face spans checked before native replacement; translated pure and real-produce contrasts. |
 | AC-02 | A2: renderer-only localized preview/production; remove native procedural detail texture/UV baking and persistence, including optional variants; preserve native base materials, geometry, rigs, FK/IK, animation, ordinary save/reopen, ownership and resource lifetime. | done | Renderer-only; native bake removed; native project and saved file equal the plain model; animated mark, lifecycle and failure cases pass on the real host. |
 | AC-03 | Descriptive exact orientation/frames, supported default, explicit override and maintained sources. | done | Named orientations, support default, face_inward; maintained sources migrated; unit oracles. |
-| AC-04 | Actionable economical placement explanations and inspection/reporting. | pending | A4: truthful mixed rejection language, seeded failed-item evidence and compact blocker aggregation. Existing transport retained. |
-| AC-05 | Local partition scopes, explicit parent mappings and deterministic registered outputs. | pending | A4: implicit default exposure/mapping for locally structured child and preserved local priority/name order; remaining architecture accepted. |
-| AC-06 | Integrated examples, focused checks and preservation of affected existing capabilities. | pending | A4: targeted regression verification only; initial static, 82 infrastructure tests and seven host groups retained where unaffected. |
+| AC-04 | Actionable economical placement explanations and inspection/reporting. | done | A4: categories reported as observed; seeded failed items kept and counted; compact blocker tally with a representative box. |
+| AC-05 | Local partition scopes, explicit parent mappings and deterministic registered outputs. | done | A4: canonical exposure order (priority/name, default, preserved); structured children expose implicit `main`. |
+| AC-06 | Integrated examples, focused checks and preservation of affected existing capabilities. | done | A4: static, authoring unit tests, `authoring` + `production` host groups and `authoring-cli` pass; other earlier evidence retained. |
 | DOC-02 | Planner-owned synchronization of authority and API/modeling/review/reference prose using actual verification/limitations. | pending | A4: planner review/sync at closure. Existing prose retained for review; implementer supplies factual evidence and maintains machine-readable metadata, not prose. |
 
 ## Implementation progress / resume context
@@ -31,6 +31,8 @@
 A1 narrows INV-02 and provisional AC-02 before execution; shell-only excluded by owner due to native animation. No IDs added or removed; original baseline retained in Git. Step 1 executed 2026-12-16 from planning revision `6447db6`; INV-01–INV-03 and DOC-01 complete. At the decision checkpoint: owner accepted appearance direction with A2, superseding report §7 items 1–2 (no native bake, renderer-only); INV entries retained as completed historical evidence. AC-02 refined in place before authorization; no IDs added/removed. A3 finalizes remaining decisions and supplies the concrete implementation seed; AC-01–06/DOC-02 effective and pending, INV-01–03/DOC-01 retained done. PR draft, ready to execute Step 2; no further investigation or owner gate. Preserve history. No milestone COMPLETE until all effective delivery obligations are done.
 
 Initial Step 2 delivered 2026-12-16 at `63188fa`; all seven marked done by executor, with results in historical completion note. A4 review reopens AC-01, AC-04, AC-05, AC-06 and DOC-02; AC-02/AC-03 and INV-01–03/DOC-01 accepted. No IDs added or removed. Execute A4 seed, retain unaffected evidence and update factual notes. DOC-02 pending planner-owned review/sync; once technical obligations are done report AWAITING HUMAN REVIEW and leave PR draft. No merge/release.
+
+A4 corrections implemented 2026-12-16 from `181c0de`: AC-01, AC-04, AC-05 and AC-06 done; results and documentation hints in the milestone completion note. Only DOC-02 (planner) and planner review remain: AWAITING HUMAN REVIEW.
 
 ## Completion accounting
 

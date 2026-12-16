@@ -140,6 +140,92 @@ describe("scoped partitions", () => {
     ]);
   });
 
+  test("a kept child follows its own priority and name order, not declaration order", () => {
+    const rack = model({
+      key: "rack",
+      partitions: [
+        { name: "contents", priority: 10 },
+        { name: "zed", priority: 1 },
+        { name: "structure", priority: 1 },
+      ],
+      partition: "structure",
+      pieces: [piece("body")],
+      children: ["contents", "zed"].map((name, i) => ({
+        key: name,
+        use: "model.block",
+        parameters: { size_cm: [10, 10, 10], material: "#20A040" },
+        positionCm: [0, 20 * (i + 1), 0] as [number, number, number],
+        partition: name,
+      })),
+    });
+    expect(groups(run({ children: [{ key: "rack", use: rack }] }))).toEqual([
+      ["rack/structure", 0],
+      ["rack/zed", 1],
+      ["rack/contents", 2],
+    ]);
+  });
+
+  /** Declares `stock` but names no default: its own geometry is its implicit `main`. */
+  const bin = (body: boolean) =>
+    model({
+      key: "bin",
+      partitions: [{ name: "stock", priority: 0 }],
+      pieces: body ? [piece("body")] : [],
+      children: [
+        {
+          key: "goods",
+          use: "model.block",
+          parameters: { size_cm: [10, 10, 10], material: "#20A040" },
+          positionCm: [0, 20, 0],
+          partition: "stock",
+        },
+      ],
+    });
+  const binIn = (extra: Partial<ChildInput>, body = true) =>
+    run({
+      partitions: declared,
+      children: [{ key: "bin", use: bin(body), ...extra }],
+    });
+
+  test("a structured child's implicit main is its own group, kept or mapped", () => {
+    const kept = binIn({});
+    expect(groups(kept)).toEqual([
+      ["bin/stock", 10],
+      ["bin/main", 11],
+    ]);
+    const mapped = binIn({
+      partitionMap: { main: "fixtures", stock: "stock" },
+    });
+    expect(groups(mapped)).toEqual([
+      ["fixtures", 5],
+      ["stock", 9],
+    ]);
+    expect(mapped.flat.bounds).toEqual(kept.flat.bounds);
+    // an empty one can be mapped and publishes nothing
+    expect(
+      groups(binIn({ partitionMap: { main: "fixtures" } }, false)),
+    ).toEqual([["bin/stock", 10]]);
+  });
+
+  test("an unstructured child exposes no group of its own but can be collapsed", () => {
+    const plain = (extra: Partial<ChildInput>) =>
+      run({
+        partitions: declared,
+        children: [
+          {
+            key: "plain",
+            use: "model.block",
+            parameters: { size_cm: [10, 10, 10], material: "#808080" },
+            ...extra,
+          },
+        ],
+      });
+    expect(groups(plain({ partition: "stock" }))).toEqual([["stock", 9]]);
+    expect(() => plain({ partitionMap: { main: "stock" } })).toThrow(
+      /exposes no partition 'main'/,
+    );
+  });
+
   const populated = (
     count: number,
     extra: Partial<ChildInput> = {},

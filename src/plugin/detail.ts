@@ -9,7 +9,14 @@ import {
   type FaceMap,
   resolveFaces,
 } from "../authoring/faces";
-import { type Packed, packLayers } from "../authoring/regional";
+import {
+  type ListEntry,
+  listEntry,
+  maxFaceSpanCm,
+  type Packed,
+  packLayers,
+  type RegionalLayer,
+} from "../authoring/regional";
 import type { V3 } from "../authoring/spatial";
 import { validateWire } from "../authoring/wire";
 import { layoutInstance } from "../realize/layout";
@@ -22,6 +29,8 @@ export interface BoundFace {
   readonly faceIndex: number;
   /** Index into the packed lists. */
   readonly list: number;
+  /** The face's integer rest corner (cm); shader coordinates are relative to it. */
+  readonly anchor: V3;
   /** Asset rest cm per box corner bits. */
   readonly corners: ReadonlyMap<string, V3>;
 }
@@ -100,17 +109,31 @@ export function prepareDetail(
   if (!v.ok) return v;
   const r = resolveFaces(v.value, plan);
   if (!r.ok) return r;
-  const lists: (readonly number[])[] = [];
+  const lists: (readonly ListEntry[])[] = [];
   const byKey = new Map<string, number>();
-  const listOf = r.faces.map((f) => {
-    const key = f.layers.join(",");
+  const listOf: number[] = [];
+  for (const f of r.faces) {
+    const layers = f.layers.map((i) => v.value.layers[i] as RegionalLayer);
+    const span = Math.max(
+      ...f.rect.max.map((x, a) => x - (f.rect.min[a] as number)),
+    );
+    const step = Math.min(...layers.map((l) => l.stepCm));
+    if (span > maxFaceSpanCm(step))
+      return {
+        ok: false,
+        error: `authoring: face ${f.part}#${f.boxIndex}.${f.face} spans ${span} cm, more than the ${maxFaceSpanCm(step)} cm over which ${step} cm cells can be sampled accurately`,
+      };
+    const entries = f.layers.map((i) =>
+      listEntry(v.value.layers, i, f.rect.min),
+    );
+    const key = entries.map((e) => `${e.layer}:${e.su}:${e.sv}`).join(",");
     let n = byKey.get(key);
     if (n === undefined) {
-      n = lists.push(f.layers) - 1;
+      n = lists.push(entries) - 1;
       byKey.set(key, n);
     }
-    return n;
-  });
+    listOf.push(n);
+  }
   const packed = packLayers(
     v.value.layers,
     lists,
@@ -124,6 +147,7 @@ export function prepareDetail(
     list.push({
       faceIndex: FACE_NAMES.indexOf(f.face),
       list: listOf[i] as number,
+      anchor: f.rect.min,
       corners: f.rect.corners,
     });
     cubes.set(key, list);
@@ -161,7 +185,7 @@ export interface CubeGeometry {
 }
 
 /**
- * Asset rest cm for the 24 vertices of a native cube mesh (bound faces only). Verifies the actual
+ * Face-local rest cm (from each face's anchor) for the 24 vertices of a native cube mesh (bound faces only). Verifies the actual
  * face order and index layout, so an unexpected host mesh is refused, never silently mis-sampled.
  */
 export function restAttribute(
@@ -213,7 +237,11 @@ export function restAttribute(
         throw new Error(
           `face ${face} of '${name}' has no rest point for corner ${bits}`,
         );
-      out.set(rest, v * 3);
+      // subtract in exact arithmetic before narrowing to 32-bit floats
+      out.set(
+        rest.map((x, a) => x - (f.anchor[a] as number)),
+        v * 3,
+      );
     }
   }
   return out;

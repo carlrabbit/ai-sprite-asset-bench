@@ -11,7 +11,12 @@ import {
 import { resolveFaces } from "../../../src/authoring/faces";
 import {
   encodeCells,
+  listEntry,
+  MAX_EXACT_TABLE_INTEGER,
+  maxFaceSpanCm,
+  type Packed,
   packLayers,
+  type RegionalLayer,
   sampleLayers,
 } from "../../../src/authoring/regional";
 import { cellHash } from "../../../src/authoring/rng";
@@ -21,6 +26,9 @@ import {
   toWire,
   validateWire,
 } from "../../../src/authoring/wire";
+import { compileBundle } from "../../../src/domain";
+import { prepareDetail } from "../../../src/plugin/detail";
+import { planRealization } from "../../../src/realize/plan";
 import { detailAt, must, repoRegistry } from "./helpers";
 
 const BASE: RGB = [100, 100, 100];
@@ -523,16 +531,190 @@ describe("localized appearance", () => {
       stepCm: 1,
       cells: new Uint8Array(width * 4).fill(width),
     });
-    const packed = packLayers([layer("a", 3), layer("b", 2)], [[0, 1]], 64);
+    const layers = [layer("a", 3), layer("b", 2)];
+    const packed = packLayers(
+      layers,
+      [[listEntry(layers, 0, [6, 0, 0]), listEntry(layers, 1, [9, 0, 0])]],
+      64,
+    );
     if (!packed.ok) throw new Error(packed.error);
     const pool = must(packed.value.pools[0], "pool");
     expect([...pool.cells.slice(0, 20)]).toEqual([
       ...new Array(12).fill(3),
       ...new Array(8).fill(2),
     ]);
-    expect(packed.value.lists).toEqual([{ pool: 0, start: 8, count: 2 }]);
-    expect([pool.table[32], pool.table[36]]).toEqual([0, 1]);
-    expect([...pool.table.slice(0, 4)]).toEqual([7, 0, 0, 1]);
+    expect(packed.value.lists).toEqual([{ pool: 0, start: 6, count: 2 }]);
+    // entries: layer, then the face anchor in the layer's U and V
+    expect([...pool.table.slice(24, 32)]).toEqual([0, -1, 0, 0, 1, 2, 0, 0]);
+    expect([...pool.table.slice(0, 4)]).toEqual([1, 0, 0, 3]);
+  });
+});
+
+/** The detail shader's addressing over a packed pool, with 32-bit face-local coordinates. */
+function samplePool(
+  packed: Packed,
+  list: number,
+  local: readonly [number, number, number],
+  base: RGB,
+): RGB {
+  const ref = must(packed.lists[list], "list");
+  const pool = must(packed.pools[ref.pool], "pool");
+  const texel = (i: number) => [...pool.table.slice(i * 4, i * 4 + 4)];
+  const at = local.map(Math.fround);
+  const along = (a: number[]) =>
+    (a[0] as number) * (at[0] as number) +
+    (a[1] as number) * (at[1] as number) +
+    (a[2] as number) * (at[2] as number);
+  let color = base;
+  for (let n = 0; n < ref.count; n++) {
+    const [layer, su, sv] = texel(ref.start + n) as [number, number, number];
+    const u = texel(layer * 3);
+    const v = texel(layer * 3 + 1);
+    const [x, y, size] = texel(layer * 3 + 2) as [number, number, number];
+    const iu = su + Math.floor(along(u));
+    const iv = sv + Math.floor(along(v));
+    const w = u[3] as number;
+    if (iu < 0 || iv < 0 || iu >= w * size || iv >= (v[3] as number) * size)
+      continue;
+    const index = x + Math.floor(iv / size) * w + Math.floor(iu / size);
+    const o =
+      ((y + Math.floor(index / pool.cellsWidth)) * pool.cellsWidth +
+        (index % pool.cellsWidth)) *
+      4;
+    if (pool.cells[o + 3] === 255)
+      color = [...pool.cells.slice(o, o + 3)] as unknown as RGB;
+  }
+  return color;
+}
+
+describe("face-local addressing", () => {
+  const RED: RGB = [200, 0, 0];
+  const GREEN: RGB = [0, 200, 0];
+  /** 2 x 2 cm: red column then green column along U. */
+  const two = (
+    origin: [number, number, number],
+    u: [number, number, number],
+  ): RegionalLayer => ({
+    id: "l",
+    region: "r",
+    origin,
+    u,
+    v: [0, 1, 0],
+    width: 2,
+    height: 2,
+    stepCm: 1,
+    cells: new Uint8Array([RED, GREEN, RED, GREEN].flatMap((c) => [...c, 255])),
+  });
+  const FAR = 2 ** 23 + 17;
+  test.each([
+    ["at the origin", 0, 1],
+    ["far from the origin", FAR, 1],
+    ["with the face reaching past 2^23", 2 ** 23 - 1, 1],
+    ["far on the negative side", -FAR, 1],
+    ["along a reversed axis", FAR, -1],
+  ])("samples %s like the reference fold", (_n, x, sign) => {
+    const layer = two([sign > 0 ? x : x + 2, 0, 0], [sign, 0, 0]);
+    const packed = packLayers(
+      [layer],
+      [[listEntry([layer], 0, [x, 0, 0])]],
+      64,
+    );
+    if (!packed.ok) throw new Error(packed.error);
+    for (const at of [0.5, 1.5]) {
+      const want = at < 1 === sign > 0 ? RED : GREEN;
+      expect(sampleLayers([layer], [x + at, 0.5, 0], BASE)).toEqual(want);
+      expect(samplePool(packed.value, 0, [at, 0.5, 0], BASE)).toEqual(want);
+    }
+    expect(samplePool(packed.value, 0, [2.5, 0.5, 0], BASE)).toEqual(BASE);
+  });
+
+  test("cell rows wrap inside the cell texture", () => {
+    const layers = [two([0, 0, 0], [1, 0, 0]), two([0, 0, 0], [1, 0, 0])];
+    const packed = packLayers(
+      layers,
+      [[listEntry(layers, 0, [0, 0, 0]), listEntry(layers, 1, [-2, 0, 0])]],
+      5,
+    );
+    if (!packed.ok) throw new Error(packed.error);
+    expect(packed.value.pools[0]?.cellsWidth).toBe(3);
+    // the second list entry starts 2 cm left of the layer, its cells straddle a texture row
+    expect(samplePool(packed.value, 0, [3.5, 1.5, 0], BASE)).toEqual(GREEN);
+    expect(samplePool(packed.value, 0, [2.5, 1.5, 0], BASE)).toEqual(RED);
+  });
+
+  test("only integers a float texel holds exactly are encoded", () => {
+    expect(Math.fround(MAX_EXACT_TABLE_INTEGER)).toBe(MAX_EXACT_TABLE_INTEGER);
+    expect(Math.fround(MAX_EXACT_TABLE_INTEGER + 1)).not.toBe(
+      MAX_EXACT_TABLE_INTEGER + 1,
+    );
+    const layer = two([0, 0, 0], [1, 0, 0]);
+    const pack = (l: RegionalLayer, anchorX: number) =>
+      packLayers([l], [[listEntry([l], 0, [anchorX, 0, 0])]], 64);
+    expect(pack(layer, MAX_EXACT_TABLE_INTEGER).ok).toBe(true);
+    const off = pack(layer, MAX_EXACT_TABLE_INTEGER + 1);
+    expect(off.ok ? "" : off.error).toMatch(/addresses exactly/);
+    const wide = pack({ ...layer, stepCm: 2 ** 23 + 1 }, 0);
+    expect(wide.ok ? "" : wide.error).toMatch(/spans/);
+    expect([maxFaceSpanCm(1), maxFaceSpanCm(100)]).toEqual([2 ** 21, 2 ** 24]);
+  });
+
+  test("a translated model binds and samples its faces like the one at the origin", async () => {
+    const reg = await repoRegistry();
+    for (const x of [0, FAR]) {
+      const a = author(reg, {
+        use: model({
+          key: "t",
+          regions: [
+            {
+              id: "f",
+              kind: "planar_region",
+              role: "exterior_surface",
+              positionCm: [x, 0, 2],
+              sizeCm: [2, 2],
+              stepCm: 1,
+              targets: ["b"],
+            },
+          ],
+          children: [
+            {
+              key: "b",
+              use: "model.block",
+              parameters: { size_cm: [2, 2, 2], material: "#808080" },
+              positionCm: [x, 0, 0],
+            },
+          ],
+          effects: [
+            {
+              region: "f",
+              use: "detailing.pattern",
+              parameters: {
+                kind: "fill",
+                rect_cm: [1, 0, 2, 2],
+                color: "#00C800",
+              },
+            },
+          ],
+        }),
+        name: "t",
+      });
+      const compiled = compileBundle(a.lowered.bundle);
+      if (!compiled.ok) throw new Error("setup");
+      const plan = planRealization(compiled.model, {
+        kind: "asset",
+        id: a.lowered.assetId,
+      });
+      if (!plan.ok) throw new Error("setup");
+      const prepared = prepareDetail(a.wire, plan.plan, {
+        maxDimension: 16384,
+      });
+      if (!prepared.ok) throw new Error(prepared.error);
+      const { state } = prepared;
+      const [face] = [...state.cubes.values()].flat();
+      expect(face?.anchor).toEqual([x, 0, 2]);
+      const sample = (at: number) =>
+        samplePool(state.packed, face?.list ?? -1, [at, 0.5, 0], BASE);
+      expect([sample(0.5), sample(1.5)]).toEqual([BASE, GREEN]);
+    }
   });
 });
 

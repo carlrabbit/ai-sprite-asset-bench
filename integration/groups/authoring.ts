@@ -1624,6 +1624,99 @@ export default model({
   // -------------------------------------------------------------------------------------------------
   await ctx.scenario(
     "authoring",
+    "appearance sampling is unchanged by a large translation of the model",
+    async () => {
+      // 2^17 + 17 cm along x: native geometry is still far finer than the 1 cm cells there.
+      const reg = await repoRegistry();
+      const render = async (key: string, x: number) => {
+        const a = authorSpec(
+          reg,
+          {
+            regions: [
+              {
+                id: "front",
+                kind: "planar_region",
+                role: "exterior_surface",
+                positionCm: [x - 100, 0, 2],
+                sizeCm: [200, 2],
+                stepCm: 1,
+                targets: ["tile"],
+              },
+            ],
+            children: [
+              {
+                key: "tile",
+                use: "model.block",
+                parameters: { size_cm: [4, 2, 2], material: "#808080" },
+                positionCm: [x, 0, 0],
+              },
+            ],
+            effects: [
+              {
+                region: "front",
+                use: "detailing.pattern",
+                parameters: {
+                  kind: "fill",
+                  rect_cm: [101, 0, 102, 2],
+                  color: "#C03020",
+                },
+              },
+              {
+                region: "front",
+                use: "detailing.pattern",
+                parameters: {
+                  kind: "fill",
+                  rect_cm: [102, 0, 103, 2],
+                  color: "#20A040",
+                },
+              },
+            ],
+          },
+          // front only: along a side view the translation is depth, which a range cannot follow
+          { name: "tile", production: { sources: [TILE_VIEWS] } },
+        );
+        await realizeKey(ctx, {
+          key,
+          request: {
+            bundle: a.lowered.bundle,
+            target: { kind: "asset", id: a.lowered.assetId },
+            key,
+            authoring: a.wire,
+          },
+        });
+        const pkg = await produceTo(ctx, key, "tile_front", join(art, key));
+        const sp = spriteOf(
+          pkg.manifest,
+          short(pkg.manifest.layers[0]?.id as string),
+          0,
+        );
+        const out = {
+          size: [sp.width, sp.height],
+          color: await pkg.png(sp.colorPath as string),
+          depth: await pkg.png(sp.depthPath as string),
+        };
+        await op(ctx.page, "release", key);
+        return out;
+      };
+      const near = await render("tile_near", 0);
+      const far = await render("tile_far", 2 ** 17 + 17);
+      expect(near.size).toEqual([4, 2]);
+      expect(far.size).toEqual(near.size);
+      for (const y of [0, 1])
+        expect([0, 1, 2, 3].map((x) => hex(pixelAt(far.color, x, y)))).toEqual([
+          "808080",
+          "c03020",
+          "20a040",
+          "808080",
+        ]);
+      expect(Buffer.from(far.color.data)).toEqual(Buffer.from(near.color.data));
+      expect(Buffer.from(far.depth.data)).toEqual(Buffer.from(near.depth.data));
+    },
+  );
+
+  // -------------------------------------------------------------------------------------------------
+  await ctx.scenario(
+    "authoring",
     "221 ordered one-cell layers on one tiny face all apply",
     async () => {
       const color = (i: number) => `#${i.toString(16).padStart(2, "0")}2040`;
@@ -1703,6 +1796,20 @@ export default model({
     () => canContrast(ctx, art),
   );
 }
+
+const TILE_VIEWS = bundleOf("workspace/tile_views.ts", [
+  production({
+    key: "tile_front",
+    elevation: 0,
+    views: [{ name: "front", azimuth: 0 }],
+    pixelsPerUnit: 100,
+    fps: 1,
+    depthRange: [-2, 2],
+    lightingSpace: "world",
+    ambient: 1,
+    channels: ["color", "depth"],
+  }),
+]);
 
 // ---- animated mark and scoped partitions --------------------------------------------------------------
 

@@ -44,11 +44,22 @@ function preserved(d: Declaration): [number, string, string][] {
   return out;
 }
 
-/** Group ids a component exposes to its composer (declared empty groups included). */
+/** Declared groups in local order: priority, then name. */
+const declaredOrder = (node: PartitionScope) =>
+  [...node.partitions].sort(
+    (a, b) => a.priority - b.priority || (a.name < b.name ? -1 : 1),
+  );
+
+/**
+ * Group ids a component exposes to its composer, in its own order (declared empty groups included):
+ * declared, then its default, then preserved child groups. A component that structures its output
+ * (declares groups or names its default) exposes that default, implicit `main` included; one that
+ * does not passes its ordinary geometry to the composer's default.
+ */
 export function exposedGroups(node: PartitionScope): string[] {
-  const out = new Set<string>();
-  for (const p of node.partitions) out.add(p.name);
-  if (node.partition) out.add(node.partition);
+  const out = new Set(declaredOrder(node).map((p) => p.name));
+  if (node.partition !== undefined || node.partitions.length > 0)
+    out.add(node.partition ?? DEFAULT_PARTITION);
   for (const d of node.declarations)
     for (const [, , id] of preserved(d)) out.add(id);
   return [...out];
@@ -133,10 +144,7 @@ export function composeGroups<T>(
     }
     return g;
   };
-  for (const p of [...node.partitions].sort(
-    (a, b) => a.priority - b.priority || (a.name < b.name ? -1 : 1),
-  ))
-    ensure(p.name, p.priority);
+  for (const p of declaredOrder(node)) ensure(p.name, p.priority);
   // The unnamed default is DEFAULT_PARTITION at the root and the composer's default elsewhere.
   const fallback = node.partition ?? DEFAULT_PARTITION;
   ensure(fallback).items.push(...own);
