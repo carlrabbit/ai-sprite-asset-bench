@@ -3,7 +3,7 @@
 import { model, defineModel, integer, string, type PieceInput, type RegionInput, type EffectInput, type ChildInput, type Vec3 } from "ai-sprite-asset-bench/author";
 import { wall } from "ai-sprite-asset-bench/author/operations";
 
-const cream="#E8DFC8", pine="#23594B", graphite="#303B3B", oak="#B98C52";
+const cream="#E8DFC8", pine="#23594B", graphite="#303B3B";
 const glass="#64858B", darkGlass="#405D64", metal="#A6B1B0";
 const b=(key:string,minCm:Vec3,sizeCm:Vec3,material:string):PieceInput=>({key,minCm,sizeCm,material});
 const face=(id:string,positionCm:Vec3,sizeCm:readonly[number,number],stepCm:1|10=1):RegionInput=>({id,kind:"planar_region",role:"exterior_surface",positionCm,sizeCm,stepCm});
@@ -19,10 +19,10 @@ export const ground=model({key:"ground",pieces:[
  b("front_walk",[0,-10,800],[1000,10,200],"#B6B1A2"),
  b("east_walk",[1000,-10,0],[150,10,1000],"#AAA99E"),
  b("rear_apron",[0,-10,-130],[1150,10,130],"#999D98"),
- b("curb",[0,-10,1000],[1000,20,10],"#9A9B91"),
+ b("curb_w",[0,-10,1000],[410,20,10],"#9A9B91"),b("curb_e",[630,-10,1000],[370,20,10],"#9A9B91"),
 ],regions:[
- {id:"sales_floor",kind:"planar_region",role:"exterior_surface",positionCm:[20,0,780],sizeCm:[960,760],stepCm:10,frame:{up:"+y",front:"+z"}},
- {id:"stock_floor",kind:"planar_region",role:"exterior_surface",positionCm:[650,0,250],sizeCm:[330,230],stepCm:10,frame:{up:"+y",front:"+z"}},
+ {id:"sales_floor",kind:"planar_region",role:"interior_surface",positionCm:[20,0,780],sizeCm:[960,760],stepCm:10,frame:{up:"+y",front:"+z"}},
+ {id:"stock_floor",kind:"planar_region",role:"interior_surface",positionCm:[650,0,250],sizeCm:[330,230],stepCm:10,frame:{up:"+y",front:"+z"}},
  {id:"paving",kind:"planar_region",role:"exterior_surface",positionCm:[0,0,1000],sizeCm:[1000,200],stepCm:1,frame:{up:"+y",front:"+z"}},
 ],effects:[
  {region:"sales_floor",use:"detailing.pattern",parameters:{kind:"checker",tile_cm:[40,40],colors:["#D6CDB8","#BFC2B8"]}},
