@@ -1,5 +1,5 @@
 // PLANNING SEED ONLY; equipment and external furniture are independent physical assets.
-import { model, defineModel, string, geometry, slices, type PieceInput, type RegionInput, type Vec3 } from "ai-sprite-asset-bench/author";
+import { model, geometry, slices, type PieceInput, type RegionInput, type Vec3 } from "ai-sprite-asset-bench/author";
 const pine="#23594B", graphite="#303B3B", oak="#B98C52", cream="#E8DFC8", metal="#A6B1B0";
 const b=(key:string,minCm:Vec3,sizeCm:Vec3,material:string):PieceInput=>({key,minCm,sizeCm,material});
 const face=(id:string,p:Vec3,s:readonly[number,number]):RegionInput=>({id,kind:"planar_region",role:"exterior_surface",positionCm:p,sizeCm:s,stepCm:1});
@@ -37,10 +37,10 @@ export const condenser=model({key:"condenser",pieces:[
 // Fan grille occupies y60..70, rests on top edge ending at y60; hub sits at y70.
 export const vent=model({key:"vent",pieces:[
  b("flashing",[0,0,0],[45,3,45],metal),
- b("stack",[8,3,8],[29,46,29],"#778580"),
- b("flange",[5,49,5],[35,4,35],graphite),
- ...[[7,7],[34,7],[7,34],[34,34]].map(([x,z],i)=>b("spacer_"+i,[x!,53,z!],[4,9,4],metal)),
- b("hood",[2,62,2],[41,4,41],"#A5ADAA"),b("hood_top",[7,66,7],[31,4,31],"#C1C7BE")
+ b("stack",[8,3,8],[29,106,29],"#778580"),
+ b("flange",[5,109,5],[35,4,35],graphite),
+ ...[[7,7],[34,7],[7,34],[34,34]].map(([x,z],i)=>b("spacer_"+i,[x!,113,z!],[4,9,4],metal)),
+ b("hood",[2,122,2],[41,4,41],"#A5ADAA"),b("hood_top",[7,126,7],[31,4,31],"#C1C7BE")
  ]});
 export const roofEquipment=model({key:"roof_equipment",children:[
  {key:"ac_a",use:condenser,positionCm:[665,345,115]},
