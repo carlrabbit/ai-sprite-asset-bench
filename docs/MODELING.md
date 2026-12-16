@@ -23,10 +23,12 @@ Recommended habits for sources that stay readable, editable and reusable. None o
 
 ## Compose, do not copy
 
-- One component, one model. Reuse it with `use`, `positionCm` and `quarterTurns`.
+- One component, one model. Reuse it with `use`, `positionCm` and `orientation` (named `up`/`front` directions).
 - Parameterize only what really varies, with a default and limits. A single schema is the whole contract of a model.
 - Attach to named regions and anchors instead of repeating coordinates.
-- Use placement operations for repeated contents (shelves of goods) and pass an explicit `seed`.
+- Use placement operations for repeated contents (shelves of goods) and pass an explicit `seed`. On a support, leave `orientations` out to stand items upright facing the front; do not add rotations to undo a default.
+- Name partitions for what they mean inside the model (`structure`, `contents`). The composing model decides what to merge with `partition` or `partitionMap`; do not choose names or priorities to avoid other models.
+- When something does not fit, read the placement `explanation` before changing sizes: it says which extent, lattice or item was the problem.
 
 ## Keep an asset transferable
 

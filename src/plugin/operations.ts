@@ -53,7 +53,7 @@ import {
   resolveDeclarationId,
 } from "../realize/plan";
 import {
-  applyDetail,
+  attachDetail,
   type DetailState,
   disposeDetail,
   liveDetailCount,
@@ -494,10 +494,8 @@ async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
     built = await buildProject(key, plan, key, replan, {
       ...(detail
         ? {
-            detail: (owned: Owned) => {
-              owned.detail = detail;
-              return applyDetail(owned, detail as DetailState, () => {});
-            },
+            detail: (owned: Owned) =>
+              attachDetail(owned, detail as DetailState),
           }
         : {}),
       ...(plan.motion.evaluated
@@ -1396,18 +1394,13 @@ export function clearOwnership(): void {
 
 export const detailLiveCount = (): number => liveDetailCount();
 
-/** Test seam: preparation and upload counters of an owner's appearance detail (null without detail). */
-export function detailInfo(key: string): {
-  prepared: number;
-  uploads: number;
-  nativeTextures: number;
-  faces: number;
-  gpuTextures: number;
-  disposed: boolean;
-} | null {
+/** Test seam: stored size and upload counters of an owner's appearance (null without appearance). */
+export function detailInfo(
+  key: string,
+): (DetailState["stats"] & { gpuTextures: number; disposed: boolean }) | null {
   const d = registry.get(key)?.owned.detail;
   if (!d) return null;
-  return { ...d.stats, gpuTextures: d.gpu.size, disposed: d.disposed };
+  return { ...d.stats, gpuTextures: d.gpu.size * 2, disposed: d.disposed };
 }
 
 // ---- validate / list_projects --------------------------------------------------------------------

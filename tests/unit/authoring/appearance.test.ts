@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { type ModelSpec, model } from "../../../src/author/physical";
 import { author } from "../../../src/authoring/asset";
 import {
   applyCell,
@@ -8,6 +9,11 @@ import {
   type RGB,
 } from "../../../src/authoring/effects";
 import { resolveFaces } from "../../../src/authoring/faces";
+import {
+  encodeCells,
+  packLayers,
+  sampleLayers,
+} from "../../../src/authoring/regional";
 import { cellHash } from "../../../src/authoring/rng";
 import {
   fromBase64,
@@ -15,7 +21,7 @@ import {
   toWire,
   validateWire,
 } from "../../../src/authoring/wire";
-import { repoRegistry } from "./helpers";
+import { detailAt, must, repoRegistry } from "./helpers";
 
 const BASE: RGB = [100, 100, 100];
 function grid(w: number, h: number, step = 1): Grid {
@@ -254,57 +260,289 @@ describe("variation, wear, crack and text", () => {
   });
 });
 
-describe("prepared appearance of the shop", () => {
-  test("every affected face has a whole-face patch; opening gaps are not covered; sign text lands inside the sign", async () => {
-    const a = author(await repoRegistry(), {
-      use: "assembly.shop.miniature",
-      name: "shop",
-    });
-    const wall = a.appearance.report.filter((r) =>
-      r.regions.some((x) => x.endsWith("wall:front_surface")),
-    );
-    // The wall front is merged boxes around the window; patches are the actual faces, 1 cm lattice.
-    expect(wall.length).toBeGreaterThanOrEqual(3);
-    expect(wall.reduce((n, r) => n + r.cells, 0)).toBe(300 * 150 - 100 * 60);
-    expect(wall.every((r) => r.marked === r.cells)).toBe(true);
-    const sign = a.appearance.report.filter(
-      (r) =>
-        r.regions.includes("shop/sign:sign_front") ||
-        r.regions.some((x) => x.endsWith("sign_front")),
-    );
-    expect(sign.reduce((n, r) => n + r.cells, 0)).toBeGreaterThan(0);
-    expect(sign.some((r) => r.marked > 0)).toBe(true);
-    expect(a.appearance.bindings.every((b) => b.face === "south")).toBe(true);
+// ---- localized appearance: independent hand-computed oracles ---------------------------------------
+
+type Effect = NonNullable<ModelSpec["effects"]>[number];
+type Color = [number, number, number];
+const WALL_BASE: Color = [0xb0, 0xa0, 0x90];
+const COARSE: Color = [0xd0, 0xa0, 0x40];
+const MARK: Color = [0x60, 0x30, 0x20];
+/** Asymmetric "F" in the 20 x 30 cm fine region, cell (i right, j up). */
+const isF = (i: number, j: number): boolean =>
+  (i >= 2 && i < 4 && j >= 3 && j < 27) ||
+  (i >= 4 && i < 16 && j >= 23 && j < 27) ||
+  (i >= 4 && i < 10 && j >= 13 && j < 17);
+const surface = (
+  id: string,
+  positionCm: [number, number, number],
+  sizeCm: [number, number],
+  stepCm: 1 | 10,
+  quarterTurns?: [number, number, number],
+  targets = ["wall"],
+) => ({
+  id,
+  kind: "planar_region" as const,
+  role: "exterior_surface",
+  positionCm,
+  sizeCm,
+  stepCm,
+  targets,
+  ...(quarterTurns ? { quarterTurns } : {}),
+});
+const fill = (region: string, color: string, rect?: number[]): Effect => ({
+  region,
+  use: "detailing.pattern",
+  parameters: { kind: "fill", color, ...(rect ? { rect_cm: rect } : {}) },
+});
+const block = (key: string, size: [number, number, number], x = 0) => ({
+  key,
+  use: "model.block",
+  parameters: { size_cm: size, material: "#B0A090" },
+  positionCm: [x, 0, 0] as [number, number, number],
+});
+const built = async (spec: ModelSpec) =>
+  author(await repoRegistry(), {
+    use: model({ key: "m", ...spec }),
+    name: "m",
   });
-  test("faces resolve against the actual plan with exact corner coordinates", async () => {
-    const a = author(await repoRegistry(), {
-      use: "assembly.shop.miniature",
-      name: "shop",
+
+/** Coarse 6x6 cells @10 cm, asymmetric mark 20x30 @1 cm, color-dependent wear 10x10 @1 cm. */
+const wallSpec = (
+  reverse: boolean,
+  size: [number, number] = [500, 300],
+): ModelSpec => {
+  const effects: Effect[] = [
+    fill("coarse", "#D0A040", [0, 0, 40, 60]),
+    {
+      region: "fine",
+      use: "detailing.pattern",
+      parameters: {
+        kind: "rows",
+        rows: Array.from({ length: 30 }, (_, row) =>
+          Array.from({ length: 20 }, (_, i) =>
+            isF(i, 29 - row) ? "#" : ".",
+          ).join(""),
+        ),
+        symbols: { "#": "#603020" },
+      },
+    },
+    {
+      region: "shade",
+      use: "detailing.wear",
+      parameters: {
+        seed: 1,
+        intensity: 1,
+        centers_cm: [[5, 5, 1000000000]],
+        darken: 32,
+      },
+    },
+  ];
+  return {
+    regions: [
+      surface("coarse", [150, 110, 10], [60, 60], 10),
+      surface("fine", [180, 120, 10], [20, 30], 1),
+      surface("shade", [185, 125, 10], [10, 10], 1),
+    ],
+    children: [block("wall", [size[0], size[1], 10])],
+    effects: reverse ? [...effects].reverse() : effects,
+  };
+};
+const wallExpected = (reverse: boolean, U: number, V: number): Color => {
+  const inCoarse = U >= 150 && U < 190 && V >= 110 && V < 170;
+  const inF =
+    U >= 180 &&
+    U < 200 &&
+    V >= 120 &&
+    V < 150 &&
+    isF(Math.floor(U - 180), Math.floor(V - 120));
+  const inShade = U >= 185 && U < 195 && V >= 125 && V < 135;
+  const dark = (c: Color): Color => [c[0] - 32, c[1] - 32, c[2] - 32];
+  let c = WALL_BASE;
+  if (reverse) {
+    if (inShade) c = dark(c);
+    if (inF) c = MARK;
+    if (inCoarse) c = COARSE;
+  } else {
+    if (inCoarse) c = COARSE;
+    if (inF) c = MARK;
+    if (inShade) c = dark(c);
+  }
+  return c;
+};
+
+describe("localized appearance", () => {
+  test.each([false, true])(
+    "a 5 x 3 m wall stores 736 region cells and folds them in authored order (reverse %p)",
+    async (reverse) => {
+      for (const size of [
+        [500, 300],
+        [1000, 600],
+      ] as [number, number][]) {
+        const a = await built(wallSpec(reverse, size));
+        expect(a.appearance.report.totals).toEqual({
+          layers: 3,
+          cells: 6 * 6 + 20 * 30 + 10 * 10,
+          bytes: 736 * 4,
+          boundFaces: 1,
+        });
+        const [face] = a.appearance.bindings;
+        expect(face?.face).toBe("south");
+        const layers = must(face, "the wall face").layers.map((id) =>
+          must(
+            a.appearance.layers.find((l) => l.id === id),
+            id,
+          ),
+        );
+        const wrong: string[] = [];
+        for (let U = 140.5; U < 215; U += 1)
+          for (let V = 105.5; V < 175; V += 1) {
+            const got = sampleLayers(layers, [U, V, 10], WALL_BASE);
+            const want = wallExpected(reverse, U, V);
+            if (got.join() !== want.join()) wrong.push(`${U},${V}`);
+          }
+        expect(wrong).toEqual([]);
+        // Outside every region the base material is inherited.
+        expect(sampleLayers(layers, [5, 5, 10], WALL_BASE)).toEqual(WALL_BASE);
+      }
+    },
+  );
+
+  test("signed offsets saturate and unmarked cells inherit", () => {
+    const g = newGrid(3, 1, 1);
+    g.marked.set([2, 2, 0]);
+    g.delta.set([300, -300, 0]);
+    const layer = {
+      id: "l",
+      region: "r",
+      origin: [0, 0, 0],
+      u: [1, 0, 0],
+      v: [0, 1, 0],
+      width: 3,
+      height: 1,
+      stepCm: 1,
+      cells: encodeCells(g),
+    } as const;
+    const at = (x: number) => sampleLayers([layer], [x, 0.5, 0], BASE);
+    expect(at(0.5)).toEqual([255, 255, 255]);
+    expect(at(1.5)).toEqual([0, 0, 0]);
+    expect(at(2.5)).toEqual(BASE);
+    expect(at(3)).toEqual(BASE); // half-open
+  });
+
+  test("a region crossing a seam binds both faces; a partly covered face keeps its own binding", async () => {
+    const a = await built({
+      regions: [
+        surface("band", [90, 10, 10], [20, 10], 1, undefined, ["a", "b"]),
+      ],
+      children: [block("a", [100, 50, 10]), block("b", [100, 50, 10], 100)],
+      effects: [fill("band", "#603020")],
     });
-    if (!a.wire) throw new Error("setup");
-    const v = validateWire(a.wire);
+    expect(a.appearance.report.totals).toMatchObject({
+      cells: 200,
+      boundFaces: 2,
+    });
+    const parts = a.appearance.bindings.map((b) => b.part);
+    expect(new Set(parts).size).toBe(2);
+    const sample = (x: number) =>
+      parts.map((p) => detailAt(a, p, "south", [x, 15, 10])).filter(Boolean);
+    expect(sample(95)).toEqual(["603020"]);
+    expect(sample(105)).toEqual(["603020"]);
+    expect(sample(115)).toEqual([]);
+  });
+
+  test("a turned region maps U along its own signed axis", async () => {
+    const a = await built({
+      regions: [
+        surface("side", [10, 0, 100], [100, 50], 10, [0, 1, 0], ["post"]),
+      ],
+      children: [block("post", [10, 50, 100])],
+      effects: [fill("side", "#603020", [0, 0, 20, 10])],
+    });
+    const part = must(a.appearance.bindings[0], "binding").part;
+    // U runs toward -z from z = 100: cm 80..100 are marked, cm 0..80 inherit.
+    expect(detailAt(a, part, "east", [10, 5, 95])).toBe("603020");
+    expect(detailAt(a, part, "east", [10, 5, 75])).toBeNull();
+    expect(detailAt(a, part, "east", [10, 15, 95])).toBeNull();
+  });
+
+  test("bindings resolve on every instance with exact rest corners and are refused when invalid", async () => {
+    const a = await built(wallSpec(false));
+    const v = validateWire(must(a.wire, "wire"));
     if (!v.ok) throw new Error(v.error);
-    const r = resolveFaces(v.value, a.plan);
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.faces.length).toBe(a.appearance.bindings.length);
-    for (const f of r.faces) {
-      expect(f.corners.size).toBe(4);
-      const ss = [...f.corners.values()].map((x) => x[0]);
-      const ts = [...f.corners.values()].map((x) => x[1]);
-      // Patches are exactly the physical face: the corners span the whole patch.
-      expect([Math.min(...ss), Math.max(...ss)]).toEqual([0, 1]);
-      expect([Math.min(...ts), Math.max(...ts)]).toEqual([0, 1]);
+    const inst = must(a.plan.instances[0], "instance");
+    const two = {
+      ...a.plan,
+      instances: [inst, { ...inst, name: "second" }],
+    };
+    const r = resolveFaces(v.value, two);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.faces.map((f) => f.instance)).toEqual([inst.name, "second"]);
+    expect([...must(r.faces[0], "face").rect.corners.values()].sort()).toEqual([
+      [0, 0, 10],
+      [0, 300, 10],
+      [500, 0, 10],
+      [500, 300, 10],
+    ]);
+    const binding = must(v.value.bindings[0], "binding");
+    const bad = (change: object) =>
+      resolveFaces(
+        { ...v.value, bindings: [{ ...binding, ...change }] },
+        a.plan,
+      );
+    for (const [change, re] of [
+      [{ asset: "nope" }, /not part of the realized target/],
+      [{ part: "nope" }, /has no part/],
+      [{ box: 9 }, /has no box/],
+      [{ face: "north" }, /not on the plane/],
+    ] as const) {
+      const refused = bad(change);
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) expect(refused.error).toMatch(re);
     }
+  });
+
+  test("an effect that touches no targeted face is refused", async () => {
+    await expect(
+      built({
+        regions: [surface("off", [0, 0, 500], [10, 10], 1, undefined, ["a"])],
+        children: [block("a", [10, 10, 10])],
+        effects: [fill("off", "#FF0000")],
+      }),
+    ).rejects.toThrow(/covers no face/);
+  });
+
+  test("pools hold each layer's own cells and each face list in order", () => {
+    const layer = (id: string, width: number) => ({
+      id,
+      region: id,
+      origin: [7, 0, 0] as const,
+      u: [1, 0, 0] as const,
+      v: [0, 1, 0] as const,
+      width,
+      height: 1,
+      stepCm: 1,
+      cells: new Uint8Array(width * 4).fill(width),
+    });
+    const packed = packLayers([layer("a", 3), layer("b", 2)], [[0, 1]], 64);
+    if (!packed.ok) throw new Error(packed.error);
+    const pool = must(packed.value.pools[0], "pool");
+    expect([...pool.cells.slice(0, 20)]).toEqual([
+      ...new Array(12).fill(3),
+      ...new Array(8).fill(2),
+    ]);
+    expect(packed.value.lists).toEqual([{ pool: 0, start: 8, count: 2 }]);
+    expect([pool.table[32], pool.table[36]]).toEqual([0, 1]);
+    expect([...pool.table.slice(0, 4)]).toEqual([7, 0, 0, 1]);
   });
 });
 
 describe("wire contract", () => {
   const good = () => ({
-    version: 1,
-    patches: [
+    version: 2,
+    layers: [
       {
-        id: "p0",
+        id: "l0",
+        region: "r",
         origin: [0, 0, 0],
         u: [1, 0, 0],
         v: [0, 1, 0],
@@ -314,7 +552,18 @@ describe("wire contract", () => {
         data: toBase64(new Uint8Array(16)),
       },
     ],
-    bindings: [{ asset: "a", part: "p0", box: 0, face: "south", patch: "p0" }],
+    bindings: [
+      { asset: "a", part: "p0", box: 0, face: "south", layers: ["l0"] },
+    ],
+  });
+  type Good = ReturnType<typeof good>;
+  const layerWith = (w: Good, change: object) => ({
+    ...w,
+    layers: [{ ...(w.layers[0] as object), ...change }],
+  });
+  const bindingWith = (w: Good, change: object) => ({
+    ...w,
+    bindings: [{ ...(w.bindings[0] as object), ...change }],
   });
   test("a well-formed extension decodes to exact bytes", () => {
     const r = validateWire(good());
@@ -325,91 +574,59 @@ describe("wire contract", () => {
   });
   test.each([
     [
-      "version",
-      (w: ReturnType<typeof good>) => ({ ...w, version: 2 }),
+      "the previous protocol",
+      (w: Good) => ({ ...w, version: 1 }),
       /unsupported version/,
     ],
-    [
-      "extra field",
-      (w: ReturnType<typeof good>) => ({ ...w, extra: 1 }),
-      /unknown field/,
-    ],
+    ["extra field", (w: Good) => ({ ...w, extra: 1 }), /unknown field/],
     [
       "short data",
-      (w: ReturnType<typeof good>) => ({
-        ...w,
-        patches: [{ ...(w.patches[0] as object), data: "AAAA" }],
-      }),
+      (w: Good) => layerWith(w, { data: "AAAA" }),
       /not 16 bytes|not valid base64/,
     ],
     [
       "bad base64",
-      (w: ReturnType<typeof good>) => ({
-        ...w,
-        patches: [{ ...(w.patches[0] as object), data: `${"!".repeat(23)}=` }],
-      }),
+      (w: Good) => layerWith(w, { data: `${"!".repeat(23)}=` }),
       /not 16 bytes/,
     ],
     [
       "duplicate id",
-      (w: ReturnType<typeof good>) => ({
-        ...w,
-        patches: [w.patches[0], w.patches[0]],
-      }),
-      /duplicate patch id/,
+      (w: Good) => ({ ...w, layers: [w.layers[0], w.layers[0]] }),
+      /duplicate layer id/,
     ],
     [
       "bad axis",
-      (w: ReturnType<typeof good>) => ({
-        ...w,
-        patches: [{ ...(w.patches[0] as object), u: [1, 1, 0] }],
-      }),
+      (w: Good) => layerWith(w, { u: [1, 1, 0] }),
       /orthogonal signed axes/,
     ],
     [
       "parallel axes",
-      (w: ReturnType<typeof good>) => ({
-        ...w,
-        patches: [{ ...(w.patches[0] as object), v: [1, 0, 0] }],
-      }),
+      (w: Good) => layerWith(w, { v: [1, 0, 0] }),
       /orthogonal/,
     ],
     [
       "huge",
-      (w: ReturnType<typeof good>) => ({
-        ...w,
-        patches: [
-          { ...(w.patches[0] as object), width: 100000, height: 100000 },
-        ],
-      }),
-      /not a representable image/,
+      (w: Good) => layerWith(w, { width: 100000, height: 100000 }),
+      /not a representable cell grid/,
     ],
     [
-      "unknown patch",
-      (w: ReturnType<typeof good>) => ({
-        ...w,
-        bindings: [
-          { asset: "a", part: "p0", box: 0, face: "south", patch: "zz" },
-        ],
-      }),
-      /unknown patch/,
+      "unknown layer",
+      (w: Good) => bindingWith(w, { layers: ["zz"] }),
+      /unknown layer/,
+    ],
+    [
+      "repeated layer",
+      (w: Good) => bindingWith(w, { layers: ["l0", "l0"] }),
+      /layer order/,
     ],
     [
       "bad face",
-      (w: ReturnType<typeof good>) => ({
-        ...w,
-        bindings: [
-          { asset: "a", part: "p0", box: 0, face: "front", patch: "p0" },
-        ],
-      }),
+      (w: Good) => bindingWith(w, { face: "front" }),
       /face must be one of/,
     ],
     [
       "double binding",
-      (w: ReturnType<typeof good>) => ({
-        ...w,
-        bindings: [w.bindings[0], w.bindings[0]],
-      }),
+      (w: Good) => ({ ...w, bindings: [w.bindings[0], w.bindings[0]] }),
       /twice/,
     ],
   ])("refuses %s", (_n, mutate, re) => {
@@ -417,17 +634,20 @@ describe("wire contract", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toMatch(re as RegExp);
   });
-  test("toWire round-trips patch data", async () => {
+  test("toWire round-trips layer cells and bindings", async () => {
     const a = author(await repoRegistry(), {
       use: "assembly.shop.miniature",
       name: "shop",
     });
     const w = toWire(a.appearance, a.lowered.assetId);
-    const v = validateWire(w);
-    expect(v.ok).toBe(true);
-    if (v.ok)
-      expect(v.value.patches[0]?.rgba).toEqual(
-        a.appearance.patches[0]?.rgba as Uint8Array,
-      );
+    const v = validateWire(JSON.parse(JSON.stringify(w)));
+    if (!v.ok) throw new Error(v.error);
+    expect(v.value.layers).toEqual([...a.appearance.layers]);
+    expect(v.value.bindings.length).toBe(a.appearance.bindings.length);
+    // The shop wall is merged boxes around a window: only real faces are bound.
+    const r = resolveFaces(v.value, a.plan);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.faces.length).toBe(a.appearance.bindings.length);
+    expect(r.faces.every((f) => f.face === "south")).toBe(true);
   });
 });

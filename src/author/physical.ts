@@ -28,6 +28,14 @@ export interface GeometryUse {
   readonly materials?: Materials;
 }
 
+export type Direction = "+x" | "-x" | "+y" | "-y" | "+z" | "-z";
+export type RegionDirection = "+u" | "-u" | "+v" | "-v" | "+w" | "-w";
+/** Where a thing's top and front point. */
+export interface Facing {
+  readonly up: Direction;
+  readonly front: Direction;
+}
+
 export interface RegionInput {
   readonly id: string;
   readonly kind: RegionKind;
@@ -36,6 +44,11 @@ export interface RegionInput {
   readonly positionCm?: Vec3;
   readonly minCm?: Vec3;
   readonly quarterTurns?: Vec3;
+  /**
+   * Named alternative to `quarterTurns`, in parent directions: +W = `up`, +V = opposite of `front`,
+   * +U = up x front. A floor is `{ up: "+y", front: "+z" }`.
+   */
+  readonly frame?: Facing;
   /** Box `[W,H,D]`; planar region and face `[width,height]`; frames have none. */
   readonly sizeCm?: Vec3 | readonly [number, number];
   readonly support?: boolean;
@@ -75,7 +88,14 @@ export interface PlaceInput {
     readonly use: string;
     readonly options?: Readonly<Record<string, unknown>>;
   };
-  readonly orientations?: readonly Vec3[];
+  /**
+   * Permitted candidate orientations in preference order, in region directions (or raw quarter
+   * turns). Omitted on a support region: standing, `{ up: "+w", front: "-v" }`; elsewhere unturned.
+   */
+  readonly orientations?: readonly (
+    | { readonly up: RegionDirection; readonly front: RegionDirection }
+    | Vec3
+  )[];
   readonly reserved?: readonly {
     readonly minCm: Vec3;
     readonly sizeCm: Vec3;
@@ -83,7 +103,6 @@ export interface PlaceInput {
   readonly stepCm?: Vec3 | number;
   readonly fixedKind?: boolean;
   readonly requireAll?: boolean;
-  readonly partition?: string;
 }
 
 export interface ChildInput {
@@ -96,12 +115,19 @@ export interface ChildInput {
   readonly place?: PlaceInput;
   readonly positionCm?: Vec3;
   readonly quarterTurns?: Vec3;
+  /** Named alternative to `quarterTurns`: where the child's +Y (up) and +Z (front) point. */
+  readonly orientation?: Facing;
   readonly attach?: {
     readonly frame: string;
     readonly to: string;
     readonly offsetCm?: Vec3;
   };
+  /** Collapse the whole child (or placed population) into one of this model's partitions. */
   readonly partition?: string;
+  /**
+   * Map some of the child's partitions into this model's; unlisted ones stay distinct as
+   * `childKey/name`. Placed children use `candidate_N/name` keys.
+   */
   readonly partitionMap?: Readonly<Record<string, string>>;
   readonly expose?: readonly { readonly region: string; readonly as: string }[];
   readonly intent?: Readonly<Record<string, Json>>;

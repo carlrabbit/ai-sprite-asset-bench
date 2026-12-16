@@ -3,7 +3,7 @@ import { model } from "../../../src/author/index";
 import type { ChildInput, ModelSpec } from "../../../src/author/physical";
 import { author } from "../../../src/authoring/asset";
 import { evaluateGeometry } from "../../../src/authoring/voxels";
-import { FIXTURE_G, repoRegistry } from "./helpers";
+import { detailAt, FIXTURE_G, repoRegistry } from "./helpers";
 
 const reg = await repoRegistry();
 const spec = (extra: readonly ChildInput[] = []): ModelSpec => ({
@@ -133,28 +133,18 @@ describe("fixture G: appearance regions on non-solid geometry", () => {
       regions,
       effects,
     });
-  /** Color of the south face of the geometry at a point (cm), or null when the face is unpatched/inherited there. */
+  /** Color of the south face of the geometry at a point (cm), or null when it inherits there. */
   const colorAt = (
     a: ReturnType<typeof build>,
     x: number,
     y: number,
-  ): string | null => {
-    const gp = a.lowered.parts.find((p) => p.key === "g")?.part;
-    for (const r of a.appearance.report) {
-      if (r.part !== gp || r.face !== "south") continue;
-      const patch = a.appearance.patches.find((p) => p.id === r.patch);
-      if (!patch) continue;
-      const i = Math.floor((x - patch.origin[0]) / patch.stepCm);
-      const j = Math.floor((y - patch.origin[1]) / patch.stepCm);
-      if (i < 0 || j < 0 || i >= patch.width || j >= patch.height) continue;
-      const o = (j * patch.width + i) * 4;
-      if (patch.rgba[o + 3] === 0) return null;
-      return [0, 1, 2]
-        .map((k) => (patch.rgba[o + k] as number).toString(16).padStart(2, "0"))
-        .join("");
-    }
-    return null;
-  };
+  ): string | null =>
+    detailAt(
+      a,
+      a.lowered.parts.find((p) => p.key === "g")?.part ?? "",
+      "south",
+      [x, y, 0],
+    );
   const red = "c03020";
   const green = "20a040";
   test("A then B: partial coverage, finest lattice, authored order wins in the overlap", () => {
@@ -165,8 +155,8 @@ describe("fixture G: appearance regions on non-solid geometry", () => {
     expect(colorAt(a, 27.5, 2.5)).toBe(green);
     expect(colorAt(a, 2.5, 15.5)).toBeNull(); // the blue cell's face is not touched: inherits
     expect(colorAt(a, 15.5, 15.5)).toBeNull(); // no geometry
-    // Every patch is exactly its physical face and the occupancy/boxes are unchanged by appearance.
-    for (const r of a.appearance.report) expect(r.cells).toBeGreaterThan(0);
+    // Stored cells are the authored regions' own lattices, not the faces they touch.
+    expect(a.appearance.report.totals.cells).toBe(20 * 10 + 2 * 2);
   });
   test("B then A reverses the overlap", () => {
     const a = build([fill("B", "#20A040"), fill("A", "#C03020")]);

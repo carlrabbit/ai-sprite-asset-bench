@@ -42,7 +42,7 @@ This supersedes only native procedural appearance realization and persistence, n
 | Step | State | Authorized outcome |
 |---|---|---|
 | 1 — Comparative appearance/host investigation | done; appearance decision accepted (A2) | Research delivered; renderer-only localized appearance selected; preserve evidence |
-| 2 — Implement authoring improvements | ready (A3) | Implement the coherent four improvements under A2/A3 and the implementation seed |
+| 2 — Implement authoring improvements | done | Implement the coherent four improvements under A2/A3 and the implementation seed |
 
 Historical Step 1 authorization (fulfilled): Step 1 may create small temporary probes, temporary modifications to current product code, and test-only fixtures using existing repository dependencies and owned Blockbench/CDP tooling. No persistent product/API changes, external tool/dependency installation, persistent editor settings, ordinary user profile/project changes, new renderer/service, or production feature implementation is authorized. Use a throwaway worktree or scratch files/patches; restore maintained source before committing research. Keep the compact runnable probe source/recipe, inputs, independent expected results, structured observations and small decision-relevant images under research or linked from it. Generated bulk output/logs remain disposable. A screenshot is permitted as narrowly scoped host-investigation evidence, not as ordinary modeling workflow.
 
@@ -137,3 +137,23 @@ The owner requested finalization after A2. Adopt the investigation's general rec
 ## Completion note
 
 Step 1 investigated 2026-12-16 at `c6853be`; appearance decision accepted with A2 pivot. [Report](../research/references/M0012-localized-appearance/README.md) records original recommendations and actual evidence; the owner's later decision removes native procedural detail baking entirely. Candidate A was compared through preview, not `produce`; direct bindings and texture-backed layer metadata remain implementation work. Native partition publication comparison remains Step 2 verification. A3 accepts and finalizes remaining decisions; Step 2 is ready, no implementation results yet. Milestone not complete.
+
+### Step 2 delivery (2026-12-16)
+
+All of AC-01–AC-06 and DOC-02 are delivered.
+
+- **Appearance (AC-01, AC-02).** Each effect of each region is one layer holding only its own cells (`src/authoring/regional.ts`); faces bind an ordered layer list; the offscreen shader folds the list per pixel from data textures before lighting. Wire version 2. The native bake, UV solving and their statistics are removed. Native textures, UVs and saved files of a detailed model equal those of the plain one.
+- **Orientation (AC-03).** Named `frame`/`orientation`/`orientations`, support-relative default, `face_inward` turning about W. Maintained shelf and shop sources no longer carry corrective rotations.
+- **Explanations (AC-04).** `src/authoring/ops/explain.ts`; carried by placement reports, warnings, `requireAll` errors, CLI errors and MCP diagnostics. Selection and fit behavior is unchanged.
+- **Partitions (AC-05).** `src/authoring/partitions.ts`; `partition`/`partitionMap` on the child for ordinary and placed children (`place.partition` removed without an adapter); injective layer names.
+- **Integration (AC-06, DOC-02).** Maintained sources, unit, infrastructure and host tests, specifications, guides and catalog updated.
+
+**Deviations from the seed.** Partition composition uses group identities resolved bottom-up in declaration order instead of a separate resolver over the spatial walk. A renderer error during a detailed render now also drops that project's cached data textures, so a retry uploads them again. No origin rebasing: coordinates are bounded (2^23 cm) so they stay exact in 32-bit floats.
+
+**Verification** (Windows 11, Bun 1.4.5, Blockbench Desktop 5.2.4):
+
+- `bun run check:static`: passed; lint keeps the two existing `mcp` test warnings.
+- `bun run test:integration:infrastructure`: 82 tests, 0 failures.
+- `bun run test:integration:blockbench authoring preview production motion persistence lifecycle mcp`: one owned launch, all seven groups passed (7827 expectations), no cleanup failures.
+
+**Remaining limitations.** Native viewport and `.bbmodel` files show no procedural appearance (A2). A face whose layer data cannot fit the GPU's texture size is refused with a diagnostic. The renderer allocation failure is exercised by an injected GL error, not real memory exhaustion. Verification covers one machine and GPU; non-Windows and other drivers stay deferred to release. Placement explanations describe the greedy algorithm, not maximal capacity.

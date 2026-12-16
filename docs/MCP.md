@@ -109,7 +109,7 @@ outputDir/
 ```
 
 - **Sampling.** Frame i is at i/fps while < duration. A loop omits the endpoint; a nonloop clip or composition adds a terminal frame at exactly the duration with duration 0; a static target is one untimed frame. Standalone-clip events are those of one cycle; composition events are all occurrences in [0, duration].
-- **Partitions.** Each model layer/sublayer (`<instance>/<layer>[/<sublayer>]`) is rendered on its own with intra-partition occlusion. `manifest.layers` gives priority; the engine composites by priority and depth.
+- **Partitions.** Each model layer/sublayer (`<instance>/<layer>[/<sublayer>]`) is rendered on its own with intra-partition occlusion. `manifest.layers` gives priority; the engine composites by priority and depth. Physical-model partitions appear as layers (qualified names are encoded, e.g. `shelf/contents` as `p_5_shelf_8_contents`).
 - **Depth decoding.** Pixel (R,G,B,A): all zero is uncovered; otherwise q = R*256+G and d = min + q/65535*(max-min) with min/max from `manifest.profile.depthMin/depthMax` (camera-axis units, shared across all sprites). Nearest visible surface wins. The range is checked on the physical depth BEFORE quantization (4.00001 in [-4, 4] is rejected although it would round to 65535) for the nearest visible surface only; a few single-precision ulps of slack (2^-21 times the largest magnitude of the range ends and the partition's coordinates, never more than a fraction of the range) are accepted as the nearest end sample. A range single precision cannot resolve (narrower than 8 such tolerances, e.g. [1, 1.00000001], whose endpoints coincide as 32-bit floats) fails with `production.depth-unrepresentable`, naming the narrowest usable width: widen depthRange. Out of range fails the call instead of clamping.
 - **Registration.** Sprite `offset` is the top-left pixel relative to the projected world origin; anchors and roots carry `projected` pixel positions per direction.
 - **Permission.** The plugin may write only below a folder the user allowed through *File > Allow sprite production output folder...* (stored by Blockbench in `plugin_permissions.json`). Without it the call fails with `production.permission-denied`, naming that action; the bridge and MCP never show dialogs. Tests seed the permission only in their disposable profile.
@@ -122,7 +122,7 @@ There are no product quotas on model size, nesting, declarations, appearance, ro
 
 | Limit | Value | Where it comes from |
 |---|---|---|
-| A request the editor receives, its reply, a package manifest, one appearance patch (base64) | 2^29 - 24 = 536,870,888 UTF-16 code units (not bytes) | V8 `String::kMaxLength` in the editor; checked against Blockbench 5.2.4 by the `lifecycle` group |
+| A request the editor receives, its reply, a package manifest, one appearance layer's cells (base64) | 2^29 - 24 = 536,870,888 UTF-16 code units (not bytes) | V8 `String::kMaxLength` in the editor; checked against Blockbench 5.2.4 by the `lifecycle` group |
 | One bridge frame | 2^32 - 1 bytes of UTF-8 | The 4-byte length prefix |
 | A frame before authentication | 64 KiB | Only `hello` is accepted then; stops a process without the token from making the editor buffer gigabytes |
 | Voxel volume, one raw image | 2^32 bytes (4 per cell or pixel) | Bun `node:buffer` `constants.MAX_LENGTH`, where sources are evaluated |
@@ -167,4 +167,4 @@ bun run check:static                                                            
 
 ## Direct (non-MCP) authoring
 
-The same editor bridge serves the repository command `bun run asset` (see [Physical authoring guide](PHYSICAL-AUTHORING.md)): start the bridge (steps 1-3 above) and set `AI_SPRITE_BRIDGE_PORT` / `AI_SPRITE_BRIDGE_TOKEN` in the shell. Realize requests may carry an optional `authoring` extension (prepared appearance patches and face bindings); the MCP tools are unchanged and still supported.
+The same editor bridge serves the repository command `bun run asset` (see [Physical authoring guide](PHYSICAL-AUTHORING.md)): start the bridge (steps 1-3 above) and set `AI_SPRITE_BRIDGE_PORT` / `AI_SPRITE_BRIDGE_TOKEN` in the shell. Realize requests may carry an optional `authoring` extension (localized appearance layers and face bindings, version 2); the appearance is drawn by preview and production only, never written into the native project. Placement shortfalls are reported as `sourceWarnings` with structured `details`, and `requireAll` failures carry the same `details` in the diagnostics.

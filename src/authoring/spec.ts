@@ -11,7 +11,14 @@ import type {
   RegionInput,
 } from "../author/physical";
 import { type GeometryDef, isDef, type MaterialInput } from "../author/values";
-import { boxOf, frameOf, requireVec, type V3 } from "./spatial";
+import {
+  boxOf,
+  frameOf,
+  regionRot,
+  requireVec,
+  upFront,
+  type V3,
+} from "./spatial";
 import {
   AuthoringError,
   CELL_SIZES,
@@ -76,6 +83,7 @@ const CHILD_KEYS = new Set([
   "place",
   "positionCm",
   "quarterTurns",
+  "orientation",
   "attach",
   "partition",
   "partitionMap",
@@ -126,6 +134,7 @@ export function parseRegion(
       "positionCm",
       "minCm",
       "quarterTurns",
+      "frame",
       "sizeCm",
       "support",
       "stepCm",
@@ -167,7 +176,15 @@ export function parseRegion(
     r.positionCm ?? r.minCm ?? [0, 0, 0],
     `${at}.positionCm`,
   );
+  if (r.frame !== undefined && r.quarterTurns !== undefined)
+    throw new AuthoringError(
+      "spec.bad-region",
+      `region '${id}' gives both frame and quarterTurns`,
+      at,
+    );
   const turns = requireVec(r.quarterTurns ?? [0, 0, 0], `${at}.quarterTurns`);
+  const named =
+    r.frame === undefined ? null : upFront(r.frame, "xyz", `${at}.frame`);
   let size: V3;
   if (kind === "frame") size = [0, 0, 0];
   else if (kind === "box") {
@@ -230,7 +247,9 @@ export function parseRegion(
     id,
     kind,
     role,
-    frame: frameOf(position, turns),
+    frame: named
+      ? { r: regionRot(named.up, named.front), t: position }
+      : frameOf(position, turns),
     size,
     ...(r.support === true ? { support: true } : {}),
     ...(stepCm ? { stepCm } : {}),
@@ -309,6 +328,15 @@ export function parseChild(input: ChildInput, at: string): ChildInput {
   if (c.positionCm !== undefined) requireVec(c.positionCm, `${at}.positionCm`);
   if (c.quarterTurns !== undefined)
     requireVec(c.quarterTurns, `${at}.quarterTurns`);
+  if (c.orientation !== undefined) {
+    if (c.quarterTurns !== undefined || c.attach !== undefined)
+      throw new AuthoringError(
+        "spec.child-placement",
+        `child '${key}' gives orientation together with ${c.quarterTurns !== undefined ? "quarterTurns" : "attach"}`,
+        at,
+      );
+    upFront(c.orientation, "xyz", `${at}.orientation`);
+  }
   if (c.partition !== undefined && c.partitionMap !== undefined)
     throw new AuthoringError(
       "spec.partition",

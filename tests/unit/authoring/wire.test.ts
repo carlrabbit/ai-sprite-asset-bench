@@ -7,7 +7,7 @@ import {
   validateWire,
 } from "../../../src/authoring/wire";
 import { compileBundle } from "../../../src/domain";
-import { prepareDetail } from "../../../src/plugin/detail";
+import { disposeDetail, prepareDetail } from "../../../src/plugin/detail";
 import { planRealization } from "../../../src/realize/plan";
 import { must, repoRegistry } from "./helpers";
 
@@ -19,36 +19,25 @@ describe("wire preflight refuses before any native work", () => {
     });
     return { a, wire: JSON.parse(JSON.stringify(a.wire)) as AuthoringWire };
   };
-  test("valid-length base64 with the wrong decoded length, alpha 128 and non-base64", async () => {
+  test("valid-length base64 with the wrong decoded length, unknown cell tag and non-base64", async () => {
     const { wire } = await goodWire();
-    const p = must(wire.patches[0], "the first patch");
-    const wrongLength = {
+    const p = must(wire.layers[0], "the first layer");
+    const withFirst = (data: string): AuthoringWire => ({
       ...wire,
-      patches: [
-        { ...p, data: toBase64(new Uint8Array(p.width * p.height * 4 - 3)) },
-        ...wire.patches.slice(1),
-      ],
-    };
-    expect(validateWire(wrongLength).ok).toBe(false);
-    const bytes = new Uint8Array(p.width * p.height * 4);
-    bytes[3] = 128;
-    const alpha = {
-      ...wire,
-      patches: [{ ...p, data: toBase64(bytes) }, ...wire.patches.slice(1)],
-    };
-    const r = validateWire(alpha);
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error).toMatch(/alpha 128/);
-    const junk = {
-      ...wire,
-      patches: [
-        { ...p, data: "!".repeat(p.data.length) },
-        ...wire.patches.slice(1),
-      ],
-    };
-    expect(validateWire(junk).ok).toBe(false);
+      layers: [{ ...p, data }, ...wire.layers.slice(1)],
+    });
+    const size = p.width * p.height * 4;
+    expect(validateWire(withFirst(toBase64(new Uint8Array(size - 3)))).ok).toBe(
+      false,
+    );
+    const bytes = new Uint8Array(size);
+    bytes[3] = 7;
+    const tag = validateWire(withFirst(toBase64(bytes)));
+    expect(tag.ok).toBe(false);
+    if (!tag.ok) expect(tag.error).toMatch(/cell tag 7/);
+    expect(validateWire(withFirst("!".repeat(p.data.length))).ok).toBe(false);
   });
-  test("a patch wider than the actual GPU maximum is refused with a small height", async () => {
+  test("a face appearance beyond the actual GPU capacity is refused; smaller ones split into pools", async () => {
     const { a, wire } = await goodWire();
     const r = compileBundle(a.lowered.bundle);
     if (!r.ok) throw new Error("setup");
@@ -59,7 +48,15 @@ describe("wire preflight refuses before any native work", () => {
     if (!plan.ok) throw new Error("setup");
     const refused = prepareDetail(wire, plan.plan, { maxDimension: 4 });
     expect(refused.ok).toBe(false);
-    if (!refused.ok) expect(refused.error).toMatch(/accepts at most 4/);
+    if (!refused.ok) expect(refused.error).toMatch(/one 4x4 texture/);
+    const whole = prepareDetail(wire, plan.plan, { maxDimension: 16384 });
+    const split = prepareDetail(wire, plan.plan, { maxDimension: 301 });
+    if (!whole.ok || !split.ok) throw new Error("setup");
+    expect(whole.state.stats.pools).toBe(1);
+    expect(split.state.stats.pools).toBeGreaterThan(1);
+    expect(split.state.stats.cells).toBe(a.appearance.report.totals.cells);
+    disposeDetail(whole.state);
+    disposeDetail(split.state);
   });
 });
 

@@ -24,7 +24,8 @@ export const boundary = definePlacement(
     }),
     face_inward: bool({
       default: false,
-      description: "Rotate each edge's items so their local +Y points inward.",
+      description:
+        "Turn each edge's items about W so their front (+Z) points into the region.",
     }),
   },
   boundaryPlacement,

@@ -68,10 +68,9 @@ export const shopMiniature = defineModel(
           region: "shelf:compartment_0",
           candidates: [{ use: "model.goods.crate" }],
           count: goods_count,
-          orientations: [[1, 0, 0]],
           options: { gap_cm: 2 },
-          partition: "fixtures",
         },
+        partition: "fixtures",
       },
     ],
     effects: [

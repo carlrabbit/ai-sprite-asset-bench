@@ -5,6 +5,14 @@ import {
   geometry,
   material,
 } from "../../../src/author/values";
+import type { Authored } from "../../../src/authoring/asset";
+import type { RGB } from "../../../src/authoring/effects";
+import {
+  type FaceName,
+  faceRect,
+  restFrames,
+} from "../../../src/authoring/faces";
+import { sampleLayers } from "../../../src/authoring/regional";
 import {
   type LoadedRegistry,
   loadRegistry,
@@ -83,4 +91,51 @@ export function must<T>(value: T | null | undefined, what: string): T {
 /** Parses CLI JSON output; the result is navigated with {@link at}. */
 export function parseJson(text: string): unknown {
   return JSON.parse(text);
+}
+
+/** Bound faces of one part side with their physical rectangle (asset rest cm). */
+export function boundFaces(a: Authored, part: string, face: FaceName) {
+  const inst = must(a.plan.instances[0], "an instance");
+  const planned = must(
+    inst.parts.find((p) => p.name === part),
+    `part ${part}`,
+  );
+  const bone = must(restFrames(inst).get(planned.bone), "the part bone");
+  return a.appearance.bindings
+    .filter((b) => b.part === part && b.face === face)
+    .map((b) => ({
+      rect: faceRect(bone, planned, must(planned.boxes[b.box], "box"), face),
+      layers: b.layers.map((id) =>
+        must(
+          a.appearance.layers.find((l) => l.id === id),
+          `layer ${id}`,
+        ),
+      ),
+    }));
+}
+
+const INHERITED: RGB = [1, 2, 3];
+/**
+ * Appearance color at a point of one part side as "rrggbb", or null when the point is on no bound
+ * face or every layer inherits there (the base material shows).
+ */
+export function detailAt(
+  a: Authored,
+  part: string,
+  face: FaceName,
+  point: readonly [number, number, number],
+  base: RGB = INHERITED,
+): string | null {
+  for (const f of boundFaces(a, part, face)) {
+    const inside = point.every((v, i) => {
+      const lo = f.rect.min[i] as number;
+      const hi = f.rect.max[i] as number;
+      return lo === hi || (v >= lo && v < hi);
+    });
+    if (!inside) continue;
+    const c = sampleLayers(f.layers, point, base);
+    if (c.every((v, i) => v === base[i])) return null;
+    return c.map((v) => v.toString(16).padStart(2, "0")).join("");
+  }
+  return null;
 }

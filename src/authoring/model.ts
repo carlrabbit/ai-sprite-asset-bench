@@ -17,7 +17,15 @@ import type {
 } from "../author/physical";
 import type { Manifest } from "./manifest";
 import { materialKey } from "./materials";
+import { describePlacement, type PlacementSection } from "./ops/explain";
 import { type PlaceCommon, type PlaceResult, regionOf } from "./ops/placement";
+import {
+  checkPartitionUse,
+  composeGroups,
+  type Declaration,
+  exposedGroups,
+  type Group,
+} from "./partitions";
 import {
   alignFrames,
   type Box,
@@ -27,11 +35,14 @@ import {
   type Frame,
   frameOf,
   IDENTITY_FRAME,
+  modelRot,
   quarterRot,
   type Rot,
   requireVec,
+  SUPPORT_ORIENTATION,
   transformBox,
   unionBox,
+  upFront,
   type V3,
 } from "./spatial";
 import { isObj, type ParsedComponent, parseComponent } from "./spec";
@@ -83,8 +94,9 @@ export interface Resolved {
     readonly key: string;
     readonly frame: Frame;
     readonly node: Resolved;
-    readonly partition?: string;
-    readonly partitionMap?: Readonly<Record<string, string>>;
+    /** The child declaration (`key`) this item belongs to, and its placement candidate. */
+    readonly declaration: string;
+    readonly candidate: number;
     /**
      * Intent authored on this invocation (a whole local record, possibly empty). It replaces the
      * reusable's own local intent for this instance only; it never reaches descendants.
@@ -101,6 +113,8 @@ export interface Resolved {
     readonly priority: number;
   }[];
   readonly partition?: string;
+  /** Child declarations in authored order (partition composition). */
+  readonly declarations: readonly Declaration[];
   readonly envelope?: Box;
   readonly intent?: Record<string, Json>;
   readonly properties: Readonly<Record<string, string | number | boolean>>;
@@ -116,9 +130,13 @@ export interface PlacementReport {
   readonly unplaced: number;
   readonly reason: string | null;
   readonly capacity: number | null;
+  /** The authored region reference. */
+  readonly region: string;
+  /** Present when the placement stopped short: the searched domains and why. */
+  readonly explanation?: readonly PlacementSection[];
 }
 
-export const DEFAULT_PARTITION = "main";
+export { DEFAULT_PARTITION } from "./partitions";
 
 export interface Context {
   readonly registry: Registry;
@@ -378,8 +396,28 @@ const PLACE_FIELDS = [
   "stepCm",
   "fixedKind",
   "requireAll",
-  "partition",
 ];
+
+/** Authored candidate orientations in region coordinates; support regions default to standing. */
+function placementOrientations(
+  list: unknown,
+  support: boolean,
+  at: string,
+): Rot[] | undefined {
+  if (list === undefined) return support ? [SUPPORT_ORIENTATION] : undefined;
+  if (!Array.isArray(list) || list.length === 0)
+    throw new AuthoringError(
+      "place.bad-orientation",
+      "'orientations' must be a non-empty list; omit it for the default",
+      at,
+    );
+  return list.map((o: unknown, i) => {
+    const where = `${at}.orientations[${i}]`;
+    if (Array.isArray(o)) return quarterRot(requireVec(o, where));
+    const { up, front } = upFront(o, "uvw", where);
+    return modelRot(up, front);
+  });
+}
 
 /** Resolve a `place` group into one child per placed instance. */
 function resolvePlace(
@@ -387,7 +425,11 @@ function resolvePlace(
   c: ChildInput,
   lookup: RegionLookup,
   at: string,
-): { children: Resolved["children"][number][]; report: PlacementReport } {
+): {
+  children: Resolved["children"][number][];
+  report: PlacementReport;
+  candidates: Resolved[];
+} {
   const p = c.place as NonNullable<ChildInput["place"]>;
   for (const k of Object.keys(p))
     if (!PLACE_FIELDS.includes(k))
@@ -464,9 +506,11 @@ function resolvePlace(
     : typeof step === "number"
       ? [step, step, step]
       : [1, 1, 1];
-  const orientations = p.orientations?.map((o, i) =>
-    quarterRot(requireVec(o, `${at}.orientations[${i}]`)),
-  ) as Rot[] | undefined;
+  const orientations = placementOrientations(
+    p.orientations,
+    region.support === true,
+    at,
+  );
   const o = bindSchema(
     placement.def.config,
     p.options,
@@ -513,38 +557,54 @@ function resolvePlace(
     fixedKind: p.fixedKind === true ? true : undefined,
   }) as PlaceCommon;
   const res: PlaceResult = placement.def.run(common, o);
+  const names = p.candidates.map((cd) =>
+    typeof cd.use === "string" ? cd.use : undefined,
+  );
+  const explanation = res.explanation?.map((s) => ({
+    ...s,
+    candidates: s.candidates.map((x) => {
+      const use = names[x.candidate];
+      return use ? { ...x, use } : x;
+    }),
+  }));
+  const why = explanation?.length
+    ? `${res.reason ?? "nothing was placed"} [${describePlacement(explanation)}]`
+    : res.reason;
+  const report: PlacementReport = {
+    key: c.key,
+    op,
+    requested: res.requested,
+    placed: res.placements.length,
+    unplaced: res.unplaced,
+    reason: res.reason,
+    capacity: res.capacity,
+    region: p.region,
+    ...(explanation ? { explanation } : {}),
+  };
   if (p.requireAll === true && res.unplaced > 0)
     throw new AuthoringError(
       "place.unplaced",
-      `${res.unplaced} of ${res.requested} could not be placed: ${res.reason}`,
+      `${res.unplaced} of ${res.requested} could not be placed: ${why}`,
       at,
+      report,
     );
   if (res.unplaced > 0)
     ctx.diagnostics.push({
       severity: "warning",
       code: "place.unplaced",
-      message: `${res.unplaced} of ${res.requested} not placed: ${res.reason}`,
+      message: `${res.unplaced} of ${res.requested} not placed: ${why}`,
       path: at,
+      details: report,
     });
   const out = res.placements.map((pl, n) => ({
     key: `${c.key}.${n}`,
     frame: compose(region.frame, pl.frame),
     node: (cands[pl.candidate] as { node: Resolved }).node,
-    ...(typeof p.partition === "string" ? { partition: p.partition } : {}),
+    declaration: c.key,
+    candidate: pl.candidate,
     ...(c.intent ? { intent: c.intent as Record<string, Json> } : {}),
   }));
-  return {
-    children: out,
-    report: {
-      key: c.key,
-      op,
-      requested: res.requested,
-      placed: res.placements.length,
-      unplaced: res.unplaced,
-      reason: res.reason,
-      capacity: res.capacity,
-    },
-  };
+  return { children: out, report, candidates: cands.map((x) => x.node) };
 }
 
 function childFrame(
@@ -572,6 +632,10 @@ function childFrame(
     const off = c.attach.offsetCm ?? [0, 0, 0];
     return { r: f.r, t: [f.t[0] + off[0], f.t[1] + off[1], f.t[2] + off[2]] };
   }
+  if (c.orientation) {
+    const { up, front } = upFront(c.orientation, "xyz", `${at}.orientation`);
+    return { r: modelRot(up, front), t: c.positionCm ?? [0, 0, 0] };
+  }
   return frameOf(c.positionCm ?? [0, 0, 0], c.quarterTurns ?? [0, 0, 0]);
 }
 
@@ -589,6 +653,38 @@ export function resolveSpec(
   const kids: Resolved["children"][number][] = [];
   const kidMap = new Map<string, Resolved["children"][number]>();
   const reports: PlacementReport[] = [];
+  const declarations: Declaration[] = [];
+  const parent = {
+    partitions: s.partitions,
+    ...(s.partition ? { partition: s.partition } : {}),
+  };
+  const declare = (
+    c: ChildInput,
+    nodes: readonly Resolved[],
+    at: string,
+  ): void => {
+    const use = {
+      ...(c.partition ? { partition: c.partition } : {}),
+      ...(c.partitionMap ? { partitionMap: c.partitionMap } : {}),
+    };
+    checkPartitionUse(
+      parent,
+      use,
+      () =>
+        c.place
+          ? nodes.flatMap((n, i) =>
+              exposedGroups(n).map((g) => `candidate_${i}/${g}`),
+            )
+          : exposedGroups(nodes[0] as Resolved),
+      at,
+    );
+    declarations.push({
+      key: c.key,
+      nodes,
+      placed: c.place !== undefined,
+      ...use,
+    });
+  };
   const lookup: RegionLookup = { own, children: kidMap };
   for (const c of s.children) {
     const cat = `${at}/${c.key}`;
@@ -602,7 +698,13 @@ export function resolveSpec(
         cat,
       );
     if (c.place) {
-      const { children, report } = resolvePlace(ctx, c, lookup, cat);
+      const { children, report, candidates } = resolvePlace(
+        ctx,
+        c,
+        lookup,
+        cat,
+      );
+      declare(c, candidates, cat);
       reports.push(report);
       for (const k of children) {
         kids.push(k);
@@ -612,12 +714,13 @@ export function resolveSpec(
     }
     const node = resolveChildSource(ctx, c, cat);
     const frame = childFrame(c, node, lookup, cat);
+    declare(c, [node], cat);
     const kid = {
       key: c.key,
       frame,
       node,
-      ...(c.partition ? { partition: c.partition } : {}),
-      ...(c.partitionMap ? { partitionMap: c.partitionMap } : {}),
+      declaration: c.key,
+      candidate: 0,
       ...(c.intent ? { intent: c.intent as Record<string, Json> } : {}),
     };
     kids.push(kid);
@@ -680,6 +783,7 @@ export function resolveSpec(
     })),
     partitions: s.partitions,
     ...(s.partition ? { partition: s.partition } : {}),
+    declarations,
     ...(envelope ? { envelope: { min: envelope.min, max: envelope.max } } : {}),
     ...(s.intent ? { intent: s.intent } : {}),
     properties: { ...s.built?.properties, ...s.properties },
@@ -734,37 +838,28 @@ export interface FlatAsset {
   readonly regions: readonly AssetRegion[];
   readonly components: readonly AssetComponent[];
   readonly effects: readonly AssetEffect[];
-  readonly partitions: readonly { name: string; priority: number }[];
+  /** Output partitions in priority order; `origins` are the component paths contributing pieces. */
+  readonly partitions: readonly {
+    name: string;
+    priority: number;
+    origins: readonly string[];
+  }[];
   readonly bounds: Box | null;
 }
 
-export function flatten(root: Resolved, rootName: string): FlatAsset {
+export function flatten(root0: Resolved, rootName: string): FlatAsset {
   const pieces: AssetPiece[] = [];
   const regions: AssetRegion[] = [];
   const components: AssetComponent[] = [];
   const effects: AssetEffect[] = [];
-  const declared = new Map<string, number>();
-  const used: string[] = [];
-  const declare = (name: string, priority: number, at: string): void => {
-    const prev = declared.get(name);
-    if (prev !== undefined && prev !== priority)
-      throw new AuthoringError(
-        "model.partition-priority",
-        `partition '${name}' is declared with priorities ${prev} and ${priority}`,
-        at,
-      );
-    declared.set(name, priority);
-  };
   const seen = new Set<string>();
-  /** Returns the partition-name mapping applied to this node's output. */
+  /** Adds this node's output and returns its pieces (indexes) grouped in its own partition scope. */
   const walk = (
     node: Resolved,
     path: string,
     frame: Frame,
-    inherit: string | undefined,
-    map: (p: string) => string,
     invoked?: Record<string, Json>,
-  ): void => {
+  ): Group<number>[] => {
     if (seen.has(path))
       throw new AuthoringError(
         "model.duplicate-path",
@@ -772,9 +867,9 @@ export function flatten(root: Resolved, rootName: string): FlatAsset {
         path,
       );
     seen.add(path);
-    const own = map(node.partition ?? inherit ?? DEFAULT_PARTITION);
-    for (const p of node.partitions) declare(map(p.name), p.priority, path);
+    const own: number[] = [];
     for (const pc of node.pieces) {
+      own.push(pieces.length);
       pieces.push({
         component: path,
         key: pc.key,
@@ -783,11 +878,11 @@ export function flatten(root: Resolved, rootName: string): FlatAsset {
         box: transformBox(frame, pc.box),
         material: pc.material,
         ...(pc.cellCm ? { cellCm: pc.cellCm } : {}),
-        partition: own,
+        partition: "",
       });
-      used.push(own);
     }
     for (const vx of node.voxels) {
+      own.push(pieces.length);
       pieces.push({
         component: path,
         key: vx.key,
@@ -796,10 +891,9 @@ export function flatten(root: Resolved, rootName: string): FlatAsset {
         box: transformBox(frame, vx.bounds),
         material: "",
         cellCm: vx.cellCm,
-        partition: own,
+        partition: "",
         voxels: vx,
       });
-      used.push(own);
     }
     for (const r of node.regions)
       regions.push({
@@ -825,27 +919,46 @@ export function flatten(root: Resolved, rootName: string): FlatAsset {
       parameters: node.parameters,
       placements: node.placements,
     });
-    for (const c of node.children) {
-      const cm = (name: string): string =>
-        map(c.partition ?? c.partitionMap?.[name] ?? name);
-      walk(
+    const instances = node.children.map((c) => ({
+      declaration: c.declaration,
+      candidate: c.candidate,
+      groups: walk(
         c.node,
         `${path}/${c.key}`,
         compose(frame, c.frame),
-        node.partition ?? inherit,
-        c.partition ? () => map(c.partition as string) : cm,
         c.intent,
-      );
-    }
+      ),
+    }));
+    return composeGroups(node, own, instances);
   };
-  walk(root, rootName, IDENTITY_FRAME, undefined, (p) => p);
-  // Implicit priorities: declared first, then first-use order after the highest declared value.
-  const parts: { name: string; priority: number }[] = [];
-  let next = Math.max(-1, ...declared.values()) + 1;
-  for (const n of used)
-    if (!declared.has(n) && !parts.some((p) => p.name === n))
-      parts.push({ name: n, priority: next++ });
-  for (const [name, priority] of declared) parts.push({ name, priority });
+  const root = walk(root0, rootName, IDENTITY_FRAME);
+  // Declared priorities are kept; every other group follows in composition order.
+  const declared = root.flatMap((g) =>
+    g.declared === undefined ? [] : [g.declared],
+  );
+  let next = declared.reduce((m, p) => Math.max(m, p), -1);
+  const parts: FlatAsset["partitions"][number][] = [];
+  for (const g of root) {
+    if (g.items.length === 0) continue;
+    let priority = g.declared;
+    if (priority === undefined) {
+      next++;
+      priority = next;
+      if (!Number.isSafeInteger(priority))
+        throw new AuthoringError(
+          "model.partition-priority",
+          `no safe integer priority is left after ${priority - 1} for partition '${g.id}'`,
+          rootName,
+        );
+    }
+    for (const i of g.items)
+      pieces[i] = { ...(pieces[i] as AssetPiece), partition: g.id };
+    parts.push({
+      name: g.id,
+      priority,
+      origins: [...new Set(g.items.map((i) => pieces[i]?.component as string))],
+    });
+  }
   // A name can only be used once with one priority; partitions are not duplicated per component.
   const bounds = pieces.reduce<Box | null>(
     (b, p) => (b ? unionBox(b, p.box) : p.box),

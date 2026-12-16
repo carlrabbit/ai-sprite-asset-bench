@@ -103,10 +103,10 @@ describe("operation identity drives invocation", () => {
       cell: [2, 3],
     });
     expect(calls).toEqual(["#FFFFFF"]);
-    const patch = a.appearance.patches[0];
-    expect(patch).toBeDefined();
-    const o = (3 * (patch?.width ?? 0) + 2) * 4;
-    expect([...(patch?.rgba.slice(o, o + 4) ?? [])]).toEqual([1, 2, 3, 255]);
+    const layer = a.appearance.layers[0];
+    expect(layer).toBeDefined();
+    const o = (3 * (layer?.width ?? 0) + 2) * 4;
+    expect([...(layer?.cells.slice(o, o + 4) ?? [])]).toEqual([1, 2, 3, 255]);
   });
   test("invalid kind, unknown id and undeclared options are diagnosed with actionable text", () => {
     expect(() => run1("model.block", {})).toThrow(/not a detailing operation/);

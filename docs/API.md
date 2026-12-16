@@ -97,7 +97,7 @@ export const sign = model({
 
 `ModelSpec` members: `pieces` (axis-aligned boxes `{key, minCm?, sizeCm, material, cellCm?}`), `geometry` (voxel geometry, optionally with its own slot `materials`), `regions` (named boxes, planar regions, faces and frames; `support: true` marks a box whose local z = 0 face carries items), `envelope`, `children`, `effects`, `partitions`, `partition`, `materials`, `intent`, `properties`, `built`.
 
-A child has a `key` and one of `use` (a model, configurable model, configured use or library id), `inline` (a nested `ModelSpec`) or `place` (a placement operation with candidates); plus `parameters`, `variant`, `materials`, `positionCm`, `quarterTurns`, `attach`, `partition`, `partitionMap`, `expose`, `intent`.
+A child has a `key` and one of `use` (a model, configurable model, configured use or library id), `inline` (a nested `ModelSpec`) or `place` (a placement operation with candidates); plus `parameters`, `variant`, `materials`, `positionCm`, `quarterTurns` or `orientation` (`{up, front}` as `"+x"`, `"-x"`, `"+y"`, ... in parent directions), `attach`, `partition`, `partitionMap`, `expose`, `intent`. A region takes `frame: {up, front}` or `quarterTurns`; a placement candidate takes `orientations: [{up, front}]` in region directions (`"+u"`, `"-v"`, `"+w"`, ...). `partition` and `partitionMap` belong to the child, also for placed children; see [orientation and partitions](PHYSICAL-AUTHORING.md#orientation-and-supported-placement).
 
 ### Parameters
 
