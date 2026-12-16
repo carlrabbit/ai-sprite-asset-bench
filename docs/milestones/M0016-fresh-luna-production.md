@@ -74,3 +74,6 @@ The original handoff left too much quality-critical fixture and product geometry
 
 ## Completion note
 Pending implementation and subsequent planner review.
+
+## A2 — Modeling review corrections (2026-12-16)
+Ready for correction execution. See [A2 finished retail composition](seeds/M0016-A2-retail-composition.md) for planner findings, concrete geometry, revised layout, assortment, appearance and verification. A2 supersedes conflicting A1 recommendations; original product requirements, scope, profile and permissions remain unchanged. Preserve delivered foundation. No merge before planner acceptance.
