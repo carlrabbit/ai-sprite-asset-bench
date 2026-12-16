@@ -1,7 +1,7 @@
 # Milestone — Unified TypeScript asset authoring
 
 **ID:** M0011
-**State:** done
+**State:** ready (A1 correction)
 **Type:** migration (complete authoring-boundary replacement)
 **Starting product:** accepted M0008 main `134988a788215febf5c835c2ab1ce75ae393825d`; owner-agreed architecture on research PR #14 at `4131f95c0c988a2dbd17dacc6bea9cf01103d32b`. Implementation continues on this research/planning branch only when assigned by the owner. M0009/#12 and M0010/#13 are independent research-evidence branches, not input libraries or prerequisites.
 
@@ -56,9 +56,17 @@ The migration affects the whole declaration boundary and all thirteen existing s
 - **AC-11:** Migrate affected behavioral tests and engineering checks to the authoritative TypeScript paths, including actual library/example type checking and lint, preserving material regression discriminators and real host boundaries without permanent compatibility fixtures or duplicate evaluators.
 - **DOC-01:** Reconcile operative specifications, architecture, terminology, engineering and current CLI/MCP/reference/install documentation; deliver concise practical modeling and review guidance with runnable examples, document migration consequences and actual focused verification/results in the completion note and ledger.
 
+- **AC-12:** Remove unjustified product resource quotas across the authoring, evaluation, appearance, rendering, publication and transport paths; retain only concretely justified representation/hardware/algorithmic limits and operational supervision, with coherent CLI/MCP behavior and meaningful failure diagnostics.
+- **AC-13:** Preserve defining-source declaration identity when independently authored TypeScript modules are imported and composed, including identical local keys, shared imports and qualified selection.
+- **AC-14:** Correct the test execution economics and supervision: use small purpose-built fixtures, preserve material behavioral coverage, separate real filesystem/process integration from pure unit tests, remove the fixed aggregate suite-duration failure criterion and retain bounded hang detection and verified owned-host cleanup. Establish actual timings and resolve demonstrated avoidable test overhead.
+
+## A1 effective amendment (2026-12-16)
+
+Owner-approved [A1 correction](seeds/M0011-A1-correction.md) controls resource policy, defining-source identity, test economics and verification after review of `901439ff6cd83b8d3c9b7f09d3f658c4d597c876`. The original AC-09 remains effective except that 'resource limits' now means concretely justified technical constraints and operational supervision, not preservation of arbitrary quotas. The original validation section describes the completed migration baseline; use A1 focused validation for correction and reuse valid evidence. Existing source/production semantics, permissions and ownership remain. See [project guidance](../PROJECT-GUIDANCE.md). The planner's dense-fixture recommendation, aggregate deadline assumption and inherited quota preservation are recorded planning defects in A1.
+
 ## Execution obligation ledger
 
-**Ledger:** `.execution/M0011-typescript-authoring.md` — all 12 material outcomes seeded pending. Maintain across internal decomposition/resume. Do not silently discard or narrow an outcome. Verify correctness using the focused discriminators below, not a per-obligation proof matrix.
+**Ledger:** `.execution/M0011-typescript-authoring.md` — 15 effective obligations after A1; previously delivered evidence retained, affected entries reopened, new outcomes seeded pending. Maintain across internal decomposition/resume. Do not silently discard or narrow an outcome. Verify correctness using the focused discriminators below, not a per-obligation proof matrix.
 
 ## Validation
 
@@ -78,9 +86,9 @@ Work on the assigned research PR #14 branch at exact accepted handoff SHA; recon
 
 The target authority is promoted in [unified authoring contract](../specs/typescript-authoring.md), top-level specs, architecture and project/engineering guidance in this planning revision. On delivery reconcile all current docs to actual API, remove or mark obsolete grammar docs historical, update active domain semantics/physical authoring/production terms, examples (including articulated character), CLI help, MCP reference embedding/topics and build-dist install/reference lists. Keep historical research and previously closed milestone records untouched. Update library README, current runnable examples, scripts/commands and catalog; concise modeling and review prompts/recipes must be practical and source-based, not generic restrictions or additional agent gates. Include exact regeneration/resolve/inspect/preview/produce instructions and source/appearance ownership examples. Document current trusted-source boundaries and no legacy adapters. Record actual verification and warning count, deviations and limitations; no new proof registry.
 
-## Completion note (2026-12-16)
+## Historical implementation report (2026-12-16, before A1 review)
 
-**Status: complete.** All 12 obligations are delivered; see the [ledger](../../.execution/M0011-typescript-authoring.md).
+**Implementer-reported status before A1: complete.** The original 12 obligations were reported delivered; subsequent review reopened affected work (see A1 and the current [ledger](../../.execution/M0011-typescript-authoring.md)).
 
 **Delivered.** TypeScript is the only authoring source. `ai-sprite-asset-bench/author` and `/author/operations` define geometry (slice maps and constructive operations), materials, slots, physical and configurable models, rigs, appearances, poses, animations, compositions and production profiles. Selected modules are evaluated on the Bun side into a versioned data-only declaration `Bundle`, compiled by one host-independent domain path (`src/domain`) used by CLI, MCP and plugin. The library (34 manifests) is TypeScript asset directories; the catalog carries parameter metadata derived from each definition's single schema. Guidance: [API](../API.md), [MODELING](../MODELING.md), [REVIEW](../REVIEW.md), [AUTHORING](../AUTHORING.md).
 
@@ -110,3 +118,7 @@ The target authority is promoted in [unified authoring contract](../specs/typesc
 - The full native run took 88.4 s against the unchanged 90 s run budget. An earlier run of the pre-migration baseline exceeded it, so a slower machine can time out without a product defect.
 - Trusted source modules are executed as ordinary code on the Bun side; this is not a sandbox.
 - Installed-distribution/consumer-project and engine qualification, other platforms and visual approval stay deferred to release.
+
+## A1 completion note (pending)
+
+Record the actual corrections, retained justified limits, timing findings and focused verification, cleanup, deviations and limitations. All effective obligations must be delivered and reconciled before COMPLETE.
