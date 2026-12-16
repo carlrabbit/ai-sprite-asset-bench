@@ -1,27 +1,32 @@
 # Reviewing an asset
 
-Review the source and the rendered result together. Do the cheap checks first.
+Review authoritative sources, physical behavior and the actual produced result together. Use the [review prompt](prompts/review-asset.md) for an independent review. This is not a framework release qualification or a numerical aesthetic score. Apply the same product brief and quality principles to both modeling workflows.
 
-## Source
+## Start with intent and source
 
-1. Can you tell from the module what the object is, and where to change its main dimensions and materials?
-2. Is each component defined once, with a logical key?
-3. Are resolution, views and lighting only in production profiles?
-4. Would the asset folder still work if copied to another production?
+Read the owner brief, intended reusable fidelity, milestone and planning handoff. Identify genuine requirements versus delegated artistic/technical choices. Successful validation, rendering and a completed ledger are not sufficient acceptance. Inspect representative models (including any high-risk custom implementation), not every cell of a large scene.
 
-## Checks without the editor
+| Question | Concrete review discriminator |
+|---|---|
+| Shape and changeability | Can the outline, dimensions and meaningful parts be reconstructed from the source? Can a local corner, dimension or material be changed without following unrelated models? |
+| Fidelity | Was detail omitted for intrinsic design reasons or only because one profile hides it? Compare an isolated reusable at a relevant detail scale where useful. |
+| Reuse and configuration | Trace selected asset dependencies. Do parameters represent intended variation? Is a shared type/helper a genuine common capability or incidental coupling? |
+| Physical versus visual | Verify meaningful silhouette/material boundaries, independently configured labels/patterns, no physical subdivision solely for printing where effects suffice. |
+| Discovery and alternatives | If a bespoke algorithm or explicit placements were used, inspect whether the available domain operation would meet the requirement; assess the actual reason, not the number of custom functions. |
+| Planner responsibility | Did the handoff specify dimensions, intended interfaces, fidelity and meaningful outputs without prematurely selecting poor representations or fabricating fit results? |
 
-- `resolve` (physical models) or `validate` (MCP): no errors, and read the warnings. Look at occupied size, components, partitions (name, priority, contributing components) and any placement `explanation`. Check whether default groups and preserved child groups are deliberate; when reviewing placement, distinguish proven extent/lattice limits from observed rejection events and seeded exhaustion.
-- `inspect --region` / `--profile`: regions, anchors and support faces are where you expect them.
-- `describe` / `compatible`: parameters and defaults read as intended.
+Use the [can, window and shelf examples](MODELING.md#representative-workflows-and-counterexamples) as concrete comparisons, not compulsory styles. Source architecture matters even when two sprites look alike.
 
-## Rendered result
+## Cheap technical checks
 
-Judge surface appearance from `preview` or produced images only: the editor viewport and `.bbmodel` files show base materials.
+Use `resolve --detail` / `inspect` (or applicable MCP validation/inspection evidence), `describe`, `compatible` and actual source to check occupied bounds, allocated interfaces, support and exact orientations, placement results and partition ownership. Check actual component keys, configured instance facts and named region frames. Check claimed functional constraints (e.g. entrance clearance) against actual solids, not an opening declaration alone. Distinguish known extent/lattice incompatibility, observed reservations/overlaps and heuristic exhaustion; investigate rather than dismiss warnings or unplaced requests. Review local default groups, explicit mappings and production grouping. Check metadata/catalog consistency when library additions are part of delivery.
 
-- Preview `mode: "orientation"` first (front, left, back, right) and check the silhouette, proportions, which side faces +Z and that nothing floats or interpenetrates unintentionally.
-- Then preview the production profile you will ship. Check that small features survive at that scale, that colors separate adjacent parts and that layer priorities are right.
-- For motion, preview several times across the clip (`times`), and `evaluate` to read warnings for unreachable targets.
-- Produce a package only after the previews look right; inspect the manifest layers.
+Verify representative changes that discriminate the intended behavior: label variant preserves geometry/depth; configurable window width changes its opening; shelf items stand within the support and fit. Prefer existing examples, reported focused checks and inspectable source to broad additional test runs. A read-only reviewer lacking a host must distinguish independently inspected facts from reported execution.
 
-Fix the source and repeat. Do not edit generated `.bbmodel` files: they are derived artifacts.
+## Rendered and published result
+
+Full procedural appearance is available only through offscreen preview/production. Native viewport and .bbmodel show base materials. Use a small set of purposeful images: canonical orientation if facing/shape is uncertain, an isolated detail view where the production scale hides meaningful features, the intended assembly/profile and representative motion times when applicable. Do not require screenshots, GUI automation or exhaustive visual iteration. Check silhouette, proportions, meaningful colors/details, intentional occlusion, gaps and alignment. Separate aesthetic choices from technical failures. For actual required publication inspect the selected profile, manifest layers/priorities and registered color/depth pairs (coverage, crop, scale and depth convention), actual file evidence and native cleanup. A preview is not a substitute for production evidence.
+
+## Review result and correction
+
+State which outcomes are accepted and which remain unmet. Concrete findings need a source/evidence location, actual consequence, severity and smallest credible regression discriminator. Distinguish **observed** source/artifact facts, **reported** execution, **inferred** explanations and **unverified** claims. Attribute planning defects when the handoff led to an unsuitable choice; do not blame an implementer for following an explicit instruction. Legitimate artistic alternatives, ordinary TypeScript, or a supported mechanism different from a recommendation are not defects in themselves. Record genuine new capability needs separately instead of demanding framework changes during asset production. Keep review focused, reuse accepted evidence and recommend acceptance or bounded corrections. Reconcile ledger and document actual limitations; only an authorized planner synchronizes project prose or closes/merges.

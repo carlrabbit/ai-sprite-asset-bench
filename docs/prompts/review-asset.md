@@ -1,0 +1,11 @@
+# Prompt — Independent asset review
+
+**Target:** {production milestone, brief, PR/revision, delivered source and evidence}
+**Role:** {reviewer / planner}
+**Scope:** review-only unless correction or closure is explicitly authorized.
+
+Review actual authoritative sources, manifests, declared configuration, resolved/inspection facts and representative preview/production evidence against the owner brief and [review guidance](../REVIEW.md). Do not infer success from a visually plausible image, successful build, native realization or completed ledger. Check the original planning handoff as well as implementation; distinguish a legitimate delegated choice, missing planning support, capability gap and actual delivery defect.
+
+Inspect representative assets deeply enough to reconstruct their shape and changeability: intrinsic dimensions and fidelity independent of current profile, readable source, deliberate dependency closure and narrow configuration ownership, material slots versus appearance effects, use of available library/placement capabilities or justified alternatives. Verify independent instances, named interfaces, orientation, occupied and allocated bounds, actual placement constraints, count/shortfall diagnostics, partition ownership and output mapping. Inspect actual produced color/depth/registration as required; judge visual fidelity separately from technical correctness. Use repository evidence and targeted checks first. If lacking executable host access, mark execution-dependent claims as reported or unverified rather than inventing results. No mandatory screenshots, GUI automation, full suite rerun, exhaustive render loop or arbitrary scoring.
+
+Report accepted outcomes, concrete material findings with source/evidence references, severity, why they matter and the smallest credible discriminator for repair. Identify whether a claim is observed, reported or inferred. Separate artistic preference and future improvements from violations. Record planning defects using the existing planner feedback policy when established, not hypothetical blame. Reconcile actual obligation status and recommend accept, focused correction or genuine blocker; do not add unapproved scope. Preserve prior evidence and historical branches. Do not edit code/assets, synchronize project prose, close or merge unless separately authorized.

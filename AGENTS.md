@@ -7,3 +7,5 @@ For planning, guide maintenance or documentation synchronization, start at [.gui
 Use [engineering policy](docs/ENGINEERING.md) and the milestone for development and validation. Research is planning evidence, not operative requirements. Do not treat proposals in research as approved designs. Do not implement product functionality during technical initialization.
 
 Preserve existing work. Persistent installations, host changes and shared infrastructure changes require authorization. Explain consequential technical decisions and deviations; escalate genuine changes to product intent or missing permissions to the owner, not a presumed live planner.
+
+For asset production or asset review (consuming the workbench, not developing it), select the applicable [project-local task prompt](docs/prompts/README.md) and read the shared [modeling](docs/MODELING.md) and [review](docs/REVIEW.md) guidance. The assigned milestone and explicit tool permissions remain authoritative. Ordinary executors supply factual evidence rather than synchronizing project prose.

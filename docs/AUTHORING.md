@@ -2,6 +2,8 @@
 
 Concise guidance served by the MCP server (`get_reference` topic `guide`, resource `asset-bench://reference/guide`). The API is described by the `api` topic; this page is the working loop and the tool conventions.
 
+Use the repository's [task prompts](prompts/README.md) for production responsibilities; the `modeling` and `review` reference topics contain the common authoring methodology. Use MCP only when the production task permits it.
+
 ## The loop
 
 1. **Retrieve knowledge.** `get_reference` (no topic) lists topics. Read `api` or one area slice (`geometry`, `rigging`, `appearance`, `motion`, `composition`, `production`), `models` for physical models and the library, `modeling` and `review` for working habits, and the complete `example`.

@@ -1,7 +1,7 @@
 # Milestone — Asset authoring and review methodology
 
 **ID:** M0013
-**State:** ready
+**State:** done (planner delivery; owner review/merge pending)
 **Type:** documentation
 **Baseline:** `769d0ca2f8f9dff7b833ec152eecfd611791e385` (M0012 accepted)
 **Responsibility:** planner-owned documentation task. No separate framework implementer or executable production assignment.
@@ -35,4 +35,6 @@ Review all three prompts against the same can/window/shelf examples and document
 
 ## Completion note
 
-Pending planner delivery.
+Delivered all four documentation obligations after the planner-seeded ready revision `51998a89b1aff487d8bfeca2aa84d98808e86f71`. Three project-local task templates and an index, revised modeling/review guidance, direct host route, MCP guide navigation, AGENTS/project guidance and research/milestone status. Can/window/shelf sources inspected at M0012 baseline. The guide and review compare prior choices to current representations without banning ordinary TypeScript. Existing MCP text imports include the changed modeling/review/guide/models topics; next matched build embeds them, no runtime changes required. The prompts remain repository-local Markdown (not new MCP topics).
+
+Planner reviewed the content against the retrospective discriminators and source/host entrypoints; candidate local file links checked programmatically as part of delivery. No native run, build, new executable example or new FRESH production performed. Existing framework behavior unchanged. Design decisions: three compact templates under docs/prompts, one common methodology for both variants, no fourth overlapping implementation template, later production uses normal execution handoff; qualitative effectiveness remains unverified. Owner review/merge pending.

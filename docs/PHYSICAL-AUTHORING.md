@@ -2,6 +2,8 @@
 
 Practical guide for authoring metric, componentized physical assets from the in-house library and previewing/producing them **without MCP, screenshots or GUI automation**. The binding contract is the [physical authoring specification](specs/physical-authoring.md); this page is the working reference. ([AUTHORING.md](AUTHORING.md) is the MCP agent guide.)
 
+For production tasks, select a [modeling/review prompt](prompts/README.md), read [modeling guidance](MODELING.md) and [review guidance](REVIEW.md). This page describes mechanisms, not a separate design methodology.
+
 ## The pipeline in one paragraph
 
 A model is a TypeScript definition (`model`, `defineModel` or a configured use; see [API](API.md)) or a library reusable. `author()` resolves it recursively into a frame-free component tree, flattens it to physical pieces with composed integer-cm frames and explicit partitions, lowers the pieces to a typed declaration bundle (source `__authoring`: materials, voxel geometries, one root bone, layers, an asset with bounds and a default production profile `<name>_production`) that goes through the real compiler, and prepares each effect of each region into a *layer* (its own small grid of operation cells) plus *bindings* (part, box, face, ordered layers), derived from the **actual planned geometry**. A layer costs only its own region's cells, however large the face it touches. Realization is the native path plus an optional `authoring` request field (`{version:2, layers, bindings}`); the shared offscreen renderer folds the layers per pixel **before lighting** (preview and production). Native textures and UVs are not touched. Geometry, depth, alpha and partitions are unchanged by appearance.
@@ -34,6 +36,12 @@ bun run asset -- preview --key shop --out .tmp/shop.png --mode profile --profile
 bun run asset -- produce --key shop --profile shop_production --out C:\allowed\folder\shop-pkg
 bun run asset -- release --key shop
 ```
+
+### Native execution without GUI
+
+Use repository commands/API and the actual isolated Blockbench host. A pure resolve is not native verification. For a production milestone, first use the authorized existing bridge if it belongs to the intended isolated session; otherwise use the repository's owned-host infrastructure, not an ordinary user's project. On the tested Windows 11 setup, discover the installed executable with `findBlockbenchExecutable` (or session-local `BLOCKBENCH_EXE`), build the existing plugin if needed (`bun run build`), and reuse `withHost` in [integration/host.ts](../integration/host.ts) and the existing [authoring host scenarios](../integration/groups/authoring.ts) as the executable recipe for disposable profile, loopback CDP, loading the built plugin, scoped permissions, actual offscreen preview/production, release and verified cleanup. [Engineering](ENGINEERING.md) and [Windows setup](setup/blockbench-windows.md) describe the environment and ownership. In a production-specific temporary runner, use the same programmatic operations and preflight; do not modify product code or add a new persistent launcher just to produce an asset. `bun run test:integration:blockbench authoring` is a focused framework-host check, not an asset publication command. Do not substitute framework fixture output for the assigned production.
+
+If no bridge is available, check the existing owned-host route before declaring a blocker. If it still fails, report exact executable/permission/startup/cleanup evidence and continue host-free authoring. Never use screenshots, GUI/computer use, a normal user profile or unapproved persistent installs as a workaround. Keep actual production paths and permissions task-specific. MCP is optional, not a prerequisite.
 
 ### Sources: workspace and library
 
