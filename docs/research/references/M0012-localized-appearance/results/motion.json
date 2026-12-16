@@ -1,0 +1,438 @@
+{
+  "faces": [
+    [
+      "right_lower",
+      "south",
+      10,
+      30
+    ],
+    [
+      "right_lower",
+      "north",
+      10,
+      30
+    ],
+    [
+      "right_lower",
+      "east",
+      10,
+      30
+    ],
+    [
+      "right_lower",
+      "west",
+      10,
+      30
+    ],
+    [
+      "right_hand",
+      "south",
+      10,
+      10
+    ],
+    [
+      "right_leg",
+      "south",
+      20,
+      60
+    ]
+  ],
+  "ik": [
+    {
+      "t": 0.7,
+      "follow": true,
+      "gripToHandle": 0.00005926050908671924
+    },
+    {
+      "t": 0,
+      "follow": false,
+      "gripToHandle": 0.42657515235730864
+    },
+    {
+      "t": 0.5,
+      "follow": true,
+      "gripToHandle": 0.000051443813079321335
+    },
+    {
+      "t": 0.2,
+      "follow": false,
+      "gripToHandle": 0.29676443856457063
+    },
+    {
+      "t": 0.7,
+      "follow": true,
+      "gripToHandle": 0.00005926050908671924
+    }
+  ],
+  "bakedSave": {
+    "bytes": 35345,
+    "animations": 0
+  },
+  "motion": [
+    {
+      "t": 0.7,
+      "vsProduct": {
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 29006
+      },
+      "mismatched": [],
+      "marks": [
+        {
+          "face": "right_lower.south",
+          "pixels": 78,
+          "errorPx": 5.480971770489315
+        },
+        {
+          "face": "right_lower.north",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_lower.east",
+          "pixels": 112,
+          "errorPx": 5.203954193381873
+        },
+        {
+          "face": "right_lower.west",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_hand.south",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_leg.south",
+          "pixels": 448,
+          "errorPx": 0.564871822426316
+        }
+      ]
+    },
+    {
+      "t": 0,
+      "vsProduct": {
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 29611
+      },
+      "mismatched": [],
+      "marks": [
+        {
+          "face": "right_lower.south",
+          "pixels": 7,
+          "errorPx": 14.134044797073793
+        },
+        {
+          "face": "right_lower.north",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_lower.east",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_lower.west",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_hand.south",
+          "pixels": 100,
+          "errorPx": 0.604327750920141
+        },
+        {
+          "face": "right_leg.south",
+          "pixels": 448,
+          "errorPx": 0.564871822426316
+        }
+      ]
+    },
+    {
+      "t": 0.5,
+      "vsProduct": {
+        "size": true,
+        "color": 3,
+        "coverage": 0,
+        "covered": 29097
+      },
+      "mismatched": [
+        {
+          "x": 30,
+          "y": 103,
+          "native": [
+            201,
+            156,
+            118
+          ],
+          "local": [
+            255,
+            0,
+            255
+          ]
+        },
+        {
+          "x": 35,
+          "y": 110,
+          "native": [
+            255,
+            0,
+            255
+          ],
+          "local": [
+            201,
+            156,
+            118
+          ]
+        },
+        {
+          "x": 48,
+          "y": 113,
+          "native": [
+            255,
+            0,
+            255
+          ],
+          "local": [
+            201,
+            156,
+            118
+          ]
+        }
+      ],
+      "marks": [
+        {
+          "face": "right_lower.south",
+          "pixels": 200,
+          "errorPx": 0.10745991995311392
+        },
+        {
+          "face": "right_lower.north",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_lower.east",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_lower.west",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_hand.south",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_leg.south",
+          "pixels": 448,
+          "errorPx": 0.564871822426316
+        }
+      ]
+    },
+    {
+      "t": 0.2,
+      "vsProduct": {
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 28186
+      },
+      "mismatched": [],
+      "marks": [
+        {
+          "face": "right_lower.south",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_lower.north",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_lower.east",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_lower.west",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_hand.south",
+          "pixels": 47,
+          "errorPx": 3.5490778412250887
+        },
+        {
+          "face": "right_leg.south",
+          "pixels": 448,
+          "errorPx": 0.564871822426316
+        }
+      ]
+    },
+    {
+      "t": 0.7,
+      "vsProduct": {
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 29006
+      },
+      "mismatched": [],
+      "marks": [
+        {
+          "face": "right_lower.south",
+          "pixels": 78,
+          "errorPx": 5.480971770489315
+        },
+        {
+          "face": "right_lower.north",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_lower.east",
+          "pixels": 112,
+          "errorPx": 5.203954193381873
+        },
+        {
+          "face": "right_lower.west",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_hand.south",
+          "pixels": 0,
+          "errorPx": null
+        },
+        {
+          "face": "right_leg.south",
+          "pixels": 448,
+          "errorPx": 0.564871822426316
+        }
+      ]
+    }
+  ],
+  "overlay": {
+    "changesWithNativeTime": true,
+    "returnsExactly": true,
+    "frames": 4,
+    "canvasLeft": 0
+  },
+  "override": {
+    "total": 27,
+    "applied": 27,
+    "afterCanvasUpdateAll": 0,
+    "afterSetTime": 0,
+    "afterSelect": 0,
+    "afterUpdateAllFaces": 0,
+    "afterProjectSwitch": 0
+  },
+  "segmentedUnderRig": {
+    "pieces": 3,
+    "segmented": [
+      {
+        "t": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 29611
+      },
+      {
+        "t": 0.7,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 29006
+      }
+    ]
+  },
+  "mesh": {
+    "before": {
+      "parent": "actor/right_hand"
+    },
+    "followsBone": true,
+    "reopened": true,
+    "after": {
+      "faces": 2,
+      "parent": "actor/right_hand",
+      "textures": [
+        [
+          "m12a",
+          10
+        ],
+        [
+          "m12b",
+          16
+        ]
+      ]
+    }
+  },
+  "projectProperty": {
+    "compiledHasKey": true,
+    "restoredWithPluginProperty": "{\"layers\":1}",
+    "keptWhenResavedWithoutProperty": false
+  },
+  "manyLayers": [
+    {
+      "layers": 17,
+      "markPixels": 16,
+      "glError": 0,
+      "vsSingleLayer": {
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 7110
+      }
+    },
+    {
+      "layers": 64,
+      "markPixels": 57,
+      "glError": 0,
+      "vsSingleLayer": {
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 7110
+      }
+    },
+    {
+      "layers": 150,
+      "markPixels": 135,
+      "glError": 0,
+      "vsSingleLayer": {
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 7110
+      }
+    },
+    {
+      "layers": 220,
+      "markPixels": 0,
+      "glError": 1282,
+      "vsSingleLayer": {
+        "size": true,
+        "color": 198,
+        "coverage": 0,
+        "covered": 7110
+      }
+    }
+  ],
+  "unrelatedUntouched": {
+    "open": true,
+    "cubes": true,
+    "saved": true
+  },
+  "shutdown": "graceful"
+}

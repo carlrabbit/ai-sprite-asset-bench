@@ -101,4 +101,4 @@ Owner clarified before execution that shell-only is not an option because of ani
 
 ## Completion note
 
-Step 1 pending. Step 2 not authorized. Record results, deviations, selected/rejected candidates, remaining architecture choice and research path after investigation. At final delivery reconcile effective obligations and actual focused validation.
+Step 1 investigated 2026-12-16; AWAITING HUMAN REVIEW, milestone not complete. Step 2 not authorized. [Report](../research/references/M0012-localized-appearance/README.md): recommended is localized logical appearance with renderer-owned sampling and an explicit native bake; alternative is derived segmentation; overlay, material override and meshes not selected. Deviations: candidate A was compared through preview, not `produce`; the native partition publication comparison is left to Step 2. Remaining choices are in report §7. At final delivery reconcile effective obligations and actual focused validation.

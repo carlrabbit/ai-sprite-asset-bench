@@ -1,0 +1,166 @@
+[
+  {
+    "wallCm": [
+      500,
+      300
+    ],
+    "order": "forward",
+    "baseline": {
+      "patches": 1,
+      "width": 500,
+      "height": 300,
+      "stepCm": 1,
+      "cells": 150000,
+      "rawBytes": 600000,
+      "base64Chars": 800000,
+      "markedCells": 2474
+    },
+    "effectGrids": {
+      "cells": 736,
+      "perGrid": [
+        [
+          6,
+          6,
+          10
+        ],
+        [
+          20,
+          30,
+          1
+        ],
+        [
+          10,
+          10,
+          1
+        ]
+      ],
+      "rawBytesAsRgba8": 2944
+    },
+    "comparedCells": 150000,
+    "mismatchesVsBaseline": 0,
+    "mismatchesVsOracle": 0
+  },
+  {
+    "wallCm": [
+      500,
+      300
+    ],
+    "order": "reverse",
+    "baseline": {
+      "patches": 1,
+      "width": 500,
+      "height": 300,
+      "stepCm": 1,
+      "cells": 150000,
+      "rawBytes": 600000,
+      "base64Chars": 800000,
+      "markedCells": 2474
+    },
+    "effectGrids": {
+      "cells": 736,
+      "perGrid": [
+        [
+          10,
+          10,
+          1
+        ],
+        [
+          20,
+          30,
+          1
+        ],
+        [
+          6,
+          6,
+          10
+        ]
+      ],
+      "rawBytesAsRgba8": 2944
+    },
+    "comparedCells": 150000,
+    "mismatchesVsBaseline": 0,
+    "mismatchesVsOracle": 0
+  },
+  {
+    "wallCm": [
+      1000,
+      600
+    ],
+    "order": "forward",
+    "baseline": {
+      "patches": 1,
+      "width": 1000,
+      "height": 600,
+      "stepCm": 1,
+      "cells": 600000,
+      "rawBytes": 2400000,
+      "base64Chars": 3200000,
+      "markedCells": 2474
+    },
+    "effectGrids": {
+      "cells": 736,
+      "perGrid": [
+        [
+          6,
+          6,
+          10
+        ],
+        [
+          20,
+          30,
+          1
+        ],
+        [
+          10,
+          10,
+          1
+        ]
+      ],
+      "rawBytesAsRgba8": 2944
+    },
+    "comparedCells": 600000,
+    "mismatchesVsBaseline": 0,
+    "mismatchesVsOracle": 0
+  },
+  {
+    "wallCm": [
+      1000,
+      600
+    ],
+    "order": "reverse",
+    "baseline": {
+      "patches": 1,
+      "width": 1000,
+      "height": 600,
+      "stepCm": 1,
+      "cells": 600000,
+      "rawBytes": 2400000,
+      "base64Chars": 3200000,
+      "markedCells": 2474
+    },
+    "effectGrids": {
+      "cells": 736,
+      "perGrid": [
+        [
+          10,
+          10,
+          1
+        ],
+        [
+          20,
+          30,
+          1
+        ],
+        [
+          6,
+          6,
+          10
+        ]
+      ],
+      "rawBytesAsRgba8": 2944
+    },
+    "comparedCells": 600000,
+    "mismatchesVsBaseline": 0,
+    "mismatchesVsOracle": 0
+  }
+]

@@ -3,16 +3,16 @@
 > Planner-seeded completeness inventory. The ready milestone is authoritative; this is not a proof matrix.
 
 **Milestone:** docs/milestones/M0012-localized-appearance-and-composition.md
-**Updated:** 2026-12-16 (A1; Step 1 ready; Step 2 draft)
+**Updated:** 2026-12-16 (A1; Step 1 investigated, awaiting owner decision; Step 2 draft)
 
 ## Effective Step 1 obligations
 
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|
-| INV-01 | Establish reproducible full-face baseline and localized logical representation with ordered effects, mapping, invariant and allocation evidence. | pending | |
-| INV-02 | A1: real-host native/hybrid visualization contrasts preserving native geometry, rigs, FK/IK, animation, persistence and lifecycle; focused native-motion discriminator. | pending | |
-| INV-03 | Source-informed concrete design and verification recommendations for orientation, placement explanations and partition composition. | pending | |
-| DOC-01 | Durable reproducible investigation, research index and decision checkpoint; no production change. | pending | |
+| INV-01 | Establish reproducible full-face baseline and localized logical representation with ordered effects, mapping, invariant and allocation evidence. | done | Baseline 150,000 cells for a 5×3 m face against 736 region cells; ordered fold matches bake and independent oracle (0 mismatches, both orders). Report §3. |
+| INV-02 | A1: real-host native/hybrid visualization contrasts preserving native geometry, rigs, FK/IK, animation, persistence and lifecycle; focused native-motion discriminator. | done | Real host: localized sampling over native geometry (parity, pose/IK), segmentation (incl. `produce`), native mesh, overlay and material override, save/reopen. Limits and unverified items in report §4–§5, §8. |
+| INV-03 | Source-informed concrete design and verification recommendations for orientation, placement explanations and partition composition. | done | Current behavior observed by a host-free probe; orientation, placement-reason and partition designs with checks and four owner choices. Report §6–§7. Native partition publication comparison not executed (Step 2 verification). |
+| DOC-01 | Durable reproducible investigation, research index and decision checkpoint; no production change. | done | [Report, probes and records](../docs/research/references/M0012-localized-appearance/README.md); research index row. No product source or spec change. |
 
 ## Provisional Step 2 obligations (not authorized)
 
@@ -28,7 +28,7 @@
 
 ## Implementation progress / resume context
 
-A1 narrows INV-02 and provisional AC-02 before execution; shell-only excluded by owner due to native animation. No IDs added or removed; original baseline retained in Git. No execution yet. Start Step 1 on this branch from the accepted M0011 baseline; follow milestone and investigation seed. At the explicit decision checkpoint commit research and complete INV/DOC-01 entries, report AWAITING HUMAN REVIEW, keep PR draft and stop. Step 2 scope becomes effective only with a ready amendment after owner decision; reconcile IDs and preserve investigation history. No milestone COMPLETE until all effective delivery obligations are done.
+A1 narrows INV-02 and provisional AC-02 before execution; shell-only excluded by owner due to native animation. No IDs added or removed; original baseline retained in Git. Step 1 executed 2026-12-16 from planning revision `6447db6`; INV-01–INV-03 and DOC-01 complete. At the decision checkpoint: AWAITING HUMAN REVIEW, PR draft. Next: owner decides report §7, then a ready amendment for Step 2. Step 2 scope becomes effective only with a ready amendment after owner decision; reconcile IDs and preserve investigation history. No milestone COMPLETE until all effective delivery obligations are done.
 
 ## Completion accounting
 

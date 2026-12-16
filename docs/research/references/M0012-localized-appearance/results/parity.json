@@ -1,0 +1,1648 @@
+{
+  "limits": {
+    "webgl2": true,
+    "maxTextureSize": 16384,
+    "maxTextureImageUnits": 16,
+    "maxFragmentUniformVectors": 1024,
+    "gpu": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "three": "129",
+    "blockbench": "5.2.4"
+  },
+  "wall": {
+    "patches": [
+      [
+        500,
+        300,
+        1
+      ]
+    ],
+    "bakedCells": 150000,
+    "realizeMs": 419,
+    "info": {
+      "prepared": 1,
+      "uploads": 1,
+      "nativeTextures": 1,
+      "faces": 1,
+      "gpuTextures": 1,
+      "disposed": false
+    },
+    "native": {
+      "cubes": 1,
+      "textures": [
+        [
+          "mat:rgb:#B0A090",
+          16,
+          16,
+          186
+        ],
+        [
+          "detail:patch0:rgb:#B0A090",
+          500,
+          300,
+          5778
+        ]
+      ]
+    },
+    "savedBytes": 9071,
+    "reopened": {
+      "cubes": 1,
+      "textures": [
+        [
+          "mat:rgb:#B0A090",
+          16,
+          16
+        ],
+        [
+          "detail:patch0:rgb:#B0A090",
+          500,
+          300
+        ]
+      ],
+      "texturedFaces": 1
+    },
+    "bareNative": {
+      "cubes": 1,
+      "drawGroups": [
+        1
+      ],
+      "textures": [
+        [
+          "mat:rgb:#B0A090",
+          16,
+          16,
+          186
+        ]
+      ]
+    },
+    "localizedLayers": [
+      [
+        6,
+        6
+      ],
+      [
+        20,
+        30
+      ],
+      [
+        10,
+        10
+      ]
+    ],
+    "candidateVsProduct": [
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": false,
+        "offset": [
+          [
+            0,
+            -300
+          ],
+          [
+            0,
+            -300
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": true,
+        "offset": [
+          [
+            0,
+            -300
+          ],
+          [
+            0,
+            -300
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 32
+        },
+        "lit": false,
+        "offset": [
+          [
+            0,
+            -96
+          ],
+          [
+            0,
+            -96
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 15360
+      },
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 32
+        },
+        "lit": true,
+        "offset": [
+          [
+            0,
+            -96
+          ],
+          [
+            0,
+            -96
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 15360
+      },
+      {
+        "view": {
+          "azimuth": 180,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": false,
+        "offset": [
+          [
+            -500,
+            -300
+          ],
+          [
+            -500,
+            -300
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      {
+        "view": {
+          "azimuth": 180,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": true,
+        "offset": [
+          [
+            -500,
+            -300
+          ],
+          [
+            -500,
+            -300
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      {
+        "view": {
+          "azimuth": 35,
+          "elevation": 25,
+          "ppu": 57
+        },
+        "lit": false,
+        "offset": [
+          [
+            -4,
+            -155
+          ],
+          [
+            -4,
+            -155
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 37261
+      },
+      {
+        "view": {
+          "azimuth": 35,
+          "elevation": 25,
+          "ppu": 57
+        },
+        "lit": true,
+        "offset": [
+          [
+            -4,
+            -155
+          ],
+          [
+            -4,
+            -155
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 37261
+      },
+      {
+        "view": {
+          "azimuth": 63,
+          "elevation": 11,
+          "ppu": 113
+        },
+        "lit": false,
+        "offset": [
+          [
+            -11,
+            -333
+          ],
+          [
+            -11,
+            -333
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 90069
+      },
+      {
+        "view": {
+          "azimuth": 63,
+          "elevation": 11,
+          "ppu": 113
+        },
+        "lit": true,
+        "offset": [
+          [
+            -11,
+            -333
+          ],
+          [
+            -11,
+            -333
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 90069
+      }
+    ],
+    "productVsOracle": {
+      "pixels": 150000,
+      "bad": 0
+    }
+  },
+  "wallReverse": {
+    "patches": [
+      [
+        500,
+        300,
+        1
+      ]
+    ],
+    "bakedCells": 150000,
+    "realizeMs": 154,
+    "info": {
+      "prepared": 1,
+      "uploads": 1,
+      "nativeTextures": 1,
+      "faces": 1,
+      "gpuTextures": 1,
+      "disposed": false
+    },
+    "native": {
+      "cubes": 1,
+      "textures": [
+        [
+          "mat:rgb:#B0A090",
+          16,
+          16,
+          186
+        ],
+        [
+          "detail:patch0:rgb:#B0A090",
+          500,
+          300,
+          5726
+        ]
+      ]
+    },
+    "savedBytes": 9026,
+    "reopened": {
+      "cubes": 1,
+      "textures": [
+        [
+          "mat:rgb:#B0A090",
+          16,
+          16
+        ],
+        [
+          "detail:patch0:rgb:#B0A090",
+          500,
+          300
+        ]
+      ],
+      "texturedFaces": 1
+    },
+    "bareNative": {
+      "cubes": 1,
+      "drawGroups": [
+        1
+      ],
+      "textures": [
+        [
+          "mat:rgb:#B0A090",
+          16,
+          16,
+          186
+        ]
+      ]
+    },
+    "localizedLayers": [
+      [
+        10,
+        10
+      ],
+      [
+        20,
+        30
+      ],
+      [
+        6,
+        6
+      ]
+    ],
+    "candidateVsProduct": [
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": false,
+        "offset": [
+          [
+            0,
+            -300
+          ],
+          [
+            0,
+            -300
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": true,
+        "offset": [
+          [
+            0,
+            -300
+          ],
+          [
+            0,
+            -300
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 32
+        },
+        "lit": false,
+        "offset": [
+          [
+            0,
+            -96
+          ],
+          [
+            0,
+            -96
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 15360
+      },
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 32
+        },
+        "lit": true,
+        "offset": [
+          [
+            0,
+            -96
+          ],
+          [
+            0,
+            -96
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 15360
+      },
+      {
+        "view": {
+          "azimuth": 180,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": false,
+        "offset": [
+          [
+            -500,
+            -300
+          ],
+          [
+            -500,
+            -300
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      {
+        "view": {
+          "azimuth": 180,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": true,
+        "offset": [
+          [
+            -500,
+            -300
+          ],
+          [
+            -500,
+            -300
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      {
+        "view": {
+          "azimuth": 35,
+          "elevation": 25,
+          "ppu": 57
+        },
+        "lit": false,
+        "offset": [
+          [
+            -4,
+            -155
+          ],
+          [
+            -4,
+            -155
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 37261
+      },
+      {
+        "view": {
+          "azimuth": 35,
+          "elevation": 25,
+          "ppu": 57
+        },
+        "lit": true,
+        "offset": [
+          [
+            -4,
+            -155
+          ],
+          [
+            -4,
+            -155
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 37261
+      },
+      {
+        "view": {
+          "azimuth": 63,
+          "elevation": 11,
+          "ppu": 113
+        },
+        "lit": false,
+        "offset": [
+          [
+            -11,
+            -333
+          ],
+          [
+            -11,
+            -333
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 90069
+      },
+      {
+        "view": {
+          "azimuth": 63,
+          "elevation": 11,
+          "ppu": 113
+        },
+        "lit": true,
+        "offset": [
+          [
+            -11,
+            -333
+          ],
+          [
+            -11,
+            -333
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 90069
+      }
+    ],
+    "productVsOracle": {
+      "pixels": 150000,
+      "bad": 0
+    }
+  },
+  "seams": {
+    "patches": [
+      [
+        25,
+        40,
+        1
+      ],
+      [
+        35,
+        40,
+        1
+      ],
+      [
+        40,
+        25,
+        1
+      ],
+      [
+        40,
+        35,
+        1
+      ]
+    ],
+    "bakedCells": 4800,
+    "realizeMs": 197,
+    "info": {
+      "prepared": 1,
+      "uploads": 4,
+      "nativeTextures": 4,
+      "faces": 4,
+      "gpuTextures": 4,
+      "disposed": false
+    },
+    "native": {
+      "cubes": 6,
+      "textures": [
+        [
+          "mat:rgb:#B0A090",
+          16,
+          16,
+          186
+        ],
+        [
+          "mat:rgb:#2040C0",
+          16,
+          16,
+          186
+        ],
+        [
+          "detail:patch0:rgb:#B0A090",
+          25,
+          40,
+          302
+        ],
+        [
+          "detail:patch1:rgb:#B0A090",
+          35,
+          40,
+          286
+        ],
+        [
+          "detail:patch2:rgb:#B0A090",
+          40,
+          25,
+          322
+        ],
+        [
+          "detail:patch3:rgb:#B0A090",
+          40,
+          35,
+          306
+        ]
+      ]
+    },
+    "savedBytes": 10147,
+    "reopened": {
+      "cubes": 6,
+      "textures": [
+        [
+          "mat:rgb:#B0A090",
+          16,
+          16
+        ],
+        [
+          "mat:rgb:#2040C0",
+          16,
+          16
+        ],
+        [
+          "detail:patch0:rgb:#B0A090",
+          25,
+          40
+        ],
+        [
+          "detail:patch1:rgb:#B0A090",
+          35,
+          40
+        ],
+        [
+          "detail:patch2:rgb:#B0A090",
+          40,
+          25
+        ],
+        [
+          "detail:patch3:rgb:#B0A090",
+          40,
+          35
+        ]
+      ],
+      "texturedFaces": 4
+    },
+    "bareNative": {
+      "cubes": 6,
+      "drawGroups": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "textures": [
+        [
+          "mat:rgb:#B0A090",
+          16,
+          16,
+          186
+        ],
+        [
+          "mat:rgb:#2040C0",
+          16,
+          16,
+          186
+        ]
+      ]
+    },
+    "localizedLayers": [
+      [
+        30,
+        20
+      ],
+      [
+        30,
+        20
+      ],
+      [
+        30,
+        20
+      ],
+      [
+        30,
+        20
+      ]
+    ],
+    "candidateVsProduct": [
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": false,
+        "offset": [
+          [
+            0,
+            -40
+          ],
+          [
+            0,
+            -40
+          ]
+        ],
+        "atlas": {
+          "width": 120,
+          "height": 20
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 4800
+      },
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": true,
+        "offset": [
+          [
+            0,
+            -40
+          ],
+          [
+            0,
+            -40
+          ]
+        ],
+        "atlas": {
+          "width": 120,
+          "height": 20
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 4800
+      },
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 32
+        },
+        "lit": false,
+        "offset": [
+          [
+            0,
+            -13
+          ],
+          [
+            0,
+            -13
+          ]
+        ],
+        "atlas": {
+          "width": 120,
+          "height": 20
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 494
+      },
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 32
+        },
+        "lit": true,
+        "offset": [
+          [
+            0,
+            -13
+          ],
+          [
+            0,
+            -13
+          ]
+        ],
+        "atlas": {
+          "width": 120,
+          "height": 20
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 494
+      },
+      {
+        "view": {
+          "azimuth": 180,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": false,
+        "offset": [
+          [
+            -140,
+            -40
+          ],
+          [
+            -140,
+            -40
+          ]
+        ],
+        "atlas": {
+          "width": 120,
+          "height": 20
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 4800
+      },
+      {
+        "view": {
+          "azimuth": 180,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": true,
+        "offset": [
+          [
+            -140,
+            -40
+          ],
+          [
+            -140,
+            -40
+          ]
+        ],
+        "atlas": {
+          "width": 120,
+          "height": 20
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 4800
+      },
+      {
+        "view": {
+          "azimuth": 35,
+          "elevation": 25,
+          "ppu": 57
+        },
+        "lit": false,
+        "offset": [
+          [
+            -4,
+            -21
+          ],
+          [
+            -4,
+            -21
+          ]
+        ],
+        "atlas": {
+          "width": 120,
+          "height": 20
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 1466
+      },
+      {
+        "view": {
+          "azimuth": 35,
+          "elevation": 25,
+          "ppu": 57
+        },
+        "lit": true,
+        "offset": [
+          [
+            -4,
+            -21
+          ],
+          [
+            -4,
+            -21
+          ]
+        ],
+        "atlas": {
+          "width": 120,
+          "height": 20
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 1466
+      },
+      {
+        "view": {
+          "azimuth": 63,
+          "elevation": 11,
+          "ppu": 113
+        },
+        "lit": false,
+        "offset": [
+          [
+            -11,
+            -45
+          ],
+          [
+            -11,
+            -45
+          ]
+        ],
+        "atlas": {
+          "width": 120,
+          "height": 20
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 3931
+      },
+      {
+        "view": {
+          "azimuth": 63,
+          "elevation": 11,
+          "ppu": 113
+        },
+        "lit": true,
+        "offset": [
+          [
+            -11,
+            -45
+          ],
+          [
+            -11,
+            -45
+          ]
+        ],
+        "atlas": {
+          "width": 120,
+          "height": 20
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 3931
+      }
+    ]
+  },
+  "segmented": {
+    "patches": [
+      [
+        3,
+        6,
+        10
+      ],
+      [
+        2,
+        1,
+        10
+      ],
+      [
+        20,
+        30,
+        1
+      ],
+      [
+        2,
+        2,
+        10
+      ],
+      [
+        1,
+        6,
+        10
+      ]
+    ],
+    "bakedCells": 630,
+    "realizeMs": 232,
+    "info": {
+      "prepared": 1,
+      "uploads": 5,
+      "nativeTextures": 5,
+      "faces": 5,
+      "gpuTextures": 5,
+      "disposed": false
+    },
+    "native": {
+      "cubes": 13,
+      "textures": [
+        [
+          "mat:rgb:#B0A090",
+          16,
+          16,
+          186
+        ],
+        [
+          "detail:patch0:rgb:#B0A090",
+          3,
+          6,
+          170
+        ],
+        [
+          "detail:patch1:rgb:#B0A090",
+          2,
+          1,
+          146
+        ],
+        [
+          "detail:patch2:rgb:#B0A090",
+          20,
+          30,
+          318
+        ],
+        [
+          "detail:patch3:rgb:#B0A090",
+          2,
+          2,
+          150
+        ],
+        [
+          "detail:patch4:rgb:#B0A090",
+          1,
+          6,
+          150
+        ]
+      ]
+    },
+    "savedBytes": 13927,
+    "reopened": {
+      "cubes": 13,
+      "textures": [
+        [
+          "mat:rgb:#B0A090",
+          16,
+          16
+        ],
+        [
+          "detail:patch0:rgb:#B0A090",
+          3,
+          6
+        ],
+        [
+          "detail:patch1:rgb:#B0A090",
+          2,
+          1
+        ],
+        [
+          "detail:patch2:rgb:#B0A090",
+          20,
+          30
+        ],
+        [
+          "detail:patch3:rgb:#B0A090",
+          2,
+          2
+        ],
+        [
+          "detail:patch4:rgb:#B0A090",
+          1,
+          6
+        ]
+      ],
+      "texturedFaces": 5
+    },
+    "bareNative": {
+      "cubes": 13,
+      "drawGroups": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "textures": [
+        [
+          "mat:rgb:#B0A090",
+          16,
+          16,
+          186
+        ]
+      ]
+    },
+    "localizedLayers": [
+      [
+        6,
+        6
+      ],
+      [
+        20,
+        30
+      ],
+      [
+        10,
+        10
+      ]
+    ],
+    "candidateVsProduct": [
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": false,
+        "offset": [
+          [
+            0,
+            -300
+          ],
+          [
+            0,
+            -300
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": true,
+        "offset": [
+          [
+            0,
+            -300
+          ],
+          [
+            0,
+            -300
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 32
+        },
+        "lit": false,
+        "offset": [
+          [
+            0,
+            -96
+          ],
+          [
+            0,
+            -96
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 15360
+      },
+      {
+        "view": {
+          "azimuth": 0,
+          "elevation": 0,
+          "ppu": 32
+        },
+        "lit": true,
+        "offset": [
+          [
+            0,
+            -96
+          ],
+          [
+            0,
+            -96
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 15360
+      },
+      {
+        "view": {
+          "azimuth": 180,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": false,
+        "offset": [
+          [
+            -500,
+            -300
+          ],
+          [
+            -500,
+            -300
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      {
+        "view": {
+          "azimuth": 180,
+          "elevation": 0,
+          "ppu": 100
+        },
+        "lit": true,
+        "offset": [
+          [
+            -500,
+            -300
+          ],
+          [
+            -500,
+            -300
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 150000
+      },
+      {
+        "view": {
+          "azimuth": 35,
+          "elevation": 25,
+          "ppu": 57
+        },
+        "lit": false,
+        "offset": [
+          [
+            -4,
+            -155
+          ],
+          [
+            -4,
+            -155
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 37261
+      },
+      {
+        "view": {
+          "azimuth": 35,
+          "elevation": 25,
+          "ppu": 57
+        },
+        "lit": true,
+        "offset": [
+          [
+            -4,
+            -155
+          ],
+          [
+            -4,
+            -155
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 37261
+      },
+      {
+        "view": {
+          "azimuth": 63,
+          "elevation": 11,
+          "ppu": 113
+        },
+        "lit": false,
+        "offset": [
+          [
+            -11,
+            -333
+          ],
+          [
+            -11,
+            -333
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 90069
+      },
+      {
+        "view": {
+          "azimuth": 63,
+          "elevation": 11,
+          "ppu": 113
+        },
+        "lit": true,
+        "offset": [
+          [
+            -11,
+            -333
+          ],
+          [
+            -11,
+            -333
+          ]
+        ],
+        "atlas": {
+          "width": 36,
+          "height": 30
+        },
+        "glError": 0,
+        "size": true,
+        "color": 0,
+        "coverage": 0,
+        "covered": 90069
+      }
+    ],
+    "productVsOracle": {
+      "pixels": 150000,
+      "bad": 0
+    }
+  },
+  "segmentedVsWhole": [
+    {
+      "size": true,
+      "color": 0,
+      "coverage": 0,
+      "covered": 150000
+    },
+    {
+      "size": true,
+      "color": 0,
+      "coverage": 0,
+      "covered": 150000
+    },
+    {
+      "size": true,
+      "color": 0,
+      "coverage": 0,
+      "covered": 15360
+    },
+    {
+      "size": true,
+      "color": 0,
+      "coverage": 0,
+      "covered": 15360
+    },
+    {
+      "size": true,
+      "color": 0,
+      "coverage": 0,
+      "covered": 150000
+    },
+    {
+      "size": true,
+      "color": 0,
+      "coverage": 0,
+      "covered": 150000
+    },
+    {
+      "size": true,
+      "color": 0,
+      "coverage": 0,
+      "covered": 37261
+    },
+    {
+      "size": true,
+      "color": 0,
+      "coverage": 0,
+      "covered": 37261
+    },
+    {
+      "size": true,
+      "color": 0,
+      "coverage": 0,
+      "covered": 90069
+    },
+    {
+      "size": true,
+      "color": 0,
+      "coverage": 0,
+      "covered": 90069
+    }
+  ],
+  "shutdown": "graceful"
+}
