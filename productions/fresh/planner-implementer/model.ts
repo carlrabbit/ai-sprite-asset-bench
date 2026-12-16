@@ -11,18 +11,17 @@ import { ground } from "./architecture/ground";
 import { roof, roofEquipment } from "./architecture/roof";
 import { shellChildren } from "./architecture/shell";
 import {
-  bakery,
-  beverage,
-  cereal,
-  chilled,
+  chilledBay,
+  eastCoolerSchedules,
   exteriorProduce,
-  gondolaStocked,
+  gondolaRow,
   loadedPallet,
-  preserve,
   produce,
+  rearCoolerSchedules,
   reserveRack,
-  singleStocked,
-  wallStock,
+  stockedCheckout,
+  stockedPromotion,
+  wallBays,
 } from "./assortment";
 import { gondolaEnd } from "./branded-fixtures";
 
@@ -51,19 +50,16 @@ const place = (
 // B and stockroom west partition and 150cm central aisle. Checkout west-facing x800..865,
 // customer queue x660..800. Standing pocket east of counter x865..935,z625..690.
 const rows: ChildInput[] = [];
-for (const [row, x, western, eastern] of [
-  ["a", 190, preserve, cereal],
-  ["b", 430, bakery, beverage],
+for (const [row, x] of [
+  ["a", 190],
+  ["b", 430],
 ] as const) {
-  for (let i = 0; i < 3; i++) {
-    const id = `gondola_${row}_${i}`;
+  for (const [i, bay] of gondolaRow(row).entries()) {
     rows.push(
-      stocked(
-        id,
-        gondolaStocked(id, western(100 + i * 19), eastern(200 + i * 19)),
-        [x + 90, 0, 200 + 100 * i],
-        { up: "+y", front: "-x" },
-      ),
+      stocked(`gondola_${row}_${i}`, bay, [x + 90, 0, 200 + 100 * i], {
+        up: "+y",
+        front: "-x",
+      }),
     );
   }
   rows.push(
@@ -74,37 +70,30 @@ for (const [row, x, western, eastern] of [
   );
   rows.push(place(`${row}_front_end`, gondolaEnd, [x, 0, 500], "fixtures"));
 }
-const wallRows = Array.from({ length: 3 }, (_, i) =>
-  stocked(
-    `wall_${i}`,
-    singleStocked(
-      `stocked_wall_${i}`,
-      "model.retail_wall_shelf",
-      wallStock(300 + i * 11),
-    ),
-    [20, 0, 310 + 100 * i],
-    { up: "+y", front: "+x" },
-  ),
+const wallRows = wallBays.map((bay, i) =>
+  stocked(`wall_${i}`, bay, [20, 0, 310 + 100 * i], { up: "+y", front: "+x" }),
 );
 const coolerRows: ChildInput[] = [
-  ...Array.from({ length: 4 }, (_, i) =>
+  ...rearCoolerSchedules.map((shelves, i) =>
     stocked(
       `rear_cooler_${i}`,
-      singleStocked(
+      chilledBay(
         `stocked_rear_cooler_${i}`,
         "model.refrigerated_merchandiser",
-        chilled(400 + i * 13, i % 2),
+        shelves,
+        400 + i * 13,
       ),
       [90 + 120 * i, 0, 20],
     ),
   ),
-  ...Array.from({ length: 2 }, (_, i) =>
+  ...eastCoolerSchedules.map((shelves, i) =>
     stocked(
       `east_cooler_${i}`,
-      singleStocked(
+      chilledBay(
         `stocked_east_cooler_${i}`,
         configure(cooler, { width_cm: 110 }),
-        chilled(500 + i * 13, i % 2),
+        shelves,
+        500 + i * 13,
       ),
       [980, 0, 300 + 110 * i],
       { up: "+y", front: "-x" },
@@ -168,11 +157,11 @@ const all: ChildInput[] = [
   ...wallRows,
   ...coolerRows,
   stocked("produce", produce, [310, 0, 760], { up: "+y", front: "-z" }),
-  place("checkout", "model.checkout_counter", [865, 0, 625], "fixtures", {
+  stocked("promotion", stockedPromotion, [640, 0, 300]),
+  stocked("checkout", stockedCheckout, [865, 0, 625], {
     up: "+y",
     front: "-x",
   }),
-  place("bagging", "model.bagging_table", [865, 0, 690], "fixtures"),
   place("basket_station", basketStation, [370, 0, 700], "fixtures"),
   stocked("reserve_rack", reserveRack, [650, 0, 205], {
     up: "+y",

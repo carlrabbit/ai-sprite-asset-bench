@@ -1,33 +1,36 @@
 import { model } from "ai-sprite-asset-bench/author";
 import {
-  cereal,
-  chilled,
-  gondolaStocked,
-  preserve,
+  chilledBay,
+  gondolaRow,
   produce,
-  singleStocked,
+  rearCoolerSchedules,
+  stockedCheckout,
+  stockedPromotion,
 } from "./assortment";
 
-export const pantryBay = gondolaStocked(
-  "pantry_bay",
-  preserve(100),
-  cereal(200),
-);
-export const chilledBay = singleStocked(
+export const pantryBay = model({
+  key: "pantry_run",
+  children: gondolaRow("a").map((use, i) => ({
+    key: `bay_${i}`,
+    use,
+    positionCm: [100 * i, 0, 0],
+  })),
+});
+export const coldBay = chilledBay(
   "chilled_bay",
   "model.refrigerated_merchandiser",
-  chilled(400, 0),
+  rearCoolerSchedules[2],
+  426,
 );
 export const produceDisplay = produce;
-export const checkoutDetail = model({
-  key: "checkout_detail",
+export const checkoutDetail = stockedCheckout;
+export const promotionDetail = model({
+  key: "promotion_detail",
   children: [
-    { key: "counter", use: "model.checkout_counter" },
     {
-      key: "bagging",
-      use: "model.bagging_table",
-      orientation: { up: "+y", front: "+x" },
-      positionCm: [65, 0, 0],
+      key: "display",
+      use: stockedPromotion,
+      orientation: { up: "+y", front: "-x" },
     },
   ],
 });

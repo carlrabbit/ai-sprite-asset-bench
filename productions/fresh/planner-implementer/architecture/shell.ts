@@ -1,4 +1,5 @@
 import type { ChildInput } from "ai-sprite-asset-bench/author";
+import { retailSignage } from "./retail-signage";
 import {
   eastWall,
   rearWall,
@@ -29,6 +30,7 @@ export const shellChildren: ChildInput[] = [
     orientation: { up: "+y", front: "+x" },
   },
   { key: "stock_partitions", use: stockPartitions },
+  { key: "retail_signage", use: retailSignage },
   { key: "service_details", use: serviceDetails },
   { key: "canopy", use: canopy, positionCm: [45, 236, 804] },
 ];

@@ -179,6 +179,7 @@ export const storefront = model({
   effects: [
     brick("front_surface", [0, 0, 1000, 55]),
     stucco("front_surface", 20),
+    fill("back_surface", "#C5BDA9", [0, 0, 1000, 15]),
     {
       region: "fascia_front",
       use: "detailing.text",

@@ -2,6 +2,7 @@ import {
   type EffectInput,
   model,
   type PieceInput,
+  type RegionInput,
   type Vec3,
 } from "ai-sprite-asset-bench/author";
 
@@ -20,6 +21,31 @@ const fill = (
   use: "detailing.pattern",
   parameters: { kind: "fill", color, rect_cm },
 });
+const floorPatch = (
+  id: string,
+  x: number,
+  z: number,
+  width: number,
+  depth: number,
+  role = "interior_surface",
+  stepCm: 1 | 10 = 1,
+): RegionInput => ({
+  id,
+  kind: "planar_region",
+  role,
+  stepCm,
+  positionCm: [x, 0, z],
+  sizeCm: [width, depth],
+  frame: { up: "+y", front: "+z" },
+});
+
+const pavingGrid = (region: string, color: string): EffectInput[] =>
+  ["u", "v"].map((axis) => ({
+    region,
+    use: "detailing.pattern",
+    parameters: { kind: "stripes", axis, period_cm: 50, width_cm: 1, color },
+  }));
+
 export const ground = model({
   key: "ground",
   pieces: [
@@ -50,15 +76,13 @@ export const ground = model({
       stepCm: 10,
       frame: { up: "+y", front: "+z" },
     },
-    {
-      id: "paving",
-      kind: "planar_region",
-      role: "exterior_surface",
-      positionCm: [0, 0, 1000],
-      sizeCm: [1000, 200],
-      stepCm: 1,
-      frame: { up: "+y", front: "+z" },
-    },
+    floorPatch("paving", 0, 1000, 1000, 200, "exterior_surface"),
+    floorPatch("side_paving", 1000, 1000, 150, 1000, "exterior_surface"),
+    floorPatch("apron", 0, 0, 1150, 130, "exterior_surface", 10),
+    floorPatch("loading_west", 726, -15, 6, 105, "exterior_surface"),
+    floorPatch("loading_east", 908, -15, 6, 105, "exterior_surface"),
+    floorPatch("entry_mat", 445, 775, 150, 40),
+    floorPatch("queue", 670, 730, 120, 80),
   ],
   effects: [
     {
@@ -67,32 +91,23 @@ export const ground = model({
       parameters: {
         kind: "checker",
         tile_cm: [40, 40],
-        colors: ["#D6CDB8", "#BFC2B8"],
+        colors: ["#D6CDB8", "#CDC5B3"],
       },
     },
     fill("stock_floor", "#9A9B94", [0, 0, 330, 230]),
+    fill("entry_mat", "#46554D", [0, 0, 150, 40]),
+    fill("entry_mat", "#65736C", [3, 3, 147, 37]),
+    fill("queue", "#CA9F56", [0, 17, 120, 20]),
+    fill("queue", "#CA9F56", [0, 60, 120, 63]),
+    ...pavingGrid("paving", "#929187"),
+    ...pavingGrid("side_paving", "#96998F"),
     {
-      region: "paving",
-      use: "detailing.pattern",
-      parameters: {
-        kind: "stripes",
-        axis: "u",
-        period_cm: 50,
-        width_cm: 1,
-        color: "#929187",
-      },
+      region: "apron",
+      use: "detailing.variation",
+      parameters: { seed: 27, amplitude: 4, feature_cm: [20, 20] },
     },
-    {
-      region: "paving",
-      use: "detailing.pattern",
-      parameters: {
-        kind: "stripes",
-        axis: "v",
-        period_cm: 50,
-        width_cm: 1,
-        color: "#929187",
-      },
-    },
+    fill("loading_west", "#C1A465", [0, 0, 6, 105]),
+    fill("loading_east", "#C1A465", [0, 0, 6, 105]),
     {
       region: "paving",
       use: "detailing.variation",

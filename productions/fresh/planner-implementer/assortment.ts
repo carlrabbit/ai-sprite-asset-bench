@@ -5,6 +5,7 @@ import {
   model,
 } from "ai-sprite-asset-bench/author";
 import { outdoorStand } from "./branded-fixtures";
+import { impulseTray, promotionIsland, receiptRoll } from "./retail-displays";
 
 type Tier = {
   candidates: readonly CandidateInput[];
@@ -110,33 +111,20 @@ const shipping = [
   candidate("model.shipping_case", { paper: "#AC8B61", mark: "F" }),
   candidate("model.shipping_case", { paper: "#C5AB82", mark: "S" }),
 ];
-// Each of the two faces is four distinct tiers; top clear height 20cm, so no tall cartons or bottles.
-// Rows start at the outward support edge. Vary product families across bays, not random across scene.
-export const preserve = (s: number): Tier[] => [
-  tier(2, s, ...shipping),
-  tier(15, s + 1, ...cans),
-  tier(15, s + 2, ...bottles),
-  tier(13, s + 3, ...cans),
+const loaves = [candidate("model.bread_loaf")];
+const products = { cans, bottles, boxes, milk, juice, trays, shipping, loaves };
+type Shelf = readonly [
+  family: keyof typeof products,
+  count: number,
+  palette: number,
 ];
-export const cereal = (s: number): Tier[] => [
-  tier(8, s, ...boxes),
-  tier(10, s + 1, ...boxes),
-  tier(9, s + 2, ...boxes),
-  tier(12, s + 3, ...cans),
-];
-export const bakery = (s: number): Tier[] => [
-  tier(6, s, candidate("model.bread_loaf")),
-  tier(6, s + 1, candidate("model.bread_loaf")),
-  tier(9, s + 2, ...boxes),
-  tier(6, s + 3, candidate("model.bread_loaf")),
-];
-export const beverage = (s: number): Tier[] => [
-  tier(15, s, ...juice),
-  tier(16, s + 1, ...bottles),
-  tier(15, s + 2, ...juice),
-  tier(14, s + 3, ...cans),
-];
-export const gondolaStocked = (id: string, west: Tier[], east: Tier[]) =>
+const stockTiers = (shelves: readonly Shelf[], seed: number) =>
+  shelves.map(([family, count, palette], index) => {
+    const variants = products[family];
+    return tier(count, seed + index, ...variants.slice(palette, palette + 1));
+  });
+
+const gondolaStocked = (id: string, west: Tier[], east: Tier[]) =>
   model({
     key: id,
     partitions: subparts,
@@ -147,6 +135,108 @@ export const gondolaStocked = (id: string, west: Tier[], east: Tier[]) =>
       ...east.map((t, i) => populate(`east_${i}`, `bay:back${i}`, t)),
     ],
   });
+
+// Four shelves per face, from bottom to top. Palette numbers select a facing per shelf.
+const gondolaSchedules = {
+  a: [
+    {
+      west: [
+        ["shipping", 2, 0],
+        ["cans", 15, 0],
+        ["cans", 12, 1],
+        ["cans", 13, 0],
+      ],
+      east: [
+        ["boxes", 8, 0],
+        ["boxes", 10, 1],
+        ["boxes", 9, 0],
+        ["cans", 12, 0],
+      ],
+    },
+    {
+      west: [
+        ["cans", 15, 1],
+        ["cans", 12, 2],
+        ["bottles", 15, 0],
+        ["cans", 10, 1],
+      ],
+      east: [
+        ["boxes", 10, 1],
+        ["cans", 12, 1],
+        ["boxes", 8, 1],
+        ["loaves", 6, 0],
+      ],
+    },
+    {
+      west: [
+        ["shipping", 2, 1],
+        ["bottles", 15, 1],
+        ["cans", 15, 0],
+        ["cans", 13, 2],
+      ],
+      east: [
+        ["boxes", 8, 0],
+        ["boxes", 9, 0],
+        ["cans", 12, 2],
+        ["cans", 10, 2],
+      ],
+    },
+  ],
+  b: [
+    {
+      west: [
+        ["loaves", 6, 0],
+        ["loaves", 6, 0],
+        ["boxes", 9, 1],
+        ["loaves", 6, 0],
+      ],
+      east: [
+        ["juice", 15, 0],
+        ["bottles", 16, 1],
+        ["juice", 15, 0],
+        ["cans", 14, 2],
+      ],
+    },
+    {
+      west: [
+        ["boxes", 8, 0],
+        ["loaves", 6, 0],
+        ["loaves", 6, 0],
+        ["cans", 12, 0],
+      ],
+      east: [
+        ["bottles", 15, 0],
+        ["juice", 15, 1],
+        ["bottles", 12, 0],
+        ["cans", 12, 1],
+      ],
+    },
+    {
+      west: [
+        ["loaves", 6, 0],
+        ["boxes", 9, 1],
+        ["loaves", 6, 0],
+        ["loaves", 6, 0],
+      ],
+      east: [
+        ["juice", 12, 1],
+        ["milk", 15, 0],
+        ["bottles", 15, 1],
+        ["cans", 10, 2],
+      ],
+    },
+  ],
+} satisfies Record<"a" | "b", { west: Shelf[]; east: Shelf[] }[]>;
+
+export const gondolaRow = (row: keyof typeof gondolaSchedules) =>
+  gondolaSchedules[row].map(({ west, east }, index) =>
+    gondolaStocked(
+      `gondola_${row}_${index}`,
+      stockTiers(west, 100 + index * 19),
+      stockTiers(east, 200 + index * 19),
+    ),
+  );
+
 export const singleStocked = (id: string, use: ModelRef, tiers: Tier[]) =>
   model({
     key: id,
@@ -157,21 +247,125 @@ export const singleStocked = (id: string, use: ModelRef, tiers: Tier[]) =>
       ...tiers.map((t, i) => populate(`goods_${i}`, `bay:tier_${i}`, t)),
     ],
   });
-export const wallStock = (s: number): Tier[] => [
-  tier(2, s, ...shipping),
-  tier(12, s + 1, ...cans),
-  tier(10, s + 2, ...boxes),
-  tier(10, s + 3, ...boxes),
-  tier(8, s + 4, ...cans),
-];
-export const chilled = (s: number, variant: number): Tier[] => [
-  tier(8, s, ...trays),
-  tier(16, s + 1, ...(variant === 0 ? milk : juice)),
-  tier(15, s + 2, ...(variant === 0 ? milk : bottles)),
-  // clear height 24cm on tier 3; cartons fit, tall bottles do not.
-  tier(12, s + 3, ...(variant === 0 ? milk : juice)),
-  tier(8, s + 4, ...trays),
-];
+const wallSchedules = [
+  [
+    ["shipping", 2, 0],
+    ["cans", 12, 1],
+    ["boxes", 10, 1],
+    ["cans", 10, 0],
+    ["cans", 8, 2],
+  ],
+  [
+    ["boxes", 9, 0],
+    ["loaves", 8, 0],
+    ["boxes", 10, 1],
+    ["boxes", 8, 0],
+    ["loaves", 4, 0],
+  ],
+  [
+    ["shipping", 2, 1],
+    ["shipping", 2, 0],
+    ["boxes", 10, 0],
+    ["cans", 12, 2],
+    ["cans", 8, 1],
+  ],
+] satisfies Shelf[][];
+
+export const wallBays = wallSchedules.map((shelves, i) =>
+  singleStocked(
+    `stocked_wall_${i}`,
+    "model.retail_wall_shelf",
+    stockTiers(shelves, 300 + 11 * i),
+  ),
+);
+
+// Short gable cartons fit the fourth shelf. Only shallow trays use the low top tier.
+export const rearCoolerSchedules = [
+  [
+    ["milk", 14, 0],
+    ["milk", 16, 0],
+    ["milk", 15, 1],
+    ["milk", 12, 0],
+    ["trays", 8, 1],
+  ],
+  [
+    ["juice", 14, 0],
+    ["juice", 16, 1],
+    ["bottles", 15, 1],
+    ["juice", 12, 0],
+    ["trays", 8, 1],
+  ],
+  [
+    ["trays", 10, 0],
+    ["trays", 12, 1],
+    ["trays", 10, 0],
+    ["milk", 12, 1],
+    ["trays", 8, 0],
+  ],
+  [
+    ["trays", 8, 1],
+    ["bottles", 16, 0],
+    ["juice", 15, 0],
+    ["juice", 12, 1],
+    ["trays", 8, 0],
+  ],
+] satisfies [Shelf[], Shelf[], Shelf[], Shelf[]];
+
+export const eastCoolerSchedules = [
+  [
+    ["juice", 14, 1],
+    ["bottles", 16, 0],
+    ["juice", 15, 0],
+    ["juice", 12, 1],
+    ["trays", 8, 1],
+  ],
+  [
+    ["trays", 8, 0],
+    ["milk", 16, 1],
+    ["bottles", 15, 1],
+    ["milk", 12, 0],
+    ["trays", 8, 0],
+  ],
+] satisfies Shelf[][];
+
+export const chilledBay = (
+  id: string,
+  use: ModelRef,
+  shelves: readonly Shelf[],
+  seed: number,
+) => singleStocked(id, use, stockTiers(shelves, seed));
+
+export const stockedPromotion = model({
+  key: "stocked_promotion",
+  partition: "fixtures",
+  partitions: subparts,
+  children: [
+    { key: "island", use: promotionIsland, partition: "fixtures" },
+    populate("west_lower", "island:west_0", tier(8, 801, ...boxes)),
+    populate("west_upper", "island:west_1", tier(12, 802, ...cans)),
+    populate("east_lower", "island:east_0", tier(12, 803, ...bottles)),
+    populate("east_upper", "island:east_1", tier(8, 804, ...loaves)),
+  ],
+});
+
+export const stockedCheckout = model({
+  key: "stocked_checkout",
+  partition: "fixtures",
+  partitions: subparts,
+  children: [
+    { key: "counter", use: "model.checkout_counter" },
+    {
+      key: "bagging",
+      use: "model.bagging_table",
+      positionCm: [65, 0, 0],
+      orientation: { up: "+y", front: "+x" },
+    },
+    { key: "impulse", use: impulseTray, positionCm: [5, 92, 0] },
+    { key: "receipt", use: receiptRoll, positionCm: [109, 92, 6] },
+    populate("counter_cans", "impulse:cans", tier(5, 805, ...cans)),
+  ],
+});
+
 // The raised crate insert keeps the fruit visible above the rim.
 const loadedCrate = (id: string, t: Tier) =>
   model({
@@ -274,7 +468,7 @@ export const loadedPallet = model({
   partition: "fixtures",
   children: [
     { key: "pallet", use: "model.wood_pallet", partition: "fixtures" },
-    // Stack a second tier directly on the two rear cases.
+    // Stack two additional tiers directly on the two rear cases.
     ...(
       [
         [5, 14, 5],
@@ -283,6 +477,8 @@ export const loadedPallet = model({
         [50, 14, 40],
         [5, 44, 5],
         [50, 44, 5],
+        [5, 74, 5],
+        [50, 74, 5],
       ] as const
     ).map((p, i) => ({
       key: `case_${i}`,

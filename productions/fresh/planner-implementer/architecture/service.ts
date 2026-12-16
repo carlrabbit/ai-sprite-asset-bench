@@ -31,7 +31,22 @@ const stucco = (region: string, seed: number): EffectInput => ({
   use: "detailing.variation",
   parameters: { seed, amplitude: 5, feature_cm: [20, 20] },
 });
-const sideWall = (width: number, openings: readonly object[], seed: number) =>
+const wallStripe = (
+  region: string,
+  color: string,
+  rect_cm: readonly number[],
+): EffectInput => ({
+  region,
+  use: "detailing.pattern",
+  parameters: { kind: "fill", color, rect_cm },
+});
+
+const sideWall = (
+  width: number,
+  openings: readonly object[],
+  seed: number,
+  belt?: readonly [number, number],
+) =>
   model({
     key: `wall_${seed}`,
     built: wall({
@@ -44,6 +59,10 @@ const sideWall = (width: number, openings: readonly object[], seed: number) =>
     effects: [
       brick("front_surface", [0, 0, width, 55]),
       stucco("front_surface", seed),
+      wallStripe("back_surface", "#C5BDA9", [0, 0, width, 15]),
+      ...(belt
+        ? [wallStripe("front_surface", "#23594B", [belt[0], 275, belt[1], 290])]
+        : []),
     ],
   });
 export const rearWall = sideWall(
@@ -51,11 +70,12 @@ export const rearWall = sideWall(
   [{ id: "delivery", min_cm: [100, 0], size_cm: [160, 240] }],
   21,
 ); // faces -Z, origin X=1000
-export const westWall = sideWall(760, [], 22); // faces -X, origin Z=20
+export const westWall = sideWall(760, [], 22, [190, 700]); // faces -X, origin Z=20
 export const eastWall = sideWall(
   760,
   [{ id: "louvre", min_cm: [600, 200], size_cm: [80, 60] }],
   23,
+  [60, 570],
 ); // faces +X, origin Z=780
 
 export const serviceDetails = model({

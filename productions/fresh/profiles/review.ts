@@ -67,7 +67,10 @@ export const packages = production({
 export const interiorOblique = production({
   key: "interior_oblique",
   elevation: 59,
-  views: [{ name: "rear_oblique", azimuth: 216 }],
+  views: [
+    { name: "rear_oblique", azimuth: 216 },
+    { name: "east_oblique", azimuth: 55 },
+  ],
   pixelsPerUnit: 64,
   fps: 1,
   depthRange: [-30, 30],
