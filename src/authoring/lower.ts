@@ -1,31 +1,40 @@
-// Lowering: the resolved flat asset becomes one ordinary generated DSL document. Every piece is
-// its own geometry (own cell size, own grid, origin = -min) attached by one part carrying the
-// component frame; partitions become appearance layers. The result is validated by the real compiler.
+// Lowering: the resolved flat asset becomes typed domain declarations. Every piece is its own
+// geometry (own cell size, own grid, origin = -min) attached by one part carrying the component
+// frame; partitions become appearance layers. The result is validated by the domain compiler; no
+// source text is generated or parsed anywhere.
 
-import { compile, type ResolvedModel, type SourceSnapshot } from "../dsl";
+import { bundleOf, mergeBundles } from "../author/bundle";
+import {
+  appearance,
+  asset,
+  type DomainDef,
+  fill,
+  geometry,
+  type Layer,
+  layer,
+  material,
+  part,
+  production as productionDef,
+  rig,
+  rigContract,
+} from "../author/values";
+import { compileBundle, type ResolvedModel } from "../domain";
+import type { Bundle } from "../domain/declarations";
+import { declaredMaterial, mangle } from "./materials";
 import type { AssetPiece, FlatAsset } from "./model";
 import { eulerDegrees, rotToQuarterTurns, sizeOf, type V3 } from "./spatial";
 import { AuthoringError, type CellCm } from "./types";
+import { AUTHORED_SOURCE } from "./voxels";
 
-export const MODEL_DOC = "__authoring/model.voxel";
-/** Import path of a workspace-root document as seen from the generated model document. */
-const relativeToModel = (doc: string): string =>
-  `${"../".repeat(MODEL_DOC.split("/").length - 1)}${doc}`;
+export { mangle };
 
-const m = (cm: number): string => {
+const m = (cm: number): number => {
   const v = cm / 100;
-  return String(Object.is(v, -0) ? 0 : v);
+  return Object.is(v, -0) ? 0 : v;
 };
-const vec = (v: V3): string => `${m(v[0])} ${m(v[1])} ${m(v[2])}`;
+const vec = (v: V3): V3 => [m(v[0]), m(v[1]), m(v[2])];
 
-/** Injective identifier encoding: letters/digits stay, every other character becomes _<hex>_. */
-export const mangle = (text: string): string =>
-  [...text]
-    .map((c) =>
-      /[A-Za-z0-9]/.test(c) ? c : `_${c.charCodeAt(0).toString(16)}_`,
-    )
-    .join("");
-/** Stable DSL part name of a piece: derived from its qualified component path and key, never an index. */
+/** Stable part name of a piece: derived from its qualified component path and key, never an index. */
 export const partNameOf = (component: string, key: string): string =>
   `p_${mangle(`${component}|${key}`)}`;
 const geometryNameOf = (component: string, key: string): string =>
@@ -61,16 +70,10 @@ export interface ProductionOptions {
   readonly pixelsPerUnit?: number;
   readonly elevation?: number;
   /**
-   * Source-owned production declarations: complete `.voxel` documents (workspace key -> text) that
-   * are compiled alongside the generated model. Their productions are selectable by name; the
-   * generated default remains available.
+   * Source-owned production declarations (from the selected profile source modules). Their
+   * productions are selectable by name; the generated default remains available.
    */
-  readonly documents?: Readonly<Record<string, string>>;
-  /**
-   * The keys of `documents` that are profile documents (compiled as entries). Other documents
-   * are only their import dependencies. Default: every document.
-   */
-  readonly profiles?: readonly string[];
+  readonly sources?: readonly Bundle[];
 }
 
 export interface PartInfo {
@@ -85,12 +88,10 @@ export interface PartInfo {
 }
 
 export interface Lowered {
-  /** The compiled generated workspace (immutable). */
+  /** The compiled domain model (immutable). */
   readonly model: ResolvedModel;
-  readonly snapshot: Record<string, string>;
-  /** Text of the generated model document (derived debug output; its geometry imports live in the snapshot). */
-  readonly modelText: string;
-  readonly entries: readonly string[];
+  /** The data-only declaration bundle that realization receives. */
+  readonly bundle: Bundle;
   readonly assetName: string;
   /** Declaration id of the asset (the realize target id). */
   readonly assetId: string;
@@ -100,7 +101,7 @@ export interface Lowered {
   readonly partOfPiece: readonly string[];
   readonly cellOfPiece: readonly CellCm[];
   readonly parts: readonly PartInfo[];
-  /** Every production declaration of the compiled workspace (generated default and source-owned). */
+  /** Every production declaration of the bundle (generated default and source-owned). */
   readonly profiles: readonly {
     name: string;
     id: string;
@@ -126,54 +127,58 @@ export function lower(
       "lower.bad-name",
       `asset name '${assetName}' must be an identifier`,
     );
-  const colors = new Map<string, string>();
-  const colorId = (material: string): string => {
-    const c = colorOf(material).toUpperCase();
+  const colorChecked = (key: string): string => {
+    const c = colorOf(key).toUpperCase();
     if (!/^#[0-9A-F]{6}$/.test(c))
       throw new AuthoringError(
         "lower.bad-color",
-        `material '${material}' does not resolve to #RRGGBB`,
+        `material '${key}' does not resolve to #RRGGBB`,
       );
-    if (!colors.has(c)) colors.set(c, `c_${c.slice(1)}`);
-    return colors.get(c) as string;
+    return c;
   };
-  const geoms: string[] = [];
+  const materialOf = (key: string) => {
+    const d = declaredMaterial(key, colorChecked);
+    return typeof d === "string" ? d : material(d.key, d.color);
+  };
+
   const cells: CellCm[] = [];
   const partOf: string[] = [];
-  const docs: Record<string, string> = {};
-  const imports = new Map<string, string>();
-  const refOf: string[] = [];
-  flat.pieces.forEach((p) => {
+  /** Declaration id of each piece's geometry. */
+  const geometryIds: string[] = [];
+  const geometryDefs: DomainDef[] = [];
+  const voxelBundles: Bundle[] = [];
+  const stubs = flat.pieces.map((p) => {
     const cell = cellFor(p);
     cells.push(cell);
     partOf.push(partNameOf(p.component, p.key));
-    const vx = p.voxels;
-    if (vx) {
-      for (const [k, text] of Object.entries(vx.docs)) {
-        if (docs[k] !== undefined && docs[k] !== text)
-          throw new AuthoringError(
-            "lower.doc-conflict",
-            `source document '${k}' has different content in two components`,
-            p.component,
-          );
-        docs[k] = text;
-      }
-      let alias = imports.get(vx.doc);
-      if (!alias) {
-        alias = `d_${mangle(vx.doc)}`;
-        imports.set(vx.doc, alias);
-      }
-      refOf.push(`${alias}.${vx.name}`);
-      return;
+    if (p.voxels) {
+      voxelBundles.push({
+        version: 1,
+        entries: [AUTHORED_SOURCE],
+        declarations: [...p.voxels.declarations],
+      });
+      geometryIds.push(p.voxels.ref);
+      return geometry({
+        key: p.voxels.ref.slice(p.voxels.ref.indexOf("#") + 1),
+        size: [1, 1, 1],
+        cellCm: cell,
+        operations: [],
+      });
     }
-    const gname = geometryNameOf(p.component, p.key);
-    refOf.push(gname);
     const size = sizeOf(p.local);
-    const n: V3 = [size[0] / cell, size[1] / cell, size[2] / cell];
-    geoms.push(
-      `geometry ${gname}\n    size ${n[0]} ${n[1]} ${n[2]}\n    density ${100 / cell}\n    origin ${vec([-p.local.min[0], -p.local.min[1], -p.local.min[2]])}\n    fill ${colorId(p.material)} all\n`,
-    );
+    const key = geometryNameOf(p.component, p.key);
+    const def = geometry({
+      key,
+      size: [size[0] / cell, size[1] / cell, size[2] / cell],
+      cellCm: cell,
+      originCm: [-p.local.min[0], -p.local.min[1], -p.local.min[2]],
+      operations: [fill(materialOf(p.material))],
+    });
+    geometryIds.push(`${AUTHORED_SOURCE}#${key}`);
+    geometryDefs.push(def);
+    return def;
   });
+
   const layers = flat.partitions.map((p) => ({
     name: layerName(p.name),
     partition: p.name,
@@ -188,73 +193,101 @@ export function lower(
       );
     seen.add(l.name);
   }
-  const lines: string[] = [];
-  for (const [doc, alias] of imports)
-    lines.push(`import "${relativeToModel(doc)}" as ${alias}`);
-  for (const [c, id] of colors) lines.push(`material ${id}\n    color ${c}\n`);
-  lines.push(...geoms);
-  lines.push(`rig_contract ${assetName}_contract\n    bone root parent none\n`);
-  lines.push(
-    `rig ${assetName}_rig\n    contract ${assetName}_contract\n    bone root\n        position 0 0 0\n`,
+
+  const contract = rigContract({
+    key: `${assetName}_contract`,
+    bones: [{ name: "root" }],
+  });
+  const staticRig = rig({
+    key: `${assetName}_rig`,
+    contract,
+    bones: [{ name: "root", position: [0, 0, 0] }],
+  });
+  const appearanceLayers: Layer[] = layers.map((l) =>
+    layer(
+      l.name,
+      l.priority,
+      flat.pieces.flatMap((p, i) => {
+        if (p.partition !== l.partition) return [];
+        const e = eulerDegrees(rotToQuarterTurns(p.frame.r));
+        return [
+          part(partOf[i] as string, stubs[i] as ReturnType<typeof geometry>, {
+            attach: "root",
+            position: vec(p.frame.t),
+            ...(e[0] || e[1] || e[2] ? { rotation: e } : {}),
+          }),
+        ];
+      }),
+    ),
   );
-  lines.push(`appearance ${assetName}_appearance\n    rig ${assetName}_rig`);
-  for (const l of layers) {
-    lines.push(`    layer ${l.name}\n        priority ${l.priority}`);
-    flat.pieces.forEach((p, i) => {
-      if (p.partition !== l.partition) return;
-      const q = rotToQuarterTurns(p.frame.r);
-      const e = eulerDegrees(q);
-      lines.push(
-        `        part ${partOf[i]}\n            geometry ${refOf[i]}\n            attach root\n            position ${vec(p.frame.t)}${e[0] || e[1] || e[2] ? `\n            rotation ${e[0]} ${e[1]} ${e[2]}` : ""}`,
-      );
-    });
-  }
-  lines.push("");
+  const look = appearance({
+    key: `${assetName}_appearance`,
+    rig: staticRig,
+    layers: appearanceLayers,
+  });
   const b = flat.bounds;
-  lines.push(
-    `asset ${assetName}\n    appearance ${assetName}_appearance${b ? `\n    bounds from ${vec(b.min)} to ${vec(b.max)}` : ""}\n`,
+  const root = asset({
+    key: assetName,
+    appearance: look,
+    ...(b ? { bounds: { min: vec(b.min), max: vec(b.max) } } : {}),
+  });
+  const profile = productionDef({
+    key: `${assetName}_production`,
+    elevation: production.elevation ?? 0,
+    views: [
+      { name: "front", azimuth: 0 },
+      { name: "left", azimuth: 90 },
+      { name: "back", azimuth: 180 },
+      { name: "right", azimuth: 270 },
+    ],
+    pixelsPerUnit: production.pixelsPerUnit ?? 32,
+    fps: 10,
+    depthRange: [-16, 16],
+    lightingSpace: "world",
+    ambient: 1,
+    channels: ["color", "depth"],
+  });
+
+  // voxel geometry is already declared: the appearance refers to it by id, not by the stub
+  const stubIds = new Map<string, string>(
+    flat.pieces.flatMap((p, i) =>
+      p.voxels
+        ? [
+            [
+              `${AUTHORED_SOURCE}#${(stubs[i] as { key: string }).key}`,
+              geometryIds[i] as string,
+            ] as const,
+          ]
+        : [],
+    ),
   );
-  const ppu = production.pixelsPerUnit ?? 32;
-  const elev = production.elevation ?? 0;
-  lines.push(
-    `production ${assetName}_production\n    projection orthographic\n    elevation ${elev}\n    views\n        front 0\n        left 90\n        back 180\n        right 270\n    pixels_per_unit ${ppu}\n    fps 10\n    depth_range -16 16\n    lighting_space world\n    ambient 1\n    channels\n        color\n        depth\n`,
-  );
-  const modelText = lines.join("\n");
-  const snapshot: Record<string, string> = {
-    ...docs,
-    [MODEL_DOC]: modelText,
+  const own = bundleOf(AUTHORED_SOURCE, [...geometryDefs, root, profile]);
+  const owned: Bundle = {
+    ...own,
+    declarations: own.declarations.filter(
+      (d) => !(d.kind === "geometry" && stubIds.has(d.id)),
+    ),
   };
-  const extra = production.profiles ?? Object.keys(production.documents ?? {});
-  for (const k of extra)
-    if (production.documents?.[k] === undefined)
-      throw new AuthoringError(
-        "lower.profile-source",
-        `profile document '${k}' is not among the supplied documents`,
-      );
-  for (const [k, text] of Object.entries(production.documents ?? {})) {
-    if (k === MODEL_DOC || k.startsWith("__authoring/"))
-      throw new AuthoringError(
-        "lower.reserved-key",
-        `document key '${k}' is reserved for the generated model`,
-      );
-    if (snapshot[k] !== undefined && snapshot[k] !== text)
-      throw new AuthoringError(
-        "lower.doc-conflict",
-        `production document '${k}' collides with another source document`,
-      );
-    snapshot[k] = text;
-  }
-  const entries = [MODEL_DOC, ...extra];
-  const r = compile(snapshot, { entries });
+  const sources = production.sources ?? [];
+  for (const s of sources)
+    for (const d of s.declarations)
+      if (d.id.startsWith(`${AUTHORED_SOURCE}#`))
+        throw new AuthoringError(
+          "lower.reserved-key",
+          `source name '${AUTHORED_SOURCE}' is reserved for the lowered model`,
+        );
+  const bundle = mergeBundles([owned, ...voxelBundles, ...sources]);
+
+  const r = compileBundle(bundle);
   if (!r.ok)
     throw new AuthoringError(
-      "lower.invalid-dsl",
-      `generated DSL was rejected: ${r.diagnostics
+      "lower.invalid",
+      `the lowered declarations were rejected: ${r.diagnostics
         .slice(0, 3)
-        .map((d) => d.message)
+        .map((d) => `${d.code}: ${d.message}`)
         .join("; ")}`,
     );
-  const asset = r.model.ofKind("asset").find((a) => a.name === assetName);
+  const assetId = `${AUTHORED_SOURCE}#${assetName}`;
   const parts: PartInfo[] = flat.pieces.map((p, i) => ({
     part: partOf[i] as string,
     component: p.component,
@@ -266,11 +299,9 @@ export function lower(
   }));
   return {
     model: r.model,
-    snapshot,
-    modelText,
-    entries,
+    bundle,
     assetName,
-    assetId: asset?.id ?? assetName,
+    assetId,
     profile: `${assetName}_production`,
     partOfPiece: partOf,
     cellOfPiece: cells,
@@ -278,9 +309,8 @@ export function lower(
     profiles: r.model.ofKind("production").map((x) => ({
       name: x.name,
       id: x.id,
-      generated: x.id.startsWith(`${MODEL_DOC}#`),
+      generated: x.id.startsWith(`${AUTHORED_SOURCE}#`),
     })),
     layers,
   };
 }
-export type { SourceSnapshot };

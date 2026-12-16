@@ -1,7 +1,7 @@
 // Selective inspection: frames of components and regions, and projection of an explicit asset-frame
 // point through the selected production profile (the same camera used by previews and production).
 
-import type { ResolvedModel } from "../dsl";
+import type { ResolvedModel } from "../domain";
 import { cameraBasis, dot, project } from "../preview/camera";
 import { resolveDeclarationId } from "../realize/plan";
 import type { FlatAsset } from "./model";

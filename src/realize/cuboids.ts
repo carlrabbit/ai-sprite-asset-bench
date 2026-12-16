@@ -1,8 +1,8 @@
 // Deterministic exact covering of a concrete voxel volume by axis-aligned same-material boxes.
 // Pure and host independent: it knows nothing about Blockbench.
 
-import type { Vec3 } from "../dsl/math";
-import type { MaterialIdentity, VoxelVolume } from "../dsl/model";
+import type { Vec3 } from "../domain/math";
+import type { MaterialIdentity, VoxelVolume } from "../domain/model";
 
 /** A box of cells with half-open integer bounds [lo, hi) and one material identity. */
 export interface Cuboid {

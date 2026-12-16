@@ -3,20 +3,16 @@
   "kind": "assembly",
   "summary": "Miniature shop module: wall with window, sign, shelf with goods; shell and fixtures partitions.",
   "category": "architecture",
-  "parameters": [
-    {
-      "name": "goods_count",
-      "type": "integer",
-      "default": 3,
-      "min": 0,
-      "max": 20
-    },
-    {
-      "name": "sign_text",
-      "type": "string",
-      "default": "SHOP"
-    }
+  "uses": [
+    "model.wall.plain",
+    "model.block",
+    "model.shelf.standard",
+    "model.goods.crate",
+    "detailing.pattern",
+    "detailing.variation",
+    "detailing.text",
+    "placement.supported_population",
+    "material.plaster"
   ],
-  "uses": ["model.wall.plain", "model.block", "model.shelf.standard", "model.goods.crate", "detailing.pattern", "detailing.variation", "detailing.text", "placement.supported_population", "material.plaster"],
-  "source": "source.json"
+  "source": "model.ts#shopMiniature"
 }

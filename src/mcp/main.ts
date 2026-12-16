@@ -3,7 +3,11 @@
 
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { BridgeClient } from "./client";
+import { runEvaluation } from "./evaluate";
 import { createMcpServer, depsFromEnv } from "./server";
+import { EVALUATE_FLAG } from "./sources";
+
+if (process.argv.includes(EVALUATE_FLAG)) await runEvaluation();
 
 const deps = depsFromEnv();
 if (!(deps.bridge instanceof BridgeClient))

@@ -10,7 +10,6 @@
 
 import { DEFAULT_PORT } from "../bridge/protocol";
 import { PRODUCT_COMMIT, PRODUCT_VERSION } from "../bridge/version";
-import { type PickedFile, snapshotFromFiles } from "../realize/files";
 import {
   Bridge,
   type BridgeOptions,
@@ -103,10 +102,10 @@ export interface ProductApi {
   previewRendererActive: typeof previewRendererActive;
   /** Test seam: narrow the response/raw-image budgets (null restores them); not product behavior. */
   setBudgetsForTest: typeof setBudgetsForTest;
-  /** Form-level entry the editor dialog uses: one source text, one target. */
+  /** Form-level entry the editor dialog uses: one declaration bundle, one target. */
   realizeFromForm(form: FormInput): Promise<RealizeResult>;
-  /** The dialog the editor action shows once a workspace was picked. */
-  showDialog(snapshot: Readonly<Record<string, string>>): void;
+  /** The dialog the editor action shows once a bundle was picked. */
+  showDialog(bundle: unknown): void;
   /** Optional local MCP bridge (nothing listens until started). */
   readonly bridge: {
     start(options: BridgeOptions): Promise<{ port: number }>;
@@ -118,8 +117,7 @@ export interface ProductApi {
 }
 
 export interface FormInput {
-  readonly files: Readonly<Record<string, string>>;
-  readonly entry: string;
+  readonly bundle: unknown;
   readonly kind: "asset" | "composition";
   readonly target: string;
   readonly pose?: string;
@@ -144,8 +142,7 @@ const state = host.__aiSpriteAssetBenchState;
 
 function toRequest(f: FormInput): RealizeRequest {
   return {
-    snapshot: f.files,
-    entries: [f.entry],
+    bundle: f.bundle,
     target: {
       kind: f.kind,
       id: f.target,
@@ -354,19 +351,12 @@ function showBridgeDialog(): void {
   dialog.show();
 }
 
-/** Ask for the entry document and target of an already assembled workspace snapshot. */
-function showRealizeDialog(snapshot: Readonly<Record<string, string>>): void {
-  const docs = Object.keys(snapshot);
+/** Ask for the target of an already loaded declaration bundle. */
+function showRealizeDialog(bundle: unknown): void {
   const dialog = new Dialog({
     id: `${ACTION_ID}_dialog`,
-    title: "Realize voxel DSL target",
+    title: "Realize asset target",
     form: {
-      entry: {
-        label: "Entry document",
-        type: "select",
-        options: Object.fromEntries(docs.map((d) => [d, d])),
-        value: docs[0],
-      },
       kind: {
         label: "Target kind",
         type: "select",
@@ -406,8 +396,7 @@ function showRealizeDialog(snapshot: Readonly<Record<string, string>>): void {
       report(
         await realize(
           toRequest({
-            files: snapshot,
-            entry: String(form.entry),
+            bundle,
             kind: form.kind as "asset" | "composition",
             target: String(form.target),
             pose: String(form.pose ?? ""),
@@ -423,19 +412,33 @@ function showRealizeDialog(snapshot: Readonly<Record<string, string>>): void {
   dialog.show();
 }
 
-/** Pick the workspace's .voxel files with the native file picker, then show the dialog. */
+/**
+ * Pick a declaration bundle (`bun run asset -- resolve ... --bundle-out file.json`) with the
+ * native file picker, then show the dialog. The editor reads data only, never source modules.
+ */
 function startDialog(): void {
   Blockbench.import(
     {
-      resource_id: "voxel_workspace",
-      extensions: ["voxel"],
-      type: "Voxel DSL source",
-      multiple: true,
+      resource_id: "asset_bundle",
+      extensions: ["json"],
+      type: "Asset declaration bundle",
       readtype: "text",
     },
     (files: unknown) => {
-      const picked = files as PickedFile[];
-      if (picked.length > 0) showRealizeDialog(snapshotFromFiles(picked));
+      const picked = (files as { content: unknown }[])[0];
+      if (!picked) return;
+      let bundle: unknown;
+      try {
+        bundle = JSON.parse(String(picked.content));
+      } catch (e) {
+        Blockbench.showMessageBox({
+          title: "Not a declaration bundle",
+          message: (e as Error).message,
+          icon: "error",
+        });
+        return;
+      }
+      showRealizeDialog(bundle);
     },
   );
 }
@@ -444,7 +447,7 @@ BBPlugin.register(PLUGIN_ID, {
   title: "AI Sprite Asset Bench",
   author: "ai-sprite-asset-bench",
   description:
-    "Realizes voxel DSL assets and compositions as native Blockbench Generic Model projects.",
+    "Realizes authored assets and compositions as native Blockbench Generic Model projects.",
   icon: "view_in_ar",
   version: "0.1.0",
   variant: "desktop",
@@ -452,9 +455,9 @@ BBPlugin.register(PLUGIN_ID, {
     state.loads += 1;
     host.AiSpriteAssetBench = api;
     action = new Action(ACTION_ID, {
-      name: "Realize voxel DSL target...",
+      name: "Realize asset bundle...",
       description:
-        "Compile a voxel DSL workspace and realize an asset or composition as a Generic Model project",
+        "Realize an asset or composition of a declaration bundle as a Generic Model project",
       icon: "view_in_ar",
       click: startDialog,
     });

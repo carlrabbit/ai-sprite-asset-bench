@@ -7,8 +7,6 @@ import { transformSeed } from "../../tests/fixtures/realization/seeds";
 import { type GroupContext, realizeOk } from "../context";
 import { bb } from "../probe";
 
-const T = "transform.voxel";
-
 interface Coll {
   name: string;
   children: string[];
@@ -22,8 +20,7 @@ export async function appearance(ctx: GroupContext): Promise<void> {
     "partitions are exact native collections independent of bones",
     async () => {
       await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       const colls = await bb<Coll[]>(page, "collections");
@@ -68,8 +65,7 @@ export async function appearance(ctx: GroupContext): Promise<void> {
     "variant replaces only the shell layer",
     async () => {
       await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "teal_asset" },
       });
       const colls = await bb<Coll[]>(page, "collections");
@@ -91,14 +87,14 @@ export async function appearance(ctx: GroupContext): Promise<void> {
         plate,
       );
       for (const f of Object.values(faces)) {
-        expect(f.texture).toBe("mat:transform.voxel#teal");
+        expect(f.texture).toBe("mat:transform.ts#teal");
         expect(f.rgb).toBe("#287F83");
       }
       // Same rig semantics, trim unchanged, and no copper left over in the project.
       expect(await bb(page, "parentName", plate)).toBe("teal_asset/child");
       expect(
         (await bb<{ name: string }[]>(page, "textures")).map((t) => t.name),
-      ).toEqual(["mat:transform.voxel#teal"]);
+      ).toEqual(["mat:transform.ts#teal"]);
       expect((await bb<string[]>(page, "cubes")).sort()).toEqual([
         "teal_asset/shell:plate#0",
         "teal_asset/trim/default:child_pin#0",

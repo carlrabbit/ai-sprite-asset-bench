@@ -2,5 +2,5 @@
   "id": "material.ink",
   "kind": "material",
   "summary": "Dark lettering ink.",
-  "color": "#302B28"
+  "source": "material.ts#ink"
 }

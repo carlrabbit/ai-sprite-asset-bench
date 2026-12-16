@@ -1,53 +1,45 @@
 import { describe, expect, test } from "bun:test";
+import { model } from "../../../src/author/index";
+import type { ChildInput, ModelSpec } from "../../../src/author/physical";
 import { author } from "../../../src/authoring/asset";
-import { MemorySource } from "../../../src/authoring/source";
-import { loadVoxel } from "../../../src/authoring/voxels";
-import { FIXTURE_G, registryWith } from "./helpers";
+import { evaluateGeometry } from "../../../src/authoring/voxels";
+import { FIXTURE_G, repoRegistry } from "./helpers";
 
-const G = "fixtures/lshape.voxel";
-const model = (
-  extra: object[] = [],
-  at: [number, number, number] = [0, 0, 0],
-) => ({
-  voxels: [{ key: "g", ref: `${G}#lshape` }],
+const reg = await repoRegistry();
+const spec = (extra: readonly ChildInput[] = []): ModelSpec => ({
+  geometry: [{ key: "g", geometry: FIXTURE_G }],
   children: [
     ...extra,
     {
       key: "cube",
       use: "model.block",
       parameters: { size_cm: [10, 10, 10], material: "#808080" },
-      position_cm: [100, 0, 0],
+      positionCm: [100, 0, 0],
     },
   ],
-  ...(at.some((x) => x) ? { position_cm: at } : {}),
 });
+const run = (s: ModelSpec) =>
+  author(reg, { use: model({ key: "t", ...s }), name: "t" });
 
 describe("fixture G: general voxel geometry as a component", () => {
   test("measures the real volume from occupied cells", () => {
-    const g = loadVoxel(
-      { library: new MemorySource({ [G]: FIXTURE_G }) },
-      { root: "library", dir: "" },
-      "g",
-      `${G}#lshape`,
-      new Map(),
-    );
+    const g = evaluateGeometry(FIXTURE_G, "g", {}, reg.colorOf, "t");
     expect(g.occupiedCm3).toBe(4000);
     expect(g.allocatedCm3).toBe(6000);
     expect(g.bounds).toEqual({ min: [0, 0, 0], max: [30, 20, 10] });
     expect(g.occupiedCells).toBe(4);
     expect(g.contains([15, 15, 5])).toBe(false); // allocated but empty
     expect(g.contains([5, 15, 5])).toBe(true);
-    expect(Object.fromEntries(Object.entries(g.materials))).toEqual({
-      "fixtures/lshape.voxel#sand": 3,
-      "fixtures/lshape.voxel#blue": 1,
-    });
+    // sand three cells, blue one, under distinct material identities
+    expect(Object.values(g.materials).sort()).toEqual([1, 3]);
+    expect(Object.keys(g.materials).sort()).toEqual([
+      expect.stringMatching(/#m_def_3a_blue/),
+      expect.stringMatching(/#m_def_3a_sand/),
+    ]);
     expect(g.cellCm).toBe(10);
   });
   test("nests with a generated solid and keeps cells and materials", () => {
-    const a = author(registryWith({ [G]: FIXTURE_G }), {
-      inline: model() as never,
-      name: "t",
-    });
+    const a = run(spec());
     expect(a.flat.pieces.length).toBe(2);
     expect(a.flat.bounds).toEqual({ min: [0, 0, 0], max: [110, 20, 10] });
     const plan = a.plan.instances[0]?.parts ?? [];
@@ -67,68 +59,47 @@ describe("fixture G: general voxel geometry as a component", () => {
     expect(colors.size).toBe(2);
   });
   test("repeats at another transform and partition with the same mapped cells", () => {
-    const here = author(registryWith({ [G]: FIXTURE_G }), {
-      inline: model() as never,
-      name: "t",
-    });
-    const there = author(registryWith({ [G]: FIXTURE_G }), {
-      inline: {
-        children: [
-          {
-            key: "one",
-            inline: model(),
-            position_cm: [0, 0, 0],
-            partition: "first",
-          },
-          {
-            key: "two",
-            inline: model(),
-            position_cm: [0, 50, 0],
-            partition: "second",
-          },
-        ],
-        partitions: [
-          { name: "first", priority: 0 },
-          { name: "second", priority: 1 },
-        ],
-      } as never,
-      name: "t",
+    const here = run(spec());
+    const there = run({
+      children: [
+        {
+          key: "one",
+          inline: spec(),
+          positionCm: [0, 0, 0],
+          partition: "first",
+        },
+        {
+          key: "two",
+          inline: spec(),
+          positionCm: [0, 50, 0],
+          partition: "second",
+        },
+      ],
+      partitions: [
+        { name: "first", priority: 0 },
+        { name: "second", priority: 1 },
+      ],
     });
     expect(there.flat.pieces.length).toBe(4);
     expect(there.flat.bounds?.max).toEqual([110, 70, 10]);
     expect(here.flat.pieces.length).toBe(2);
   });
   test("identity is stable when an unrelated sibling is inserted", () => {
-    const base = author(registryWith({ [G]: FIXTURE_G }), {
-      inline: model() as never,
-      name: "t",
-    });
-    const more = author(registryWith({ [G]: FIXTURE_G }), {
-      inline: model([
+    const base = run(spec());
+    const more = run(
+      spec([
         {
           key: "extra",
           use: "model.block",
           parameters: { size_cm: [10, 10, 10], material: "#101010" },
-          position_cm: [0, 50, 0],
+          positionCm: [0, 50, 0],
         },
-      ]) as never,
-      name: "t",
-    });
+      ]),
+    );
     const nameOf = (a: typeof base, key: string) =>
       a.lowered.parts.find((p) => p.key === key)?.part;
     expect(nameOf(more, "g")).toBe(nameOf(base, "g"));
     expect(nameOf(more, "cube")).toBe(nameOf(base, "cube"));
-  });
-  test("a missing reference or geometry is rejected before realization", () => {
-    expect(() =>
-      author(registryWith({}), { inline: model() as never, name: "t" }),
-    ).toThrow(/not found/);
-    expect(() =>
-      author(registryWith({ [G]: FIXTURE_G }), {
-        inline: { voxels: [{ key: "g", ref: `${G}#nope` }] } as never,
-        name: "t",
-      }),
-    ).toThrow(/no concrete geometry/);
   });
 });
 
@@ -138,32 +109,29 @@ describe("fixture G: appearance regions on non-solid geometry", () => {
     use: "detailing.pattern",
     parameters: { kind: "fill", color, ...(rect ? { rect_cm: rect } : {}) },
   });
-  const regions = [
+  const regions: NonNullable<ModelSpec["regions"]> = [
     {
       id: "A",
       kind: "planar_region",
       role: "exterior_surface",
-      position_cm: [5, 0, 10],
-      size_cm: [20, 10],
-      step_cm: 1,
+      positionCm: [5, 0, 10],
+      sizeCm: [20, 10],
+      stepCm: 1,
     },
     {
       id: "B",
       kind: "planar_region",
       role: "exterior_surface",
-      position_cm: [10, 0, 10],
-      size_cm: [20, 20],
-      step_cm: 10,
+      positionCm: [10, 0, 10],
+      sizeCm: [20, 20],
+      stepCm: 10,
     },
   ];
-  const build = (effects: object[]) =>
-    author(registryWith({ [G]: FIXTURE_G }), {
-      inline: {
-        voxels: [{ key: "g", ref: `${G}#lshape` }],
-        regions,
-        effects,
-      } as never,
-      name: "t",
+  const build = (effects: NonNullable<ModelSpec["effects"]>) =>
+    run({
+      geometry: [{ key: "g", geometry: FIXTURE_G }],
+      regions,
+      effects,
     });
   /** Color of the south face of the geometry at a point (cm), or null when the face is unpatched/inherited there. */
   const colorAt = (
@@ -217,22 +185,19 @@ describe("fixture G: appearance regions on non-solid geometry", () => {
   });
   test("an effect that covers no targeted face is an error", () => {
     expect(() =>
-      author(registryWith({ [G]: FIXTURE_G }), {
-        inline: {
-          voxels: [{ key: "g", ref: `${G}#lshape` }],
-          regions: [
-            {
-              id: "off",
-              kind: "planar_region",
-              role: "exterior_surface",
-              position_cm: [0, 0, 500],
-              size_cm: [10, 10],
-              step_cm: 1,
-            },
-          ],
-          effects: [fill("off", "#FF0000")],
-        } as never,
-        name: "t",
+      run({
+        geometry: [{ key: "g", geometry: FIXTURE_G }],
+        regions: [
+          {
+            id: "off",
+            kind: "planar_region",
+            role: "exterior_surface",
+            positionCm: [0, 0, 500],
+            sizeCm: [10, 10],
+            stepCm: 1,
+          },
+        ],
+        effects: [fill("off", "#FF0000")],
       }),
     ).toThrow(/covers no face/);
   });

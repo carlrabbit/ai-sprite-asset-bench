@@ -2,6 +2,7 @@
 // integer centimeters, half-open boxes, lattice-snapped footprint minima. No resizing, no packing
 // optimizer: deterministic, bounded heuristics that report what they could not place.
 
+import type { Picker } from "../../author/physical";
 import { Xorshift32 } from "../rng";
 import {
   type Box,
@@ -19,7 +20,6 @@ import {
   type V3,
 } from "../spatial";
 import { AuthoringError } from "../types";
-import type { Picker } from "./contracts";
 import { Selector } from "./selection";
 
 export interface PlaceCommon {

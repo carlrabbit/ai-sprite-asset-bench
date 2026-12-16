@@ -652,7 +652,14 @@ function text(g: Grid, p: P, at: string): void {
 }
 
 export const EFFECTS: Readonly<
-  Record<string, (g: Grid, p: P, at: string) => unknown>
+  Record<
+    | "detailing.pattern"
+    | "detailing.variation"
+    | "detailing.wear"
+    | "detailing.crack"
+    | "detailing.text",
+    (g: Grid, p: P, at: string) => unknown
+  >
 > = {
   "detailing.pattern": pattern,
   "detailing.variation": variation,

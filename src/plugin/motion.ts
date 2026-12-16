@@ -6,9 +6,9 @@
 // Everything here runs synchronously against the selected native project: callers wrap it in
 // `inProject` inside the exclusive operation lane.
 
-import type { Quat, Vec3 } from "../dsl/math";
-import { matQuat } from "../dsl/math";
-import type { ResolvedModel } from "../dsl/model";
+import type { Quat, Vec3 } from "../domain/math";
+import { matQuat } from "../domain/math";
+import type { ResolvedModel } from "../domain/model";
 import type { Frame } from "../realize/frames";
 import { activeConstraints, sceneEvents } from "../realize/motion";
 import {

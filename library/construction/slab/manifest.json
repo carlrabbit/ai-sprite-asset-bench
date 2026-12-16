@@ -2,32 +2,8 @@
   "id": "construction.slab",
   "kind": "construction",
   "summary": "Rectangular solid; optionally designates its top face as a support face.",
-  "parameters": [
-    {
-      "name": "size_cm",
-      "type": "list",
-      "required": true
-    },
-    {
-      "name": "material",
-      "type": "string",
-      "required": true
-    },
-    {
-      "name": "cell_cm",
-      "type": "enum",
-      "allowed": [1, 10, 100]
-    },
-    {
-      "name": "support_top",
-      "type": "boolean",
-      "default": false
-    },
-    {
-      "name": "support_role",
-      "type": "string"
-    }
+  "provides": [
+    "support_face"
   ],
-  "provides": ["support_face"],
-  "implementation": "../../impl/index.ts#slab"
+  "source": "operation.ts#slabConstruction"
 }

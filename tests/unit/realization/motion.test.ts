@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { eulerMatrix, mulVec } from "../../../src/dsl/math";
-import type { ResolvedAnimation, ResolvedTrack } from "../../../src/dsl/model";
+import { eulerMatrix, mulVec } from "../../../src/domain/math";
+import type {
+  ResolvedAnimation,
+  ResolvedTrack,
+} from "../../../src/domain/model";
 import {
   clipClock,
   eventOccurrences,

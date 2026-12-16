@@ -9,7 +9,7 @@
 // ../preview and is unit tested without the editor.
 
 import { rgbaBytes } from "../bridge/budget";
-import type { ResolvedProduction } from "../dsl";
+import type { ResolvedProduction } from "../domain";
 import {
   type CameraBasis,
   cameraBasis,

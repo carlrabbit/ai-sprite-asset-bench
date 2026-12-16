@@ -6,7 +6,7 @@
 // instance frame group sits at the placement position and carries the placement rotation, so all
 // instance contents are laid out in asset space relative to it (instance-local unrotated sums).
 
-import type { Vec3 } from "../dsl/math";
+import type { Vec3 } from "../domain/math";
 import { apply, invert } from "./frames";
 import type { PlanChain, PlanInstance } from "./plan";
 

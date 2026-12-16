@@ -15,10 +15,9 @@ import {
   BLOCK_COLORS,
   type BlockMap,
   FLAT_MAPS,
-  PREVIEW_ENTRIES,
   previewSeed,
 } from "../../tests/fixtures/preview/seed";
-import { exampleDocuments } from "../../tests/fixtures/realization/example";
+import { exampleBundle } from "../../tests/fixtures/realization/example";
 import {
   type Decoded,
   decodePng,
@@ -30,8 +29,8 @@ import {
 import { type GroupContext, op, realizeOk } from "../context";
 import { ROOT } from "../host";
 
-const ASSET = { kind: "asset", id: "preview.voxel#shape" } as const;
-const PAIR = { kind: "composition", id: "preview.voxel#rotated_pair" } as const;
+const ASSET = { kind: "asset", id: "preview.ts#shape" } as const;
+const PAIR = { kind: "composition", id: "preview.ts#rotated_pair" } as const;
 
 export async function realizeSeed(
   ctx: GroupContext,
@@ -39,8 +38,7 @@ export async function realizeSeed(
   extra: Record<string, unknown> = {},
 ): Promise<string> {
   const r = await realizeOk(ctx.page, {
-    snapshot: previewSeed(),
-    entries: [...PREVIEW_ENTRIES],
+    bundle: previewSeed(),
     target,
     ...extra,
   } as never);
@@ -490,7 +488,7 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
         views: ["front"],
         sheet: false,
       });
-      expect(posed.pose).toBe("preview.voxel#shifted");
+      expect(posed.pose).toBe("preview.ts#shifted");
       expect(posed.rest).toBe(false);
       const v = posed.views[0] as PreviewView;
       // Same mask, x offset increased by 4 pixels (1 unit): not silently recentered.
@@ -536,7 +534,7 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
         projects: { key: string | null; pose: string | null }[];
       }>(page, "listProjects");
       expect(list.projects.find((p) => p.key === key)?.pose).toBe(
-        "preview.voxel#shifted",
+        "preview.ts#shifted",
       );
     },
   );
@@ -627,30 +625,27 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
     async () => {
       const { ikSeed } = await import("../../tests/fixtures/realization/seeds");
       const { planRealization } = await import("../../src/realize/plan");
-      const { compile } = await import("../../src/dsl");
+      const { compileBundle } = await import("../../src/domain");
       const { apply } = await import("../../src/realize/frames");
       const { cameraBasis, project } = await import("../../src/preview/camera");
       // Only the gold hand tip is kept: its minimum corner is the hand pivot, i.e. the IK end point.
-      let ik = ikSeed()["ik.voxel"] as string;
-      const body = ik.indexOf("    layer body\n");
-      const trim = ik.indexOf("    layer trim\n");
-      ik = ik.slice(0, body) + ik.slice(trim);
-      const snapshot = {
-        "ik.voxel": ik,
-        "profiles.voxel": `production fine
-    projection orthographic
-    elevation 0
-    directions 4
-    pixels_per_unit 32
-    fps 10
-    depth_range -8 8
-    channels
-        color
-`,
-      };
+      const snapshot = ikSeed();
+      for (const d of snapshot.declarations)
+        if (d.kind === "appearance")
+          d.layers = d.layers.filter((l) => l.name !== "body");
+      snapshot.declarations.push({
+        kind: "production",
+        id: "ik.ts#fine",
+        projection: "orthographic",
+        elevation: 0,
+        directions: 4,
+        pixelsPerUnit: 32,
+        fps: 10,
+        depthRange: [-8, 8],
+        channels: ["color"],
+      });
       const r = await realizeOk(page, {
-        snapshot,
-        entries: ["ik.voxel", "profiles.voxel"],
+        bundle: snapshot,
         target: { kind: "composition", id: "asset_scene" },
       });
       const out = await previewOk(ctx, {
@@ -680,7 +675,7 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
         }
       expect(n).toBeGreaterThan(0);
       // Independent target: asset-space IK target (1,2,1) through the instance placement (4,0,3), rot 0 0 90.
-      const compiled = compile(snapshot, { entries: ["ik.voxel"] });
+      const compiled = compileBundle(snapshot);
       if (!compiled.ok) throw new Error("seed does not compile");
       const planned = planRealization(compiled.model, {
         kind: "composition",
@@ -868,13 +863,11 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
     "preview",
     "worked example: orientation sheet of the articulated worker and the eight-view game profile of a static composition",
     async () => {
-      const docs = exampleDocuments();
-      const entries = ["worker.voxel", "scene.voxel"];
+      const docs = exampleBundle();
       const artifacts = join(ROOT, ".tmp", "m0004-artifacts");
       await mkdir(artifacts, { recursive: true });
       const worker = await realizeOk(ctx.page, {
-        snapshot: docs,
-        entries,
+        bundle: docs,
         target: { kind: "asset", id: "green_worker" },
       } as never);
       const o = await previewOk(ctx, {
@@ -898,8 +891,7 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
       expect(o.views[0]?.height).toBe(o.views[2]?.height);
 
       const reach = await realizeOk(ctx.page, {
-        snapshot: docs,
-        entries,
+        bundle: docs,
         target: { kind: "composition", id: "green_reach" },
         options: { staticInspection: true },
       } as never);
@@ -924,7 +916,7 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
       expect(codes).toContain("preview.color-only");
       for (const v of p.views) {
         expect(v.elevation).toBe(45);
-        expect(v.pixelsPerUnit).toBe(64);
+        expect(v.pixelsPerUnit).toBe(80);
       }
       await writeFile(
         join(artifacts, "example-green-reach-game-sheet.png"),

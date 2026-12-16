@@ -2,31 +2,11 @@
   "id": "selection.grouped",
   "kind": "selection",
   "summary": "One draw is reused for group_size consecutive placements, so a whole group shares one candidate (uniform, or weighted when weights are given).",
-  "parameters": [
-    {
-      "name": "seed",
-      "type": "seed",
-      "required": true,
-      "description": "Explicit integer seed."
-    },
-    {
-      "name": "group_size",
-      "type": "integer",
-      "min": 1,
-      "default": 1,
-      "description": "Consecutive placements sharing one draw."
-    },
-    {
-      "name": "weights",
-      "type": "list",
-      "description": "Optional weights per candidate (weighted draws)."
-    }
-  ],
   "context": [
     {
       "name": "eligible",
       "description": "The number of eligible candidates; supplied by the invoking placement (its `candidates` list)."
     }
   ],
-  "implementation": "../../impl/index.ts#groupedSelection"
+  "source": "operation.ts#grouped"
 }

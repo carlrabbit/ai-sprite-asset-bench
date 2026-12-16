@@ -1,0 +1,389 @@
+// Typed source declarations for geometry, materials, rigs, appearance, motion, composition and
+// production. Plain immutable data: references are the referenced definition objects themselves.
+
+import type { InputOf } from "../domain/declarations";
+
+type V3 = readonly [number, number, number];
+export type Vec3 = V3;
+
+export interface Def<K extends string> {
+  readonly $def: K;
+  /** Local logical name; unique inside one selected source. */
+  readonly key: string;
+}
+
+const def = <K extends string, F extends object>(
+  kind: K,
+  fields: F,
+): F & { readonly $def: K } => Object.freeze({ $def: kind, ...fields });
+
+export const isDef = (v: unknown): v is Def<string> =>
+  typeof v === "object" &&
+  v !== null &&
+  typeof (v as { $def?: unknown }).$def === "string";
+
+// ---- materials -------------------------------------------------------------------------------
+
+export interface MaterialDef extends Def<"material"> {
+  readonly color: string;
+}
+export const material = (key: string, color: string): MaterialDef =>
+  def("material", { key, color: color.toUpperCase() });
+
+/** A named material slot, assigned by the model that uses the geometry. */
+export interface SlotRef {
+  readonly $slot: string;
+}
+export const slot = (name: string): SlotRef => Object.freeze({ $slot: name });
+export const isSlot = (v: unknown): v is SlotRef =>
+  typeof v === "object" &&
+  v !== null &&
+  typeof (v as { $slot?: unknown }).$slot === "string";
+
+/**
+ * A material: a typed material, a `#RRGGBB` literal, a slot, or (inside library-backed physical
+ * models) a library reference such as `material.oak` or `palette.shop:floor`.
+ */
+export type MaterialInput = MaterialDef | SlotRef | string;
+
+// ---- geometry --------------------------------------------------------------------------------
+
+/** Inclusive cell box. */
+export interface CellBox {
+  readonly from: V3;
+  readonly to: V3;
+}
+export type Axis = "x" | "y" | "z";
+
+export type Operation =
+  | {
+      readonly op: "fill";
+      readonly material: MaterialInput;
+      readonly box?: CellBox;
+    }
+  | {
+      readonly op: "point";
+      readonly material: MaterialInput;
+      readonly at: V3;
+    }
+  | { readonly op: "remove"; readonly box?: CellBox }
+  | {
+      readonly op: "replace";
+      readonly from: MaterialInput;
+      readonly to: MaterialInput;
+      readonly box?: CellBox;
+    }
+  | { readonly op: "include"; readonly geometry: GeometryDef; readonly at: V3 }
+  | {
+      readonly op: "repeat";
+      readonly box: CellBox;
+      readonly offset: V3;
+      readonly count: number;
+    }
+  | {
+      readonly op: "mirror";
+      readonly box: CellBox;
+      readonly axis: Axis;
+      readonly at: number;
+    }
+  | {
+      readonly op: "slices";
+      readonly axis: Axis;
+      readonly slices: readonly {
+        readonly from: number;
+        readonly to: number;
+        readonly rows: readonly string[];
+      }[];
+    };
+
+export const fill = (material: MaterialInput, box?: CellBox): Operation => ({
+  op: "fill",
+  material,
+  ...(box ? { box } : {}),
+});
+export const point = (material: MaterialInput, at: V3): Operation => ({
+  op: "point",
+  material,
+  at,
+});
+export const remove = (box?: CellBox): Operation => ({
+  op: "remove",
+  ...(box ? { box } : {}),
+});
+export const replace = (
+  from: MaterialInput,
+  to: MaterialInput,
+  box?: CellBox,
+): Operation => ({ op: "replace", from, to, ...(box ? { box } : {}) });
+export const include = (
+  geometry: GeometryDef,
+  at: V3 = [0, 0, 0],
+): Operation => ({ op: "include", geometry, at });
+export const repeat = (box: CellBox, offset: V3, count: number): Operation => ({
+  op: "repeat",
+  box,
+  offset,
+  count,
+});
+export const mirror = (box: CellBox, axis: Axis, at: number): Operation => ({
+  op: "mirror",
+  box,
+  axis,
+  at,
+});
+
+/**
+ * A text voxel map. Leading and trailing blank lines are dropped and the common indentation is
+ * removed; every remaining character (including `.`, empty) is a cell.
+ */
+export function mapRows(map: string | readonly string[]): string[] {
+  if (typeof map !== "string") return [...map];
+  const lines = map.replace(/\r\n?/g, "\n").split("\n");
+  while (lines.length && lines[0]?.trim() === "") lines.shift();
+  while (lines.length && lines[lines.length - 1]?.trim() === "") lines.pop();
+  const indent = Math.min(
+    ...lines
+      .filter((l) => l.trim() !== "")
+      .map((l) => l.length - l.trimStart().length),
+  );
+  return lines.map((l) => l.slice(indent).trimEnd());
+}
+
+/** The same map on every slice of an inclusive range along `axis`. */
+export const slices = (
+  axis: Axis,
+  range: number | readonly [number, number],
+  map: string | readonly string[],
+): Operation => {
+  const [from, to] = typeof range === "number" ? [range, range] : range;
+  return {
+    op: "slices",
+    axis,
+    slices: [{ from, to, rows: mapRows(map) }],
+  };
+};
+
+export interface GeometryDef extends Def<"geometry"> {
+  readonly size: V3;
+  /** Edge length of one cell. */
+  readonly cellCm: 1 | 10 | 100;
+  readonly originCm?: V3;
+  readonly palette?: Readonly<Record<string, MaterialInput>>;
+  readonly operations: readonly Operation[];
+}
+export const geometry = (g: Omit<GeometryDef, "$def">): GeometryDef =>
+  def("geometry", g);
+
+// ---- rigs ------------------------------------------------------------------------------------
+
+type Body<K extends Parameters<typeof def>[0], T> = Omit<T, "kind" | "id"> & {
+  readonly key: string;
+  readonly $def?: K;
+};
+
+export interface RigContractDef extends Def<"rig_contract"> {
+  readonly bones: InputOf<"rig_contract">["bones"];
+  readonly anchors?: InputOf<"rig_contract">["anchors"];
+  readonly chains?: InputOf<"rig_contract">["chains"];
+}
+export const rigContract = (
+  c: Body<"rig_contract", InputOf<"rig_contract">>,
+): RigContractDef => def("rig_contract", c);
+
+export interface RigDef extends Def<"rig"> {
+  readonly contract: RigContractDef;
+  readonly bones: InputOf<"rig">["bones"];
+  readonly anchors?: InputOf<"rig">["anchors"];
+  readonly chains?: InputOf<"rig">["chains"];
+}
+export const rig = (r: Omit<RigDef, "$def">): RigDef => def("rig", r);
+
+// ---- appearance and assets -------------------------------------------------------------------
+
+export interface Part {
+  readonly name: string;
+  readonly geometry: GeometryDef;
+  readonly attach: string;
+  readonly position?: V3;
+  readonly rotation?: V3;
+}
+export const part = (
+  name: string,
+  geometry: GeometryDef,
+  at: { attach: string; position?: V3; rotation?: V3 },
+): Part => ({ name, geometry, ...at });
+
+export interface Sublayer {
+  readonly name: string;
+  readonly parts: readonly Part[];
+}
+export const sublayer = (name: string, parts: readonly Part[]): Sublayer => ({
+  name,
+  parts,
+});
+export interface Layer {
+  readonly name: string;
+  readonly priority: number;
+  readonly parts?: readonly Part[];
+  readonly sublayers?: readonly Sublayer[];
+}
+export const layer = (
+  name: string,
+  priority: number,
+  parts: readonly Part[],
+  sublayers?: readonly Sublayer[],
+): Layer => ({
+  name,
+  priority,
+  ...(parts.length ? { parts } : {}),
+  ...(sublayers ? { sublayers } : {}),
+});
+
+export interface AppearanceDef extends Def<"appearance"> {
+  readonly rig: RigDef;
+  readonly layers: readonly Layer[];
+}
+export const appearance = (a: Omit<AppearanceDef, "$def">): AppearanceDef =>
+  def("appearance", a);
+
+export interface AssetDef extends Def<"asset"> {
+  readonly appearance: AppearanceDef;
+  readonly bounds?: { readonly min: V3; readonly max: V3 };
+  readonly footprint?: { readonly min: V3; readonly max: V3 };
+}
+export const asset = (a: Omit<AssetDef, "$def">): AssetDef => def("asset", a);
+
+// ---- motion ----------------------------------------------------------------------------------
+
+export interface PoseDef extends Def<"pose"> {
+  readonly contract: RigContractDef;
+  readonly rotations?: InputOf<"pose">["rotations"];
+  readonly translations?: InputOf<"pose">["translations"];
+  readonly targets?: InputOf<"pose">["targets"];
+}
+export const pose = (p: Omit<PoseDef, "$def">): PoseDef => def("pose", p);
+
+export type Track = NonNullable<InputOf<"animation">["tracks"]>[number];
+export type KeyInput = readonly [time: number, value: V3];
+type Interpolation = "linear" | "step";
+
+const track = (
+  property: Track["property"],
+  target: string,
+  keys: readonly KeyInput[],
+  extra: { space?: Track["space"]; interpolation?: Interpolation } = {},
+): Track => ({
+  property,
+  target,
+  ...extra,
+  keys: keys.map(([time, value]) => ({ time, value: [...value] })),
+});
+export const rotate = (
+  bone: string,
+  keys: readonly KeyInput[],
+  o?: { interpolation?: Interpolation },
+): Track => track("rotate", bone, keys, o);
+export const translate = (
+  bone: string,
+  keys: readonly KeyInput[],
+  o?: { interpolation?: Interpolation },
+): Track => track("translate", bone, keys, o);
+export const reach = (
+  chain: string,
+  space: "local" | "asset" | "composition",
+  keys: readonly KeyInput[],
+  o?: { interpolation?: Interpolation },
+): Track => track("target", chain, keys, { space, ...o });
+
+export interface AnimationDef extends Def<"animation"> {
+  readonly contract: RigContractDef;
+  readonly duration: number;
+  readonly loop: boolean;
+  readonly basePose?: PoseDef;
+  readonly tracks?: readonly Track[];
+  readonly events?: InputOf<"animation">["events"];
+}
+export const animation = (a: Omit<AnimationDef, "$def">): AnimationDef =>
+  def("animation", a);
+
+// ---- composition -----------------------------------------------------------------------------
+
+export interface Instance {
+  readonly name: string;
+  readonly asset: AssetDef;
+  readonly position?: V3;
+  readonly rotation?: V3;
+  readonly pose?: PoseDef;
+  readonly play?: {
+    readonly animation: AnimationDef;
+    readonly start: number;
+  };
+  readonly align?: {
+    readonly anchor: string;
+    readonly target: { readonly instance: string; readonly anchor: string };
+  };
+}
+export const instance = (
+  name: string,
+  asset: AssetDef,
+  o: Omit<Instance, "name" | "asset"> = {},
+): Instance => ({ name, asset, ...o });
+
+export type Constraint = NonNullable<
+  InputOf<"composition">["constraints"]
+>[number];
+export const follow = (
+  instance: string,
+  chain: string,
+  target: { instance: string; anchor: string },
+  start: number,
+  end: number,
+): Constraint => ({ kind: "follow", instance, chain, target, start, end });
+export const plant = (
+  instance: string,
+  chain: string,
+  start: number,
+  end: number,
+): Constraint => ({ kind: "plant", instance, chain, start, end });
+
+export interface CompositionDef extends Def<"composition"> {
+  readonly duration?: number;
+  readonly instances: readonly Instance[];
+  readonly constraints?: readonly Constraint[];
+}
+export const composition = (c: Omit<CompositionDef, "$def">): CompositionDef =>
+  def("composition", c);
+
+// ---- production ------------------------------------------------------------------------------
+
+export type ProductionDef = Def<"production"> &
+  Omit<InputOf<"production">, "kind" | "id" | "projection"> & {
+    readonly projection?: "orthographic";
+  };
+export const production = (p: Omit<ProductionDef, "$def">): ProductionDef =>
+  def("production", p) as ProductionDef;
+
+export type DomainDef =
+  | MaterialDef
+  | GeometryDef
+  | RigContractDef
+  | RigDef
+  | AppearanceDef
+  | AssetDef
+  | PoseDef
+  | AnimationDef
+  | CompositionDef
+  | ProductionDef;
+
+export const DOMAIN_KINDS: ReadonlySet<string> = new Set([
+  "material",
+  "geometry",
+  "rig_contract",
+  "rig",
+  "appearance",
+  "asset",
+  "pose",
+  "animation",
+  "composition",
+  "production",
+]);

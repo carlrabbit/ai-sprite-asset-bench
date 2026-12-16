@@ -1,0 +1,163 @@
+# TypeScript authoring API
+
+Asset sources are ordinary TypeScript modules. Import from `ai-sprite-asset-bench/author` (and, for reusable library operations, `ai-sprite-asset-bench/author/operations`). This page lists what the API declares; observable behavior is defined by the [domain semantics](specs/dsl-semantics.md), the [authoring contract](specs/typescript-authoring.md) and the [sprite production contract](specs/sprite-production.md).
+
+## Sources and evaluation
+
+Bun evaluates the selected modules; the results become a validated, data-only declaration bundle. The editor only receives that bundle. Sources are **trusted code** that runs on your machine with your rights: the evaluation is not a sandbox, so select only files you trust.
+
+- Use any ordinary TypeScript: constants, arithmetic, imports, functions, loops. Keep sources deterministic; use a `seed` parameter for randomness.
+- A definition is an immutable value with a `key` (an identifier, unique within one selected source). References between definitions are the objects themselves, not strings.
+- A declaration id is `<source>#<key>`. Sources selected on the command line or over MCP are named `workspace/<workspace-relative path>`, so a target or production profile is `workspace/scene.ts#hero`, or just `hero` when that name is unique.
+- Selected definitions bring everything they reference. `export` what you want to target.
+- Textual voxel documents, JSON models and generated DSL text are not accepted.
+
+```ts
+import { fill, geometry, material } from "ai-sprite-asset-bench/author";
+
+export const paint = material("paint", "#AA2222");
+
+export const post = geometry({
+  key: "post",
+  size: [1, 8, 1],
+  cellCm: 10,
+  operations: [fill(paint)],
+});
+```
+
+## Materials and slots
+
+- `material(key, "#RRGGBB")` declares a named sRGB material.
+- A material input is a material, a `"#RRGGBB"` literal, `slot(name)`, or, inside library-backed physical models, a library reference such as `"material.oak"` or `"palette.shop:floor"`.
+- `slot(name)` leaves the material open. The model that uses the geometry assigns it through `materials`, so one shape serves several appearances. An unassigned slot is an error.
+
+## Geometry
+
+`geometry({ key, size, cellCm, originCm?, palette?, operations })`. `size` is in cells; `cellCm` is `1`, `10` or `100`; `originCm` is an integer offset subtracted from all cells. Coordinates are integer cell indices and boxes (`{ from, to }`) are inclusive. The volume starts empty and operations apply in order; later writes win.
+
+| Operation | Effect |
+|---|---|
+| `fill(material, box?)` | set cells (whole volume without a box) |
+| `point(material, [x,y,z])` | set one cell |
+| `remove(box?)` | empty cells |
+| `replace(from, to, box?)` | recolor matching occupied cells |
+| `include(geometry, at?)` | copy another geometry's occupied cells (same `cellCm`) |
+| `repeat(box, offset, count)` | copy the box's cells `count` more times |
+| `mirror(box, axis, at)` | copy reflected about the grid boundary `at` |
+| `slices(axis, n \| [from, to], map)` | draw cross-sections from a text map |
+
+A text map is the most legible way to state a shape. Each character is one cell, `.` is empty and every other character must be a `palette` symbol. Common indentation and surrounding blank lines are ignored.
+
+```ts
+import { geometry, material, slices } from "ai-sprite-asset-bench/author";
+
+const BODY = `
+  ..BBBBB..
+  BBBBBBBBB
+  ..BBBBB..
+`;
+
+export const slab = geometry({
+  key: "slab",
+  size: [9, 2, 3],
+  cellCm: 1,
+  palette: { B: material("body", "#B64938") },
+  operations: [slices("y", [0, 1], BODY)],
+});
+```
+
+Map orientation:
+
+| Fixed axis | Columns | Rows |
+|---|---|---|
+| X | Z increasing | Y decreasing from the top |
+| Y | X increasing | Z increasing |
+| Z | X increasing | Y decreasing from the top |
+
+## Physical models and configuration
+
+A physical model composes geometry, box pieces, regions, children and surface effects in integer centimeters. Models are resolved by the authoring resolver (`bun run asset`, or `model` over MCP), which generates one asset and a default production profile `<name>_production`.
+
+```ts
+import { fill, geometry, model, slot } from "ai-sprite-asset-bench/author";
+
+const panel = geometry({
+  key: "panel",
+  size: [6, 8, 1],
+  cellCm: 10,
+  operations: [fill(slot("paint"))],
+});
+
+export const sign = model({
+  key: "sign",
+  materials: { paint: "#2040C0" },
+  geometry: [{ key: "board", geometry: panel }],
+});
+```
+
+`ModelSpec` members: `pieces` (axis-aligned boxes `{key, minCm?, sizeCm, material, cellCm?}`), `geometry` (voxel geometry, optionally with its own slot `materials`), `regions` (named boxes, planar regions, faces and frames; `support: true` marks a box whose local z = 0 face carries items), `envelope`, `children`, `effects`, `partitions`, `partition`, `materials`, `intent`, `properties`, `built`.
+
+A child has a `key` and one of `use` (a model, configurable model, configured use or library id), `inline` (a nested `ModelSpec`) or `place` (a placement operation with candidates); plus `parameters`, `variant`, `materials`, `positionCm`, `quarterTurns`, `attach`, `partition`, `partitionMap`, `expose`, `intent`.
+
+### Parameters
+
+One schema gives the static type, the runtime check and the discovery metadata. Discovery reads the schema and never runs the factory.
+
+```ts
+import { configure, defineModel, integer } from "ai-sprite-asset-bench/author";
+
+export const windowFrame = defineModel(
+  {
+    widthCm: integer({ default: 180, min: 60, max: 300 }),
+    heightCm: integer({ default: 120, min: 60 }),
+  },
+  (p) => ({
+    pieces: [
+      { key: "sill", sizeCm: [p.widthCm, 5, 10], material: "#B0A090" },
+    ],
+  }),
+  { variants: { wide: { widthCm: 240 } } },
+);
+
+export const narrow = configure(windowFrame, { widthCm: 120 });
+```
+
+Descriptors: `integer`, `number`, `bool`, `string`, `seed`, `list`, `object`, `reference`, `choice(values)`. Each takes `default`, `required`, `description`; numbers take `min` and `max`. A parameter with a default or `required: true` is non-optional inside the factory.
+
+## Rigging
+
+- `rigContract({ key, bones, anchors?, chains? })`: the named skeleton, without transforms.
+- `rig({ key, contract, bones, anchors?, chains? })`: concrete rest positions, anchor transforms and chain poles.
+
+## Appearance and assets
+
+- `part(name, geometry, { attach, position?, rotation? })` places a geometry's origin relative to a bone.
+- `layer(name, priority, parts, sublayers?)` and `sublayer(name, parts)` define the render partitions. Production never regroups them.
+- `appearance({ key, rig, layers })` and `asset({ key, appearance, bounds?, footprint? })`.
+
+A variant is ordinary TypeScript: build the layer list you want, reusing the same parts.
+
+Physical models describe surface detail with ordered `effects`: `{ region, use: "detailing.pattern", parameters }` (also `variation`, `wear`, `crack`, `text`). Effects color a planar region's discrete cell grid; they never change geometry, depth or silhouette, and an effect that touches no face is an error.
+
+## Motion
+
+- `pose({ key, contract, rotations?, translations?, targets? })`: offsets from rest, plus optional IK targets.
+- `animation({ key, contract, duration, loop, basePose?, tracks?, events? })`.
+- Tracks: `rotate(bone, keys)`, `translate(bone, keys)`, `reach(chain, space, keys)` with `space` one of `local`, `asset`, `composition`. Keys are `[seconds, [x, y, z]]`; `{ interpolation: "step" }` holds values.
+
+Motion names the contract, so every rig of that contract can use it.
+
+## Composition
+
+`composition({ key, instances, duration?, constraints? })` places assets in a common frame.
+
+- `instance(name, asset, { position?, rotation?, pose?, play?, align? })`; `play: { animation, start }`.
+- `follow(instance, chain, { instance, anchor }, start, end)` and `plant(instance, chain, start, end)`.
+
+## Production
+
+`production({ key, elevation, views | directions, pixelsPerUnit, fps, depthRange, channels, ambient?, lightingSpace?, lights? })` describes orthographic cameras and output channels (`color`, `depth`). Scale, views and lighting belong to the profile, never to the asset: add another profile instead of editing geometry for another resolution. Add profiles to a physical model with `--profile-source` (CLI) or `sources` (MCP).
+
+## Diagnostics
+
+Failures carry `severity`, `phase`, `code`, `message` and, when known, the `declaration` id and `member` (operation, bone, track), with `expected`, `actual` and `related`. There are no source line numbers: the sources are ordinary TypeScript, so use declaration and member names to find the cause. Type errors are found by your TypeScript compiler; every value is checked again at run time.

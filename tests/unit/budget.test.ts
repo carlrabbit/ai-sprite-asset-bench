@@ -9,7 +9,7 @@ import {
   utf8Bytes,
 } from "../../src/bridge/budget";
 import { MAX_FRAME_BYTES } from "../../src/bridge/protocol";
-import type { ResolvedAnimation } from "../../src/dsl/model";
+import type { ResolvedAnimation } from "../../src/domain/model";
 import { eventOccurrences, MotionRangeError } from "../../src/realize/motion";
 import { jsonBytes } from "../../src/realize/utf8";
 

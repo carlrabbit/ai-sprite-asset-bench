@@ -13,11 +13,12 @@ import {
 } from "../bridge/budget";
 import { MAX_FRAME_BYTES } from "../bridge/protocol";
 import {
-  compile,
+  type CompileResult,
+  compileBundle,
   type Diagnostic,
   formatDiagnostic,
   type ResolvedModel,
-} from "../dsl";
+} from "../domain";
 import {
   ORIENTATION_DEFAULT_PPU,
   ORIENTATION_ELEVATION,
@@ -136,9 +137,8 @@ export type Outcome<T> =
   | { readonly ok: false; readonly failure: Failure };
 
 export interface RealizeRequest {
-  /** Source snapshot: document path -> text. Only the entries and their explicit imports are read. */
-  readonly snapshot: Readonly<Record<string, string>>;
-  readonly entries: readonly string[];
+  /** Data-only declaration bundle (untrusted; validated and compiled before any native change). */
+  readonly bundle: unknown;
   readonly target: RealizeTarget;
   readonly options?: RealizeOptions;
   /** Explicit authorization to replace the generated project this target already owns. */
@@ -391,7 +391,7 @@ const errorMessage = (e: unknown): string =>
   e instanceof Error ? e.message : String(e);
 
 /**
- * Compile the snapshot, plan the target and (only if both succeed) create a new Generic Model
+ * Compile the bundle, plan the target and (only if both succeed) create a new Generic Model
  * project. A target that already owns a project needs `replace`: the replacement is built first and
  * the previous owned project is closed only after the candidate succeeded; on any failure the
  * previous project is left as it was and an incomplete candidate is discarded.
@@ -401,9 +401,9 @@ export function realize(req: RealizeRequest): Promise<RealizeResult> {
 }
 
 async function realizeNow(req: RealizeRequest): Promise<RealizeResult> {
-  let compiled: ReturnType<typeof compile>;
+  let compiled: CompileResult;
   try {
-    compiled = compile(req.snapshot, { entries: req.entries });
+    compiled = compileBundle(req.bundle);
   } catch (e) {
     return fail(
       "source",
@@ -1418,7 +1418,6 @@ export interface DeclarationInfo {
   readonly kind: string;
   readonly name: string;
   readonly document: string;
-  readonly line: number;
   /** Production profiles: what a preview request can select. */
   readonly profile?: {
     readonly views: readonly { name: string; azimuth: number }[];
@@ -1431,20 +1430,17 @@ export interface DeclarationInfo {
 }
 
 /**
- * Compile a source snapshot with the same compiler realization uses. Creates, selects and changes
+ * Compile a declaration bundle with the same compiler realization uses. Creates, selects and changes
  * no native project; the result is diagnostics plus the declarations that can be targeted.
  */
-export function validate(req: {
-  readonly snapshot: Readonly<Record<string, string>>;
-  readonly entries: readonly string[];
-}): Outcome<{
+export function validate(req: { readonly bundle: unknown }): Outcome<{
   readonly documents: readonly string[];
   readonly declarations: readonly DeclarationInfo[];
   readonly warnings: readonly Diagnostic[];
 }> {
-  let compiled: ReturnType<typeof compile>;
+  let compiled: CompileResult;
   try {
-    compiled = compile(req.snapshot, { entries: req.entries });
+    compiled = compileBundle(req.bundle);
   } catch (e) {
     return fail(
       "source",
@@ -1467,7 +1463,6 @@ export function validate(req: {
       kind: d.kind,
       name: d.name,
       document: d.document,
-      line: d.span.line,
       ...(d.kind === "production"
         ? {
             profile: {

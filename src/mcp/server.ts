@@ -12,6 +12,7 @@ import { z } from "zod";
 import { BRIDGE_PROTOCOL, OPERATIONS } from "../bridge/protocol";
 import { compatibility } from "../bridge/version";
 import { BridgeClient, BridgeUnavailable, endpointFromEnv } from "./client";
+import type { Evaluation } from "./evaluate";
 import { writeOutputs } from "./output";
 import {
   BUILD,
@@ -22,11 +23,7 @@ import {
   TOPICS,
   topicByName,
 } from "./reference";
-import {
-  normalizeDocumentName,
-  readWorkspace,
-  WorkspaceError,
-} from "./workspace";
+import { evaluateSources } from "./sources";
 
 export const TOOL_NAMES = [
   "status",
@@ -45,13 +42,14 @@ export const TOOL_NAMES = [
   "produce",
 ] as const;
 
-const INSTRUCTIONS = `AI Sprite Asset Bench: author voxel DSL sources with your own file tools, then validate, realize and preview them in Blockbench.
-Loop: get_reference (topic 'guide' first; slices geometry, rigging, appearance, motion, composition, production; full 'example') -> write .voxel files -> validate (workspace {root, files} + entries, or an inline snapshot) -> realize (target asset/composition; result 'key') -> preview (mode 'orientation' for the standard front/left/back/right rest-pose sheet, or profile '<production>' for a profile's views) -> refine sources and realize again with replace.
-Conventions: +Z is forward, +X is the anatomical left; imports and entries are explicit file lists (no discovery); .bbmodel files are derived artifacts, never source. Put the production profile's document in entries when it is a separate file.
+const INSTRUCTIONS = `AI Sprite Asset Bench: author assets as TypeScript modules with your own file tools, then validate, realize and preview them in Blockbench.
+Loop: get_reference (topic 'guide' first; 'modeling' and 'review' for method; 'api' for the authoring API; slices geometry, rigging, appearance, motion, composition, production) -> write .ts modules that import from "ai-sprite-asset-bench/author" -> validate (workspace directory + sources ["file.ts#export"] and/or model "file.ts#export" or a reusable library id) -> realize (target asset/composition, or just model; result 'key') -> preview (mode 'orientation' for the standard front/left/back/right rest-pose sheet, or profile '<production>' for a profile's views) -> refine sources and realize again with replace.
+Sources are trusted code: the server evaluates the selected module (and whatever it imports) in a fresh Bun process. Selected files must lie inside the workspace; nothing is discovered. .bbmodel files are derived artifacts, never source.
+Conventions: +Z is forward, +X is the anatomical left.
 Production: produce {key, profile, outputDir} writes the engine-independent sprite package of a realized target (every authored layer/sublayer partition of every instance, each profile view and frame, as individual color [+ depth] PNGs plus manifest.json) directly into the NEW directory outputDir; the editor plugin must be allowed to write in outputDir's parent (File > Allow sprite production output folder...). No image data returns; atlas packing belongs to the game engine's import pipeline. Realize animated targets without staticInspection.
 Preview is a deterministic offscreen color render of the realized native model (orthographic, common origin/scale, transparent PNG). A profile that requests depth still yields color only.
 Motion is evaluated in continuous time (seconds), always from the definitions: realize an asset with target.animation (and optional target.time, default 0) or a composition (animated at its time 0 unless staticInspection:true); then evaluate {key, times[], events?} for exact scene samples (roots, anchors, clip clocks, IK/constraint outcomes; nonmutating), set_time {key, time} to move the editor playhead, and preview with time/times for a temporal contact sheet (one row per time, one column per view). Events are metadata only. Static pose tools (set_pose) end clip inspection.
-Failures: tool results with isError carry failure {phase, code, message, diagnostics?}. Phase 'bridge' means the editor is not connected (start Blockbench with the plugin and its bridge); get_reference and status work offline.`;
+Failures: tool results with isError carry failure {phase, code, message, diagnostics?}. Phase 'source' means selecting or evaluating your modules failed; phase 'bridge' means the editor is not connected (start Blockbench with the plugin and its bridge); get_reference and status work offline.`;
 
 const failureSchema = z.looseObject({
   phase: z.string(),
@@ -70,37 +68,44 @@ const outcomeShape = {
 };
 
 const sourceShape = {
-  snapshot: z
-    .record(z.string(), z.string())
-    .optional()
-    .describe(
-      "In-memory sources: logical document path -> text. Use this OR workspace.",
-    ),
+  // Optional and tolerant of an object only so that removed textual requests reach the handler and
+  // get an explicit 'source.textual-removed' instead of a generic schema error.
   workspace: z
-    .object({
-      root: z
-        .string()
-        .describe(
-          "Workspace directory (absolute recommended; relative resolves against the server's working directory)",
-        ),
-      files: z
-        .array(z.string())
-        .min(1)
-        .describe(
-          "Source files relative to root, listed explicitly (entries and every file they import, plus a separate profile file if used)",
-        ),
-    })
+    .union([z.string(), z.looseObject({})])
     .optional()
     .describe(
-      "Explicit workspace files read by the server; logical names are the normalized relative paths.",
+      "Required: workspace directory bounding the selected source files (absolute recommended; relative resolves against the server's working directory)",
     ),
-  entries: z
+  sources: z
     .array(z.string())
-    .min(1)
+    .optional()
     .describe(
-      "Entry documents (logical paths) compiled together with their explicit imports",
+      "Trusted modules of domain definitions: 'file.ts#export' or 'file.ts' (all definitions). With 'model', these add source-owned declarations such as production profiles.",
     ),
+  model: z
+    .string()
+    .optional()
+    .describe(
+      "A physical model: 'file.ts#export' inside the workspace, or a reusable id of the library",
+    ),
+  library: z
+    .string()
+    .optional()
+    .describe("Reusable library root (default <workspace>/library)"),
+  parameters: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe("Model configuration values"),
+  variant: z.string().optional().describe("Model configuration variant"),
+  name: z.string().optional().describe("Asset name of the model selection"),
+  pixelsPerUnit: z
+    .number()
+    .positive()
+    .optional()
+    .describe("Pixel density of the model's generated production profile"),
 };
+/** Inputs of the removed textual source format, refused explicitly. */
+const REMOVED_INPUTS = ["snapshot", "entries"] as const;
 
 type Json = Record<string, unknown>;
 interface ToolResult {
@@ -116,11 +121,9 @@ interface ToolResult {
 const text = (t: string) => ({ type: "text" as const, text: t });
 
 function fmtDiag(d: Json): string {
-  const span = d.span as
-    | { document: string; line: number; column: number }
-    | null
-    | undefined;
-  const at = span ? `${span.document}:${span.line}:${span.column} ` : "";
+  const at = d.declaration
+    ? `${String(d.declaration)}${d.member ? `.${String(d.member)}` : ""} `
+    : "";
   return `${at}${String(d.severity ?? "error")} ${String(d.code ?? "")}: ${String(d.message ?? "")}`;
 }
 
@@ -180,12 +183,6 @@ export interface ServerDeps {
   readonly cwd?: string;
 }
 
-interface SourceInput {
-  snapshot?: Record<string, string> | undefined;
-  workspace?: { root: string; files: string[] } | undefined;
-  entries: string[];
-}
-
 /** Build the server. Nothing connects to the editor until a tool needs it. */
 export function createMcpServer(deps: ServerDeps): McpServer {
   const cwd = deps.cwd ?? process.cwd();
@@ -209,73 +206,27 @@ export function createMcpServer(deps: ServerDeps): McpServer {
     }
   }
 
-  /** Resolve snapshot or workspace into the bridge's snapshot + entries. */
+  /** Evaluate the selected modules in a child process into the bridge's data bundle. */
   async function sources(
-    input: SourceInput,
+    input: Record<string, unknown>,
   ): Promise<
-    | { ok: true; snapshot: Record<string, string>; entries: string[] }
+    | { ok: true; value: Extract<Evaluation, { ok: true }> }
     | { ok: false; result: ToolResult }
   > {
-    if ((input.snapshot === undefined) === (input.workspace === undefined))
+    const removed = REMOVED_INPUTS.filter((k) => k in input);
+    if (removed.length > 0 || typeof input.workspace !== "string")
       return {
         ok: false,
         result: fail(
           "source",
-          "source.input",
-          "provide exactly one of 'snapshot' (inline sources) or 'workspace' ({root, files})",
+          "source.textual-removed",
+          "textual sources ('snapshot', 'entries', workspace {root, files}) are no longer supported; pass 'workspace' (a directory) with TypeScript 'sources' and/or 'model'",
         ),
       };
-    let entries: string[];
-    try {
-      entries = input.entries.map(normalizeDocumentName);
-    } catch (e) {
-      return {
-        ok: false,
-        result: fail(
-          "source",
-          (e as WorkspaceError).code ?? "source.entries",
-          (e as Error).message,
-        ),
-      };
-    }
-    if (input.workspace) {
-      try {
-        const ws = await readWorkspace(input.workspace, cwd);
-        return { ok: true, snapshot: ws.snapshot, entries };
-      } catch (e) {
-        if (e instanceof WorkspaceError)
-          return { ok: false, result: fail("source", e.code, e.message) };
-        throw e;
-      }
-    }
-    const snapshot: Record<string, string> = {};
-    try {
-      for (const [k, v] of Object.entries(
-        input.snapshot as Record<string, string>,
-      )) {
-        const name = normalizeDocumentName(k);
-        if (name in snapshot)
-          return {
-            ok: false,
-            result: fail(
-              "source",
-              "workspace.duplicate",
-              `snapshot documents '${k}' and another name the same document '${name}'`,
-            ),
-          };
-        snapshot[name] = v;
-      }
-    } catch (e) {
-      return {
-        ok: false,
-        result: fail(
-          "source",
-          (e as WorkspaceError).code ?? "source.snapshot",
-          (e as Error).message,
-        ),
-      };
-    }
-    return { ok: true, snapshot, entries };
+    const value = await evaluateSources(input as never, cwd);
+    return value.ok
+      ? { ok: true, value }
+      : { ok: false, result: fail("source", value.code, value.message) };
   }
 
   const abs = (p: string): string => (isAbsolute(p) ? p : resolve(cwd, p));
@@ -379,9 +330,9 @@ export function createMcpServer(deps: ServerDeps): McpServer {
   server.registerTool(
     "get_reference",
     {
-      title: "DSL reference and authoring knowledge",
+      title: "Authoring reference and knowledge",
       description:
-        "Without `topic`: the topic index. With `topic`: that reference text (guide, geometry, rigging, appearance, motion, composition, production, example, grammar, semantics, production-contract, compiler). Version-matched to this server; available without the editor.",
+        "Without `topic`: the topic index. With `topic`: that reference text (guide, modeling, review, api, geometry, rigging, appearance, motion, composition, production, semantics, production-contract). Version-matched to this server; available without the editor.",
       inputSchema: z.object({
         topic: z
           .string()
@@ -481,10 +432,10 @@ export function createMcpServer(deps: ServerDeps): McpServer {
   server.registerTool(
     "validate",
     {
-      title: "Validate DSL sources",
+      title: "Validate asset sources",
       description:
-        "Compile sources with the same compiler `realize` uses; creates or changes nothing in the editor. Returns structured diagnostics (document, line, column, code) and the declarations that can be targeted (ids, kinds; production profiles list their views).",
-      inputSchema: z.object(sourceShape),
+        "Compile sources with the same compiler `realize` uses; creates or changes nothing in the editor. Returns structured diagnostics (declaration, member, code) and the declarations that can be targeted (ids, kinds; production profiles list their views).",
+      inputSchema: z.looseObject(sourceShape),
       outputSchema: z.looseObject({
         ...outcomeShape,
         declarations: z
@@ -504,15 +455,11 @@ export function createMcpServer(deps: ServerDeps): McpServer {
     async (input) => {
       const src = await sources(input);
       if (!src.ok) return src.result;
-      return viaBridge(
-        "validate",
-        { snapshot: src.snapshot, entries: src.entries },
-        (r) => {
-          const decls = (r.declarations as Json[]) ?? [];
-          const warns = (r.warnings as Json[]) ?? [];
-          return `valid: ${((r.documents as string[]) ?? []).length} document(s), ${decls.length} declaration(s)${warns.length ? `, ${warns.length} warning(s)\n${warns.map(fmtDiag).join("\n")}` : ""}\n${decls.map((d) => `  ${String(d.kind)} ${String(d.id)}`).join("\n")}`;
-        },
-      );
+      return viaBridge("validate", { bundle: src.value.bundle }, (r) => {
+        const decls = (r.declarations as Json[]) ?? [];
+        const warns = (r.warnings as Json[]) ?? [];
+        return `valid: ${((r.documents as string[]) ?? []).length} document(s), ${decls.length} declaration(s)${warns.length ? `, ${warns.length} warning(s)\n${warns.map(fmtDiag).join("\n")}` : ""}\n${decls.map((d) => `  ${String(d.kind)} ${String(d.id)}`).join("\n")}`;
+      });
     },
   );
 
@@ -523,29 +470,36 @@ export function createMcpServer(deps: ServerDeps): McpServer {
       title: "Realize an asset or composition in Blockbench",
       description:
         "Compile and create a generated Blockbench Generic Model project for one target. A target that already owns a project needs replace:true. Returns the ownership `key`, counts, warnings (including unsatisfied IK/alignment) and motion status. A composition with clips or constraints is evaluated at time 0 (follow/plant constraints included); staticInspection:true keeps the old structure-only realization. An asset with target.animation is evaluated at target.time (default 0).",
-      inputSchema: z.object({
+      inputSchema: z.looseObject({
         ...sourceShape,
-        target: z.object({
-          kind: z.enum(["asset", "composition"]),
-          id: z.string().describe("Qualified id (doc#name) or a unique name"),
-          pose: z
-            .string()
-            .optional()
-            .describe("Named static pose (asset only)"),
-          animation: z
-            .string()
-            .optional()
-            .describe(
-              "Animation to evaluate (asset only; qualified id or unique name; mutually exclusive with pose)",
-            ),
-          time: z
-            .number()
-            .min(0)
-            .optional()
-            .describe(
-              "Seconds; asset+animation or composition with motion (default 0)",
-            ),
-        }),
+        target: z
+          .object({
+            kind: z.enum(["asset", "composition"]).default("asset"),
+            id: z
+              .string()
+              .optional()
+              .describe(
+                "Qualified id (source#key) or a unique name; omit to realize the selected 'model'",
+              ),
+            pose: z
+              .string()
+              .optional()
+              .describe("Named static pose (asset only)"),
+            animation: z
+              .string()
+              .optional()
+              .describe(
+                "Animation to evaluate (asset only; qualified id or unique name; mutually exclusive with pose)",
+              ),
+            time: z
+              .number()
+              .min(0)
+              .optional()
+              .describe(
+                "Seconds; asset+animation or composition with motion (default 0)",
+              ),
+          })
+          .optional(),
         staticInspection: z.boolean().optional(),
         replace: z
           .boolean()
@@ -573,12 +527,20 @@ export function createMcpServer(deps: ServerDeps): McpServer {
     async (input) => {
       const src = await sources(input);
       if (!src.ok) return src.result;
+      const kind = input.target?.kind ?? "asset";
+      const id = input.target?.id ?? src.value.assetId;
+      if (id === undefined)
+        return fail(
+          "source",
+          "source.input",
+          "give target.id, or select a 'model'",
+        );
       return viaBridge(
         "realize",
         {
-          snapshot: src.snapshot,
-          entries: src.entries,
-          target: input.target,
+          bundle: src.value.bundle,
+          ...(src.value.authoring ? { authoring: src.value.authoring } : {}),
+          target: { ...input.target, kind, id },
           options: { staticInspection: input.staticInspection ?? false },
           replace: input.replace ?? false,
           ...(input.key ? { key: input.key } : {}),

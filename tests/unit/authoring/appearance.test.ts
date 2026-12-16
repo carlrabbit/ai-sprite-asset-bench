@@ -32,11 +32,13 @@ const marks = (g: Grid): string[] => {
 const colorAt = (g: Grid, i: number, j: number): RGB | null =>
   applyCell(g, j * g.width + i, BASE);
 const fx = (g: Grid, name: string, p: Record<string, unknown>) =>
-  (EFFECTS[name] as (g: Grid, p: never, at: string) => unknown)(
-    g,
-    p as never,
-    "t",
-  );
+  (
+    EFFECTS[name as keyof typeof EFFECTS] as (
+      g: Grid,
+      p: never,
+      at: string,
+    ) => unknown
+  )(g, p as never, "t");
 
 describe("pattern effects", () => {
   test("checker parity uses Euclidean floor (tile 2x2: (0,0)=A (2,0)=B (2,2)=A)", () => {

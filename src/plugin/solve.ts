@@ -4,7 +4,7 @@
 // upstream chain that moved a parent bone is honored. The scheduling itself is pure (see
 // ../realize/schedule); this file only talks to the host.
 
-import type { Vec3 } from "../dsl/math";
+import type { Vec3 } from "../domain/math";
 import { apply, distance, type Frame } from "../realize/frames";
 import type { PlanChain, PlanInstance, RealizationPlan } from "../realize/plan";
 import {

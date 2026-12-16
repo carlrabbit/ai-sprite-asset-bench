@@ -6,7 +6,7 @@
 // Everything here is synchronous (scoped fs sync variants): no await can interleave another
 // selected-project mutation with a capture section, and failure cleanup is straightforward.
 
-import type { ResolvedModel, ResolvedProduction } from "../dsl";
+import type { ResolvedModel, ResolvedProduction } from "../domain";
 import { type CameraBasis, cameraBasis } from "../preview/camera";
 import {
   depthSpan,

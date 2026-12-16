@@ -9,9 +9,9 @@ import {
   mulMat,
   mulVec,
   type Vec3,
-} from "../dsl/math";
+} from "../domain/math";
 
-export type { Mat3, Vec3 } from "../dsl/math";
+export type { Mat3, Vec3 } from "../domain/math";
 
 export interface Frame {
   readonly r: Mat3;

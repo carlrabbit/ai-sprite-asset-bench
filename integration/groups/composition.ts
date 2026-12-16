@@ -3,16 +3,22 @@
  * boundary for compositions that declare motion.
  */
 import { expect } from "bun:test";
-import { exampleDocuments } from "../../tests/fixtures/realization/example";
+import { bundleOf } from "../../src/author/bundle";
+import {
+  animation,
+  composition as composition_,
+  instance,
+  rotate,
+} from "../../src/author/index";
+import { exampleBundle } from "../../tests/fixtures/realization/example";
 import {
   alignSeed,
+  transformDefs,
   transformSeed,
 } from "../../tests/fixtures/realization/seeds";
 import { expectNear, type GroupContext, realize, realizeOk } from "../context";
 import { bb, type FrameJson } from "../probe";
 
-const T = "transform.voxel";
-const A = "align.voxel";
 /** Native IK tolerance measured on the host (about 6e-5 physical units); frames are rigid. */
 const IK_EPS = 1e-3;
 
@@ -42,24 +48,36 @@ function expectSameFrame(
   expectNear(a.z, b.z, eps, `${label} Z`);
 }
 
-const MOTION = `
-animation swing
-    contract hinge
-    duration 1
-    loop false
-    rotate child
-        at 0 0 0 0
-        at 1 0 0 45
-composition animated_align
-    instance a
-        asset hinge_asset
-        position 10 0 -2
-        rotation 0 90 0
-        play swing at 0
-    instance marker
-        asset marker_asset
-        align plug to a.socket
-`;
+/** The transform seed plus a clip and a composition whose alignment depends on it. */
+function animatedAlign() {
+  const base = transformDefs();
+  const swing = animation({
+    key: "swing",
+    contract: base.hinge,
+    duration: 1,
+    loop: false,
+    tracks: [
+      rotate("child", [
+        [0, [0, 0, 0]],
+        [1, [0, 0, 45]],
+      ]),
+    ],
+  });
+  const animated = composition_({
+    key: "animated_align",
+    instances: [
+      instance("a", base.hinge_asset, {
+        position: [10, 0, -2],
+        rotation: [0, 90, 0],
+        play: { animation: swing, start: 0 },
+      }),
+      instance("marker", base.marker_asset, {
+        align: { anchor: "plug", target: { instance: "a", anchor: "socket" } },
+      }),
+    ],
+  });
+  return bundleOf("transform.ts", [...Object.values(base), swing, animated]);
+}
 
 export async function composition(ctx: GroupContext): Promise<void> {
   const { page } = ctx;
@@ -69,8 +87,7 @@ export async function composition(ctx: GroupContext): Promise<void> {
     "static alignment matches target frame times inverse own frame",
     async () => {
       await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "composition", id: "aligned" },
       });
       // README: marker instance origin (14,5,-4), plug frame equals aligned.a.socket in position and all axes.
@@ -107,17 +124,15 @@ export async function composition(ctx: GroupContext): Promise<void> {
     "placement of several instances, qualified and plain target ids",
     async () => {
       const plain = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "composition", id: "pair" },
       });
-      expect(plain.summary.target.id).toBe("transform.voxel#pair");
+      expect(plain.summary.target.id).toBe("transform.ts#pair");
       expectNear(await bb(page, "pos", "a"), [10, 0, -2], 1e-6, "a");
       expectNear(await bb(page, "pos", "b"), [-3, 1, 2], 1e-6, "b");
       const q = await realize(page, {
-        snapshot: transformSeed(),
-        entries: [T],
-        target: { kind: "composition", id: "transform.voxel#pair" },
+        bundle: transformSeed(),
+        target: { kind: "composition", id: "transform.ts#pair" },
         replace: true,
       });
       expect(q.ok).toBe(true);
@@ -129,18 +144,16 @@ export async function composition(ctx: GroupContext): Promise<void> {
     "composition",
     "motion-bearing compositions evaluate by default; static inspection keeps structure only",
     async () => {
-      const files = exampleDocuments();
+      const files = exampleBundle();
       const evaluated = await realizeOk(page, {
-        snapshot: files,
-        entries: ["scene.voxel"],
+        bundle: files,
         target: { kind: "composition", id: "green_reach" },
       });
       expect(evaluated.motion.evaluated).toBe(true);
       expect(evaluated.summary.motion.time).toBe(0);
 
       const ok = await realizeOk(page, {
-        snapshot: files,
-        entries: ["scene.voxel"],
+        bundle: files,
         target: { kind: "composition", id: "green_reach" },
         options: { staticInspection: true },
         replace: true,
@@ -150,7 +163,7 @@ export async function composition(ctx: GroupContext): Promise<void> {
       expect(ok.motion.clips).toEqual([
         {
           instance: "actor",
-          animation: "motion.voxel#reach",
+          animation: "scene.ts#reach",
           start: 0,
           end: 0.8,
           duration: 0.8,
@@ -170,7 +183,7 @@ export async function composition(ctx: GroupContext): Promise<void> {
       // Structure only: the actor is at rest (no clip time evaluated).
       expectNear(
         await bb(page, "pos", "actor/right_hand"),
-        [-0.3125, 0.4375, 0],
+        [-0.25, 0.35, 0],
         1e-6,
         "rest right hand",
       );
@@ -181,13 +194,8 @@ export async function composition(ctx: GroupContext): Promise<void> {
     "composition",
     "alignment that depends on an unevaluated clip is flagged",
     async () => {
-      const snapshot = {
-        ...transformSeed(),
-        [T]: `${transformSeed()[T]}${MOTION}`,
-      };
       const r = await realizeOk(page, {
-        snapshot,
-        entries: [T],
+        bundle: animatedAlign(),
         target: { kind: "composition", id: "animated_align" },
         options: { staticInspection: true },
       });
@@ -210,16 +218,14 @@ export async function composition(ctx: GroupContext): Promise<void> {
     async () => {
       // Rest baseline: where the grip is without any IK pose.
       await realizeOk(page, {
-        snapshot: alignSeed(),
-        entries: [A],
+        bundle: alignSeed(),
         target: { kind: "composition", id: "grip_rest" },
       });
       const restGrip = await frameOf(page, "actor/@grip");
       await ctx.resetProjects();
 
       const r = await realizeOk(page, {
-        snapshot: alignSeed(),
-        entries: [A],
+        bundle: alignSeed(),
         target: { kind: "composition", id: "grip_follow" },
       });
       expect(r.warnings.map((w) => w.code)).not.toContain(
@@ -256,8 +262,7 @@ export async function composition(ctx: GroupContext): Promise<void> {
     "converse: the aligning instance's own anchor is moved by a named IK pose",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: alignSeed(),
-        entries: [A],
+        bundle: alignSeed(),
         target: { kind: "composition", id: "arm_follows_post" },
       });
       expect(r.warnings.map((w) => w.code)).not.toContain(
@@ -285,8 +290,7 @@ export async function composition(ctx: GroupContext): Promise<void> {
     "composition-space IK target on the target instance; coupled placement is diagnosed",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: alignSeed(),
-        entries: [A],
+        bundle: alignSeed(),
         target: { kind: "composition", id: "scene_follow" },
       });
       expect(r.ik.map((o) => o.status)).toEqual(["satisfied"]);
@@ -304,8 +308,7 @@ export async function composition(ctx: GroupContext): Promise<void> {
       // The aligned arm's own composition-space target and its placement depend on each other:
       // the post is not at the target, so no placement satisfies both. Say so, do not claim it.
       const c = await realizeOk(page, {
-        snapshot: alignSeed(),
-        entries: [A],
+        bundle: alignSeed(),
         target: { kind: "composition", id: "coupled" },
       });
       expect(c.warnings.map((w) => w.code)).toContain(

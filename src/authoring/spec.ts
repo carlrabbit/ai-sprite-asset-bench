@@ -1,75 +1,61 @@
-// Parsing of authored component/model JSON into typed structures, with precise diagnostics.
+// Runtime validation of typed component definitions (type-correct input is still checked), with
+// precise diagnostics, into the frame-based form the resolver works on.
 
+import type {
+  ChildInput,
+  EffectInput,
+  GeometryUse,
+  Materials,
+  ModelSpec,
+  PieceInput,
+  RegionInput,
+} from "../author/physical";
+import { type GeometryDef, isDef, type MaterialInput } from "../author/values";
 import { boxOf, frameOf, requireVec, type V3 } from "./spatial";
 import {
   AuthoringError,
   CELL_SIZES,
   type CellCm,
+  type ComponentGeometry,
   type Json,
-  type ParamSpec,
-  type Piece,
   type RegionKind,
   type RegionSpec,
-  type VoxelRef,
 } from "./types";
 import type { Vocabulary } from "./vocab";
 
-type Obj = Record<string, Json>;
-export const isObj = (v: unknown): v is Obj =>
+export const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const KEY = /^[A-Za-z0-9_-]+$/;
 
-export interface ChildNode {
+export interface ParsedPiece {
   readonly key: string;
-  readonly use?: string;
-  readonly parameters?: Obj;
-  readonly variant?: string;
-  /** Inline component (no reusable): pieces/geometry/regions/children of its own. */
-  readonly inline?: Obj;
-  readonly place?: Obj;
-  readonly positionCm?: V3;
-  readonly quarterTurns?: V3;
-  readonly attach?: {
-    readonly frame: string;
-    readonly to: string;
-    readonly offsetCm?: V3;
-  };
-  readonly partition?: string;
-  readonly partitionMap?: Readonly<Record<string, string>>;
-  readonly expose?: readonly { readonly region: string; readonly as: string }[];
-  readonly intent?: Obj;
-}
-export interface EffectUse {
-  readonly region: string;
-  readonly use: string;
-  readonly parameters?: Obj;
+  readonly box: ReturnType<typeof boxOf>;
+  readonly material: MaterialInput;
+  readonly cellCm?: CellCm;
 }
 export interface PartitionDef {
   readonly name: string;
   readonly priority: number;
 }
 export interface ParsedComponent {
-  readonly parameters: readonly ParamSpec[];
-  readonly variants: Readonly<Record<string, Obj>>;
-  readonly pieces: readonly Piece[];
-  readonly voxels: readonly VoxelRef[];
+  readonly pieces: readonly ParsedPiece[];
+  readonly voxels: readonly GeometryUse[];
+  readonly built?: ComponentGeometry;
   readonly regions: readonly RegionSpec[];
   readonly envelope?: { min: V3; max: V3 };
-  readonly children: readonly ChildNode[];
-  readonly effects: readonly EffectUse[];
+  readonly children: readonly ChildInput[];
+  readonly effects: readonly EffectInput[];
   readonly partitions: readonly PartitionDef[];
   readonly partition?: string;
-  readonly intent?: Obj;
+  readonly intent?: Record<string, Json>;
   readonly properties: Readonly<Record<string, string | number | boolean>>;
+  readonly materials: Materials;
 }
 
 const COMPONENT_KEYS = new Set([
-  "schema",
-  "id",
-  "parameters",
-  "variants",
   "pieces",
-  "voxels",
+  "geometry",
+  "built",
   "regions",
   "envelope",
   "children",
@@ -78,27 +64,25 @@ const COMPONENT_KEYS = new Set([
   "partition",
   "intent",
   "properties",
+  "materials",
 ]);
 const CHILD_KEYS = new Set([
   "key",
   "use",
   "parameters",
   "variant",
+  "materials",
   "inline",
   "place",
-  "position_cm",
-  "quarter_turns",
+  "positionCm",
+  "quarterTurns",
   "attach",
   "partition",
-  "partition_map",
+  "partitionMap",
   "expose",
   "intent",
 ]);
 
-function vec(v: unknown, what: string, fallback?: V3): V3 {
-  if (v === undefined && fallback) return fallback;
-  return requireVec(v, what);
-}
 const ident = (v: unknown, what: string): string => {
   if (typeof v !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(v))
     throw new AuthoringError(
@@ -108,33 +92,49 @@ const ident = (v: unknown, what: string): string => {
   return v;
 };
 
+function fields(
+  v: unknown,
+  known: ReadonlySet<string> | readonly string[],
+  what: string,
+  code: string,
+  at: string,
+): Record<string, unknown> {
+  if (!isObj(v))
+    throw new AuthoringError(code, `${what} must be an object`, at);
+  const set = known instanceof Set ? known : new Set(known as string[]);
+  for (const k of Object.keys(v))
+    if (!set.has(k) && v[k] !== undefined)
+      throw new AuthoringError(
+        "spec.unknown-field",
+        `unknown ${what} field '${k}'`,
+        at,
+      );
+  return v;
+}
+
 export function parseRegion(
-  r: unknown,
+  input: RegionInput,
   at: string,
   vocab: Vocabulary,
 ): RegionSpec {
-  if (!isObj(r))
-    throw new AuthoringError("spec.bad-region", "region must be an object", at);
-  for (const k of Object.keys(r))
-    if (
-      ![
-        "id",
-        "kind",
-        "role",
-        "position_cm",
-        "min_cm",
-        "quarter_turns",
-        "size_cm",
-        "support",
-        "step_cm",
-        "targets",
-      ].includes(k)
-    )
-      throw new AuthoringError(
-        "spec.unknown-field",
-        `unknown region field '${k}'`,
-        at,
-      );
+  const r = fields(
+    input,
+    [
+      "id",
+      "kind",
+      "role",
+      "positionCm",
+      "minCm",
+      "quarterTurns",
+      "sizeCm",
+      "support",
+      "stepCm",
+      "targets",
+    ],
+    "region",
+    "spec.bad-region",
+    at,
+  ) as unknown as RegionInput;
   const id = ident(r.id, `${at}.id`);
   const kind = r.kind as RegionKind;
   if (!["box", "planar_region", "face", "frame"].includes(kind))
@@ -157,22 +157,21 @@ export function parseRegion(
       `role '${role}' is a ${term.primitive} role, not a ${kind}`,
       at,
     );
-  if (r.position_cm !== undefined && r.min_cm !== undefined)
+  if (r.positionCm !== undefined && r.minCm !== undefined)
     throw new AuthoringError(
       "spec.bad-region",
-      `region '${id}' gives both position_cm and min_cm`,
+      `region '${id}' gives both positionCm and minCm`,
       at,
     );
-  const position = vec(
-    r.position_cm ?? r.min_cm,
-    `${at}.position_cm`,
-    [0, 0, 0],
+  const position = requireVec(
+    r.positionCm ?? r.minCm ?? [0, 0, 0],
+    `${at}.positionCm`,
   );
-  const turns = vec(r.quarter_turns, `${at}.quarter_turns`, [0, 0, 0]);
+  const turns = requireVec(r.quarterTurns ?? [0, 0, 0], `${at}.quarterTurns`);
   let size: V3;
   if (kind === "frame") size = [0, 0, 0];
   else if (kind === "box") {
-    size = vec(r.size_cm, `${at}.size_cm`);
+    size = requireVec(r.sizeCm, `${at}.sizeCm`);
     if (size.some((s) => s <= 0))
       throw new AuthoringError(
         "spec.bad-region",
@@ -180,14 +179,14 @@ export function parseRegion(
         at,
       );
   } else {
-    const s = r.size_cm;
+    const s: unknown = r.sizeCm;
     if (!Array.isArray(s) || s.length !== 2)
       throw new AuthoringError(
         "spec.bad-region",
-        `region '${id}' size_cm must be [width, height]`,
+        `region '${id}' sizeCm must be [width, height]`,
         at,
       );
-    const w = vec([...s, 0], `${at}.size_cm`);
+    const w = requireVec([...s, 0], `${at}.sizeCm`);
     if (w[0] <= 0 || w[1] <= 0)
       throw new AuthoringError(
         "spec.bad-region",
@@ -197,14 +196,14 @@ export function parseRegion(
     size = [w[0], w[1], 0];
   }
   let stepCm: CellCm | undefined;
-  if (r.step_cm !== undefined) {
-    if (!CELL_SIZES.includes(r.step_cm as CellCm))
+  if (r.stepCm !== undefined) {
+    if (!CELL_SIZES.includes(r.stepCm))
       throw new AuthoringError(
         "spec.bad-step",
-        `region '${id}' step_cm must be 100, 10 or 1`,
+        `region '${id}' stepCm must be 100, 10 or 1`,
         at,
       );
-    stepCm = r.step_cm as CellCm;
+    stepCm = r.stepCm;
     if (kind !== "planar_region")
       throw new AuthoringError(
         "spec.bad-region",
@@ -230,52 +229,48 @@ export function parseRegion(
   return {
     id,
     kind,
-    role: role as string,
+    role,
     frame: frameOf(position, turns),
     size,
     ...(r.support === true ? { support: true } : {}),
     ...(stepCm ? { stepCm } : {}),
-    ...(r.targets ? { targets: r.targets as string[] } : {}),
+    ...(r.targets ? { targets: r.targets } : {}),
   };
 }
 
-export function parsePiece(p: unknown, at: string): Piece {
-  if (!isObj(p))
-    throw new AuthoringError("spec.bad-piece", "piece must be an object", at);
-  for (const k of Object.keys(p))
-    if (!["key", "min_cm", "size_cm", "material", "cell_cm"].includes(k))
-      throw new AuthoringError(
-        "spec.unknown-field",
-        `unknown piece field '${k}'`,
-        at,
-      );
-  const size = requireVec(p.size_cm, `${at}.size_cm`);
-  if (typeof p.material !== "string")
+export function parsePiece(input: PieceInput, at: string): ParsedPiece {
+  const p = fields(
+    input,
+    ["key", "minCm", "sizeCm", "material", "cellCm"],
+    "piece",
+    "spec.bad-piece",
+    at,
+  ) as unknown as PieceInput;
+  const size = requireVec(p.sizeCm, `${at}.sizeCm`);
+  if (p.material === undefined || p.material === null)
     throw new AuthoringError("spec.bad-piece", "piece needs a material", at);
-  if (p.cell_cm !== undefined && !CELL_SIZES.includes(p.cell_cm as CellCm))
+  if (p.cellCm !== undefined && !CELL_SIZES.includes(p.cellCm))
     throw new AuthoringError(
       "spec.bad-cell",
-      "cell_cm must be 100, 10 or 1",
+      "cellCm must be 100, 10 or 1",
       at,
     );
   return {
     key: ident(p.key, `${at}.key`),
-    box: boxOf(vec(p.min_cm, `${at}.min_cm`, [0, 0, 0]), size),
+    box: boxOf(requireVec(p.minCm ?? [0, 0, 0], `${at}.minCm`), size),
     material: p.material,
-    ...(p.cell_cm ? { cellCm: p.cell_cm as CellCm } : {}),
+    ...(p.cellCm ? { cellCm: p.cellCm } : {}),
   };
 }
 
-export function parseChild(c: unknown, at: string): ChildNode {
-  if (!isObj(c))
-    throw new AuthoringError("spec.bad-child", "child must be an object", at);
-  for (const k of Object.keys(c))
-    if (!CHILD_KEYS.has(k))
-      throw new AuthoringError(
-        "spec.unknown-field",
-        `unknown child field '${k}'`,
-        at,
-      );
+export function parseChild(input: ChildInput, at: string): ChildInput {
+  const c = fields(
+    input,
+    CHILD_KEYS,
+    "child",
+    "spec.bad-child",
+    at,
+  ) as unknown as ChildInput;
   const key = c.key;
   if (typeof key !== "string" || !KEY.test(key))
     throw new AuthoringError(
@@ -283,7 +278,9 @@ export function parseChild(c: unknown, at: string): ChildNode {
       `child key must match [A-Za-z0-9_-]+; got ${JSON.stringify(key)}`,
       at,
     );
-  const sources = ["use", "inline", "place"].filter((s) => c[s] !== undefined);
+  const sources = (["use", "inline", "place"] as const).filter(
+    (s) => c[s] !== undefined,
+  );
   if (sources.length !== 1)
     throw new AuthoringError(
       "spec.child-source",
@@ -292,14 +289,13 @@ export function parseChild(c: unknown, at: string): ChildNode {
     );
   if (
     c.attach !== undefined &&
-    (c.position_cm !== undefined || c.quarter_turns !== undefined)
+    (c.positionCm !== undefined || c.quarterTurns !== undefined)
   )
     throw new AuthoringError(
       "spec.child-placement",
-      `child '${key}' cannot both attach to a frame and give position_cm/quarter_turns`,
+      `child '${key}' cannot both attach to a frame and give positionCm/quarterTurns`,
       at,
     );
-  let attach: ChildNode["attach"];
   if (c.attach !== undefined) {
     const a = c.attach;
     if (!isObj(a) || typeof a.frame !== "string" || typeof a.to !== "string")
@@ -308,36 +304,32 @@ export function parseChild(c: unknown, at: string): ChildNode {
         "attach needs {frame, to}",
         at,
       );
-    attach = {
-      frame: a.frame,
-      to: a.to,
-      ...(a.offset_cm
-        ? { offsetCm: requireVec(a.offset_cm, `${at}.attach.offset_cm`) }
-        : {}),
-    };
+    if (a.offsetCm) requireVec(a.offsetCm, `${at}.attach.offsetCm`);
   }
-  if (c.partition !== undefined && c.partition_map !== undefined)
+  if (c.positionCm !== undefined) requireVec(c.positionCm, `${at}.positionCm`);
+  if (c.quarterTurns !== undefined)
+    requireVec(c.quarterTurns, `${at}.quarterTurns`);
+  if (c.partition !== undefined && c.partitionMap !== undefined)
     throw new AuthoringError(
       "spec.partition",
-      `child '${key}' gives both partition and partition_map`,
+      `child '${key}' gives both partition and partitionMap`,
       at,
     );
   if (c.partition !== undefined) ident(c.partition, `${at}.partition`);
-  const map = c.partition_map;
   if (
-    map !== undefined &&
-    (!isObj(map) || Object.values(map).some((v) => typeof v !== "string"))
+    c.partitionMap !== undefined &&
+    (!isObj(c.partitionMap) ||
+      Object.values(c.partitionMap).some((v) => typeof v !== "string"))
   )
     throw new AuthoringError(
       "spec.partition",
-      "partition_map must map names to names",
+      "partitionMap must map names to names",
       at,
     );
-  const expose = c.expose;
   if (
-    expose !== undefined &&
-    (!Array.isArray(expose) ||
-      expose.some(
+    c.expose !== undefined &&
+    (!Array.isArray(c.expose) ||
+      c.expose.some(
         (e) =>
           !isObj(e) || typeof e.region !== "string" || typeof e.as !== "string",
       ))
@@ -347,47 +339,23 @@ export function parseChild(c: unknown, at: string): ChildNode {
       "expose must be a list of {region, as}",
       at,
     );
-  return {
-    key,
-    ...(c.use !== undefined ? { use: c.use as string } : {}),
-    ...(isObj(c.parameters) ? { parameters: c.parameters } : {}),
-    ...(typeof c.variant === "string" ? { variant: c.variant } : {}),
-    ...(isObj(c.inline) ? { inline: c.inline } : {}),
-    ...(isObj(c.place) ? { place: c.place } : {}),
-    ...(c.position_cm !== undefined
-      ? { positionCm: requireVec(c.position_cm, `${at}.position_cm`) }
-      : {}),
-    ...(c.quarter_turns !== undefined
-      ? { quarterTurns: requireVec(c.quarter_turns, `${at}.quarter_turns`) }
-      : {}),
-    ...(attach ? { attach } : {}),
-    ...(typeof c.partition === "string" ? { partition: c.partition } : {}),
-    ...(map ? { partitionMap: map as Record<string, string> } : {}),
-    ...(expose ? { expose: expose as { region: string; as: string }[] } : {}),
-    ...(isObj(c.intent) ? { intent: c.intent } : {}),
-  };
+  return c;
 }
 
-/** Parse a component spec JSON object (after parameter substitution). */
+/** Validate a component definition. */
 export function parseComponent(
-  spec: Json,
+  input: ModelSpec,
   vocab: Vocabulary,
   at: string,
 ): ParsedComponent {
-  if (!isObj(spec))
-    throw new AuthoringError(
-      "spec.not-object",
-      "component spec must be an object",
-      at,
-    );
-  for (const k of Object.keys(spec))
-    if (!COMPONENT_KEYS.has(k))
-      throw new AuthoringError(
-        "spec.unknown-field",
-        `unknown component field '${k}'`,
-        at,
-      );
-  const list = (v: unknown, what: string): unknown[] => {
+  const spec = fields(
+    input,
+    COMPONENT_KEYS,
+    "component",
+    "spec.not-object",
+    at,
+  ) as unknown as ModelSpec;
+  const list = <T>(v: readonly T[] | undefined, what: string): readonly T[] => {
     if (v === undefined) return [];
     if (!Array.isArray(v))
       throw new AuthoringError("spec.not-list", `${what} must be a list`, at);
@@ -396,25 +364,18 @@ export function parseComponent(
   const pieces = list(spec.pieces, "pieces").map((p, i) =>
     parsePiece(p, `${at}.pieces[${i}]`),
   );
-  const voxels: VoxelRef[] = list(spec.voxels, "voxels").map((g, i) => {
-    if (
-      !isObj(g) ||
-      typeof g.ref !== "string" ||
-      !/^[^#]+#[A-Za-z][A-Za-z0-9_]*$/.test(g.ref)
-    )
+  const voxels: GeometryUse[] = list(spec.geometry, "geometry").map((g, i) => {
+    const use: GeometryUse = isDef(g)
+      ? { key: (g as GeometryDef).key, geometry: g as GeometryDef }
+      : (g as GeometryUse);
+    if (!isDef(use?.geometry) || use.geometry.$def !== "geometry")
       throw new AuthoringError(
         "spec.bad-voxels",
-        "voxels entries need {key, ref: 'path.voxel#geometryName'}",
-        `${at}.voxels[${i}]`,
+        "geometry entries are geometry definitions or {key, geometry, materials?}",
+        `${at}.geometry[${i}]`,
       );
-    for (const k of Object.keys(g))
-      if (k !== "key" && k !== "ref")
-        throw new AuthoringError(
-          "spec.unknown-field",
-          `unknown voxels field '${k}'`,
-          `${at}.voxels[${i}]`,
-        );
-    return { key: ident(g.key, `${at}.voxels[${i}].key`), ref: g.ref };
+    ident(use.key, `${at}.geometry[${i}].key`);
+    return use;
   });
   const regions = list(spec.regions, "regions").map((r, i) =>
     parseRegion(r, `${at}.regions[${i}]`, vocab),
@@ -422,78 +383,72 @@ export function parseComponent(
   const children = list(spec.children, "children").map((c, i) =>
     parseChild(c, `${at}.children[${i}]`),
   );
-  const effects = list(spec.effects, "effects").map((e, i): EffectUse => {
+  const effects = list(spec.effects, "effects").map((e, i) => {
     if (!isObj(e) || typeof e.region !== "string" || typeof e.use !== "string")
       throw new AuthoringError(
         "spec.bad-effect",
         "effects need {region, use, parameters?}",
         `${at}.effects[${i}]`,
       );
+    return e;
+  });
+  const partitions = list(spec.partitions, "partitions").map((p, i) => {
+    if (!isObj(p) || !Number.isSafeInteger(p.priority))
+      throw new AuthoringError(
+        "spec.bad-partition",
+        "partitions need {name, priority}",
+        `${at}.partitions[${i}]`,
+      );
     return {
-      region: e.region,
-      use: e.use,
-      ...(isObj(e.parameters) ? { parameters: e.parameters } : {}),
+      name: ident(p.name, `${at}.partitions[${i}].name`),
+      priority: p.priority,
     };
   });
-  const partitions = list(spec.partitions, "partitions").map(
-    (p, i): PartitionDef => {
-      if (!isObj(p) || !Number.isSafeInteger(p.priority))
-        throw new AuthoringError(
-          "spec.bad-partition",
-          "partitions need {name, priority}",
-          `${at}.partitions[${i}]`,
-        );
-      return {
-        name: ident(p.name, `${at}.partitions[${i}].name`),
-        priority: p.priority as number,
-      };
-    },
+  const unique = (ids: readonly string[], code: string, what: string): void => {
+    const seen = new Set<string>();
+    for (const k of ids) {
+      if (seen.has(k))
+        throw new AuthoringError(code, `${what} '${k}' is used twice`, at);
+      seen.add(k);
+    }
+  };
+  unique(
+    [
+      ...pieces.map((p) => p.key),
+      ...voxels.map((g) => g.key),
+      ...(spec.built?.pieces.map((p) => p.key) ?? []),
+    ],
+    "spec.duplicate-key",
+    "piece/voxels key",
   );
-  const keys = new Set<string>();
-  for (const k of [...pieces.map((p) => p.key), ...voxels.map((g) => g.key)]) {
-    if (keys.has(k))
-      throw new AuthoringError(
-        "spec.duplicate-key",
-        `piece/voxels key '${k}' is used twice`,
-        at,
-      );
-    keys.add(k);
-  }
-  const ckeys = new Set<string>();
-  for (const c of children) {
-    if (ckeys.has(c.key))
-      throw new AuthoringError(
-        "spec.duplicate-key",
-        `child key '${c.key}' is used twice among siblings`,
-        at,
-      );
-    ckeys.add(c.key);
-  }
-  const rkeys = new Set<string>();
-  for (const r of regions) {
-    if (rkeys.has(r.id))
-      throw new AuthoringError(
-        "spec.duplicate-region",
-        `region id '${r.id}' is used twice`,
-        at,
-      );
-    rkeys.add(r.id);
-  }
+  unique(
+    children.map((c) => c.key),
+    "spec.duplicate-key",
+    "child key",
+  );
+  unique(
+    [
+      ...regions.map((r) => r.id),
+      ...(spec.built?.regions.map((r) => r.id) ?? []),
+    ],
+    "spec.duplicate-region",
+    "region id",
+  );
   let envelope: ParsedComponent["envelope"];
   if (spec.envelope !== undefined) {
-    const e = spec.envelope;
-    if (!isObj(e))
-      throw new AuthoringError(
-        "spec.bad-envelope",
-        "envelope needs {min_cm, size_cm}",
-        at,
-      );
-    const mn = vec(e.min_cm, `${at}.envelope.min_cm`, [0, 0, 0]);
-    const sz = requireVec(e.size_cm, `${at}.envelope.size_cm`);
+    const e = fields(
+      spec.envelope,
+      ["minCm", "sizeCm"],
+      "envelope",
+      "spec.bad-envelope",
+      at,
+    );
+    const mn = requireVec(e.minCm ?? [0, 0, 0], `${at}.envelope.minCm`);
+    const sz = requireVec(e.sizeCm, `${at}.envelope.sizeCm`);
     const b = boxOf(mn, sz);
     envelope = { min: b.min, max: b.max };
   }
-  const props = isObj(spec.properties) ? spec.properties : {};
+  const props = spec.properties ?? {};
   for (const [k, v] of Object.entries(props))
     if (
       !(
@@ -508,12 +463,9 @@ export function parseComponent(
         at,
       );
   return {
-    parameters: list(spec.parameters, "parameters") as ParamSpec[],
-    variants: isObj(spec.variants)
-      ? (spec.variants as Record<string, Obj>)
-      : {},
     pieces,
     voxels,
+    ...(spec.built ? { built: spec.built } : {}),
     regions,
     children,
     effects,
@@ -522,7 +474,8 @@ export function parseComponent(
     ...(typeof spec.partition === "string"
       ? { partition: ident(spec.partition, `${at}.partition`) }
       : {}),
-    ...(isObj(spec.intent) ? { intent: spec.intent } : {}),
-    properties: props as Record<string, string | number | boolean>,
+    ...(spec.intent ? { intent: spec.intent as Record<string, Json> } : {}),
+    properties: props,
+    materials: spec.materials ?? {},
   };
 }

@@ -8,8 +8,13 @@
 import { expect } from "bun:test";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { author } from "../../src/authoring/asset";
+import { bundleOf, mergeBundles } from "../../src/author/bundle";
+import { type ModelSpec, model } from "../../src/author/physical";
+import { production } from "../../src/author/values";
+import { type AuthorRequest, author } from "../../src/authoring/asset";
+import type { LoadedRegistry } from "../../src/authoring/registry";
 import { fromBase64 as b64 } from "../../src/authoring/wire";
+import type { Bundle } from "../../src/domain/declarations";
 import type {
   PreviewData,
   PreviewResult,
@@ -17,22 +22,28 @@ import type {
 } from "../../src/plugin/operations";
 import type { Manifest } from "../../src/preview/production";
 import { type Decoded, decodePng, pixelAt } from "../../tests/support/png";
-import {
-  FIXTURE_G,
-  registryWith,
-  repoRegistry,
-} from "../../tests/unit/authoring/helpers";
+import { FIXTURE_G, repoRegistry } from "../../tests/unit/authoring/helpers";
 import { type GroupContext, op } from "../context";
 import { ROOT } from "../host";
 import { startBridge, stopBridge } from "./mcp";
 
 type Json = Record<string, unknown>;
+type Extra = Omit<AuthorRequest, "use"> & { readonly name: string };
+/** A typed production-local model authored through the ordinary resolver. */
+const authorSpec = (
+  reg: LoadedRegistry,
+  spec: ModelSpec,
+  options: Extra,
+): ReturnType<typeof author> =>
+  author(reg, { ...options, use: model({ key: options.name, ...spec }) });
 const WALL = "#B0A090";
+
+type Effect = NonNullable<ModelSpec["effects"]>[number];
 
 // ---- calibration fixture H (actual authored assembly) -------------------------------------------------
 
-function effects(order: "none" | "AB" | "BA"): Json[] {
-  const A: Json = {
+function effects(order: "none" | "AB" | "BA"): Effect[] {
+  const A: Effect = {
     region: "front",
     use: "detailing.pattern",
     parameters: { kind: "fill", rect_cm: [25, 75, 375, 225], color: "#D0A040" },
@@ -45,7 +56,7 @@ function effects(order: "none" | "AB" | "BA"): Json[] {
       line += 240 + Math.floor((u - 20) / 10) === v ? "#" : ".";
     rows.push(line);
   }
-  const stripe: Json = {
+  const stripe: Effect = {
     region: "front",
     use: "detailing.pattern",
     parameters: {
@@ -58,7 +69,7 @@ function effects(order: "none" | "AB" | "BA"): Json[] {
       color: "#603020",
     },
   };
-  const path: Json = {
+  const path: Effect = {
     region: "front",
     use: "detailing.pattern",
     parameters: {
@@ -72,8 +83,9 @@ function effects(order: "none" | "AB" | "BA"): Json[] {
   return order === "AB" ? [A, stripe, path] : [stripe, path, A];
 }
 
-function calibration(order: "none" | "AB" | "BA", split = false): Json {
-  const part = (name: string): Json => (split ? { partition: name } : {});
+function calibration(order: "none" | "AB" | "BA", split = false): ModelSpec {
+  const part = (name: string): { partition?: string } =>
+    split ? { partition: name } : {};
   return {
     partitions: split
       ? [
@@ -86,9 +98,9 @@ function calibration(order: "none" | "AB" | "BA", split = false): Json {
         id: "front",
         kind: "planar_region",
         role: "exterior_surface",
-        position_cm: [0, 0, 100],
-        size_cm: [400, 300],
-        step_cm: 1,
+        positionCm: [0, 0, 100],
+        sizeCm: [400, 300],
+        stepCm: 1,
         targets: ["left", "right"],
       },
     ],
@@ -109,14 +121,14 @@ function calibration(order: "none" | "AB" | "BA", split = false): Json {
         key: "right",
         use: "model.block",
         parameters: { size_cm: [200, 300, 100], material: WALL },
-        position_cm: [200, 0, 0],
+        positionCm: [200, 0, 0],
         ...part("wall"),
       },
       {
         key: "sign",
         use: "model.block",
         parameters: { size_cm: [100, 100, 20], material: "#2040C0" },
-        position_cm: [250, 100, 120],
+        positionCm: [250, 100, 120],
         ...part("sign"),
       },
     ],
@@ -181,31 +193,43 @@ interface Variant {
 async function variant(
   key: string,
   order: "none" | "AB" | "BA",
-  opts: {
-    split?: boolean;
-    scene?: boolean;
-    extra?: Record<string, string>;
-  } = {},
+  opts: { split?: boolean; scene?: boolean; lit?: boolean } = {},
 ): Promise<Variant> {
-  const a = author(await repoRegistry(), {
-    inline: calibration(order, opts.split) as never,
+  const a = authorSpec(await repoRegistry(), calibration(order, opts.split), {
     name: "cal",
-    production: { pixelsPerUnit: 100 },
+    production: {
+      pixelsPerUnit: 100,
+      ...(opts.lit ? { sources: [LIT] } : {}),
+    },
   });
-  const snapshot: Record<string, string> = {
-    ...a.lowered.snapshot,
-    ...(opts.extra ?? {}),
+  const scene: Bundle = {
+    version: 1,
+    entries: ["scene.ts"],
+    declarations: [
+      {
+        kind: "composition",
+        id: "scene.ts#turned",
+        instances: [
+          {
+            name: "t",
+            asset: a.lowered.assetId,
+            position: [5, 0, 3],
+            rotation: [0, 180, 0],
+          },
+        ],
+      },
+    ],
   };
-  const entries = [...a.lowered.entries, ...Object.keys(opts.extra ?? {})];
   const target = opts.scene
-    ? { kind: "composition", id: "__authoring/scene.voxel#turned" }
+    ? { kind: "composition", id: "scene.ts#turned" }
     : { kind: "asset", id: a.lowered.assetId };
   return {
     key,
     patches: a.appearance.patches.length,
     request: {
-      snapshot,
-      entries,
+      bundle: opts.scene
+        ? mergeBundles([a.lowered.bundle, scene])
+        : a.lowered.bundle,
       target,
       key,
       ...(a.wire ? { authoring: a.wire } : {}),
@@ -213,28 +237,21 @@ async function variant(
   };
 }
 
-const LIT = `production cal_lit
-    projection orthographic
-    elevation 0
-    views
-        front 0
-    pixels_per_unit 100
-    fps 1
-    depth_range -16 16
-    lighting_space world
-    ambient 0.25
-    light direction 0 0 1 intensity 0.5
-    channels
-        color
-`;
-const SCENE = `import "model.voxel" as m
-
-composition turned
-    instance t
-        asset m.cal
-        position 5 0 3
-        rotation 0 180 0
-`;
+/** A source-owned lit production, selected by name next to the generated one. */
+const LIT = bundleOf("workspace/lit.ts", [
+  production({
+    key: "cal_lit",
+    elevation: 0,
+    views: [{ name: "front", azimuth: 0 }],
+    pixelsPerUnit: 100,
+    fps: 1,
+    depthRange: [-16, 16],
+    lightingSpace: "world",
+    ambient: 0.25,
+    lights: [{ direction: [0, 0, 1], intensity: 0.5 }],
+    channels: ["color"],
+  }),
+]);
 
 async function realizeKey(ctx: GroupContext, v: Variant): Promise<string> {
   const r = await op<{
@@ -441,14 +458,9 @@ export async function authoring(ctx: GroupContext): Promise<void> {
     "calibration: A/B order, depth, back, turned instance, lighting, partitions",
     async () => {
       const base = await variant("cal_base", "none");
-      const ab = await variant("cal_ab", "AB", {
-        extra: { "__authoring/lit.voxel": LIT },
-      });
+      const ab = await variant("cal_ab", "AB", { lit: true });
       const ba = await variant("cal_ba", "BA");
-      const turned = await variant("cal_turned", "AB", {
-        scene: true,
-        extra: { "__authoring/scene.voxel": SCENE },
-      });
+      const turned = await variant("cal_turned", "AB", { scene: true });
       const split = await variant("cal_split", "AB", { split: true });
       const profile = "cal_production";
 
@@ -692,34 +704,34 @@ export async function authoring(ctx: GroupContext): Promise<void> {
     "authoring",
     "owner isolation, native face mapping, upload counts, save/reopen",
     async () => {
-      const slabs: Json = {
+      const slabs: ModelSpec = {
         regions: [
           {
             id: "a_front",
             kind: "planar_region",
             role: "exterior_surface",
-            position_cm: [0, 0, 10],
-            size_cm: [20, 20],
-            step_cm: 1,
+            positionCm: [0, 0, 10],
+            sizeCm: [20, 20],
+            stepCm: 1,
             targets: ["slab_a"],
           },
           {
             id: "b_front",
             kind: "planar_region",
             role: "exterior_surface",
-            position_cm: [50, 0, 10],
-            size_cm: [20, 20],
-            step_cm: 1,
+            positionCm: [50, 0, 10],
+            sizeCm: [20, 20],
+            stepCm: 1,
             targets: ["slab_b"],
           },
           {
             id: "a_side",
             kind: "planar_region",
             role: "surface_region",
-            position_cm: [20, 0, 10],
-            quarter_turns: [0, 1, 0],
-            size_cm: [10, 20],
-            step_cm: 1,
+            positionCm: [20, 0, 10],
+            quarterTurns: [0, 1, 0],
+            sizeCm: [10, 20],
+            stepCm: 1,
             targets: ["slab_a"],
           },
         ],
@@ -733,7 +745,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
             key: "slab_b",
             use: "model.block",
             parameters: { size_cm: [20, 20, 10], material: "#808890" },
-            position_cm: [50, 0, 0],
+            positionCm: [50, 0, 0],
           },
         ],
         effects: [
@@ -766,8 +778,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
           },
         ],
       };
-      const a = author(await repoRegistry(), {
-        inline: slabs as never,
+      const a = authorSpec(await repoRegistry(), slabs, {
         name: "slabs",
         production: { pixelsPerUnit: 100 },
       });
@@ -780,8 +791,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
         key: "slabs",
         patches: a.appearance.patches.length,
         request: {
-          snapshot: a.lowered.snapshot,
-          entries: a.lowered.entries,
+          bundle: a.lowered.bundle,
           target: { kind: "asset", id: a.lowered.assetId },
           key: "slabs",
           authoring: a.wire,
@@ -1040,8 +1050,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
         production: { pixelsPerUnit: 32 },
       });
       const req = (extra: Json = {}): Json => ({
-        snapshot: a.lowered.snapshot,
-        entries: a.lowered.entries,
+        bundle: a.lowered.bundle,
         target: { kind: "asset", id: a.lowered.assetId },
         key: "shop",
         authoring: a.wire,
@@ -1210,38 +1219,35 @@ export async function authoring(ctx: GroupContext): Promise<void> {
     "authoring",
     "A2 fixture G: voxel-geometry component with partial, overlapping, mixed-step regions",
     async () => {
-      const G = "fixtures/lshape.voxel";
-      const reg = registryWith({ [G]: FIXTURE_G });
+      const reg = await repoRegistry();
       const planar = (
         id: string,
-        at: number[],
-        size: number[],
-        step: number,
+        at: [number, number, number],
+        size: [number, number],
+        step: 1 | 10,
       ) => ({
         id,
-        kind: "planar_region",
+        kind: "planar_region" as const,
         role: "exterior_surface",
-        position_cm: at,
-        size_cm: size,
-        step_cm: step,
+        positionCm: at,
+        sizeCm: size,
+        stepCm: step,
       });
-      const fill = (region: string, color: string): Json => ({
+      const fill = (region: string, color: string): Effect => ({
         region,
         use: "detailing.pattern",
         parameters: { kind: "fill", color },
       });
-      const spec = (effects: Json[]): never =>
-        ({
-          voxels: [{ key: "g", ref: `${G}#lshape` }],
-          regions: [
-            planar("A", [5, 0, 10], [20, 10], 1),
-            planar("B", [10, 0, 10], [20, 20], 10),
-          ],
-          effects,
-        }) as never;
-      const make = async (key: string, effects: Json[]) => {
-        const a = author(reg, {
-          inline: spec(effects),
+      const spec = (effects: Effect[]): ModelSpec => ({
+        geometry: [{ key: "g", geometry: FIXTURE_G }],
+        regions: [
+          planar("A", [5, 0, 10], [20, 10], 1),
+          planar("B", [10, 0, 10], [20, 20], 10),
+        ],
+        effects,
+      });
+      const make = async (key: string, effects: Effect[]) => {
+        const a = authorSpec(reg, spec(effects), {
           name: "g",
           production: { pixelsPerUnit: 100 },
         });
@@ -1249,8 +1255,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
           key,
           patches: a.appearance.patches.length,
           request: {
-            snapshot: a.lowered.snapshot,
-            entries: a.lowered.entries,
+            bundle: a.lowered.bundle,
             target: { kind: "asset", id: a.lowered.assetId },
             key,
             ...(a.wire ? { authoring: a.wire } : {}),
@@ -1425,75 +1430,95 @@ export async function authoring(ctx: GroupContext): Promise<void> {
       const dir = join(art, "profile");
       await mkdir(dir, { recursive: true });
       const profile = (name: string, withDepth: boolean) =>
-        `production ${name}
-    projection orthographic
-    elevation 0
-    views
-        front 0
-        left 90
-    pixels_per_unit 100
-    fps 1
-    depth_range -2 2
-    lighting_space world
-    ambient 0.5
-    light direction 0 0 1 intensity 0.25
-    channels
-        color
-${withDepth ? "        depth\n" : ""}`;
+        `import { production } from "ai-sprite-asset-bench/author";
+
+export default production({
+  key: "${name}",
+  elevation: 0,
+  views: [
+    { name: "front", azimuth: 0 },
+    { name: "left", azimuth: 90 },
+  ],
+  pixelsPerUnit: 100,
+  fps: 1,
+  depthRange: [-2, 2],
+  lightingSpace: "world",
+  ambient: 0.5,
+  lights: [{ direction: [0, 0, 1], intensity: 0.25 }],
+  channels: ${JSON.stringify(withDepth ? ["color", "depth"] : ["color"])},
+});
+`;
       await Bun.write(
-        join(dir, "profiles", "lit.voxel"),
+        join(dir, "profiles", "lit.ts"),
         profile("lit_sides", true),
       );
       await Bun.write(
-        join(dir, "profiles", "plain.voxel"),
+        join(dir, "profiles", "plain.ts"),
         profile("plain_color", false),
       );
-      // Production-local geometry: an L of four cells whose material is imported from an adjacent document.
+      // Production-local geometry: an L of four cells whose material is imported from an adjacent module.
       await Bun.write(
-        join(dir, "geometry", "mat.voxel"),
-        "material paint\n    color #AA2222\n",
+        join(dir, "geometry", "mat.ts"),
+        `import { material } from "ai-sprite-asset-bench/author";
+
+export const paint = material("paint", "#AA2222");
+`,
       );
       await Bun.write(
-        join(dir, "geometry", "door.voxel"),
-        'import "./mat.voxel" as m\n\ngeometry door\n    size 3 2 1\n    density 10\n    fill m.paint from 0 0 0 to 2 0 0\n    fill m.paint from 0 1 0 to 0 1 0\n',
+        join(dir, "geometry", "door.ts"),
+        `import { fill, geometry } from "ai-sprite-asset-bench/author";
+import { paint } from "./mat";
+
+export const door = geometry({
+  key: "door",
+  size: [3, 2, 1],
+  cellCm: 10,
+  operations: [
+    fill(paint, { from: [0, 0, 0], to: [2, 0, 0] }),
+    fill(paint, { from: [0, 1, 0], to: [0, 1, 0] }),
+  ],
+});
+`,
       );
       await Bun.write(
-        join(dir, "m.json"),
-        JSON.stringify({
-          regions: [
-            {
-              id: "front",
-              kind: "planar_region",
-              role: "exterior_surface",
-              position_cm: [0, 0, 10],
-              size_cm: [10, 10],
-              step_cm: 1,
-              targets: ["b"],
-            },
-          ],
-          children: [
-            {
-              key: "b",
-              use: "model.block",
-              parameters: { size_cm: [10, 10, 10], material: "#808080" },
-            },
-            {
-              key: "door",
-              position_cm: [30, 0, 0],
-              inline: {
-                voxels: [{ key: "d", ref: "geometry/door.voxel#door" }],
-                regions: [],
-              },
-            },
-          ],
-          effects: [
-            {
-              region: "front",
-              use: "detailing.pattern",
-              parameters: { kind: "fill", color: "#C03020" },
-            },
-          ],
-        }),
+        join(dir, "m.ts"),
+        `import { model } from "ai-sprite-asset-bench/author";
+import { door } from "./geometry/door";
+
+export default model({
+  key: "blk",
+  regions: [
+    {
+      id: "front",
+      kind: "planar_region",
+      role: "exterior_surface",
+      positionCm: [0, 0, 10],
+      sizeCm: [10, 10],
+      stepCm: 1,
+      targets: ["b"],
+    },
+  ],
+  children: [
+    {
+      key: "b",
+      use: "model.block",
+      parameters: { size_cm: [10, 10, 10], material: "#808080" },
+    },
+    {
+      key: "door",
+      positionCm: [30, 0, 0],
+      inline: { geometry: [{ key: "d", geometry: door }] },
+    },
+  ],
+  effects: [
+    {
+      region: "front",
+      use: "detailing.pattern",
+      parameters: { kind: "fill", color: "#C03020" },
+    },
+  ],
+});
+`,
       );
       const run = async (...args: string[]) => {
         const p = Bun.spawn(
@@ -1520,13 +1545,13 @@ ${withDepth ? "        depth\n" : ""}`;
       try {
         const common = [
           "--spec",
-          join(dir, "m.json"),
+          join(dir, "m.ts"),
           "--name",
           "blk",
           "--profile-source",
-          join(dir, "profiles", "lit.voxel"),
+          join(dir, "profiles", "lit.ts"),
           "--profile-source",
-          join(dir, "profiles", "plain.voxel"),
+          join(dir, "profiles", "plain.ts"),
         ];
         const realized = await run("realize", ...common, "--key", "prof");
         expect(realized.code).toBe(0);
@@ -1583,7 +1608,7 @@ ${withDepth ? "        depth\n" : ""}`;
           "--key",
           "prof",
           "--profile",
-          "workspace/profiles/plain.voxel#plain_color",
+          "workspace/profiles/plain.ts#plain_color",
           "--out",
           out2,
         );
@@ -1618,8 +1643,7 @@ ${withDepth ? "        depth\n" : ""}`;
         production: { pixelsPerUnit: 32 },
       });
       const req = (key: string, extra: Json = {}): Json => ({
-        snapshot: a.lowered.snapshot,
-        entries: a.lowered.entries,
+        bundle: a.lowered.bundle,
         target: { kind: "asset", id: a.lowered.assetId },
         key,
         authoring: a.wire,

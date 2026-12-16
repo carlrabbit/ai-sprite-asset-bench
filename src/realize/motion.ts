@@ -8,7 +8,7 @@ import {
   matQuat,
   type Quat,
   type Vec3,
-} from "../dsl/math";
+} from "../domain/math";
 import type {
   ResolvedAnimation,
   ResolvedConstraint,
@@ -16,7 +16,7 @@ import type {
   ResolvedPose,
   ResolvedTrack,
   SpaceName,
-} from "../dsl/model";
+} from "../domain/model";
 import { matrixToEuler } from "./frames";
 import { jsonBytes } from "./utf8";
 

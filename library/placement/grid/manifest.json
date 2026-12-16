@@ -2,34 +2,6 @@
   "id": "placement.grid",
   "kind": "placement",
   "summary": "Fixed row-major grid slots; blocked slots are skipped, never shifted.",
-  "parameters": [
-    {
-      "name": "pitch_cm",
-      "type": "list",
-      "description": "[u, v] slot pitch in cm (default: largest footprint plus gap)."
-    },
-    {
-      "name": "gap_cm",
-      "type": "integer",
-      "min": 0,
-      "default": 0,
-      "description": "Spacing between neighbors in cm."
-    },
-    {
-      "name": "inset_u_cm",
-      "type": "integer",
-      "min": 0,
-      "default": 0,
-      "description": "Inset from the U edges."
-    },
-    {
-      "name": "inset_v_cm",
-      "type": "integer",
-      "min": 0,
-      "default": 0,
-      "description": "Inset from the V edges."
-    }
-  ],
   "context": [
     {
       "name": "region",
@@ -59,5 +31,5 @@
   "provides": [
     "storage_volume"
   ],
-  "implementation": "../../impl/index.ts#gridPlacement"
+  "source": "operation.ts#grid"
 }

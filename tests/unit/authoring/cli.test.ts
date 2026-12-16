@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type Io, run } from "../../../src/cli/main";
+import { compileBundle } from "../../../src/domain";
 import { at, list, parseJson, pluck } from "./helpers";
 
 const repoRoot = resolve(import.meta.dir, "../../..");
@@ -133,10 +134,9 @@ describe("authoring CLI (pure commands)", () => {
         id: "model.broken",
         kind: "fixed_model",
         category: "no.such.category",
-        source: "source.json",
+        source: "model.ts#broken",
       }),
     );
-    writeFileSync(join(dir, "model", "broken", "source.json"), "{}");
     const r = await cli(["describe", "model.broken", "--library", dir]);
     expect(r.code).toBe(1);
     expect(at(r.json, "error", "code")).toBe("library.invalid");
@@ -144,21 +144,24 @@ describe("authoring CLI (pure commands)", () => {
       /unknown-category|not in the active vocabulary/,
     );
   });
-  test("resolve --dsl-out writes the generated, valid DSL", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "assetdsl-"));
-    const file = join(dir, "shop.voxel");
+  test("resolve --bundle-out writes the data-only declarations", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "assetbundle-"));
+    const file = join(dir, "shop.json");
     const r = await cli([
       "resolve",
       "--use",
       "assembly.shop.miniature",
       "--name",
       "shop",
-      "--dsl-out",
+      "--bundle-out",
       file,
     ]);
     expect(r.code).toBe(0);
-    const text = readFileSync(file, "utf8");
-    expect(text).toContain("asset shop");
-    expect(text).toContain("production shop_production");
+    const bundle = JSON.parse(readFileSync(file, "utf8"));
+    const compiled = compileBundle(bundle);
+    expect(compiled.ok).toBe(true);
+    const ids = (bundle.declarations as { id: string }[]).map((d) => d.id);
+    expect(ids).toContain("authoring#shop");
+    expect(ids).toContain("authoring#shop_production");
   });
 });

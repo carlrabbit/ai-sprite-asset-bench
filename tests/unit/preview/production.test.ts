@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { deflateSync } from "node:zlib";
-import type { ResolvedAnimation } from "../../../src/dsl/model";
+import type { ResolvedAnimation } from "../../../src/domain/model";
 import { cameraBasis, cropBounds } from "../../../src/preview/camera";
 import {
   depthBytes,

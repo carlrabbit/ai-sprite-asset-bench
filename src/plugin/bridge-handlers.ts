@@ -35,30 +35,13 @@ function str(o: Obj, k: string, what: string): string {
     throw new BadArguments(`${what}: '${k}' must be a non-empty string`);
   return v;
 }
-function snapshot(o: Obj, what: string): Record<string, string> {
-  const s = o.snapshot;
-  if (typeof s !== "object" || s === null || Array.isArray(s))
+/** The data-only source of validate/realize. Removed textual source requests are refused. */
+function bundle(o: Obj, what: string): Obj {
+  if ("snapshot" in o || "entries" in o)
     throw new BadArguments(
-      `${what}: 'snapshot' must be an object of document path to text`,
+      `${what}: textual source requests ('snapshot'/'entries') are no longer supported; send a declaration 'bundle'`,
     );
-  for (const [k, v] of Object.entries(s))
-    if (typeof v !== "string")
-      throw new BadArguments(
-        `${what}: snapshot document '${k}' must be a string`,
-      );
-  return s as Record<string, string>;
-}
-function entries(o: Obj, what: string): string[] {
-  const e = o.entries;
-  if (
-    !Array.isArray(e) ||
-    e.length === 0 ||
-    e.some((x) => typeof x !== "string")
-  )
-    throw new BadArguments(
-      `${what}: 'entries' must be a non-empty array of document paths`,
-    );
-  return e as string[];
+  return obj(o.bundle, `${what} bundle`);
 }
 
 export type StatusProvider = () => unknown;
@@ -66,17 +49,11 @@ export type StatusProvider = () => unknown;
 export function makeHandlers(status: StatusProvider): Handlers {
   return {
     status: () => status(),
-    validate: (args) => {
-      const o = obj(args, "validate");
-      return validate({
-        snapshot: snapshot(o, "validate"),
-        entries: entries(o, "validate"),
-      });
-    },
+    validate: (args) =>
+      validate({ bundle: bundle(obj(args, "validate"), "validate") }),
     realize: (args) => {
       const o = obj(args, "realize");
-      snapshot(o, "realize");
-      entries(o, "realize");
+      bundle(o, "realize");
       const t = obj(o.target, "realize target");
       if (t.kind !== "asset" && t.kind !== "composition")
         throw new BadArguments(

@@ -4,8 +4,6 @@ import {
   AuthoringError,
   type Diagnostic,
   type Json,
-  type ParamSpec,
-  type ParamType,
   type Scalar,
 } from "./types";
 import type { Vocabulary } from "./vocab";
@@ -40,7 +38,6 @@ export interface Manifest {
   readonly suitability?: Readonly<Record<string, string | readonly string[]>>;
   /** Typed, authored descriptive/technical property values (fixed configurations). */
   readonly properties?: Readonly<Record<string, Scalar>>;
-  readonly parameters?: readonly ParamSpec[];
   /** Operations: documented per-invocation context that is not a configurable parameter (region, candidates, current color...). */
   readonly context?: readonly {
     readonly name: string;
@@ -54,14 +51,11 @@ export interface Manifest {
   readonly provides?: readonly string[];
   /** Explicit same-revision dependencies (reusable ids). */
   readonly uses?: readonly string[];
-  /** Component/assembly source JSON (relative to the manifest). */
-  readonly source?: string;
-  /** Trusted TS implementation `relative/path.ts#exportName` (relative to the manifest). */
-  readonly implementation?: string;
-  /** material kind: sRGB color and optional vocabulary material. */
-  readonly color?: string;
-  /** palette kind: named colors. */
-  readonly entries?: Readonly<Record<string, string>>;
+  /**
+   * The trusted TypeScript export that defines the reusable, `relative/path.ts#exportName`
+   * (relative to the manifest). It is evaluated only when the reusable is selected.
+   */
+  readonly source: string;
 }
 
 const ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
@@ -75,74 +69,12 @@ const KNOWN = new Set([
   "intrinsic",
   "suitability",
   "properties",
-  "parameters",
   "context",
   "provides",
   "uses",
   "source",
-  "implementation",
-  "color",
-  "entries",
 ]);
-const PARAM_TYPES: readonly ParamType[] = [
-  "integer",
-  "number",
-  "boolean",
-  "string",
-  "enum",
-  "reference",
-  "seed",
-  "list",
-  "object",
-];
-
-export function validateParam(
-  p: unknown,
-  at: string,
-  diags: Diagnostic[],
-): ParamSpec | null {
-  const bad = (code: string, m: string): null => {
-    diags.push({ severity: "error", code, message: m, path: at });
-    return null;
-  };
-  if (typeof p !== "object" || p === null)
-    return bad("manifest.bad-parameter", "parameter must be an object");
-  const o = p as Record<string, unknown>;
-  if (typeof o.name !== "string" || !KEY.test(o.name))
-    return bad(
-      "manifest.bad-parameter",
-      "parameter name must be lower_snake_case with explicit units",
-    );
-  if (!PARAM_TYPES.includes(o.type as ParamType))
-    return bad(
-      "manifest.bad-parameter",
-      `parameter '${o.name}' has unknown type '${String(o.type)}'`,
-    );
-  for (const k of Object.keys(o))
-    if (
-      ![
-        "name",
-        "type",
-        "required",
-        "default",
-        "min",
-        "max",
-        "allowed",
-        "refKinds",
-        "description",
-      ].includes(k)
-    )
-      return bad(
-        "manifest.bad-parameter",
-        `parameter '${o.name}' has unknown field '${k}'`,
-      );
-  if (o.type === "enum" && !(Array.isArray(o.allowed) && o.allowed.length > 0))
-    return bad(
-      "manifest.bad-parameter",
-      `enum parameter '${o.name}' needs allowed values`,
-    );
-  return o as unknown as ParamSpec;
-}
+const SOURCE = /^[^#\\]+\.ts#[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** Validate a parsed manifest; errors are diagnostics, never exceptions. */
 export function validateManifest(
@@ -270,24 +202,6 @@ export function validateManifest(
           );
       }
   }
-  if (m.parameters !== undefined) {
-    if (!Array.isArray(m.parameters))
-      err("manifest.bad-parameters", "parameters must be a list");
-    else {
-      const names = new Set<string>();
-      m.parameters.forEach((p, i) => {
-        const ok = validateParam(p, `${path}#parameters[${i}]`, diags);
-        if (ok) {
-          if (names.has(ok.name))
-            err(
-              "manifest.duplicate-parameter",
-              `parameter '${ok.name}' is declared twice`,
-            );
-          names.add(ok.name);
-        }
-      });
-    }
-  }
   if (m.provides !== undefined) {
     if (!Array.isArray(m.provides))
       err(
@@ -311,48 +225,10 @@ export function validateManifest(
       m.uses.some((u) => typeof u !== "string" || !ID.test(u)))
   )
     err("manifest.bad-uses", "uses must be a list of reusable ids");
-  if (m.kind === "material") {
-    if (typeof m.color !== "string" || !/^#[0-9A-F]{6}$/.test(m.color))
-      err(
-        "manifest.bad-color",
-        "material needs color '#RRGGBB' (upper case sRGB)",
-      );
-  } else if (m.kind === "palette") {
-    if (
-      typeof m.entries !== "object" ||
-      m.entries === null ||
-      Object.values(m.entries).some(
-        (c) => typeof c !== "string" || !/^#[0-9A-F]{6}$/.test(c),
-      )
-    )
-      err("manifest.bad-palette", "palette needs entries: name -> '#RRGGBB'");
-  } else if (isModel) {
-    const both = m.source !== undefined && m.implementation !== undefined;
-    if (!m.source && !m.implementation)
-      err(
-        "manifest.no-source",
-        "a model needs 'source' (component JSON) or 'implementation' (trusted TS)",
-      );
-    if (both)
-      err(
-        "manifest.two-sources",
-        "give either 'source' or 'implementation', not both",
-      );
-    if (m.kind === "parametric_model" && !Array.isArray(m.parameters))
-      err(
-        "manifest.no-parameters",
-        "a parametric model declares its parameters",
-      );
-    if (
-      m.kind === "fixed_model" &&
-      Array.isArray(m.parameters) &&
-      m.parameters.length > 0
-    )
-      err("manifest.fixed-parameters", "a fixed model has no parameters");
-  } else if (!m.implementation)
+  if (typeof m.source !== "string" || !SOURCE.test(m.source))
     err(
-      "manifest.no-implementation",
-      `a ${String(m.kind)} needs a trusted 'implementation'`,
+      "manifest.no-source",
+      "every reusable needs 'source': 'path.ts#export' (a trusted TypeScript definition)",
     );
   if (
     typeof m.id === "string" &&

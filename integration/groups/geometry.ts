@@ -3,36 +3,46 @@
  * Expected values come from tests/fixtures/realization/README.md (voxel seed), not from the adapter.
  */
 import { expect } from "bun:test";
-import { voxelSeed } from "../../tests/fixtures/realization/seeds";
+import { bundleOf } from "../../src/author/bundle";
+import {
+  appearance,
+  asset,
+  layer,
+  part,
+  rig,
+  rigContract,
+} from "../../src/author/index";
+import type { Bundle } from "../../src/domain";
+import { voxelDefs } from "../../tests/fixtures/realization/seeds";
 import { expectNear, type GroupContext, realizeOk } from "../context";
 import { bb, type FrameJson } from "../probe";
 
 /** The voxel seed plus a minimal rig/appearance/asset that places both geometries (inline contrast). */
-function geometrySource(): Record<string, string> {
-  return {
-    ...voxelSeed(),
-    "asset.voxel": `import "geometry.voxel" as g
-rig_contract single
-    bone root parent none
-rig single_rig
-    contract single
-    bone root
-        position 0 0 0
-appearance geo_appearance
-    rig single_rig
-    layer body
-        priority 0
-        part solid_part
-            geometry g.solid
-            attach root
-        part mixed_part
-            geometry g.mixed
-            attach root
-            position 2 0 0
-asset geo_asset
-    appearance geo_appearance
-`,
-  };
+function geometrySource(): Bundle {
+  const seed = voxelDefs();
+  const single = rigContract({
+    key: "single",
+    bones: [{ name: "root", parent: null }],
+  });
+  const singleRig = rig({
+    key: "single_rig",
+    contract: single,
+    bones: [{ name: "root", position: [0, 0, 0] }],
+  });
+  const look = appearance({
+    key: "geo_appearance",
+    rig: singleRig,
+    layers: [
+      layer("body", 0, [
+        part("solid_part", seed.solid, { attach: "root" }),
+        part("mixed_part", seed.mixed, { attach: "root", position: [2, 0, 0] }),
+      ]),
+    ],
+  });
+  return bundleOf("geometry.ts", [
+    ...Object.values(seed),
+    asset({ key: "geo_asset", appearance: look }),
+  ]);
 }
 
 const MIXED_ORIGIN = [0.25, 0.5, 0.75];
@@ -55,8 +65,7 @@ export async function geometry(ctx: GroupContext): Promise<void> {
     "solid volume is one native cuboid with exact size and texture",
     async () => {
       await realizeOk(page, {
-        snapshot: geometrySource(),
-        entries: ["asset.voxel"],
+        bundle: geometrySource(),
         target: { kind: "asset", id: "geo_asset" },
       });
       const names = (await bb<string[]>(page, "cubes")).filter((n) =>
@@ -68,7 +77,7 @@ export async function geometry(ctx: GroupContext): Promise<void> {
         await bb<number[]>(page, "corner", names[0], "hi"),
       ];
       expectNear(lo, [0, 0, 0], 1e-6, "solid lo");
-      expectNear(hi, [0.75, 0.75, 0.75], 1e-6, "solid hi"); // 3 cells / density 4
+      expectNear(hi, [0.3, 0.3, 0.3], 1e-6, "solid hi"); // 3 cells of 10 cm
       const faces = await bb<
         Record<string, { texture: string; rgb: string; uv: number[] }>
       >(page, "faces", names[0]);
@@ -81,7 +90,7 @@ export async function geometry(ctx: GroupContext): Promise<void> {
         "west",
       ]);
       for (const f of Object.values(faces)) {
-        expect(f.texture).toBe("mat:geometry.voxel#red");
+        expect(f.texture).toBe("mat:geometry.ts#red");
         expect(f.rgb).toBe("#A04030"); // real texture pixel at the face UV centre, opaque
       }
     },
@@ -92,8 +101,7 @@ export async function geometry(ctx: GroupContext): Promise<void> {
     "mixed volume: exact cells, identities and shared textures",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: geometrySource(),
-        entries: ["asset.voxel"],
+        bundle: geometrySource(),
         target: { kind: "asset", id: "geo_asset" },
       });
       // Rebuild the occupied cell set from the native cuboids' real world bounds and face textures.
@@ -110,13 +118,13 @@ export async function geometry(ctx: GroupContext): Promise<void> {
         );
         const materials = new Set(Object.values(faces).map((f) => f.texture));
         expect(materials.size).toBe(1); // one material per box
-        const id = [...materials][0]?.replace("mat:geometry.voxel#", "");
+        const id = [...materials][0]?.replace("mat:geometry.ts#", "");
         const lo = b.lo.map((v, i) =>
           Math.round(
             (v -
               (MIXED_PART_POSITION[i] as number) +
               (MIXED_ORIGIN[i] as number)) *
-              2,
+              10,
           ),
         );
         const hi = b.hi.map((v, i) =>
@@ -124,7 +132,7 @@ export async function geometry(ctx: GroupContext): Promise<void> {
             (v -
               (MIXED_PART_POSITION[i] as number) +
               (MIXED_ORIGIN[i] as number)) *
-              2,
+              10,
           ),
         );
         for (let z = lo[2] as number; z < (hi[2] as number); z++)
@@ -147,14 +155,14 @@ export async function geometry(ctx: GroupContext): Promise<void> {
         }[]
       >(page, "textures");
       expect(tex.map((t) => t.name).sort()).toEqual([
-        "mat:geometry.voxel#blue",
-        "mat:geometry.voxel#red",
-        "mat:geometry.voxel#same_red",
+        "mat:geometry.ts#blue",
+        "mat:geometry.ts#red",
+        "mat:geometry.ts#same_red",
       ]);
       const byName = Object.fromEntries(tex.map((t) => [t.name, t]));
-      expect(byName["mat:geometry.voxel#red"]?.rgb).toBe("#A04030");
-      expect(byName["mat:geometry.voxel#same_red"]?.rgb).toBe("#A04030");
-      expect(byName["mat:geometry.voxel#blue"]?.rgb).toBe("#3050A0");
+      expect(byName["mat:geometry.ts#red"]?.rgb).toBe("#A04030");
+      expect(byName["mat:geometry.ts#same_red"]?.rgb).toBe("#A04030");
+      expect(byName["mat:geometry.ts#blue"]?.rgb).toBe("#3050A0");
       for (const t of tex) {
         expect(t.uniform).toBe(true);
         expect(t.alpha).toBe(255); // opaque
@@ -173,12 +181,11 @@ export async function geometry(ctx: GroupContext): Promise<void> {
         "../../tests/fixtures/realization/seeds"
       );
       await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: ["transform.voxel"],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
-      // block: density 2, origin (0.25,0.5,0.75), 2x1x1 cells -> local box (-0.25,-0.5,-0.75)..(0.75,0,-0.25);
-      // the pin (density 4) is 0.25 on every edge: one common scale, independent of density.
+      // block: 2x1x1 half-metre cells, origin (0.25,0.5,0.75) -> local box (-0.25,-0.5,-0.75)..(0.75,0,-0.25);
+      // the pin is 0.25 on every edge: one common scale, independent of the source grid.
       const plate = "hinge_asset/shell:plate#0";
       const pin = "hinge_asset/trim:base_pin#0";
       const pb = await bb<{ lo: number[]; hi: number[] }>(

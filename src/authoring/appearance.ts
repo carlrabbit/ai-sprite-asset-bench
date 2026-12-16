@@ -3,15 +3,15 @@
 // (finest permitted step of the regions touching it, aligned) and a binding by part, box and
 // outward face. Occupancy, partitions, coverage and depth never change; nothing is split for texture.
 
+import { bindSchema } from "../author/config";
+import type { DetailingDef } from "../author/physical";
 import { apply, compose, frameOf, type Vec3 } from "../realize/frames";
 import type { RealizationPlan } from "../realize/plan";
 import { applyCell, type Grid, newGrid, type RGB } from "./effects";
 import type { PartInfo } from "./lower";
-import type { Manifest } from "./manifest";
 import type { FlatAsset } from "./model";
-import { bindOperation } from "./ops/invoke";
 import { rotVec, type V3 } from "./spatial";
-import { AuthoringError, type Diagnostic, type Json } from "./types";
+import { AuthoringError, type Diagnostic } from "./types";
 
 /** Part-local outward directions, named after the native cube faces (+X east, +Y up, +Z south). */
 export type FaceName = "east" | "west" | "up" | "down" | "south" | "north";
@@ -122,10 +122,7 @@ interface PreparedEffect {
   readonly clipped: number;
 }
 
-export type DetailingResolver = (id: string) => {
-  manifest: Manifest;
-  fn: (grid: Grid, parameters: Record<string, unknown>, at: string) => unknown;
-};
+export type DetailingResolver = (id: string) => DetailingDef;
 
 interface Face {
   readonly part: string;
@@ -176,7 +173,7 @@ function prepareEffects(
     if (!step)
       throw new AuthoringError(
         "appearance.no-step",
-        `planar region '${ref}' needs step_cm (1, 10 or 100) to be a cell lattice`,
+        `planar region '${ref}' needs stepCm (1, 10 or 100) to be a cell lattice`,
         e.component,
       );
     const sizeU = region.spec.size[0];
@@ -197,13 +194,9 @@ function prepareEffects(
         e.component,
       );
     const op = detailing(e.use);
-    const bound = bindOperation(
-      op.manifest,
-      (e.parameters ?? {}) as Record<string, Json>,
-      at,
-    );
+    const bound = bindSchema(op.config, e.parameters, `${at} <${e.use}>`);
     const grid = newGrid(width, height, step);
-    op.fn(grid, bound, at);
+    op.run(grid, bound, at);
     const R = region.frame.r;
     out.push({
       order,

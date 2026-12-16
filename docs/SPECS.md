@@ -1,8 +1,6 @@
 # Product specifications
 
-**M0011 target (owner-approved, 2026-12-16):** [Unified TypeScript authoring contract](specs/typescript-authoring.md) supersedes the older source-format, parser and substitution rules below for the planned migration. M0008 is the delivered starting behavior; the new target preserves domain and native output semantics. M0011 must reconcile these historical descriptions into current documentation at delivery.
-
-**Planning baseline:** updated 2026-12-14. Product direction agreed by the owner; detailed conventions established by delegated planning. M0002 delivered the host-independent DSL and M0003 delivered native static realization; M0004 delivered MCP integration and deterministic color preview ([MCP](MCP.md)). M0005 delivered animation and composition evaluation; M0006 delivered engine-independent sprite production. M0007 completed a surface-detail investigation; M0008 delivered the complete physical asset authoring framework and was accepted on 2026-12-15 ([guide](PHYSICAL-AUTHORING.md)).
+**Planning baseline:** updated 2026-12-16. Product direction agreed by the owner; detailed conventions established by delegated planning. M0002–M0006 delivered the compiler, native realization, MCP and preview, motion evaluation and sprite production; M0007 completed a surface-detail investigation; M0008 delivered the physical asset authoring framework ([guide](PHYSICAL-AUTHORING.md)); M0011 replaced the textual and JSON source formats with [unified TypeScript authoring](specs/typescript-authoring.md) ([API](API.md)).
 
 ## Purpose and scope
 
@@ -21,10 +19,9 @@
 
 | Contract | Responsibility |
 |---|---|
-| [Unified TypeScript authoring](specs/typescript-authoring.md) | Target source/evaluation, configuration, composition, library and discovery contract (M0011) |
+| [Unified TypeScript authoring](specs/typescript-authoring.md) | Source/evaluation, configuration, composition, library and discovery contract (M0011) |
 | [Physical asset authoring](specs/physical-authoring.md) | Metric recursive modeling, reusable library/discovery, construction/placement/detailing, integration with existing production (M0008 complete and accepted) |
-| [DSL grammar](specs/dsl-grammar.md) | Historical M0008 source grammar; superseded by M0011, not a target compatibility surface |
-| [DSL semantics](specs/dsl-semantics.md) | Resolution, units, volumes, rigs, variants, animation and compositions |
+| [Domain semantics](specs/dsl-semantics.md) | Resolution, units, volumes, rigs, variants, animation and compositions |
 | [Sprite production](specs/sprite-production.md) | Sampling, layer compatibility, color/depth, registration and metadata |
 | [Architecture](ARCHITECTURE.md) | Logical boundaries, Blockbench realization, diagnostics, technical uncertainties |
 | [Worked example](examples/articulated-character.md) | Non-normative coherent source bundle and expected production results |
@@ -33,7 +30,7 @@ These describe the intended product; consult the milestone index and direct impl
 
 ## Boundaries and planning
 
-For M0011 use ordinary trusted TypeScript, including native expressions/functions and local code; no custom scripting VM, restricted language subset or separate parameter substitution language. Preserve exclusion of physics simulation, game-specific behavior and runtime renderer implementation. Executable source stays Bun-side; the native bridge accepts validated data only. Do not equate generic metadata with a game entity or collision simulation contract.
+Sources are ordinary trusted TypeScript, including native expressions/functions and local code; no custom scripting VM, restricted language subset or separate parameter substitution language. Preserve exclusion of physics simulation, game-specific behavior and runtime renderer implementation. Executable source stays Bun-side; the native bridge accepts validated data only. Do not equate generic metadata with a game entity or collision simulation contract.
 
 The detailed authoring and production contracts are the planning baseline, not a released compatibility promise. Native static IK and realization are established by M0003 on the tested host; M0004 establishes the selected MCP/preview route and reusable installation. M0004 established the color rendering and MCP bridge path. M0005 Step 1 established comparative real-host evidence for explicit-time motion and native IK; Step 2 delivered the selected implementation (verified on the same host). M0006 delivered independent-partition production rendering, native depth capture and individual PNG/manifest publication on the tested host; broader performance/artistic evidence and consumer-engine qualification remain to be established. Atlas packing and engine-specific optimization are excluded. If a concrete host limitation requires changing agreed product intent, return that trade-off to the owner rather than silently reducing the capability. Ordinary engineering details are delegated.
 

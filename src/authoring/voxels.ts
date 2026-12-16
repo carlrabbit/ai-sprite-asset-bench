@@ -1,193 +1,89 @@
-// Concrete voxel geometry as a first-class physical component: an explicitly selected declaration
-// in a current `.voxel` source document is evaluated by the real compiler/volume evaluator, so
-// per-cell occupancy and materials are the actual ones (never reduced to a bounding box).
-//
-// Documents live in two bounded roots with distinct snapshot namespaces: library documents keep
-// their library-relative key; documents of the current authoring workspace are keyed
-// `workspace/<workspace-relative path>`. Only the selected import closure is ever read.
+// Concrete voxel geometry as a first-class physical component: a typed geometry definition is
+// evaluated by the real domain compiler/volume evaluator, so per-cell occupancy and materials are
+// the actual ones (never reduced to a bounding box).
 
-import { compile, resolveImportPath } from "../dsl";
-import { joinConfined } from "./registry-paths";
-import type { FileSource } from "./source";
+import { Bundler } from "../author/bundle";
+import type { Materials } from "../author/physical";
+import type { GeometryDef } from "../author/values";
+import { BUNDLE_VERSION, compileBundle } from "../domain";
+import type { Declarations } from "../domain/declarations";
+import { declaredMaterial, materialKey } from "./materials";
 import type { Box, V3 } from "./spatial";
-import {
-  AuthoringError,
-  type CellCm,
-  type SourceRef,
-  type VoxelGeo,
-} from "./types";
+import { AuthoringError, type CellCm, type VoxelGeo } from "./types";
 
-const IMPORT = /^\s*import\s+"([^"]+)"/gm;
-const MAX_DOCS = 64;
-const MAX_BYTES = 8 * 1024 * 1024;
+/** Logical source of every declaration lowered from physical authoring. */
+export const AUTHORED_SOURCE = "authoring";
 
-/** Snapshot-key namespace of workspace documents (reserved: library documents may not use it). */
-export const WORKSPACE_NS = "workspace/";
-
-/** Snapshot-key namespace of the generated model document. */
-const GENERATED_NS = "__authoring/";
-
-export interface SourceRoots {
-  readonly library?: FileSource;
-  /** The bounded authoring workspace, when the request has one. */
-  readonly workspace?: FileSource;
-}
-
-/** The qualified snapshot key of workspace-relative path `rel`. */
-export const workspaceKey = (rel: string): string => `${WORKSPACE_NS}${rel}`;
-const isWorkspaceKey = (key: string): boolean => key.startsWith(WORKSPACE_NS);
-
-/** Library keys may not use the workspace namespace or the generated-document namespace. */
-function reserved(key: string): void {
-  if (isWorkspaceKey(key) || key.startsWith(GENERATED_NS))
-    throw new AuthoringError(
-      "voxels.reserved-key",
-      `library path '${key}' uses a reserved namespace ('${WORKSPACE_NS}', '${GENERATED_NS}')`,
-    );
-}
-
-/** The qualified document key of `rel`, resolved against the directory of `at` and confined to its root. */
-export function documentKey(at: SourceRef, rel: string): string {
-  if (at.root === "workspace") {
-    const inside = joinConfined(at.dir, rel, "workspace root");
-    return workspaceKey(inside);
+/** FNV-1a, enough to give different configured geometry different, stable ids. */
+function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
   }
-  const inside = joinConfined(at.dir, rel, "library root");
-  reserved(inside);
-  return inside;
+  return h.toString(16).padStart(8, "0");
 }
 
-function readDoc(roots: SourceRoots, key: string, from: string): string {
-  let text: string | null;
-  if (isWorkspaceKey(key)) {
-    if (!roots.workspace)
-      throw new AuthoringError(
-        "voxels.no-workspace",
-        `'${from}' needs workspace document '${key.slice(WORKSPACE_NS.length)}', but this request has no workspace (pass a workspace root)`,
-      );
-    text = roots.workspace.read(key.slice(WORKSPACE_NS.length));
-  } else if (roots.library) text = roots.library.read(key);
-  else
-    throw new AuthoringError(
-      "voxels.no-library",
-      `'${from}' needs library document '${key}', but this request has no library`,
-    );
-  if (text === null)
-    throw new AuthoringError(
-      "voxels.missing-source",
-      `${isWorkspaceKey(key) ? "workspace" : "library"} source document '${isWorkspaceKey(key) ? key.slice(WORKSPACE_NS.length) : key}' was not found (needed by '${from}')`,
-    );
-  return text;
+function declarationsOf(
+  def: GeometryDef,
+  slots: Materials,
+  colorOf: (key: string) => string,
+  at: string,
+  prefix?: string,
+): { id: string; declarations: Declarations[] } {
+  const b = new Bundler(AUTHORED_SOURCE, {
+    material: (m) => declaredMaterial(materialKey(m, slots, at), colorOf),
+    ...(prefix ? { geometryPrefix: prefix } : {}),
+  });
+  const id = b.add(def);
+  return { id, declarations: b.declarations() };
 }
 
-/**
- * The import closure of the given documents (qualified key -> text). Imports are relative to the
- * importing document and must stay inside that document's own root.
- */
-export function readClosure(
-  roots: SourceRoots,
-  first: readonly string[],
-): Record<string, string> {
-  const docs: Record<string, string> = {};
-  const todo = first.map((key) => ({ key, from: key }));
-  let bytes = 0;
-  for (let item = todo.shift(); item; item = todo.shift()) {
-    const { key, from } = item;
-    if (key in docs) continue;
-    const text = readDoc(roots, key, from);
-    bytes += text.length;
-    if (Object.keys(docs).length >= MAX_DOCS || bytes > MAX_BYTES)
-      throw new AuthoringError(
-        "voxels.too-large",
-        `the source closure of '${first.join("', '")}' exceeds ${MAX_DOCS} documents or ${MAX_BYTES} bytes`,
-      );
-    docs[key] = text;
-    for (const m of text.matchAll(IMPORT)) {
-      const next = resolveImportPath(key, m[1] as string);
-      if (
-        next === null ||
-        (isWorkspaceKey(key) && !isWorkspaceKey(next)) ||
-        (!isWorkspaceKey(key) && isWorkspaceKey(next)) ||
-        next.startsWith(GENERATED_NS)
-      )
-        throw new AuthoringError(
-          "voxels.invalid",
-          `'${key}' imports '${m[1]}', which is not a relative path inside its own ${isWorkspaceKey(key) ? "workspace" : "library"} root`,
-        );
-      todo.push({ key: next, from: key });
-    }
-  }
-  return docs;
-}
-
-export type VoxelCache = Map<string, VoxelGeo>;
-export type VoxelLoader = (at: SourceRef, key: string, ref: string) => VoxelGeo;
-
-/** A loader over the given roots with its own geometry cache (keyed by the qualified declaration id). */
-export function createVoxelLoader(roots: SourceRoots): VoxelLoader {
-  const cache: VoxelCache = new Map();
-  return (at, key, ref) => loadVoxel(roots, at, key, ref, cache);
-}
-
-export function loadVoxel(
-  roots: SourceRoots,
-  at: SourceRef,
+export function evaluateGeometry(
+  def: GeometryDef,
   key: string,
-  ref: string,
-  cache: VoxelCache,
+  slots: Materials,
+  colorOf: (key: string) => string,
+  at: string,
 ): VoxelGeo {
-  const hash = ref.lastIndexOf("#");
-  if (hash < 1 || hash === ref.length - 1)
-    throw new AuthoringError(
-      "voxels.bad-ref",
-      `voxel reference '${ref}' must be 'path/to.voxel#geometry'`,
-    );
-  const path = ref.slice(0, hash);
-  const name = ref.slice(hash + 1);
-  const doc = documentKey(at, path);
-  const id = `${doc}#${name}`;
-  const hit = cache.get(id);
-  if (hit) return { ...hit, key };
-  const docs = readClosure(roots, [doc]);
-  const r = compile(docs, { entries: [doc] });
+  const plain = declarationsOf(def, slots, colorOf, at);
+  const { id, declarations } = declarationsOf(
+    def,
+    slots,
+    colorOf,
+    at,
+    `g${hash(JSON.stringify(plain.declarations))}`,
+  );
+  const r = compileBundle({
+    version: BUNDLE_VERSION,
+    entries: [],
+    declarations,
+  });
   if (!r.ok)
     throw new AuthoringError(
       "voxels.invalid",
-      `'${doc}' does not compile: ${r.diagnostics
+      `geometry '${def.key}' is invalid: ${r.diagnostics
         .slice(0, 3)
-        .map((d) => d.message)
+        .map((d) => `${d.code}: ${d.message}`)
         .join("; ")}`,
+      at,
     );
   const g = r.model.find("geometry", id);
-  if (!g?.volume) {
-    const known = r.model
-      .ofKind("geometry")
-      .filter((x) => x.id.startsWith(`${doc}#`) && x.volume)
-      .map((x) => x.name);
+  if (!g)
     throw new AuthoringError(
       "voxels.unknown-geometry",
-      `'${doc}' has no concrete geometry '${name}' (has: ${known.join(", ") || "none"})`,
+      `geometry '${def.key}' did not resolve`,
+      at,
     );
-  }
   const v = g.volume;
   const cellCm = 100 / v.density;
-  if (![1, 10, 100].includes(cellCm))
-    throw new AuthoringError(
-      "voxels.bad-grid",
-      `geometry '${id}' has density ${v.density}; physical authoring needs 1, 10 or 100 voxels per meter (100, 10 or 1 cm cells)`,
-    );
-  const originCm = v.origin.map((o) => o * 100) as unknown as V3;
-  if (originCm.some((o) => !Number.isInteger(Math.round(o * 1e6) / 1e6)))
-    throw new AuthoringError(
-      "voxels.bad-origin",
-      `geometry '${id}' origin is not on the integer centimeter lattice`,
-    );
-  const o = originCm.map(Math.round) as unknown as V3;
+  const o = v.origin.map((x) => Math.round(x * 100)) as unknown as V3;
   const cells = v.cells();
   if (cells.length === 0)
     throw new AuthoringError(
       "voxels.empty",
-      `geometry '${id}' has no occupied cells`,
+      `geometry '${def.key}' has no occupied cells`,
+      at,
     );
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -207,12 +103,11 @@ export function loadVoxel(
     materials[c.material.id] = (materials[c.material.id] ?? 0) + 1;
   }
   const bounds: Box = { min, max };
-  const geo: VoxelGeo = {
+  return {
     key,
     ref: id,
-    doc,
-    name,
-    docs,
+    name: def.key,
+    declarations,
     cellCm: cellCm as CellCm,
     bounds,
     occupiedCells: cells.length,
@@ -226,6 +121,4 @@ export function loadVoxel(
       return v.isOccupied(c[0] as number, c[1] as number, c[2] as number);
     },
   };
-  cache.set(id, geo);
-  return geo;
 }

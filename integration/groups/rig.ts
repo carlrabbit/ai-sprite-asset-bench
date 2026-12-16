@@ -14,8 +14,6 @@ import {
 } from "../context";
 import { bb, type FrameJson } from "../probe";
 
-const T = "transform.voxel";
-
 export async function rig(ctx: GroupContext): Promise<void> {
   const { page } = ctx;
 
@@ -24,8 +22,7 @@ export async function rig(ctx: GroupContext): Promise<void> {
     "standalone asset: pivots, rotated plate corners, oriented socket",
     async () => {
       await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "asset", id: "hinge_asset" },
       });
       expectNear(
@@ -94,8 +91,7 @@ export async function rig(ctx: GroupContext): Promise<void> {
     "two instances of one rig: placement, distinct native objects, stable identity",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: transformSeed(),
-        entries: [T],
+        bundle: transformSeed(),
         target: { kind: "composition", id: "pair" },
       });
       expectNear(await bb(page, "pos", "a/root"), [13, 2, -3], 1e-6, "a root");

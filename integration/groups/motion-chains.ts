@@ -8,7 +8,7 @@
 import { expect } from "bun:test";
 import type { Page } from "playwright-core";
 import { apply, frameOf } from "../../src/realize/frames";
-import { exampleDocuments } from "../../tests/fixtures/realization/example";
+import { exampleBundle } from "../../tests/fixtures/realization/example";
 import {
   CHAIN_PLACE,
   CHAIN_POINTS,
@@ -77,9 +77,8 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
     "dependent chains: upstream solve moves the downstream holder; fixed and local targets, poles, independent pair",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: chains(),
-        entries: ["chains.voxel"],
-        target: comp("chains.voxel#dep_scene"),
+        bundle: chains(),
+        target: comp("chains.ts#dep_scene"),
       });
       const key = r.summary.key;
       for (const t of [0, 1, 0.5, 0.25, 1]) {
@@ -153,9 +152,8 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
     "a local target follows the actual solved parent frame",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: chains(),
-        entries: ["chains.voxel"],
-        target: comp("chains.voxel#dep_local_scene"),
+        bundle: chains(),
+        target: comp("chains.ts#dep_local_scene"),
       });
       const key = r.summary.key;
       const worldTargets: number[][] = [];
@@ -178,11 +176,10 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
     "ambiguous writes and dependency cycles are diagnosed at runtime, not by declaration order",
     async () => {
       const over = await realize(page, {
-        snapshot: chains(),
-        entries: ["chains.voxel"],
+        bundle: chains(),
         target: {
           kind: "asset",
-          id: "chains.voxel#chain_asset",
+          id: "chains.ts#chain_asset",
           animation: "overlap",
         },
       });
@@ -202,9 +199,8 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
       const open = async (id: string) =>
         (
           await realizeOk(page, {
-            snapshot: chains(),
-            entries: ["chains.voxel"],
-            target: comp(`chains.voxel#${id}`),
+            bundle: chains(),
+            target: comp(`chains.ts#${id}`),
           })
         ).summary.key as string;
       const tipAt = async (key: string, times: number[]) => {
@@ -276,9 +272,8 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
     "native rotation, step and channel order match the closed-form hinge oracle",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: hingeMotion(),
-        entries: ["transform.voxel"],
-        target: comp("transform.voxel#sweep_scene"),
+        bundle: hingeMotion(),
+        target: comp("transform.ts#sweep_scene"),
       });
       const key = r.summary.key;
       const place = frameOf([10, 0, -2], [0, 90, 0]);
@@ -368,11 +363,10 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
   const openChain = async () =>
     (
       await realizeOk(page, {
-        snapshot: chains(),
-        entries: ["chains.voxel"],
+        bundle: chains(),
         target: {
           kind: "asset",
-          id: "chains.voxel#chain_asset",
+          id: "chains.ts#chain_asset",
           animation: "u_asset",
         },
       })
@@ -497,11 +491,10 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
   const hingeAsset = async () =>
     (
       await realizeOk(page, {
-        snapshot: hingeMotion(),
-        entries: ["transform.voxel"],
+        bundle: hingeMotion(),
         target: {
           kind: "asset",
-          id: "transform.voxel#hinge_asset",
+          id: "transform.ts#hinge_asset",
           animation: "sweep",
         },
       })
@@ -509,11 +502,10 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
   const longAsset = async () =>
     (
       await realizeOk(page, {
-        snapshot: chains(),
-        entries: ["chains.voxel"],
+        bundle: chains(),
         target: {
           kind: "asset",
-          id: "chains.voxel#chain_asset",
+          id: "chains.ts#chain_asset",
           animation: "dep_local",
         },
       })
@@ -692,11 +684,10 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
       );
       expect(oldId).not.toBeNull();
       const again = await realizeOk(page, {
-        snapshot: chains(),
-        entries: ["chains.voxel"],
+        bundle: chains(),
         target: {
           kind: "asset",
-          id: "chains.voxel#chain_asset",
+          id: "chains.ts#chain_asset",
           animation: "dep_local",
         },
         replace: true,
@@ -799,12 +790,11 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
     "request capacity: large batches work, unrepresentable or oversized event ranges are refused promptly",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: coordinated(),
-        entries: ["contrast.voxel"],
+        bundle: coordinated(),
         target: {
           kind: "asset",
-          id: "worker.voxel#green_worker",
-          animation: "contrast.voxel#looping",
+          id: "contrast.ts#green_worker",
+          animation: "contrast.ts#looping",
         },
       });
       const key = r.summary.key;
@@ -853,9 +843,8 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
       // a preview batch above the old arbitrary count of 64 times is accepted
       await ctx.resetProjects();
       const ex = await realizeOk(page, {
-        snapshot: exampleDocuments(),
-        entries: ["scene.voxel"],
-        target: comp("scene.voxel#green_reach"),
+        bundle: exampleBundle(),
+        target: comp("scene.ts#green_reach"),
       });
       const times = Array.from({ length: 70 }, (_, i) => (i * 0.8) / 69);
       const pv = (await op(page, "preview", {
@@ -882,9 +871,8 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
     "a response over budget is refused during accumulation, restores the state and a small request still works",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: exampleDocuments(),
-        entries: ["scene.voxel"],
-        target: comp("scene.voxel#green_reach"),
+        bundle: exampleBundle(),
+        target: comp("scene.ts#green_reach"),
       });
       const key = r.summary.key as string;
       await setT(key, 0.3);
@@ -929,9 +917,8 @@ export async function motionChains(ctx: GroupContext): Promise<void> {
     "preview accumulation and sheet allocation are bounded before the buffers exist",
     async () => {
       const r = await realizeOk(page, {
-        snapshot: exampleDocuments(),
-        entries: ["scene.voxel"],
-        target: comp("scene.voxel#green_reach"),
+        bundle: exampleBundle(),
+        target: comp("scene.ts#green_reach"),
       });
       const key = r.summary.key as string;
       await setT(key, 0.3);

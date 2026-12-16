@@ -3,27 +3,5 @@
   "kind": "parametric_model",
   "summary": "Rectangular block with an optional support top.",
   "category": "fixtures",
-  "parameters": [
-    {
-      "name": "size_cm",
-      "type": "list",
-      "required": true
-    },
-    {
-      "name": "material",
-      "type": "string",
-      "required": true
-    },
-    {
-      "name": "cell_cm",
-      "type": "enum",
-      "allowed": [1, 10, 100]
-    },
-    {
-      "name": "support_top",
-      "type": "boolean",
-      "default": false
-    }
-  ],
-  "implementation": "../../impl/index.ts#slab"
+  "source": "model.ts#block"
 }

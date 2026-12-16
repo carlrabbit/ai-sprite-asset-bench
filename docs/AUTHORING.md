@@ -1,34 +1,35 @@
 # Agent authoring guide (MCP)
 
-Concise guidance served by the MCP server (`get_reference` topic `guide`, resource `asset-bench://reference/guide`). The language itself is defined by the grammar and semantics topics; this page is the working loop and the tool conventions.
+Concise guidance served by the MCP server (`get_reference` topic `guide`, resource `asset-bench://reference/guide`). The API is described by the `api` topic; this page is the working loop and the tool conventions.
 
 ## The loop
 
-1. **Retrieve knowledge.** `get_reference` (no topic) lists topics; read `grammar`/`semantics` slices as needed (`geometry`, `rigging`, `appearance`, `motion`, `composition`, `production`) and the complete `example`. You never need the whole grammar at once.
-2. **Write ordinary files.** Create `.voxel` source files with your usual filesystem tools. There is no source-writing tool: files are yours.
-3. **Validate.** `validate` with `workspace: { root, files }` and `entries` (or an in-memory `snapshot`). It compiles with the same compiler `realize` uses and changes nothing in the editor. Fix diagnostics (they carry document, line and column) and repeat.
-4. **Realize.** `realize` a selected `asset` (optionally a named `pose`) or a `composition`. The result `key` names the generated Blockbench project; pass `replace: true` to regenerate a target that already owns a project.
-5. **Look.** `preview` the key: `mode: "orientation"` for the standard front/left/back/right rest-pose sheet, or `profile: "<production>"` for the views of a production profile you authored. Images come back as real PNG content plus metadata.
+1. **Retrieve knowledge.** `get_reference` (no topic) lists topics. Read `api` or one area slice (`geometry`, `rigging`, `appearance`, `motion`, `composition`, `production`), `models` for physical models and the library, `modeling` and `review` for working habits, and the complete `example`.
+2. **Write ordinary files.** Create TypeScript modules with your usual filesystem tools. There is no source-writing tool: files are yours. Selected modules are trusted code that Bun executes.
+3. **Validate.** `validate` with `workspace` (a directory) and `sources` (`"file.ts"` or `"file.ts#export"`), or with `model` for a physical model. It compiles with the same compiler `realize` uses and changes nothing in the editor. Diagnostics name the declaration and member.
+4. **Realize.** `realize` a selected asset (optionally a named `pose`) or a composition. The result `key` names the generated Blockbench project; pass `replace: true` to regenerate a target that already owns a project.
+5. **Look.** `preview` the key: `mode: "orientation"` for the standard front/left/back/right rest-pose sheet, or `profile: "<production>"` for the views of a production profile. Images come back as real PNG content plus metadata.
 6. **Animate.** Realize an asset with `target.animation` (and optional `target.time`) or a composition; `evaluate {key, times[], events?}` returns exact scene samples (nonmutating), `set_time {key, time}` moves the editor playhead and `preview` with `time`/`times` renders a temporal contact sheet (one row per time, one column per view; images are named `time-<n>-view-<i>-<name>.png`). `set_pose` on an animated asset ends clip inspection.
 7. **Refine.** Edit the sources, `validate`, `realize` with `replace`, `preview`. Optionally `save` a `.bbmodel` for inspection.
 
-## Source and import rules
+## Selecting sources
 
-- A workspace is the set of files you list. Names are the paths relative to `workspace.root`, with `/` separators (`library/shape.voxel`). Imports are explicit: `import "library/shape.voxel" as s`. Nothing is discovered; list every file the entries need (entries plus their imports, and a separate profile file if you use one).
-- `entries` are the documents compiled together; put the document with your asset/composition **and** the one with the production profile in `entries` when the profile lives in a separate file.
-- Targets and profiles are referenced by qualified id (`preview.voxel#shape`) or by a name that is unique in the compiled workspace. An ambiguous name returns the qualified candidates.
-- `.bbmodel` files are derived artifacts, never source.
+- `workspace` is a directory. Only files inside it (also after following links) are loaded from your selection; relative refs resolve against it. Modules may import their neighbors with ordinary relative imports.
+- `sources` lists modules of definitions. `file.ts` selects every definition it exports, `file.ts#name` one export.
+- `model` selects a physical model: a library id (`model.block`) or `file.ts#export`. With `model`, `sources` add source-owned declarations such as production profiles. `library` defaults to `<workspace>/library`; `parameters`, `variant`, `name` and `pixelsPerUnit` configure the model.
+- Targets and profiles are referenced by qualified id (`workspace/preview.ts#shape`) or by a name that is unique in the compiled sources. An ambiguous name returns the qualified candidates.
+- `.bbmodel` files are derived artifacts, never source. Textual `.voxel`/`snapshot`/`entries` inputs are rejected.
 
 ## Conventions that decide how things look
 
 - Right-handed, Y up, **+Z is forward** (the front of an asset faces +Z); the anatomical left of a humanoid is **+X**. Fit the model to this orientation instead of compensating with a camera.
-- Lengths are physical units; `density` is voxels per unit (it is not a scale). One physical unit is 16 Blockbench units in the editor.
-- A **rig contract** declares bones/anchors/IK chains; a **rig** gives them concrete transforms; an **appearance** attaches geometry parts to a rig's bones in prioritized layers; an **asset** selects an appearance; **poses** are static offsets from rest; a **composition** places asset instances in a common scene (an `align` line places an instance by anchor).
+- Lengths are physical units (meters); `cellCm` sets the voxel size. One physical unit is 16 Blockbench units in the editor.
+- A **rig contract** declares bones/anchors/IK chains; a **rig** gives them concrete transforms; an **appearance** attaches geometry parts to a rig's bones in prioritized layers; an **asset** selects an appearance; **poses** are static offsets from rest; a **composition** places asset instances in a common scene.
 - Rotation is degrees, X then Y then Z about fixed axes. Poses add offsets to rest.
 
 ## Preview semantics
 
-- Cameras are orthographic, defined only by a **production profile** (or the standard orientation mode): elevation, view azimuths (0 = front/+Z, 90 = left/+X, 180 = back, 270 = right), `pixels_per_unit`, lighting. Author another profile for another angle, scale or lighting; there is no camera override.
+- Cameras are orthographic, defined only by a **production profile** (or the standard orientation mode): elevation, view azimuths (0 = front/+Z, 90 = left/+X, 180 = back, 270 = right), `pixelsPerUnit`, lighting. Author another profile for another angle, scale or lighting; there is no camera override.
 - All views of one preview share one origin (the asset or composition origin), one scale and one pixel lattice. `offset` is the integer top-left of the image relative to the projected origin; images are cropped to the occupied pixels (plus `padding`), never re-centered.
 - Output is a transparent PNG (binary alpha, straight color). Flat profiles (ambient 1, no lights) return the authored sRGB colors exactly. Lit profiles use ambient plus Lambert directional lights (`world`, `asset` or `camera` space); see `production`.
 - `profile` previews render the project's **current** state: the realized pose, or a composition's instance poses. `orientation` previews always render the **rest** pose of an asset and put a posed project back afterwards.

@@ -10,7 +10,7 @@
 // ignore the new request fields and answer with a static state, so the versions must match.
 // 3: `produce` (sprite package production written directly by the plugin). An older plugin does not
 // know the operation and must never be mistaken for one that can produce packages.
-export const BRIDGE_PROTOCOL = 3;
+export const BRIDGE_PROTOCOL = 4;
 export const DEFAULT_PORT = 48731;
 /** Largest accepted frame (a base64 contact sheet is far below this). */
 export const MAX_FRAME_BYTES = 128 * 1024 * 1024;

@@ -2,46 +2,8 @@
   "id": "construction.frame",
   "kind": "construction",
   "summary": "Rectangular border around an aperture.",
-  "parameters": [
-    {
-      "name": "width_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "height_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "depth_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "border_cm",
-      "type": "integer",
-      "required": true,
-      "min": 1
-    },
-    {
-      "name": "material",
-      "type": "string",
-      "required": true
-    },
-    {
-      "name": "cell_cm",
-      "type": "enum",
-      "allowed": [1, 10, 100]
-    },
-    {
-      "name": "aperture_role",
-      "type": "string"
-    }
+  "provides": [
+    "opening_volume"
   ],
-  "provides": ["opening_volume"],
-  "implementation": "../../impl/index.ts#frame"
+  "source": "operation.ts#frameConstruction"
 }

@@ -2,6 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import {
+  defineDetailing,
+  list as listOption,
+  model,
+  string as stringOption,
+} from "../../../src/author/index";
 import { author } from "../../../src/authoring/asset";
 import { type Grid, put } from "../../../src/authoring/effects";
 import { loadRegistry } from "../../../src/authoring/registry";
@@ -12,7 +18,7 @@ import {
 } from "../../../src/authoring/wire";
 import { DiskSource, diskImporter } from "../../../src/cli/disk";
 import { type Io, run } from "../../../src/cli/main";
-import { compile } from "../../../src/dsl";
+import { compileBundle } from "../../../src/domain";
 import { prepareDetail } from "../../../src/plugin/detail";
 import { planRealization } from "../../../src/realize/plan";
 import { at, list, must, parseJson, pluck } from "./helpers";
@@ -51,36 +57,38 @@ describe("operation identity drives invocation", () => {
     id: "detailing.test_stamp",
     kind: "detailing",
     summary: "test-only: paints one cell with the given color",
-    parameters: [
-      { name: "color", type: "string", required: true, description: "#RRGGBB" },
-      { name: "cell", type: "list", description: "[i, j]" },
-    ],
-    implementation: "stamp.ts#stamp",
+    source: "stamp.ts#stamp",
   };
-  const run1 = (use: string, parameters: object, impl?: object) => {
+  const run1 = (use: string, parameters: Record<string, unknown>) => {
     const dir = scratch({ "detailing/test_stamp": stamp });
     const calls: string[] = [];
     const disk = diskImporter(lib);
-    const reg = loadRegistry(new DiskSource(dir), (m, rel, name) => {
-      if (name === "stamp")
-        return (g: Grid, p: Record<string, unknown>) => {
-          calls.push(String(p.color));
-          const [i, j] = (p.cell as number[] | undefined) ?? [0, 0];
-          put(g, i as number, j as number, [1, 2, 3]);
-        };
-      return disk(m, rel, name);
-    });
-    void impl;
+    const reg = loadRegistry(new DiskSource(dir), (m, rel, name) =>
+      name === "stamp"
+        ? defineDetailing(
+            {
+              color: stringOption({ required: true, description: "#RRGGBB" }),
+              cell: listOption({ description: "[i, j]" }),
+            },
+            (g: Grid, p) => {
+              calls.push(String(p.color));
+              const [i, j] = (p.cell as number[] | undefined) ?? [0, 0];
+              put(g, i as number, j as number, [1, 2, 3]);
+            },
+          )
+        : disk(m, rel, name),
+    );
     const a = author(reg, {
-      inline: {
+      use: model({
+        key: "t",
         regions: [
           {
             id: "f",
             kind: "planar_region",
             role: "exterior_surface",
-            position_cm: [0, 0, 10],
-            size_cm: [10, 10],
-            step_cm: 1,
+            positionCm: [0, 0, 10],
+            sizeCm: [10, 10],
+            stepCm: 1,
             targets: ["b"],
           },
         ],
@@ -92,7 +100,7 @@ describe("operation identity drives invocation", () => {
           },
         ],
         effects: [{ region: "f", use, parameters }],
-      } as never,
+      }),
       name: "t",
     });
     return { a, calls };
@@ -140,10 +148,10 @@ describe("metadata commands do not invoke implementations or read sources", () =
       kind: "fixed_model",
       category: "furniture.shelving",
       ...(intrinsic ? { intrinsic } : {}),
-      source: "missing/never_read.json",
+      source: "source.ts#thing",
       ...extra,
     });
-    const dir = scratch({
+    let dir = scratch({
       "model/t_steel": mk("model.t.steel", { material: ["stainless_steel"] }),
       "model/t_wood": mk("model.t.wood", { material: ["wood"] }),
       "model/t_none": mk("model.t.none", undefined),
@@ -151,12 +159,29 @@ describe("metadata commands do not invoke implementations or read sources", () =
         id: "detailing.sentinel",
         kind: "detailing",
         summary: "s",
-        implementation: "boom.ts#boom",
+        source: "source.ts#thing",
       },
     });
-    // Regenerate the scratch catalog so it contains the scratch records.
+    const added = ["model/t_steel", "model/t_wood", "model/t_none"];
+    const sources = [...added, "detailing/sentinel"];
+    for (const path of sources)
+      writeFileSync(
+        join(dir, path, "source.ts"),
+        `import { ${path.startsWith("model") ? "model" : "defineDetailing"} as make } from "ai-sprite-asset-bench/author";
+export const thing = ${path.startsWith("model") ? 'make({ key: "thing", pieces: [{ key: "p", sizeCm: [1, 1, 1], material: "#808080" }] })' : "make({}, () => {})"};\n`,
+      );
+    // Generate the scratch catalog, then replace every scratch source in a copy with one that
+    // fails when evaluated: the metadata commands below must not notice.
     const gen = await cli(["catalog", "generate", "--library", dir]);
     expect(gen.code).toBe(0);
+    const trapped = mkdtempSync(join(tmpdir(), "m8trap-"));
+    cpSync(dir, trapped, { recursive: true });
+    for (const path of sources)
+      writeFileSync(
+        join(trapped, path, "source.ts"),
+        'throw new Error("a metadata command evaluated a source");\n',
+      );
+    dir = trapped;
     const hard = await cli([
       "discover",
       "--library",
@@ -211,30 +236,29 @@ describe("metadata commands do not invoke implementations or read sources", () =
 });
 
 describe("source-owned profiles and projected inspection", () => {
-  const PROFILE = `production lit_sides
-    projection orthographic
-    elevation 0
-    views
-        front 0
-        left 90
-    pixels_per_unit 100
-    fps 1
-    depth_range -2 2
-    lighting_space world
-    ambient 0.5
-    light direction 0 0 1 intensity 0.25
-    channels
-        color
-        depth
+  const PROFILE = `import { production } from "ai-sprite-asset-bench/author";
+
+export const litSides = production({
+  key: "lit_sides",
+  elevation: 0,
+  views: [{ name: "front", azimuth: 0 }, { name: "left", azimuth: 90 }],
+  pixelsPerUnit: 100,
+  fps: 1,
+  depthRange: [-2, 2],
+  lightingSpace: "world",
+  ambient: 0.5,
+  lights: [{ direction: [0, 0, 1], intensity: 0.25 }],
+  channels: ["color", "depth"],
+});
 `;
   const COLOR_ONLY = PROFILE.replace("lit_sides", "plain_color").replace(
-    "        depth\n",
-    "",
+    '["color", "depth"]',
+    '["color"]',
   );
   test("a nondefault source-authored profile is compiled with the model and selectable", async () => {
     const dir = mkdtempSync(join(tmpdir(), "m8prof-"));
-    const f = join(dir, "lit.voxel");
-    const g = join(dir, "plain.voxel");
+    const f = join(dir, "lit.ts");
+    const g = join(dir, "plain.ts");
     writeFileSync(f, PROFILE);
     writeFileSync(g, COLOR_ONLY);
     const r = await cli([
@@ -260,35 +284,34 @@ describe("source-owned profiles and projected inspection", () => {
   });
   test("inspection selects only the requested frames and projects through the selected profile", async () => {
     const dir = mkdtempSync(join(tmpdir(), "m8proj-"));
-    const f = join(dir, "lit.voxel");
+    const f = join(dir, "lit.ts");
     writeFileSync(f, PROFILE);
-    const spec = join(dir, "m.json");
+    const spec = join(dir, "m.ts");
     writeFileSync(
       spec,
-      JSON.stringify({
-        regions: [
-          {
-            id: "front",
-            kind: "planar_region",
-            role: "exterior_surface",
-            position_cm: [0, 0, 10],
-            size_cm: [10, 10],
-            step_cm: 1,
-          },
-        ],
-        children: [
-          {
-            key: "b",
-            use: "model.block",
-            parameters: { size_cm: [10, 10, 10], material: "#808080" },
-          },
-        ],
-      }),
+      `import { model } from "ai-sprite-asset-bench/author";
+export const m = model({
+  key: "blk",
+  regions: [
+    {
+      id: "front",
+      kind: "planar_region",
+      role: "exterior_surface",
+      positionCm: [0, 0, 10],
+      sizeCm: [10, 10],
+      stepCm: 1,
+    },
+  ],
+  children: [
+    { key: "b", use: "model.block", parameters: { size_cm: [10, 10, 10], material: "#808080" } },
+  ],
+});
+`,
     );
     const r = await cli([
       "inspect",
       "--spec",
-      spec,
+      `${spec}#m`,
       "--name",
       "blk",
       "--profile-source",
@@ -298,7 +321,7 @@ describe("source-owned profiles and projected inspection", () => {
       "--project",
       "20,10,10",
       "--profile",
-      "workspace/lit.voxel#lit_sides",
+      "workspace/lit.ts#lit_sides",
     ]);
     expect(r.code).toBe(0);
     expect(list(at(r.json, "selection", "regions")).length).toBe(1);
@@ -364,7 +387,7 @@ describe("wire preflight refuses before any native work", () => {
   });
   test("a patch wider than the actual GPU maximum is refused with a small height", () => {
     const { a, wire } = goodWire();
-    const r = compile(a.lowered.snapshot, { entries: a.lowered.entries });
+    const r = compileBundle(a.lowered.bundle);
     if (!r.ok) throw new Error("setup");
     const plan = planRealization(r.model, {
       kind: "asset",

@@ -2,25 +2,11 @@
   "id": "selection.weighted",
   "kind": "selection",
   "summary": "Draws proportional to non-negative weights.",
-  "parameters": [
-    {
-      "name": "seed",
-      "type": "seed",
-      "required": true,
-      "description": "Explicit integer seed."
-    },
-    {
-      "name": "weights",
-      "type": "list",
-      "required": true,
-      "description": "One non-negative finite weight per candidate, positive total."
-    }
-  ],
   "context": [
     {
       "name": "eligible",
       "description": "The number of eligible candidates; supplied by the invoking placement (its `candidates` list)."
     }
   ],
-  "implementation": "../../impl/index.ts#weightedSelection"
+  "source": "operation.ts#weighted"
 }

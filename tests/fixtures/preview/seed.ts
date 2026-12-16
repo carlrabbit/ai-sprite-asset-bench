@@ -2,6 +2,24 @@
 // pixel maps are independent analytic oracles (docs/milestones/seeds/M0004-preview.md): they are
 // derived from the geometry by hand, never from the renderer.
 
+import {
+  appearance,
+  asset,
+  bundleOf,
+  composition,
+  geometry,
+  instance,
+  layer,
+  material,
+  part,
+  point,
+  pose,
+  production,
+  rig,
+  rigContract,
+} from "../../../src/author/index";
+import type { Bundle } from "../../../src/domain";
+
 // Beyond the planning seed's profiles: `dim` (partial ambient + light, world space) and `oblique`
 // (nonuniform custom views at elevation 30, 8 px per unit) are added for partial-lighting and
 // elevated-camera checks. The planning seed's profiles are unchanged.
@@ -9,169 +27,186 @@ export const R = "#C04020";
 export const G = "#20A040";
 export const B = "#2040C0";
 
-export function previewSeed(): Record<string, string> {
-  return {
-    "library/shape.voxel": `material red
-    color ${R}
-material green
-    color ${G}
-material blue
-    color ${B}
-geometry asymmetric
-    size 2 2 2
-    density 1
-    point red at 0 0 0
-    point red at 1 0 0
-    point green at 0 1 0
-    point blue at 1 0 1
-`,
-    "preview.voxel": `import "library/shape.voxel" as s
-rig_contract shape_contract
-    bone root parent none
-    anchor origin on root
-rig shape_rig
-    contract shape_contract
-    bone root
-        position 0 0 0
-    anchor origin
-        position 0 0 0
-appearance shape_appearance
-    rig shape_rig
-    layer body
-        priority 0
-        part shape
-            geometry s.asymmetric
-            attach root
-asset shape
-    appearance shape_appearance
-pose shifted
-    contract shape_contract
-    translate root 1 0 0
-composition rotated_pair
-    instance a
-        asset shape
-    instance b
-        asset shape
-        position 5 0 0
-        rotation 0 180 0
-`,
-    "profiles.voxel": `production flat
-    projection orthographic
-    elevation 0
-    directions 4
-    pixels_per_unit 4
-    fps 10
-    depth_range -4 4
-    channels
-        color
-        depth
-production top
-    projection orthographic
-    elevation 90
-    views
-        overhead 0
-        rotated 90
-    pixels_per_unit 4
-    fps 10
-    depth_range -4 4
-    channels
-        color
-production bottom
-    projection orthographic
-    elevation -90
-    views
-        below 0
-    pixels_per_unit 4
-    fps 10
-    depth_range -4 4
-    channels
-        color
-production world_lit
-    projection orthographic
-    elevation 0
-    directions 4
-    pixels_per_unit 4
-    fps 10
-    depth_range -4 4
-    lighting_space world
-    ambient 0
-    light direction 0 0 1 intensity 1
-    channels
-        color
-production asset_lit
-    projection orthographic
-    elevation 0
-    directions 4
-    pixels_per_unit 4
-    fps 10
-    depth_range -4 4
-    lighting_space asset
-    ambient 0
-    light direction 0 0 1 intensity 1
-    channels
-        color
-production camera_lit
-    projection orthographic
-    elevation 0
-    directions 4
-    pixels_per_unit 4
-    fps 10
-    depth_range -4 4
-    lighting_space camera
-    ambient 0
-    light direction 0 0 1 intensity 1
-    channels
-        color
-production dim
-    projection orthographic
-    elevation 0
-    directions 4
-    pixels_per_unit 4
-    fps 10
-    depth_range -4 4
-    lighting_space world
-    ambient 0.25
-    light direction 0 0 1 intensity 0.5
-    channels
-        color
-production many
-    projection orthographic
-    elevation 0
-    directions 4
-    pixels_per_unit 4
-    fps 10
-    depth_range -4 4
-    lighting_space world
-    ambient 0.1
-    light direction 0 0 1 intensity 0.05
-    light direction 0 0 1 intensity 0.05
-    light direction 0 0 1 intensity 0.05
-    light direction 0 0 1 intensity 0.05
-    light direction 0 0 1 intensity 0.05
-    light direction 0 0 1 intensity 0.05
-    light direction 0 0 1 intensity 0.05
-    light direction 0 0 1 intensity 0.05
-    light direction 0 0 1 intensity 0.03
-    light direction 0 0 -1 intensity 0.2
-    channels
-        color
-production oblique
-    projection orthographic
-    elevation 30
-    views
-        iso 45
-        quarter 30
-    pixels_per_unit 8
-    fps 10
-    depth_range -4 4
-    channels
-        color
-`,
-  };
+export function previewDefs() {
+  const red = material("red", "#C04020");
+  const green = material("green", "#20A040");
+  const blue = material("blue", "#2040C0");
+  const asymmetric = geometry({
+    key: "asymmetric",
+    size: [2, 2, 2],
+    cellCm: 100,
+    operations: [
+      point(red, [0, 0, 0]),
+      point(red, [1, 0, 0]),
+      point(green, [0, 1, 0]),
+      point(blue, [1, 0, 1]),
+    ],
+  });
+  const shape_contract = rigContract({
+    key: "shape_contract",
+    bones: [{ name: "root", parent: null }],
+    anchors: [{ name: "origin", bone: "root" }],
+  });
+  const shape_rig = rig({
+    key: "shape_rig",
+    contract: shape_contract,
+    bones: [{ name: "root", position: [0, 0, 0] }],
+    anchors: [{ name: "origin", position: [0, 0, 0] }],
+  });
+  const shape_appearance = appearance({
+    key: "shape_appearance",
+    rig: shape_rig,
+    layers: [layer("body", 0, [part("shape", asymmetric, { attach: "root" })])],
+  });
+  const shape = asset({ key: "shape", appearance: shape_appearance });
+  const shifted = pose({
+    key: "shifted",
+    contract: shape_contract,
+    translations: [{ bone: "root", value: [1, 0, 0] }],
+  });
+  const rotated_pair = composition({
+    key: "rotated_pair",
+    instances: [
+      instance("a", shape),
+      instance("b", shape, { position: [5, 0, 0], rotation: [0, 180, 0] }),
+    ],
+  });
+  const flat = production({
+    key: "flat",
+    elevation: 0,
+    directions: 4,
+    pixelsPerUnit: 4,
+    fps: 10,
+    depthRange: [-4, 4],
+    channels: ["color", "depth"],
+  });
+  const top = production({
+    key: "top",
+    elevation: 90,
+    views: [
+      { name: "overhead", azimuth: 0 },
+      { name: "rotated", azimuth: 90 },
+    ],
+    pixelsPerUnit: 4,
+    fps: 10,
+    depthRange: [-4, 4],
+    channels: ["color"],
+  });
+  const bottom = production({
+    key: "bottom",
+    elevation: -90,
+    views: [{ name: "below", azimuth: 0 }],
+    pixelsPerUnit: 4,
+    fps: 10,
+    depthRange: [-4, 4],
+    channels: ["color"],
+  });
+  const world_lit = production({
+    key: "world_lit",
+    elevation: 0,
+    directions: 4,
+    pixelsPerUnit: 4,
+    fps: 10,
+    depthRange: [-4, 4],
+    lightingSpace: "world",
+    ambient: 0,
+    channels: ["color"],
+    lights: [{ direction: [0, 0, 1], intensity: 1 }],
+  });
+  const asset_lit = production({
+    key: "asset_lit",
+    elevation: 0,
+    directions: 4,
+    pixelsPerUnit: 4,
+    fps: 10,
+    depthRange: [-4, 4],
+    lightingSpace: "asset",
+    ambient: 0,
+    channels: ["color"],
+    lights: [{ direction: [0, 0, 1], intensity: 1 }],
+  });
+  const camera_lit = production({
+    key: "camera_lit",
+    elevation: 0,
+    directions: 4,
+    pixelsPerUnit: 4,
+    fps: 10,
+    depthRange: [-4, 4],
+    lightingSpace: "camera",
+    ambient: 0,
+    channels: ["color"],
+    lights: [{ direction: [0, 0, 1], intensity: 1 }],
+  });
+  const dim = production({
+    key: "dim",
+    elevation: 0,
+    directions: 4,
+    pixelsPerUnit: 4,
+    fps: 10,
+    depthRange: [-4, 4],
+    lightingSpace: "world",
+    ambient: 0.25,
+    channels: ["color"],
+    lights: [{ direction: [0, 0, 1], intensity: 0.5 }],
+  });
+  const many = production({
+    key: "many",
+    elevation: 0,
+    directions: 4,
+    pixelsPerUnit: 4,
+    fps: 10,
+    depthRange: [-4, 4],
+    lightingSpace: "world",
+    ambient: 0.1,
+    channels: ["color"],
+    lights: [
+      { direction: [0, 0, 1], intensity: 0.05 },
+      { direction: [0, 0, 1], intensity: 0.05 },
+      { direction: [0, 0, 1], intensity: 0.05 },
+      { direction: [0, 0, 1], intensity: 0.05 },
+      { direction: [0, 0, 1], intensity: 0.05 },
+      { direction: [0, 0, 1], intensity: 0.05 },
+      { direction: [0, 0, 1], intensity: 0.05 },
+      { direction: [0, 0, 1], intensity: 0.05 },
+      { direction: [0, 0, 1], intensity: 0.03 },
+      { direction: [0, 0, -1], intensity: 0.2 },
+    ],
+  });
+  const oblique = production({
+    key: "oblique",
+    elevation: 30,
+    views: [
+      { name: "iso", azimuth: 45 },
+      { name: "quarter", azimuth: 30 },
+    ],
+    pixelsPerUnit: 8,
+    fps: 10,
+    depthRange: [-4, 4],
+    channels: ["color"],
+  });
+  return [
+    red,
+    green,
+    blue,
+    asymmetric,
+    shape_contract,
+    shape_rig,
+    shape_appearance,
+    shape,
+    shifted,
+    rotated_pair,
+    flat,
+    top,
+    bottom,
+    world_lit,
+    asset_lit,
+    camera_lit,
+    dim,
+    many,
+    oblique,
+  ];
 }
-
-/** Entries every preview request uses: the asset document and the separate profile document. */
-export const PREVIEW_ENTRIES = ["preview.voxel", "profiles.voxel"] as const;
+export const previewSeed = (): Bundle => bundleOf("preview.ts", previewDefs());
 
 /** 4x4-pixel blocks at 4 pixels per unit; '.' is transparent. Rows top to bottom. */
 export interface BlockMap {

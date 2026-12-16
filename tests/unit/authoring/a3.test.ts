@@ -2,15 +2,17 @@
 // and spatial interface semantics. Everything uses tiny scratch sources (no FRESH assets).
 
 import { describe, expect, test } from "bun:test";
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { bundleOf } from "../../../src/author/bundle";
+import {
+  type ModelSpec,
+  material,
+  model,
+  production,
+} from "../../../src/author/index";
+import { selectModel, selectSource } from "../../../src/author/select";
 import { author } from "../../../src/authoring/asset";
 import { loadRegistry } from "../../../src/authoring/registry";
 import { DiskSource, diskImporter } from "../../../src/cli/disk";
@@ -51,202 +53,161 @@ function scratchLibrary(extra: Record<string, string>): string {
   return dir;
 }
 const registryOf = (dir: string) =>
-  loadRegistry(new DiskSource(dir), diskImporter(realLib));
+  loadRegistry(new DiskSource(dir), diskImporter(dir));
 const json = (v: unknown): string => `${JSON.stringify(v, null, 2)}\n`;
 
 // Tiny geometry sources. The door is an L of four 10 cm cells whose material comes from an
-// adjacent document through a relative import; the library has a same-named solid in other colors.
-const MAT = (color: string) => `material paint\n    color ${color}\n`;
-const L_DOOR = `import "./mat.voxel" as m
+// adjacent module through a relative import; the library has a same-named solid in other colors.
+const API = 'from "ai-sprite-asset-bench/author"';
+const MAT = (color: string) =>
+  `import { material } ${API};\nexport const paint = material("paint", "${color}");\n`;
+const L_DOOR = `import { fill, geometry } ${API};
+import { paint } from "./mat";
 
-geometry door
-    size 3 2 1
-    density 10
-    fill m.paint from 0 0 0 to 2 0 0
-    fill m.paint from 0 1 0 to 0 1 0
-`;
-const SOLID_DOOR = `material green\n    color #00AA00\n\ngeometry door\n    size 2 2 1\n    density 10\n    fill green all\n`;
-const doorSpec = (extra: object = {}) => ({
-  voxels: [{ key: "door", ref: "geometry/entrance.voxel#door" }],
-  regions: [],
-  ...extra,
+export const door = geometry({
+  key: "door",
+  size: [3, 2, 1],
+  cellCm: 10,
+  operations: [
+    fill(paint, { from: [0, 0, 0], to: [2, 0, 0] }),
+    fill(paint, { from: [0, 1, 0], to: [0, 1, 0] }),
+  ],
 });
+`;
+const solid = (
+  name: string,
+  size: [number, number, number],
+  color: string,
+) => `import { fill, geometry, material } ${API};
+export const ${name} = geometry({
+  key: "${name}",
+  size: ${JSON.stringify(size)},
+  cellCm: 10,
+  operations: [fill(material("c", "${color}"))],
+});
+`;
+const MODEL = `import { model } ${API};
+import { door } from "./geometry/entrance";
+export const fresh = model({ key: "fresh", geometry: [door] });
+`;
+const libraryModel = (id: string) => ({
+  id,
+  kind: "fixed_model",
+  summary: "scratch model",
+  source: "sub/model.ts#thing",
+});
+const SUB_MODEL = `import { model } ${API};
+import { x } from "./geometry/g";
+export const thing = model({ key: "thing", geometry: [{ key: "g", geometry: x }] });
+`;
 
 function productionTree(): { root: string; lib: string; spec: string } {
   const root = tmp("prod");
   put(root, {
-    "production/fresh/model.json": json(doorSpec()),
-    "production/fresh/geometry/entrance.voxel": L_DOOR,
-    "production/fresh/geometry/mat.voxel": MAT("#AA2222"),
+    "production/fresh/model.ts": MODEL,
+    "production/fresh/geometry/entrance.ts": L_DOOR,
+    "production/fresh/geometry/mat.ts": MAT("#AA2222"),
   });
   const lib = scratchLibrary({
-    "geometry/entrance.voxel": SOLID_DOOR,
+    "geometry/entrance.ts": solid("door", [2, 2, 1], "#00AA00"),
   });
-  return { root, lib, spec: join(root, "production/fresh/model.json") };
+  return { root, lib, spec: join(root, "production/fresh/model.ts") };
 }
 
 describe("R1: source identity and model-local geometry", () => {
-  test("the CLI resolves voxel references from the --spec file, from any cwd, not the library", async () => {
+  test("the CLI resolves the --spec module's own imports, from any cwd, not the library", async () => {
     const { root, lib, spec } = productionTree();
     const cwd = tmp("elsewhere");
-    const out = join(cwd, "debug", "model.voxel");
     const r = await cliAt(cwd, [
       "resolve",
       "--spec",
-      spec,
+      `${spec}#fresh`,
       "--workspace",
       root,
       "--library",
       lib,
       "--name",
       "fresh",
-      "--dsl-out",
-      out,
     ]);
     expect(r.code).toBe(0);
     // The production-local L (30 x 20 x 10 cm, four cells), not the library's solid 20 x 20 x 10.
     expect(at(r.json, "occupied_size_cm")).toEqual([30, 20, 10]);
-    const dsl = readFileSync(out, "utf8");
-    expect(dsl.split("\n")[0]).toMatch(
-      /^import "\.\.\/workspace\/production\/fresh\/geometry\/entrance\.voxel" as d_/,
-    );
-    expect(dsl).toContain("asset fresh");
-    expect(dsl).not.toContain("material paint");
   });
 
-  test("occupancy and material are the production-local ones; the library keeps its own", () => {
-    const { root, lib } = productionTree();
-    const reg = registryOf(lib);
-    const local = author(reg, {
-      inline: doorSpec() as never,
+  test("occupancy and material are the production-local ones", () => {
+    const { root, lib, spec } = productionTree();
+    const a = author(registryOf(lib), {
+      use: selectModel(root, `${spec}#fresh`, root),
       name: "fresh",
-      workspace: {
-        files: new DiskSource(root),
-        dir: "production/fresh",
-      },
     });
-    const g = must(local.flat.pieces[0]?.voxels, "the door geometry");
+    const g = must(a.flat.pieces[0]?.voxels, "the door geometry");
     expect(g.occupiedCells).toBe(4);
-    expect(g.materials).toEqual({
-      "workspace/production/fresh/geometry/mat.voxel#paint": 4,
-    });
-    expect(
-      local.lowered.snapshot["workspace/production/fresh/geometry/mat.voxel"],
-    ).toContain("#AA2222");
-    // Without a workspace the same reference means the library's geometry at its root.
-    const lib2 = author(reg, { inline: doorSpec() as never, name: "fresh" });
-    const h = must(lib2.flat.pieces[0]?.voxels, "the library door");
-    expect(h.occupiedCells).toBe(4); // the library's 2 x 2 x 1 solid
-    expect(h.materials).toEqual({ "geometry/entrance.voxel#green": 4 });
+    expect(Object.values(g.materials)).toEqual([4]);
+    const colors = a.lowered.bundle.declarations.flatMap((d) =>
+      d.kind === "material" ? [d.color] : [],
+    );
+    expect(colors).toEqual(["#AA2222"]);
   });
 
-  test("a manifest source in a subdirectory resolves its geometry from that source's directory", () => {
+  test("a library model imports relative to its own source directory", () => {
     const lib = scratchLibrary({
-      "model/t_sub/manifest.json": json({
-        id: "model.t.sub",
-        kind: "fixed_model",
-        summary: "subdir source",
-        source: "sub/model.json",
-      }),
-      "model/t_sub/sub/model.json": json({
-        voxels: [{ key: "g", ref: "geometry/g.voxel#x" }],
-        regions: [],
-      }),
-      // the same relative name beside the manifest (not the selected source) and in the source's directory
-      "model/t_sub/geometry/g.voxel": `material a\n    color #111111\n\ngeometry x\n    size 3 3 1\n    density 10\n    fill a all\n`,
-      "model/t_sub/sub/geometry/g.voxel": `material b\n    color #222222\n\ngeometry x\n    size 1 1 1\n    density 10\n    fill b all\n`,
+      "model/t_sub/manifest.json": json(libraryModel("model.t.sub")),
+      "model/t_sub/sub/model.ts": SUB_MODEL,
+      // the same relative name beside the manifest and beside the selected source
+      "model/t_sub/geometry/g.ts": solid("x", [3, 3, 1], "#111111"),
+      "model/t_sub/sub/geometry/g.ts": solid("x", [1, 1, 1], "#222222"),
     });
     const a = author(registryOf(lib), { use: "model.t.sub", name: "t" });
-    const g = must(a.flat.pieces[0]?.voxels, "the geometry");
-    expect(g.doc).toBe("model/t_sub/sub/geometry/g.voxel");
-    expect(g.occupiedCells).toBe(1);
+    expect(must(a.flat.pieces[0]?.voxels, "geometry").occupiedCells).toBe(1);
   });
 
-  test("a reusable and an inline production component with the same file name keep distinct identities", () => {
+  test("a reusable and a production geometry with the same key keep distinct identities", () => {
     const lib = scratchLibrary({
-      "model/t_sub/manifest.json": json({
-        id: "model.t.sub",
-        kind: "fixed_model",
-        summary: "subdir source",
-        source: "sub/model.json",
-      }),
-      "model/t_sub/sub/model.json": json({
-        voxels: [{ key: "g", ref: "geometry/g.voxel#x" }],
-        regions: [],
-      }),
-      "model/t_sub/sub/geometry/g.voxel": `material b\n    color #222222\n\ngeometry x\n    size 2 1 1\n    density 10\n    fill b all\n`,
+      "model/t_sub/manifest.json": json(libraryModel("model.t.sub")),
+      "model/t_sub/sub/model.ts": SUB_MODEL,
+      "model/t_sub/sub/geometry/g.ts": solid("x", [2, 1, 1], "#222222"),
     });
     const root = tmp("ws");
     put(root, {
-      "geometry/g.voxel": `material c\n    color #333333\n\ngeometry x\n    size 1 3 1\n    density 10\n    fill c all\n`,
+      "geometry/g.ts": solid("x", [1, 3, 1], "#333333"),
+      "mix.ts": `import { model } ${API};
+import { x } from "./geometry/g";
+export const mix = model({
+  key: "mix",
+  children: [
+    { key: "lib", use: "model.t.sub" },
+    { key: "mine", positionCm: [50, 0, 0], inline: { geometry: [{ key: "g", geometry: x }] } },
+  ],
+});
+`,
     });
     const a = author(registryOf(lib), {
+      use: selectModel(root, "mix.ts#mix", root),
       name: "mix",
-      workspace: { files: new DiskSource(root), dir: "" },
-      inline: {
-        regions: [],
-        children: [
-          { key: "lib", use: "model.t.sub" },
-          {
-            key: "mine",
-            position_cm: [50, 0, 0],
-            inline: {
-              voxels: [{ key: "g", ref: "geometry/g.voxel#x" }],
-              regions: [],
-            },
-          },
-        ],
-      } as never,
     });
-    expect(a.flat.pieces.map((p) => p.voxels?.doc)).toEqual([
-      "model/t_sub/sub/geometry/g.voxel",
-      "workspace/geometry/g.voxel",
-    ]);
-    const keys = Object.keys(a.lowered.snapshot).sort();
-    expect(keys).toContain("model/t_sub/sub/geometry/g.voxel");
-    expect(keys).toContain("workspace/geometry/g.voxel");
+    const refs = a.flat.pieces.map((p) => p.voxels?.ref);
+    expect(new Set(refs).size).toBe(2);
+    expect(a.flat.pieces.map((p) => p.voxels?.occupiedCells)).toEqual([2, 3]);
     expect(a.lowered.parts.length).toBe(2);
   });
 
-  test("missing and escaping sources fail with an actionable path diagnostic", async () => {
-    const { root, lib, spec } = productionTree();
-    const reg = registryOf(lib);
-    const ws = { files: new DiskSource(root), dir: "production/fresh" };
-    const run1 = (ref: string) =>
-      author(reg, {
-        inline: { voxels: [{ key: "d", ref }], regions: [] } as never,
-        workspace: ws,
-      });
-    expect(() => run1("geometry/nope.voxel#door")).toThrow(
-      /workspace source document 'production\/fresh\/geometry\/nope\.voxel' was not found/,
+  test("missing, unknown and escaping sources fail with an actionable diagnostic", async () => {
+    const { root, spec } = productionTree();
+    expect(() => selectModel(root, "production/nope.ts#x", root)).toThrow(
+      /not found/,
     );
-    expect(() => run1("../../../../outside.voxel#door")).toThrow(
-      /leaves the workspace root/,
+    expect(() => selectModel(root, `${spec}#nope`, root)).toThrow(
+      /no export 'nope' \(exports: fresh\)/,
     );
-    // through the CLI
-    writeFileSync(
-      spec,
-      json({
-        voxels: [{ key: "d", ref: "../../../outside.voxel#d" }],
-        regions: [],
-      }),
+    expect(() => selectModel(root, "../outside.ts#x", root)).toThrow(
+      /outside the workspace/,
     );
-    const r = await cliAt(root, [
-      "resolve",
-      "--spec",
-      spec,
-      "--workspace",
-      root,
-    ]);
-    expect(r.code).not.toBe(0);
-    expect(String(at(r.json, "error", "message"))).toMatch(/workspace root/);
-    // a spec outside the workspace
-    const other = join(tmp("x"), "m.json");
-    writeFileSync(other, json({ regions: [] }));
+    const other = join(tmp("x"), "m.ts");
+    writeFileSync(other, "export const x = 1;\n");
     const o = await cliAt(root, [
       "resolve",
       "--spec",
-      other,
+      `${other}#x`,
       "--workspace",
       root,
     ]);
@@ -255,61 +216,39 @@ describe("R1: source identity and model-local geometry", () => {
       /outside the workspace/,
     );
   });
-
-  test("an import that leaves its root, or a library import into the workspace namespace, is refused", () => {
-    const root = tmp("imp");
-    put(root, {
-      "a.voxel": `import "../x.voxel" as x\n\ngeometry g\n    size 1 1 1\n    density 10\n`,
-    });
-    const reg = registryOf(scratchLibrary({}));
-    expect(() =>
-      author(reg, {
-        inline: {
-          voxels: [{ key: "g", ref: "a.voxel#g" }],
-          regions: [],
-        } as never,
-        workspace: { files: new DiskSource(root), dir: "" },
-      }),
-    ).toThrow(/not a relative path inside its own workspace root/);
-  });
 });
 
 describe("R2: profile identity and common selection", () => {
-  const PROFILE = (ppu: number) => `import "../shared/common.voxel" as c
+  const PROFILE = (ppu: number) => `import { production } ${API};
 
-production standard
-    projection orthographic
-    elevation 0
-    views
-        front 0
-        left 90
-    pixels_per_unit ${ppu}
-    fps 1
-    depth_range -2 2
-    lighting_space world
-    ambient 1
-    channels
-        color
-        depth
+export const standard = production({
+  key: "standard",
+  elevation: 0,
+  views: [{ name: "front", azimuth: 0 }, { name: "left", azimuth: 90 }],
+  pixelsPerUnit: ${ppu},
+  fps: 1,
+  depthRange: [-2, 2],
+  lightingSpace: "world",
+  ambient: 1,
+  channels: ["color", "depth"],
+});
+`;
+  const BLOCKS = `import { model } ${API};
+export const m = model({
+  key: "m",
+  children: [
+    { key: "b", use: "model.block", parameters: { size_cm: [10, 10, 10], material: "#808080" } },
+  ],
+});
 `;
   const tree = (): { root: string; spec: string } => {
     const root = tmp("profiles");
     put(root, {
-      "m.json": json({
-        children: [
-          {
-            key: "b",
-            use: "model.block",
-            parameters: { size_cm: [10, 10, 10], material: "#808080" },
-          },
-        ],
-        regions: [],
-      }),
-      "profiles/indoor/standard.voxel": PROFILE(50),
-      "profiles/outdoor/standard.voxel": PROFILE(100),
-      "profiles/shared/common.voxel": `material shared\n    color #FFFFFF\n`,
+      "m.ts": BLOCKS,
+      "profiles/indoor/standard.ts": PROFILE(50),
+      "profiles/outdoor/standard.ts": PROFILE(100),
     });
-    return { root, spec: join(root, "m.json") };
+    return { root, spec: `${join(root, "m.ts")}#m` };
   };
   const inspect = (root: string, spec: string, profile: string) =>
     cliAt(tmp("cwd"), [
@@ -319,9 +258,9 @@ production standard
       "--name",
       "blk",
       "--profile-source",
-      join(root, "profiles/indoor/standard.voxel"),
+      join(root, "profiles/indoor/standard.ts"),
       "--profile-source",
-      join(root, "profiles/outdoor/standard.voxel"),
+      join(root, "profiles/outdoor/standard.ts"),
       "--project",
       "20,10,10",
       "--profile",
@@ -333,7 +272,7 @@ production standard
     const indoor = await inspect(
       root,
       spec,
-      "workspace/profiles/indoor/standard.voxel#standard",
+      "workspace/profiles/indoor/standard.ts#standard",
     );
     expect(indoor.code).toBe(0);
     const frontOf = (r: { json: unknown }) =>
@@ -347,7 +286,7 @@ production standard
     const outdoor = await inspect(
       root,
       spec,
-      "workspace/profiles/outdoor/standard.voxel#standard",
+      "workspace/profiles/outdoor/standard.ts#standard",
     );
     expect(at(frontOf(outdoor), "x")).toBe(20);
   });
@@ -358,13 +297,13 @@ production standard
     expect(amb.code).not.toBe(0);
     expect(at(amb.json, "error", "code")).toBe("inspect.ambiguous-target");
     const msg = String(at(amb.json, "error", "message"));
-    expect(msg).toContain("workspace/profiles/indoor/standard.voxel#standard");
-    expect(msg).toContain("workspace/profiles/outdoor/standard.voxel#standard");
+    expect(msg).toContain("workspace/profiles/indoor/standard.ts#standard");
+    expect(msg).toContain("workspace/profiles/outdoor/standard.ts#standard");
     const unk = await inspect(root, spec, "nope");
     expect(at(unk.json, "error", "code")).toBe("inspect.unknown-target");
   });
 
-  test("profile documents keep their import closure; the same key with different content is refused", async () => {
+  test("the same key with different content in one source is refused", async () => {
     const { root, spec } = tree();
     const r = await cliAt(tmp("cwd"), [
       "resolve",
@@ -373,9 +312,9 @@ production standard
       "--name",
       "blk",
       "--profile-source",
-      join(root, "profiles/indoor/standard.voxel"),
+      join(root, "profiles/indoor/standard.ts"),
       "--profile-source",
-      join(root, "profiles/outdoor/standard.voxel"),
+      join(root, "profiles/outdoor/standard.ts"),
     ]);
     expect(r.code).toBe(0);
     expect(
@@ -383,11 +322,11 @@ production standard
         id.endsWith("#standard"),
       ),
     ).toEqual([
-      "workspace/profiles/indoor/standard.voxel#standard",
-      "workspace/profiles/outdoor/standard.voxel#standard",
+      "workspace/profiles/indoor/standard.ts#standard",
+      "workspace/profiles/outdoor/standard.ts#standard",
     ]);
     // a profile source outside the workspace is not silently remapped
-    const out = join(tmp("far"), "p.voxel");
+    const out = join(tmp("far"), "p.ts");
     writeFileSync(out, PROFILE(10));
     const bad = await cliAt(root, [
       "resolve",
@@ -400,34 +339,20 @@ production standard
     expect(String(at(bad.json, "error", "message"))).toMatch(
       /outside the workspace/,
     );
-    // library-level: conflicting content under one key, and the reserved generated key
-    const reg = registryOf(scratchLibrary({}));
-    const base = {
-      use: "model.block",
-      parameters: { size_cm: [10, 10, 10], material: "#808080" },
-    };
-    const prod = productionTree();
+    // conflicting content under one id is refused rather than picking one
+    const source = (color: string) =>
+      bundleOf("workspace/same.ts", [material("paint", color)]);
+    const block = model({
+      key: "one",
+      pieces: [{ key: "p", sizeCm: [10, 10, 10], material: "#808080" }],
+    });
     expect(() =>
-      author(registryOf(prod.lib), {
-        inline: doorSpec() as never,
-        name: "fresh",
-        workspace: {
-          files: new DiskSource(prod.root),
-          dir: "production/fresh",
-        },
-        production: {
-          documents: {
-            "workspace/production/fresh/geometry/mat.voxel": MAT("#000000"),
-          },
-        },
+      author(registryOf(scratchLibrary({})), {
+        use: block,
+        production: { sources: [source("#000000"), source("#FFFFFF")] },
       }),
-    ).toThrow(/collides with another source document/);
-    expect(() =>
-      author(reg, {
-        ...base,
-        production: { documents: { "__authoring/model.voxel": "" } },
-      }),
-    ).toThrow(/reserved/);
+    ).toThrow(/declared differently/);
+    void production;
   });
 });
 
@@ -438,46 +363,38 @@ describe("R3: invocation-local intent", () => {
         id: "model.t.door",
         kind: "fixed_model",
         summary: "a door with its own intrinsic intent",
-        source: "source.json",
+        source: "model.ts#door",
       }),
-      "model/t_door/source.json": json({
-        intent: { state: "intact" },
-        children: [
-          {
-            key: "leaf",
-            intent: { detail: "inner" },
-            inline: {
-              pieces: [
-                {
-                  key: "b",
-                  min_cm: [0, 0, 0],
-                  size_cm: [10, 10, 10],
-                  material: "#808080",
-                },
-              ],
-              regions: [],
-            },
-          },
-        ],
-        regions: [],
-      }),
+      "model/t_door/model.ts": `import { model } ${API};
+export const door = model({
+  key: "door",
+  intent: { state: "intact" },
+  children: [
+    {
+      key: "leaf",
+      intent: { detail: "inner" },
+      inline: { pieces: [{ key: "b", sizeCm: [10, 10, 10], material: "#808080" }] },
+    },
+  ],
+});
+`,
     });
-  const spec = {
-    regions: [],
+  const spec = model({
+    key: "d",
     children: [
       { key: "worn", use: "model.t.door", intent: { state: "worn" } },
-      { key: "plain", use: "model.t.door", position_cm: [20, 0, 0] },
+      { key: "plain", use: "model.t.door", positionCm: [20, 0, 0] },
       {
         key: "empty",
         use: "model.t.door",
-        position_cm: [40, 0, 0],
+        positionCm: [40, 0, 0],
         intent: {},
       },
     ],
-  };
+  });
   test("each instance keeps its own explicit record; absence keeps the reusable's; descendants are untouched", () => {
     const reg = registryOf(intentLib());
-    const a = author(reg, { inline: spec as never, name: "d" });
+    const a = author(reg, { use: spec, name: "d" });
     const intent = (path: string) =>
       a.flat.components.find((c) => c.path === path)?.intent;
     expect(intent("d/worn")).toEqual({ state: "worn" });
@@ -486,7 +403,7 @@ describe("R3: invocation-local intent", () => {
     expect(intent("d/worn/leaf")).toEqual({ detail: "inner" });
     expect(intent("d/empty/leaf")).toEqual({ detail: "inner" });
     // the shared resolved reusable is not mutated; a second authoring is identical
-    const b = author(reg, { inline: spec as never, name: "d" });
+    const b = author(reg, { use: spec, name: "d" });
     expect(b.flat.components.map((c) => c.intent)).toEqual(
       a.flat.components.map((c) => c.intent),
     );
@@ -497,8 +414,8 @@ describe("R3: invocation-local intent", () => {
     const reg = registryOf(intentLib());
     const a = author(reg, {
       name: "g",
-      inline: {
-        regions: [],
+      use: model({
+        key: "g",
         children: [
           {
             key: "shelf",
@@ -522,7 +439,7 @@ describe("R3: invocation-local intent", () => {
             },
           },
         ],
-      } as never,
+      }),
     });
     const goods = a.flat.components.filter((c) =>
       c.path.startsWith("g/goods."),
@@ -537,11 +454,21 @@ describe("R3: invocation-local intent", () => {
   test("selective inspection exposes the instance-local intent", async () => {
     const lib = intentLib();
     const root = tmp("intent");
-    put(root, { "m.json": json(spec) });
+    put(root, {
+      "m.ts": `import { model } ${API};
+export const m = model({
+  key: "d",
+  children: [
+    { key: "worn", use: "model.t.door", intent: { state: "worn" } },
+    { key: "plain", use: "model.t.door", positionCm: [20, 0, 0] },
+  ],
+});
+`,
+    });
     const r = await cliAt(root, [
       "inspect",
       "--spec",
-      join(root, "m.json"),
+      `${join(root, "m.ts")}#m`,
       "--library",
       lib,
       "--name",
@@ -562,29 +489,29 @@ describe("R3: invocation-local intent", () => {
 });
 
 describe("R4: spatial interface semantics", () => {
-  const boxSpec = (extra: object = {}) => ({
+  const boxSpec = (extra: object = {}): ModelSpec => ({
     regions: [
       {
         id: "vol",
         kind: "box",
         role: "storage_volume",
-        position_cm: [100, 20, 50],
-        size_cm: [20, 30, 40],
+        positionCm: [100, 20, 50],
+        sizeCm: [20, 30, 40],
         ...extra,
       },
       {
         id: "face",
         kind: "planar_region",
         role: "exterior_surface",
-        position_cm: [0, 0, 10],
-        size_cm: [10, 10],
-        step_cm: 1,
+        positionCm: [0, 0, 10],
+        sizeCm: [10, 10],
+        stepCm: 1,
       },
       {
         id: "mount",
         kind: "frame",
         role: "attachment_frame",
-        position_cm: [5, 6, 7],
+        positionCm: [5, 6, 7],
       },
     ],
     children: [
@@ -595,13 +522,15 @@ describe("R4: spatial interface semantics", () => {
       },
     ],
   });
-  const inspect = async (spec: object, ...more: string[]) => {
+  const inspect = async (spec: ModelSpec, ...more: string[]) => {
     const root = tmp("spatial");
-    put(root, { "m.json": json(spec) });
+    put(root, {
+      "m.ts": `import { model } ${API};\nexport const m = model(${JSON.stringify({ key: "s", ...spec })});\n`,
+    });
     return cliAt(root, [
       "inspect",
       "--spec",
-      join(root, "m.json"),
+      `${join(root, "m.ts")}#m`,
       "--name",
       "s",
       ...more,
@@ -659,7 +588,7 @@ describe("R4: spatial interface semantics", () => {
 
   test("a rotated box, a planar region and a frame each report their own typed geometry", async () => {
     const rot = await inspect(
-      boxSpec({ quarter_turns: [0, 1, 0] }),
+      boxSpec({ quarterTurns: [0, 1, 0] }),
       "--region",
       "s:vol",
     );
@@ -715,146 +644,88 @@ describe("R4: spatial interface semantics", () => {
     );
   });
 
-  const populate = (region: object, use: string) => ({
-    regions: [region],
-    children: [
-      {
-        key: "goods",
-        place: {
-          use,
-          region: "bay",
-          candidates: [{ use: "model.goods.crate" }],
-          count: 2,
-          orientations: [[1, 0, 0]],
-          ...(use === "placement.grid"
-            ? { options: { pitch_cm: [25, 20] } }
-            : {}),
+  type Region = NonNullable<ModelSpec["regions"]>[number];
+  const populate = (region: Region, use: string) =>
+    model({
+      key: "p",
+      regions: [region],
+      children: [
+        {
+          key: "goods",
+          place: {
+            use,
+            region: "bay",
+            candidates: [{ use: "model.goods.crate" }],
+            count: 2,
+            orientations: [[1, 0, 0]],
+            ...(use === "placement.grid"
+              ? { options: { pitch_cm: [25, 20] } }
+              : {}),
+          },
         },
-      },
-    ],
-  });
-  const bay = (support: boolean) => ({
+      ],
+    });
+  const bay = (support: boolean): Region => ({
     id: "bay",
     kind: "box",
     role: "storage_volume",
-    position_cm: [0, 0, 0],
-    size_cm: [100, 40, 30],
+    positionCm: [0, 0, 0],
+    sizeCm: [100, 40, 30],
     ...(support ? { support: true } : {}),
   });
   test("supported_population requires the designated support; other placements do not", () => {
     const reg = registryOf(scratchLibrary({}));
-    const ok = author(reg, {
-      inline: populate(bay(true), "placement.supported_population") as never,
-      name: "p",
-    });
-    expect(
-      ok.flat.components.find((c) => c.path === "p")?.placements[0]?.placed,
-    ).toBe(2);
-    expect(() =>
+    const placed = (support: boolean, use: string) =>
       author(reg, {
-        inline: populate(bay(false), "placement.supported_population") as never,
+        use: populate(bay(support), use),
         name: "p",
-      }),
-    ).toThrow(/designated support face/);
-    const grid = author(reg, {
-      inline: populate(bay(false), "placement.grid") as never,
-      name: "p",
-    });
-    expect(
-      grid.flat.components.find((c) => c.path === "p")?.placements[0]?.placed,
-    ).toBe(2);
+      }).flat.components.find((c) => c.path === "p")?.placements[0]?.placed;
+    expect(placed(true, "placement.supported_population")).toBe(2);
+    expect(() => placed(false, "placement.supported_population")).toThrow(
+      /designated support face/,
+    );
+    expect(placed(false, "placement.grid")).toBe(2);
   });
 });
 
-describe("path confinement happens before any file is read", () => {
-  const G = `material m\n    color #123456\n\ngeometry x\n    size 1 1 1\n    density 10\n    fill m all\n`;
-  /** A workspace that records every path the reader is asked for. */
-  const recording = (files: Record<string, string>) => {
-    const reads: string[] = [];
-    return {
-      reads,
-      files: {
-        read: (p: string) => {
-          reads.push(p);
-          return files[p] ?? null;
-        },
-        list: () => [],
-      },
-    };
-  };
-  const refs = (ws: ReturnType<typeof recording>, dir: string, ref: string) =>
-    author(registryOf(scratchLibrary({})), {
-      inline: { voxels: [{ key: "g", ref }], regions: [] } as never,
-      workspace: { files: ws.files, dir },
-    });
+describe("source confinement happens before anything is evaluated", () => {
+  const marker = (name: string) =>
+    `(globalThis as Record<string, unknown>).${name} = true;\nexport const x = 1;\n`;
+  const evaluated = (name: string) =>
+    (globalThis as Record<string, unknown>)[name] === true;
 
-  test("backslashes, absolute and drive-qualified paths are rejected with no reader call", () => {
-    for (const ref of [
-      "..\\..\\evil.voxel#x",
-      "sub\\g.voxel#x",
-      "/etc/g.voxel#x",
-      "C:/g.voxel#x",
-      "C:g.voxel#x",
-      "\\\\host\\share\\g.voxel#x",
-    ]) {
-      const ws = recording({ "g.voxel": G });
-      expect(() => refs(ws, "d", ref)).toThrow(/not a valid relative path/);
-      expect(ws.reads).toEqual([]);
-    }
+  test("a module outside the workspace is rejected without running it", () => {
+    const root = tmp("confine");
+    const outside = tmp("outside");
+    put(outside, { "evil.ts": marker("__a3_outside") });
+    expect(() =>
+      selectSource(root, join(outside, "evil.ts"), root, "source"),
+    ).toThrow(/outside the workspace/);
+    expect(evaluated("__a3_outside")).toBe(false);
   });
 
-  test("a traversal out of the workspace is rejected with no reader call", () => {
-    const ws = recording({ "g.voxel": G });
-    expect(() => refs(ws, "d", "../../g.voxel#x")).toThrow(
-      /leaves the workspace root/,
-    );
-    expect(ws.reads).toEqual([]);
+  test("references must name a TypeScript module", () => {
+    const root = tmp("refs");
+    put(root, { "a.voxel": "material m\n    color #123456\n" });
+    for (const ref of ["a.voxel", "a.voxel#m", "a.ts#"])
+      expect(() => selectSource(root, ref, root, "source")).toThrow(
+        /must be 'path\/to\/source\.ts'/,
+      );
   });
 
-  test("valid parent references that stay inside the root still resolve", () => {
-    const ws = recording({ "shared/g.voxel": G });
-    const a = refs(ws, "d/e", "../../shared/g.voxel#x");
-    expect(a.flat.pieces[0]?.voxels?.doc).toBe("workspace/shared/g.voxel");
-    expect(ws.reads).toEqual(["shared/g.voxel"]);
-  });
-
-  test("imports with backslashes or leaving the root are refused; valid parent imports work", () => {
-    const bad = (imp: string) => {
-      const ws = recording({
-        "a.voxel": `import "${imp}" as x\n\ngeometry g\n    size 1 1 1\n    density 10\n`,
-      });
-      expect(() => refs(ws, "", "a.voxel#g")).toThrow();
-      expect(ws.reads).toEqual(["a.voxel"]); // only the importing document was read
-    };
-    bad("..\\x.voxel");
-    bad("../x.voxel");
-    bad("C:/x.voxel");
-    const ws = recording({
-      "sub/a.voxel": `import "../mat.voxel" as m\n\ngeometry g\n    size 1 1 1\n    density 10\n    fill m.m all\n`,
-      "mat.voxel": "material m\n    color #123456\n",
-    });
-    const ok = refs(ws, "", "sub/a.voxel#g");
-    expect(Object.keys(ok.lowered.snapshot)).toContain("workspace/mat.voxel");
-  });
-
-  test("library keys may not use the workspace or generated namespaces; manifest paths are validated too", () => {
-    const reg = registryOf(scratchLibrary({}));
-    for (const ref of ["workspace/g.voxel#x", "__authoring/g.voxel#x"])
-      expect(() =>
-        author(reg, {
-          inline: { voxels: [{ key: "g", ref }], regions: [] } as never,
-        }),
-      ).toThrow(/reserved namespace/);
+  test("manifest source paths are confined to the library", () => {
     const lib = scratchLibrary({
       "model/t_bad/manifest.json": json({
         id: "model.t.bad",
         kind: "fixed_model",
         summary: "bad source path",
-        source: "..\\..\\..\\outside.json",
+        source: "..\\..\\..\\outside.ts#x",
       }),
     });
-    expect(() => author(registryOf(lib), { use: "model.t.bad" })).toThrow(
-      /not a valid relative path/,
+    const reg = registryOf(lib);
+    expect(reg.diagnostics.map((d) => d.code)).toContain("manifest.no-source");
+    expect(() => author(reg, { use: "model.t.bad" })).toThrow(
+      /unknown reusable/,
     );
   });
 });

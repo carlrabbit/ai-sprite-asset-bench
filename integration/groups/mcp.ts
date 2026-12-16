@@ -17,7 +17,7 @@ import {
 } from "node:fs/promises";
 import { createServer, connect as tcpConnect } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import {
@@ -27,14 +27,12 @@ import {
 } from "../../src/bridge/protocol";
 import type { ProductApi } from "../../src/plugin/ai_sprite_asset_bench";
 import type { PreviewResult } from "../../src/plugin/operations";
-import {
-  PREVIEW_ENTRIES,
-  previewSeed,
-} from "../../tests/fixtures/preview/seed";
-import { exampleDocuments } from "../../tests/fixtures/realization/example";
+import { previewSeed } from "../../tests/fixtures/preview/seed";
+import { exampleModules } from "../../tests/fixtures/realization/example";
 import { decodePng, fromBase64, must } from "../../tests/support/png";
 import { type GroupContext, op } from "../context";
 import { ROOT } from "../host";
+import { seedWorkspace } from "../workspace";
 
 const SERVER_ENTRY = join(ROOT, "src", "mcp", "main.ts");
 const TOKEN = "t0ken-for-tests-only-0123456789abcdef";
@@ -125,7 +123,7 @@ const bridgeStatus = (ctx: GroupContext) =>
     authenticated: number;
   }>;
 
-const ASSET = { kind: "asset", id: "preview.voxel#shape" } as const;
+const ASSET = { kind: "asset", id: "workspace/preview.ts#shape" } as const;
 async function runBuild(dest: string): Promise<{ code: number; text: string }> {
   const p = Bun.spawn(
     [process.execPath, join(ROOT, "scripts", "build-dist.ts"), dest],
@@ -140,18 +138,22 @@ async function runBuild(dest: string): Promise<{ code: number; text: string }> {
 const bytesOf = async (p: string) =>
   Buffer.from(await readFile(p)).toString("base64");
 
-const BAD = { "bad.voxel": "geometry g\n    nonsense here\n" };
+const BAD = `import { fill, geometry } from "ai-sprite-asset-bench/author";
+export const g = geometry({
+  key: "g",
+  size: [1, 1, 1],
+  cellCm: 10,
+  operations: [fill("bad.ts#missing")],
+});
+`;
 
 export async function mcp(ctx: GroupContext): Promise<void> {
   const workspace = join(ctx.artifactDir, "mcp work space");
   await rm(workspace, { recursive: true, force: true });
-  const snapshot = previewSeed();
-  for (const [name, text] of Object.entries(snapshot)) {
-    const p = join(workspace, name);
-    await mkdir(dirname(p), { recursive: true });
-    await writeFile(p, text);
-  }
-  const files = Object.keys(snapshot);
+  await seedWorkspace(workspace, "preview.ts", "preview");
+  await writeFile(join(workspace, "bad.ts"), BAD);
+  /** Source selection of every preview request. */
+  const src = { workspace, sources: ["preview.ts"] };
 
   await ctx.scenario(
     "mcp",
@@ -200,10 +202,7 @@ export async function mcp(ctx: GroupContext): Promise<void> {
         const st = await callOk(c, "status");
         expect(st.structuredContent?.bridge.connected).toBe(false);
         expect(st.structuredContent?.bridge.error.code).toBe("bridge.no-token");
-        const v = await call(c, "validate", {
-          snapshot,
-          entries: [...PREVIEW_ENTRIES],
-        });
+        const v = await call(c, "validate", src);
         expect(v.isError).toBe(true);
         expect(v.structuredContent?.failure.phase).toBe("bridge");
       } finally {
@@ -229,50 +228,47 @@ export async function mcp(ctx: GroupContext): Promise<void> {
         // Validation: workspace on disk (directory with a space, nested library), no project change.
         const before = (await callOk(c, "list_projects")).structuredContent
           ?.projects.length;
-        const v = await callOk(c, "validate", {
-          workspace: { root: workspace, files },
-          entries: [...PREVIEW_ENTRIES],
-        });
+        const v = await callOk(c, "validate", src);
         expect(
           v.structuredContent?.declarations.some(
             (d: { id: string }) => d.id === ASSET.id,
           ),
         ).toBe(true);
-        const vs = await callOk(c, "validate", {
-          snapshot,
-          entries: [...PREVIEW_ENTRIES],
-        });
-        expect(vs.structuredContent?.declarations.length).toBe(
-          v.structuredContent?.declarations.length,
-        );
+        // The old textual request shape is rejected explicitly, never interpreted.
+        for (const textual of [
+          { snapshot: { "a.voxel": "material m" }, entries: ["a.voxel"] },
+          { workspace: { root: workspace, files: ["preview.ts"] } },
+        ]) {
+          const old = await call(c, "validate", textual);
+          expect(old.isError).toBe(true);
+          expect(old.structuredContent?.failure.code).toBe(
+            "source.textual-removed",
+          );
+        }
         const bad = await call(c, "validate", {
-          snapshot: BAD,
-          entries: ["bad.voxel"],
+          workspace,
+          sources: ["bad.ts"],
         });
         expect(bad.isError).toBe(true);
-        expect(bad.structuredContent?.failure.code).toBe("source.invalid");
         const diag = bad.structuredContent?.failure.diagnostics[0];
-        expect(diag.span.document).toBe("bad.voxel");
-        expect(diag.span.line).toBe(2);
+        expect(diag.declaration).toBe("workspace/bad.ts#g");
+        expect(diag.code).toBe("ref.unknown");
         expect(
           (await callOk(c, "list_projects")).structuredContent?.projects.length,
         ).toBe(before);
 
         const r = await callOk(c, "realize", {
-          workspace: { root: workspace, files },
-          entries: [...PREVIEW_ENTRIES],
+          ...src,
           target: ASSET,
         });
         const key: string = r.structuredContent?.summary.key;
         const again = await call(c, "realize", {
-          snapshot,
-          entries: [...PREVIEW_ENTRIES],
+          ...src,
           target: ASSET,
         });
         expect(again.isError).toBe(true);
         const replaced = await callOk(c, "realize", {
-          snapshot,
-          entries: [...PREVIEW_ENTRIES],
+          ...src,
           target: ASSET,
           replace: true,
         });
@@ -425,22 +421,23 @@ export async function mcp(ctx: GroupContext): Promise<void> {
       const b = await connectServer(env);
       try {
         const [ra, rb] = await Promise.all([
-          callOk(a, "validate", { snapshot, entries: [...PREVIEW_ENTRIES] }),
-          callOk(b, "validate", { snapshot, entries: [...PREVIEW_ENTRIES] }),
+          callOk(a, "validate", src),
+          callOk(b, "validate", src),
         ]);
         expect(ra.structuredContent?.ok).toBe(true);
         expect(rb.structuredContent?.ok).toBe(true);
         const [x, y] = await Promise.all([
           callOk(a, "realize", {
-            snapshot,
-            entries: [...PREVIEW_ENTRIES],
+            ...src,
             target: ASSET,
             replace: true,
           }),
           callOk(b, "realize", {
-            snapshot,
-            entries: [...PREVIEW_ENTRIES],
-            target: { kind: "composition", id: "preview.voxel#rotated_pair" },
+            ...src,
+            target: {
+              kind: "composition",
+              id: "workspace/preview.ts#rotated_pair",
+            },
           }),
         ]);
         expect(x.structuredContent?.summary.key).not.toBe(
@@ -461,8 +458,7 @@ export async function mcp(ctx: GroupContext): Promise<void> {
     async () => {
       expect((await bridgeStatus(ctx)).listening).toBe(false);
       const r = await op<{ ok: boolean }>(ctx.page, "validate", {
-        snapshot,
-        entries: [...PREVIEW_ENTRIES],
+        bundle: previewSeed(),
       });
       expect(r.ok).toBe(true);
     },
@@ -492,7 +488,7 @@ export async function mcp(ctx: GroupContext): Promise<void> {
         try {
           const idx = await callOk(off, "get_reference");
           expect(idx.structuredContent?.topics.length).toBeGreaterThan(5);
-          const t = await callOk(off, "get_reference", { topic: "grammar" });
+          const t = await callOk(off, "get_reference", { topic: "api" });
           expect(String(t.content[0]?.text).length).toBeGreaterThan(1000);
         } finally {
           await off.close();
@@ -515,8 +511,7 @@ export async function mcp(ctx: GroupContext): Promise<void> {
             "unverified",
           );
           const r = await callOk(c, "realize", {
-            snapshot,
-            entries: [...PREVIEW_ENTRIES],
+            ...src,
             target: ASSET,
           });
           const p = await callOk(c, "preview", {
@@ -751,8 +746,7 @@ export async function mcp(ctx: GroupContext): Promise<void> {
       const b = await connectServer(env);
       try {
         const r = await callOk(a, "realize", {
-          snapshot,
-          entries: [...PREVIEW_ENTRIES],
+          ...src,
           target: ASSET,
         });
         const key: string = r.structuredContent?.summary.key;
@@ -1042,11 +1036,14 @@ export async function mcp(ctx: GroupContext): Promise<void> {
         AI_SPRITE_BRIDGE_TOKEN: TOKEN,
       });
       try {
-        const docs = exampleDocuments();
+        const docs = join(ctx.artifactDir, "mcp-motion-sources");
+        await mkdir(docs, { recursive: true });
+        for (const [name, code] of Object.entries(exampleModules()))
+          await writeFile(join(docs, name), code);
         const r = await callOk(conn, "realize", {
-          snapshot: docs,
-          entries: ["scene.voxel"],
-          target: { kind: "composition", id: "scene.voxel#green_reach" },
+          workspace: docs,
+          sources: ["scene.ts"],
+          target: { kind: "composition", id: "workspace/scene.ts#green_reach" },
         });
         const key: string = r.structuredContent?.summary.key;
         expect(r.structuredContent?.summary.motion.evaluated).toBe(true);

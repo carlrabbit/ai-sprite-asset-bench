@@ -1,12 +1,10 @@
-# DSL semantics
+# Domain semantics
 
-**M0011 transition:** domain semantics survive; old source syntax, textual import/parser and custom parameter-binding mechanisms are superseded by [TypeScript authoring](typescript-authoring.md). Preserve geometry/rig/motion/production behavior and adapt source examples at delivery.
+**Status:** authoritative, first set 2026-12-13, restated for typed sources with M0011. Sources are written with the [TypeScript API](../API.md) under the [authoring contract](typescript-authoring.md); this defines the observable behavior of the declarations, not an implementation algorithm. Implemented by `src/domain`.
 
-**Status:** authoritative planning baseline, 2026-12-13. [Grammar](dsl-grammar.md) defines syntax. This defines observable behavior, not an implementation algorithm. Implemented by `src/dsl` (M0002); implementation clarifications are listed in the [DSL guide](../DSL.md).
+## 1. Declarations and resolution
 
-## 1. Documents and resolution
-
-The caller selects entry documents in a source workspace. Resolve explicit relative import paths against the importing file; normalize equivalent paths to the same document. No implicit directory discovery, mandatory layout, or global registry. Import aliases and local top-level declaration names must not collide. An unqualified reference resolves in its own document; alias.name resolves a declaration in that imported document (no implicit transitive export). Forward references are legal. Missing or ambiguous references, duplicate names, import cycles and semantic expansion cycles (geometry use/include or appearance based_on, etc.) are errors. Resolve against a consistent source snapshot. Declaration type must match use. Document IDs and source spans survive resolution for diagnostics. Repeated instantiation does not mutate referenced declarations.
+A compilation takes one data-only bundle of declarations. Each has a kind and an id `<source>#<key>`; references are ids. Ids are unique, a reference must resolve to a declaration of the expected kind, and reference or include cycles are errors. Repeated instantiation does not mutate referenced declarations.
 
 ## 2. Units and transforms
 
@@ -16,7 +14,7 @@ Each bone's rest position locates its joint relative to the parent joint; its lo
 
 ## 3. Geometry
 
-Dimensions are positive integer XYZ extents; density positive. Initial volume empty. Palette symbols are single ASCII letters/digits; dot means empty and cannot be redefined. A palette may reference materials or inline RGB values. Material identity is declaration identity for named materials; identical inline RGB values share color identity. Color values are sRGB. No automatic interpolation or color reduction.
+Dimensions are positive integer XYZ extents in cells; the cell edge is 1, 10 or 100 cm and the origin an integer centimeter offset. Initial volume empty. Palette symbols are single ASCII letters/digits; dot means empty and cannot be redefined. A palette entry names a material or an inline RGB value. Material identity is declaration identity for named materials; identical inline RGB values share color identity. Color values are sRGB. No automatic interpolation or color reduction.
 
 Slice orientation and exact full map dimensions:
 
@@ -28,12 +26,12 @@ Slice orientation and exact full map dimensions:
 
 Slice index/range is inclusive. Unspecified cells stay as they were (initially empty); each supplied slice writes its complete cross-section including empty dots. Multiple slice blocks and overlaps are legal; last operation wins. Reject unknown symbols, wrong map dimensions, reversed ranges and out-of-volume cells; do not clip or silently pad.
 
-Operations execute in source order on the local grid:
+Operations execute in order on the local grid:
 
 - Fill and point overwrite occupied or empty cells with material. Remove sets cells empty, including already empty cells. Replace changes matching occupied materials only; nonmatching cells unchanged. All means declared volume. From/to is inclusive per axis and ordered.
 - Include copies occupied cells of a resolved geometry at a destination cell offset; source origin does not shift indices for this cell-space operation. Source and target density must match; unlike-density geometry is composed as separate parts in physical space, not implicitly resampled. Source extents must fit the destination.
 - Repeat snapshots the selected region, then copies its occupied cells at offset multiplied by 1 through count; count is the number of additional copies (nonnegative integer). Mirror snapshots the selected region and copies occupied cells reflected about the specified grid-boundary coordinate p on one axis: destination index = 2p - 1 - source index. p may be integer or half-integer so destination indices remain integral. Neither clears the source. Validate transformed region bounds; later writes win. Iterate repeat copies in increasing order; each copy is one-to-one.
-- Geometry templates declare typed required parameters (integer, number, material). Substitute only a complete typed scalar slot in geometry fields/operations/inline palette, never string fragments, map symbols or arbitrary expressions. All parameters must be bound exactly once; no unknown bindings; integer accepted for number, not vice versa. A use declaration instantiates a concrete geometry without altering the template. Named material binding resolves in the caller's document; template-local refs resolve in the template's document. Bindings are concrete numbers or material references; the grammar does not permit a use inside an unbound template. No arithmetic, conditionals, loops or executable code.
+Parameterized shapes are ordinary TypeScript functions that return geometry; their results are what is evaluated.
 
 A canonical semantic volume is discrete material cells, not necessarily a dense array or one Blockbench cube per voxel. Representation and meshing are implementation choices. Grid bounds and semantics are correctness rules, not arbitrary product size limits.
 
@@ -47,7 +45,7 @@ A clip or pose names the contract, not concrete rig. A concrete rig satisfies ex
 
 An appearance names the concrete rig. A part references concrete geometry and attaches to one bone, with zero default translation/rotation. Independent geometry density is allowed. Layer names are fixed semantic slots for a given appearance family; numeric priority is explicit (higher wins depth ties). A layer's direct parts form its default render partition; named sublayers split that partition into independent outputs. Sublayers inherit semantic priority; stable sublayer ID breaks remaining ties. Part names and sublayer names are stable within the respective scope. Bone order is unrelated to layer priority. These resolved model-owned render partitions and their priorities are authoritative for production; combine parts through ordinary appearance authoring and variants, not an export-time regrouping, splitting, exclusion or priority override. A composition keeps partitions distinct by instance.
 
-Variants use based_on, inherit the rig and layers, add new uniquely named layers, explicitly replace or remove existing named layers in source order. No implicit merge, multiple inheritance or rig change. Assets reference an appearance (thus its concrete rig) and may declare optional axis-aligned bounds and footprint. Footprint uses XZ extents at Y=0 (both Y values zero); bounds use XYZ ordered min/max. These are authored spatial metadata, not automatic physics or collision behavior. Static assets use a one-root rig with no animation.
+A variant is ordinary composition of the source: another appearance that reuses the rig and whichever layers it wants. Assets reference an appearance (thus its concrete rig) and may declare optional axis-aligned bounds and footprint. Footprint uses XZ extents at Y=0 (both Y values zero); bounds use XYZ ordered min/max. These are authored spatial metadata, not automatic physics or collision behavior. Static assets use a one-root rig with no animation.
 
 ## 5. Poses and animation
 
@@ -67,6 +65,6 @@ Follow targets the named IK chain's end-effector origin at another instance's na
 
 ## 7. Diagnostics
 
-Report malformed structure, syntax, unknown/mismatched refs, invalid map/region, unresolved parameter, invalid contract/pose/track, conflicting or unsatisfied constraints, and production incompatibility with specific context. Distinguish parse, resolve, evaluate, host and export failures. Include file, line/column span and relevant named declaration/member; provide expected/actual information when available. Diagnostics should be usable by agents, not merely a generic editor exception. Collect independent errors where feasible; avoid cascading false errors. Invalid source cannot be presented as successfully produced game assets. A host error is not proof the DSL is invalid.
+Report malformed structure, unknown or mismatched references, invalid map or region, invalid contract, pose or track, conflicting or unsatisfied constraints and production incompatibility with specific context: the declaration id and member, with expected and actual values where available. Distinguish evaluation, validation, resolution, host and export failures. Collect independent errors where feasible; avoid cascading false errors. Invalid source cannot be presented as successfully produced game assets. A host error is not proof the source is invalid.
 
-The contract intentionally excludes general-purpose execution. No new resource limits or artistic approval gates are introduced by this specification.
+No new resource limits or artistic approval gates are introduced by this specification.
