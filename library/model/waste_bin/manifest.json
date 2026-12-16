@@ -1,0 +1,8 @@
+{
+  "id": "model.container.waste_bin",
+  "kind": "fixed_model",
+  "summary": "Street waste bin 45x45x80 cm with a lid, recessed opening and printed front panel.",
+  "category": "containers.waste_container.waste_bin",
+  "uses": ["detailing.text"],
+  "source": "model.ts#wasteBin"
+}

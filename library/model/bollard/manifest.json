@@ -1,0 +1,8 @@
+{
+  "id": "model.infrastructure.bollard",
+  "kind": "fixed_model",
+  "summary": "Kerbside bollard 88 cm with graphite foot, ochre shaft, dark band and cap.",
+  "category": "infrastructure.boundary.bollard",
+  "uses": [],
+  "source": "model.ts#bollard"
+}

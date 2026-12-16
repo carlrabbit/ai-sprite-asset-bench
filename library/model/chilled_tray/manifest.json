@@ -1,0 +1,8 @@
+{
+  "id": "model.goods.chilled_tray",
+  "kind": "parametric_model",
+  "summary": "Chilled 18x5x12 cm tray with dark base lip, configurable contents colour and printed lid.",
+  "category": "goods.food.fresh_food.meat",
+  "uses": ["detailing.pattern"],
+  "source": "model.ts#chilledTray"
+}

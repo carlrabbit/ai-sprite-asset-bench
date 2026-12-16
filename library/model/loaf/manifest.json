@@ -1,0 +1,8 @@
+{
+  "id": "model.goods.loaf",
+  "kind": "fixed_model",
+  "summary": "Bread loaf 22x12x10 cm with stepped crown, scored crust motif and pale cut face.",
+  "category": "goods.food.prepared_food.bread",
+  "uses": ["detailing.pattern"],
+  "source": "model.ts#loaf"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "model.container.carton",
+  "kind": "parametric_model",
+  "summary": "Gable-top 8x22x8 cm carton: solid stepped roof, fold ridge, printed front band, mark and side stripe.",
+  "category": "containers.rigid_container.carton",
+  "uses": ["detailing.pattern", "detailing.text"],
+  "source": "model.ts#carton"
+}

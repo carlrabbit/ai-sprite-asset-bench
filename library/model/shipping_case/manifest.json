@@ -1,0 +1,8 @@
+{
+  "id": "model.container.shipping_case",
+  "kind": "parametric_model",
+  "summary": "Corrugated shipping case 40x30x30 cm with flap seam print on top and a shipping label on the front.",
+  "category": "containers.rigid_container.box",
+  "uses": ["detailing.pattern", "detailing.text"],
+  "source": "model.ts#shippingCase"
+}

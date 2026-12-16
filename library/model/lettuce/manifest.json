@@ -1,0 +1,8 @@
+{
+  "id": "model.goods.lettuce",
+  "kind": "fixed_model",
+  "summary": "Layered 14x12x14 cm lettuce head with outer lobes and a pale heart.",
+  "category": "goods.food.fresh_food.vegetable",
+  "uses": [],
+  "source": "model.ts#lettuce"
+}

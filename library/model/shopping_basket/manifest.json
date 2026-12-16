@@ -1,0 +1,8 @@
+{
+  "id": "model.container.shopping_basket",
+  "kind": "fixed_model",
+  "summary": "Open slatted shopping basket 42x26x30 cm with an upright handle bar.",
+  "category": "containers.rigid_container.basket",
+  "uses": [],
+  "source": "model.ts#shoppingBasket"
+}

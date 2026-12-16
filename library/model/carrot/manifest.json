@@ -1,0 +1,8 @@
+{
+  "id": "model.goods.carrot",
+  "kind": "fixed_model",
+  "summary": "Tapered 23 cm carrot with real green stalk geometry.",
+  "category": "goods.food.fresh_food.vegetable",
+  "uses": [],
+  "source": "model.ts#carrot"
+}

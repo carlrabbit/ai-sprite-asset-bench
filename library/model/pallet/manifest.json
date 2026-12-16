@@ -1,0 +1,8 @@
+{
+  "id": "model.container.pallet",
+  "kind": "fixed_model",
+  "summary": "Timber pallet 100x80x14 cm with three runners, five deck slats and a supported load volume.",
+  "category": "containers.transport_support.pallet",
+  "uses": [],
+  "source": "model.ts#pallet"
+}

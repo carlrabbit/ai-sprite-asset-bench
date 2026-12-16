@@ -1,0 +1,8 @@
+{
+  "id": "model.container.produce_crate",
+  "kind": "parametric_model",
+  "summary": "Open slatted produce crate 60x40x18 cm with a supported contents volume and an optional raised display insert.",
+  "category": "containers.rigid_container.crate",
+  "uses": [],
+  "source": "model.ts#produceCrate"
+}

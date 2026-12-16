@@ -1,0 +1,8 @@
+{
+  "id": "model.appliance.roof_vent",
+  "kind": "fixed_model",
+  "summary": "Roof exhaust vent 45x130 cm: flashing, tall stack, spacer legs and a capped hood.",
+  "category": "appliances.climate_control.ventilation_unit",
+  "uses": [],
+  "source": "model.ts#roofVent"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "model.container.bottle",
+  "kind": "parametric_model",
+  "summary": "Shouldered 8x26x8 cm bottle: stepped body, narrowing shoulder, neck and cap, printed label on front and back.",
+  "category": "containers.rigid_container.bottle",
+  "uses": ["detailing.pattern"],
+  "source": "model.ts#bottle"
+}

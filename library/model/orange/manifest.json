@@ -1,0 +1,8 @@
+{
+  "id": "model.goods.orange",
+  "kind": "parametric_model",
+  "summary": "Round 8 cm orange: stepped sphere, peel colour configurable.",
+  "category": "goods.food.fresh_food.fruit",
+  "uses": [],
+  "source": "model.ts#orange"
+}

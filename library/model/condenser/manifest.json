@@ -1,0 +1,8 @@
+{
+  "id": "model.appliance.condenser",
+  "kind": "fixed_model",
+  "summary": "Rooftop condenser 120x85x75 cm: raised feet, stepped casing, grille panels, service panel and ring-and-spoke fan grille.",
+  "category": "appliances.climate_control.air_conditioner",
+  "uses": ["detailing.pattern", "detailing.text"],
+  "source": "model.ts#condenser"
+}

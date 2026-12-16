@@ -1,0 +1,8 @@
+{
+  "id": "model.goods.potato",
+  "kind": "fixed_model",
+  "summary": "Irregular stepped 8x6x10 cm potato with eye shadows.",
+  "category": "goods.food.fresh_food.vegetable",
+  "uses": [],
+  "source": "model.ts#potato"
+}

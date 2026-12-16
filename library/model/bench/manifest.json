@@ -1,0 +1,8 @@
+{
+  "id": "model.furniture.bench",
+  "kind": "fixed_model",
+  "summary": "Outdoor timber bench 150 cm wide with three seat slats, two backrest rails and metal feet.",
+  "category": "furniture.seating.bench",
+  "uses": [],
+  "source": "model.ts#bench"
+}

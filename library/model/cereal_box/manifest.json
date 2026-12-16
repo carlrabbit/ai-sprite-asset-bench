@@ -1,0 +1,8 @@
+{
+  "id": "model.goods.cereal_box",
+  "kind": "parametric_model",
+  "summary": "Rigid 16x28x7 cm cereal or pasta box with contrasting lower panel, motif and upright lettering.",
+  "category": "goods.food.preserved_food.dried_food",
+  "uses": ["detailing.pattern", "detailing.text"],
+  "source": "model.ts#cerealBox"
+}
