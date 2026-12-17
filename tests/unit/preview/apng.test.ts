@@ -191,6 +191,14 @@ describe("registered canvas limits", () => {
     );
   });
 
+  test("the number of frames is not limited by function arguments", () => {
+    // one shared image a million times over: more than a spread argument list can carry. The
+    // canvas is then refused, so nothing is padded; its size proves every offset was seen.
+    const many = new Array(1_000_000).fill(at(0, 0));
+    many[many.length - 1] = at(9, 9);
+    expect(() => registerFrames(many, 1)).toThrow(/10x10 pixels/);
+  });
+
   test("a canvas at the limit is registered", () => {
     // 10 rows of one filter byte and 10 RGBA pixels
     const pixel = block(1, 1, [0, 0], [1, 2, 3, 4]);

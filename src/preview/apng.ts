@@ -172,10 +172,19 @@ export function registerFrames(
   frames: Uint8Array[];
 } {
   if (images.length === 0) throw new Error("an animation needs a frame");
-  const minX = Math.min(...images.map((i) => i.offset[0]));
-  const minY = Math.min(...images.map((i) => i.offset[1]));
-  const width = Math.max(...images.map((i) => i.offset[0] + i.width)) - minX;
-  const height = Math.max(...images.map((i) => i.offset[1] + i.height)) - minY;
+  // one pass: spreading the frames into Math.min/max would cap them at the argument limit
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const { offset, width, height } of images) {
+    minX = Math.min(minX, offset[0]);
+    minY = Math.min(minY, offset[1]);
+    maxX = Math.max(maxX, offset[0] + width);
+    maxY = Math.max(maxY, offset[1] + height);
+  }
+  const width = maxX - minX;
+  const height = maxY - minY;
   const scanlines = height * (width * 4 + 1);
   if (
     ![minX, minY, width, height, scanlines].every(Number.isSafeInteger) ||
