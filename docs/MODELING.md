@@ -55,3 +55,7 @@ These are existing runnable sources, not new example implementations. Use target
 ## Rigged and animated assets
 
 +Z front, +Y up, anatomical left +X. Joint positions belong to the rig; a geometry replacement should not inadvertently move a joint. Author reusable motion against the rig contract; re-check actual reach and important poses across intended proportions. Native Blockbench evaluates transforms and IK; use the existing time evaluator and offscreen preview/production, not manual native edits.
+
+## Articulated assets and motion
+
+Keep physical geometry, concrete rig, exact rig contract and reusable motion distinct. Bind component subtrees explicitly and expose meaningful frame anchors; use ordinary TypeScript motion helpers for phase, easing and trajectories. Verify actual evaluated joint/anchor samples before rendering; use compact APNGs for qualitative review. See [API](API.md#motion), [reference sources](../productions/motion_reference/) and [review guidance](REVIEW.md).
