@@ -484,6 +484,26 @@ async function produceReference(
   const port = await startBridge(ctx, CLI_TOKEN);
   try {
     const source = `${r.source.includes("/") ? r.source : `${P}/${r.source}`}.ts`;
+    const incidentSourceScene =
+      r.name === "gondola-incident" ? sceneOf([source]) : null;
+    const incidentClip = incidentSourceScene?.bundle.declarations.find(
+      (d) => d.kind === "animation" && d.id.endsWith("#bottle_fall"),
+    );
+    const sourceBoundary = (name: "release" | "impact") => {
+      const time =
+        incidentClip?.kind === "animation"
+          ? incidentClip.events?.find((event) => event.name === name)?.time
+          : undefined;
+      if (time === undefined)
+        throw new Error(
+          `authoritative bottle_fall source omitted ${name} event`,
+        );
+      return time;
+    };
+    const incidentReleaseTime =
+      r.name === "gondola-incident" ? sourceBoundary("release") : undefined;
+    const incidentImpactTime =
+      r.name === "gondola-incident" ? sourceBoundary("impact") : undefined;
     const key = `ref-${r.name}`;
     const apngDir = join(MOTION_REVIEW_DIR, "apng");
     const sheetDir = join(MOTION_REVIEW_DIR, "sheets");
@@ -499,12 +519,12 @@ async function produceReference(
               ...Array.from({ length: 133 }, (_, i) => (2.2 * i) / 132),
               0.45,
               0.53,
-              0.65,
-              0.65 - 0.0001,
-              0.65 + 0.0001,
-              0.98,
-              0.98 - 0.0001,
-              0.98 + 0.0001,
+              incidentReleaseTime as number,
+              (incidentReleaseTime as number) - 0.0001,
+              (incidentReleaseTime as number) + 0.0001,
+              incidentImpactTime as number,
+              (incidentImpactTime as number) - 0.0001,
+              (incidentImpactTime as number) + 0.0001,
             ]
           : undefined;
     const evaluated = (await cli(port, [
@@ -717,7 +737,7 @@ async function produceReference(
       };
     }
     if (r.name === "gondola-incident") {
-      const authored = sceneOf([source]);
+      const authored = incidentSourceScene as ReturnType<typeof sceneOf>;
       const gondolaAsset = authored.assets.find(
         (a) => a.name === "m0018_tipping_gondola",
       );
@@ -803,7 +823,7 @@ async function produceReference(
           );
           expect(shelfContactError).toBeLessThan(0.002);
         }
-        if (s.time <= 0.65 + 1e-8) {
+        if (s.time <= (incidentReleaseTime as number) + 1e-8) {
           const box = boundsOf(
             corners([0, 0, 0], [0.08, 0.26, 0.08]).map((p) =>
               localPoint(fixture.root, worldPoint(product.root, p)),
@@ -819,7 +839,7 @@ async function produceReference(
           if (overlap) railOverlapSamples++;
         }
         if (
-          s.time < 0.65 - 1e-8 ||
+          s.time < (incidentReleaseTime as number) - 1e-8 ||
           (Math.round(s.time * 60) % 2 !== 0 &&
             (s.time < 0.68 || s.time > 0.82))
         )
@@ -849,7 +869,10 @@ async function produceReference(
             const gap = obbAabbGap(centerScene, axes, half, box.lo, box.hi);
             if (gap < -1e-9) {
               sampleIntersections++;
-              if (s.time > 0.65 + 1e-8 && postReleaseHits.length < 8)
+              if (
+                s.time > (incidentReleaseTime as number) + 1e-8 &&
+                postReleaseHits.length < 8
+              )
                 postReleaseHits.push(
                   JSON.stringify({
                     time: s.time,
@@ -858,20 +881,28 @@ async function produceReference(
                     gap_m: gap,
                   }),
                 );
-            } else if (s.time > 0.65 + 1e-8)
+            } else if (s.time > (incidentReleaseTime as number) + 1e-8)
               minimumSatSeparation = Math.min(minimumSatSeparation, gap);
           }
         }
-        if (s.time <= 0.65 + 1e-8)
+        if (s.time <= (incidentReleaseTime as number) + 1e-8)
           intendedReleaseContacts += sampleIntersections;
         else postReleaseIntersections += sampleIntersections;
-        if (s.time > 0.65 + 1e-8 && sampleIntersections > 0)
+        if (
+          s.time > (incidentReleaseTime as number) + 1e-8 &&
+          sampleIntersections > 0
+        )
           throw new Error(
             `post-release occupied geometry intersections: ${postReleaseHits.join("; ")}`,
           );
       }
       expect(railOverlapSamples).toBe(0);
-      for (const boundary of [0.65, 0.98]) {
+      let maxBoundaryPositionGap = 0;
+      let maxBoundaryRotationGap = 0;
+      for (const boundary of [
+        incidentReleaseTime as number,
+        incidentImpactTime as number,
+      ]) {
         const before = native.find(
           (s) => Math.abs(s.time - (boundary - 0.0001)) < 1e-8,
         ) as NativeSample;
@@ -882,15 +913,23 @@ async function produceReference(
           ?.root as NativeFrame;
         const b = after.instances.find((i) => i.name === "bottle")
           ?.root as NativeFrame;
-        expect(distance(a.position, b.position)).toBeLessThan(0.005);
+        maxBoundaryPositionGap = Math.max(
+          maxBoundaryPositionGap,
+          distance(a.position, b.position),
+        );
         const dot = Math.abs(
           a.rotation.reduce(
             (sum, v, i) => sum + v * (b.rotation[i] as number),
             0,
           ),
         );
-        expect(2 * Math.acos(Math.min(1, dot))).toBeLessThan(0.002);
+        maxBoundaryRotationGap = Math.max(
+          maxBoundaryRotationGap,
+          2 * Math.acos(Math.min(1, dot)),
+        );
       }
+      expect(maxBoundaryPositionGap).toBeLessThan(0.005);
+      expect(maxBoundaryRotationGap).toBeLessThan(0.002);
       const last = native.find(
         (s) => Math.abs(s.time - 2.2) < 1e-8,
       ) as NativeSample;
@@ -924,6 +963,10 @@ async function produceReference(
         intended_pre_release_occupied_cell_contacts: intendedReleaseContacts,
         post_release_occupied_cell_intersections: postReleaseIntersections,
         minimum_sat_separation_m: minimumSatSeparation,
+        release_boundary_s: incidentReleaseTime as number,
+        impact_boundary_s: incidentImpactTime as number,
+        max_boundary_position_discontinuity_m: maxBoundaryPositionGap,
+        max_boundary_rotation_discontinuity_rad: maxBoundaryRotationGap,
       };
       nativeMeasurementMethod = {
         occupied_geometry:

@@ -80,22 +80,22 @@ export const tip = animation({
   loop: false,
   tracks: gondolaTracks,
 });
-const release = 0.65;
+export const releaseTime = 0.65;
 // First supported-ground contact solved for the updated shelf-relative release point.
 const impactAfterRelease = 0.3144103618;
-const impactTime = release + impactAfterRelease;
-const c0 = shelfAt([0.5, 1.15, 1.0], release);
+export const impactTime = releaseTime + impactAfterRelease;
+const c0 = shelfAt([0.5, 1.15, 1.0], releaseTime);
 const center = (t: number): Vec3 => {
   if (t <= 0.45) return shelfAt([0.5, 1.11, 0.7 + (0.08 * t) / 0.45], t);
   if (t <= 0.53) {
     const u = (t - 0.45) / 0.08;
     return shelfAt([0.5, 1.11 + 0.04 * u, 0.78 + 0.03 * u], t);
   }
-  if (t <= release) {
-    const u = (t - 0.53) / (release - 0.53);
+  if (t <= releaseTime) {
+    const u = (t - 0.53) / (releaseTime - 0.53);
     return shelfAt([0.5, 1.15, 0.81 + 0.19 * u], t);
   }
-  const d = t - release;
+  const d = t - releaseTime;
   if (d <= impactAfterRelease)
     return [c0[0], c0[1] - 0.5 * d - 4.905 * d * d, c0[2] + 2.8 * d];
   const q = d - impactAfterRelease;
@@ -111,10 +111,10 @@ const center = (t: number): Vec3 => {
 };
 const impactAngle = 45 + 240 * impactAfterRelease;
 const bottleAngle = (t: number) =>
-  t <= release
+  t <= releaseTime
     ? angle(t)
     : t < impactTime
-      ? 45 + 240 * (t - release)
+      ? 45 + 240 * (t - releaseTime)
       : 90 + (impactAngle - 90) * Math.exp(-6 * (t - impactTime));
 const bTrans = Array.from({ length: 133 }, (_, i) => {
   const t = (i * 2.2) / 132;
@@ -130,6 +130,10 @@ export const bottleFall = animation({
   contract: bottleRig.contract,
   duration: 2.2,
   loop: false,
+  events: [
+    { time: releaseTime, name: "release" },
+    { time: impactTime, name: "impact" },
+  ],
   tracks: [translate("root", bTrans), rotate("root", bRot)],
 });
 export const incident = composition({
