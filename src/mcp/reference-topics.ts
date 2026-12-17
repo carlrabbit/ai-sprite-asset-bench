@@ -94,7 +94,11 @@ const TOPIC_SUMMARIES: Record<string, { title: string; summary: string }> = {
   },
   motion: {
     title: "Poses and animation",
-    summary: "Animation design, poses, tracks, oriented IK, retargeting and reference examples.",
+    summary: "Poses, tracks, oriented IK, retargeting and evaluation semantics.",
+  },
+  animation: {
+    title: "Animation authoring guidance",
+    summary: "Motion design, locomotion, interactions and executable reference examples.",
   },
   composition: {
     title: "Composition",
@@ -154,9 +158,6 @@ export function buildTopics(docs: Documents): Topic[] {
         `# ${TOPIC_SUMMARIES[name]?.title}`,
         ...pick(api, area.api),
         ...pick(sem, area.semantics),
-        ...(name === "motion" && docs.animation
-          ? [normalize(docs.animation).trim()]
-          : []),
       ].join("\n\n"),
     );
   add(
@@ -169,6 +170,8 @@ export function buildTopics(docs: Documents): Topic[] {
   );
   add("models", normalize(docs.models).trim());
   add("modeling", normalize(docs.modeling).trim());
+  if (docs.animation !== undefined)
+    add("animation", normalize(docs.animation).trim());
   add("review", normalize(docs.review).trim());
   add("example", normalize(docs.example).trim());
   add("semantics", normalize(docs.semantics).trim());

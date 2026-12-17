@@ -21,7 +21,7 @@ Keep the named contract, concrete rest rig, physical geometry and clip separate.
 | Plant | Hold a chain end at its captured start position |
 | Procedural TypeScript | Reusable phase, easing, trajectory and geometry calculations generating ordinary tracks |
 
-Use asset space for actor-relative goals, local for chain-root-parent-relative goals, composition for scene-fixed goals. An oriented target is atomic: a position-only override clears orientation. Follow/plant replace baseline targets within their inclusive interval; design matching entry and exit poses. FK on solved joints is a baseline, not a second override. No automatic collision avoidance, joint limits or coupled whole-body solve.
+Use asset space for actor-relative goals, local for chain-root-parent-relative goals, composition for scene-fixed goals. Design matching entry and exit poses when changing between reach and follow/plant. Consult [target precedence and evaluation](specs/dsl-semantics.md#5-poses-and-animation) before combining FK and IK. No automatic collision avoidance, joint limits or coupled whole-body solve.
 
 ## Cyclic locomotion
 
@@ -41,19 +41,93 @@ For a moving handle use oriented follow with a source terminal anchor and a targ
 
 ## Retargeting
 
-Exact contracts remain the default. Use `retargetClip` for explicit authoring-time adaptation to a compatible target rig, including base pose, keys, events and timing. Map every active channel and every ordered joint of a mapped IK chain. Do not infer anatomy from names. Use explicit displacement scale and basis, anatomical position references and (for oriented anatomical targets) separate source/target orientation references and orientation basis. Preserve external targets unchanged. Root travel defaults to absolute scale; decide stride, lift and pelvis scaling explicitly. Recompute geometry-dependent shoe support or other compensation via explicit replacement tracks with rationale. A serial split uses aligned axes and nonnegative weights summing to one; quaternion power is applied after interpolation. Avoid the half-turn branch crossing. No cross-anatomical transfer, implicit runtime adaptation or automatic composition retargeting.
+Exact contracts remain the default. Use `retargetClip` for explicit authoring-time adaptation to a compatible target rig, including base pose, keys, events and timing. Map every active channel and every ordered joint of a mapped IK chain. Do not infer anatomy from names. Use explicit displacement scale and basis, anatomical position references and (for oriented anatomical targets) separate source/target orientation references and orientation basis. Preserve external targets unchanged. Root travel defaults to absolute scale; decide stride, lift and pelvis scaling explicitly. Recompute geometry-dependent shoe support or other compensation via explicit replacement tracks with rationale. A serial split uses aligned axes and nonnegative weights summing to one; quaternion power is applied after interpolation. For example, splitting a 60-degree turn evenly gives two 30-degree turns about the same axis. A continuous turn from 170 to 190 degrees crosses the principal half-turn branch and is not supported by this split representation; do not disguise it by adding keys. See the [normative rules](specs/dsl-semantics.md#5-poses-and-animation). No cross-anatomical transfer, implicit runtime adaptation or automatic composition retargeting.
 
 ## Numerical development and review
 
 Use direct CLI or MCP source selection and exact-time evaluate with joints; see the [production commands](PHYSICAL-AUTHORING.md#articulated-source-production). Standalone Bun imports require source registration. Inspect actual native samples with the API's inspection helpers. Define tolerances appropriate to the brief; existing reference tolerances are examples. Check reachability, orientation residuals, segment invariance, contact and clearance, seam and shuffled/repeated samples. Inspect boundary samples around constraints and impacts. Produce registered APNGs and contact sheets for qualitative review; color/depth PNGs and manifests remain game outputs. Review weight, rhythm, silhouettes, joint cohesion and convincing interaction; do not repeatedly inspect images during routine technical development.
+
+## Compact worked patterns
+
+These excerpts are adapted from the linked executable sources. Names such as cupboardRig, LEG and HANDLE_OFFSET refer to those sources, not new standalone assets.
+
+### Hinge: known pivot and angle
+
+The cupboard rig places the hinge at the leaf pivot and binds the leaf subtree to it. The stationary carcass stays on the root. Once that rest binding is correct, the clip is just one FK channel:
+
+```ts
+animation({
+  key: "door_open90",
+  contract: cupboardRig.contract,
+  duration: 0.9,
+  loop: false,
+  tracks: [rotate("hinge", easedKeys([
+    [0, [0, 0, 0]],
+    [0.9, [0, -90, 0]],
+  ], 8))],
+});
+```
+
+Check the fixed hinge and the handle's circular path. See [doors](../productions/motion_reference/doors.ts) and [cupboard rig](../library/model/cupboard/rig.ts).
+
+### Walk: phase to target trajectory
+
+From the [humanoid walk](../productions/motion_reference/humanoid.ts), one leg's target can be generated as follows (the other leg uses offset 0.5 and negative X):
+
+```ts
+const step = { duty: 0.62, halfStroke: 0.2, lift: 0.1 };
+const keys = periodicKeys(1, {
+  samples: 24,
+  breakpoints: stepBreakpoints(step.duty, 0),
+}, p => {
+  const [dy, dz] = stepOffset(cyclePhase(p), step);
+  return [0.1, 0.09 + dy, dz];
+});
+const leftLeg = reach("left_leg", "asset", keys);
+```
+
+This is only the leg target, not a complete walk. The reference adds pelvis drop, foot compensation, counter-swing and both sides' breakpoints. Inspect native ankle/sole positions during stance, knee bend, swing clearance and loop seam before reviewing the rendered rhythm.
+
+### Moving grip: mate frames, not pivots
+
+From the [oriented cupboard](../productions/m0019/cupboard.ts):
+
+```ts
+follow(
+  "actor", "left_arm",
+  { instance: "cabinet", anchor: "handle" },
+  FOLLOW[0], FOLLOW[1],
+  { anchor: "left_grip", offset: HANDLE_OFFSET },
+);
+```
+
+Choose HANDLE_OFFSET in handle-local coordinates so the actual fingers contact the bar without embedding. Derive the approach and release endpoints from the same mating frame at the boundary times. Evaluate just before, at and after each boundary; inspect grip position/angular error and clearance during the hold.
+
+### Retarget: preserve intent, replace geometry compensation
+
+From [compact locomotion](../productions/m0019/locomotion.ts):
+
+```ts
+retargetClip({
+  key: "compact_walk",
+  clip: walk,
+  source: humanoidRig,
+  target: compactWorker.rig as RigDef,
+  joints: sameJoints(HUMANOID_JOINTS.map(([name]) => name)),
+  translations: { pelvis: { scale: pelvisScale } },
+  replace: [compactLegs(walk, () => 0)],
+});
+```
+
+The reference computes pelvisScale from the actual leg-length ratio. compactLegs removes the source leg target and foot rotation channels and replaces them with oriented ankle targets using the target shoe's support height. Upper-body tracks and timing are mapped rather than regenerated. Verify the target's actual support and seam, not only that the new clip resolves.
 
 ## Executable reference index
 
 | Technique | Source | Evidence |
 |---|---|---|
 | Biped walking, reaching, breathing | [humanoid](../productions/motion_reference/humanoid.ts) | [M0017](research/references/M0017-animation-review/) |
-| Quadruped gait, head/tail motion | [motion reference directory](../productions/motion_reference/) | [M0017](research/references/M0017-animation-review/) |
-| Hinges and sliders | [motion reference directory](../productions/motion_reference/) | [M0017](research/references/M0017-animation-review/) |
+| Quadruped gait, head/tail motion | [quadruped](../productions/motion_reference/quadruped.ts) | [M0017](research/references/M0017-animation-review/) |
+| Hinges and sliders | [doors](../productions/motion_reference/doors.ts) | [M0017](research/references/M0017-animation-review/) |
 | Position follow and planted feet | [interaction](../productions/motion_reference/interaction.ts) | [M0017](research/references/M0017-animation-review/) |
 | Pivot compensation, release and flight | [incident](../productions/m0018/incident.ts) | [M0018](research/references/M0018-animation-review/) |
 | Running, flight and foot pitch | [run](../productions/m0018/run.ts) | [M0018](research/references/M0018-animation-review/) |
@@ -62,4 +136,4 @@ Use direct CLI or MCP source selection and exact-time evaluate with joints; see 
 | Independent two-handed carry | [shipping case](../productions/m0019/shipping_case.ts) | [M0019](research/references/M0019-animation-review/) |
 | Proportion and structural retargeting | [rigs](../productions/m0019/rigs.ts), [locomotion](../productions/m0019/locomotion.ts) | [M0019](research/references/M0019-animation-review/) |
 
-The sources and measured evidence are authoritative examples, not mandatory templates. M0019 native verification passed combined articulation/oriented execution; a prior GPU timeout remains a host risk, with explicit context-loss handling and recovery on the next request.
+The sources and measured evidence are authoritative examples, not mandatory templates.

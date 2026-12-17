@@ -44,7 +44,7 @@ export const SOURCES: readonly {
 }[] = [
   { topic: "guide", path: "docs/AUTHORING.md", text: guide },
   { topic: "api", path: "docs/API.md", text: api },
-  { topic: "motion", path: "docs/ANIMATION.md", text: animation },
+  { topic: "animation", path: "docs/ANIMATION.md", text: animation },
   { topic: "semantics", path: "docs/specs/dsl-semantics.md", text: semantics },
   {
     topic: "production-contract",
