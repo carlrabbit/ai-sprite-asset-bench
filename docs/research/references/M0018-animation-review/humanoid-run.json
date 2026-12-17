@@ -70,5 +70,15 @@
     "directions": 3,
     "layers": 5
   },
-  "max_ik_residual_m": 0.00004750224287636181
+  "max_ik_residual_m": 0.00006108434940992093,
+  "native_metrics": {
+    "max_ik_residual_m": 0.00006108434940992093,
+    "max_limb_length_variation_m": 2.220446049250313e-16,
+    "loop_joint_gap_m": 0,
+    "minimum_flight_sole_height_m": 0.03901518963724607,
+    "minimum_stance_sole_m": -0.00018547436786259253,
+    "maximum_stance_sole_m": 0.000008786304092643638,
+    "stance_slip_m": 0.00008254301273646902,
+    "nominal_speed_m_s": 2.046783625730994
+  }
 }

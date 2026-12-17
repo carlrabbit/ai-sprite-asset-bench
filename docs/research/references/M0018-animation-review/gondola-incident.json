@@ -55,5 +55,13 @@
     "directions": 3,
     "layers": 2
   },
-  "max_ik_residual_m": null
+  "max_ik_residual_m": null,
+  "native_metrics": {
+    "pivot_drift_m": 0.0010581274405304956,
+    "gondola_min_clearance_m": -0.0008314539110032548,
+    "bottle_min_clearance_m": 0.00011656830787840078,
+    "shelf_contact_error_m": 0.00038177541086825695,
+    "rail_overlap_samples": 0,
+    "final_separation_m": 0.23373463557886787
+  }
 }

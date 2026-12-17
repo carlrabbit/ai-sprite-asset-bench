@@ -1,13 +1,14 @@
 {
   "milestone": "M0018",
   "accepted_planning_revision": "c51fe82a8e774fdb96af147da4716ce23c371956",
+  "source_revision": "4a1f496",
   "produced_by": "bun run test:integration:blockbench articulation",
   "host": "Blockbench 5.2.4, Windows 11",
   "host_result": {
-    "assertions": 31918,
+    "assertions": 32399,
     "passed": 1,
     "failed": 0,
-    "runtime_ms": 159019,
+    "runtime_ms": 156127,
     "cleanup_failures": 0
   },
   "checks": [
