@@ -3,6 +3,7 @@
 
 import type { InputOf } from "../domain/declarations";
 import { tagOrigin } from "./origin";
+import type { ModelRef } from "./physical";
 
 type V3 = readonly [number, number, number];
 export type Vec3 = V3;
@@ -313,9 +314,37 @@ export const animation = (a: Omit<AnimationDef, "$def">): AnimationDef =>
 
 // ---- composition -----------------------------------------------------------------------------
 
+/**
+ * A physical model published as its own asset, optionally articulated: selected component subtrees
+ * are bound to joints of a concrete rig and authored frame regions become rig anchors. It is not a
+ * declaration itself; the selection step lowers it to `authoring#<key>`.
+ */
+export interface PhysicalAssetDef extends Def<"physical"> {
+  /** A library model id, typed model or configured use (see `ModelRef`). */
+  readonly model: ModelRef;
+  readonly parameters?: Readonly<Record<string, unknown>>;
+  readonly variant?: string;
+  /** Concrete rig of the articulated asset. Absent: a static asset on a single root bone. */
+  readonly rig?: RigDef;
+  /**
+   * Component path below the asset root (`""` is the root, `door/leaf` a grandchild, `bolts.0` a
+   * placed child) to bone name. A component and its descendants follow the closest bound
+   * ancestor; unbound components follow the contract root.
+   */
+  readonly bindings?: Readonly<Record<string, string>>;
+  /**
+   * Rig anchor name (declared by the contract) to an authored frame region: `id` of the root or
+   * `component/path:id`. The region's component must follow the anchor's bone.
+   */
+  readonly anchors?: Readonly<Record<string, string>>;
+}
+export const physicalAsset = (
+  a: Omit<PhysicalAssetDef, "$def">,
+): PhysicalAssetDef => def("physical", a);
+
 export interface Instance {
   readonly name: string;
-  readonly asset: AssetDef;
+  readonly asset: AssetDef | PhysicalAssetDef;
   readonly position?: V3;
   readonly rotation?: V3;
   readonly pose?: PoseDef;
@@ -330,7 +359,7 @@ export interface Instance {
 }
 export const instance = (
   name: string,
-  asset: AssetDef,
+  asset: AssetDef | PhysicalAssetDef,
   o: Omit<Instance, "name" | "asset"> = {},
 ): Instance => ({ name, asset, ...o });
 
@@ -392,3 +421,75 @@ export const DOMAIN_KINDS: ReadonlySet<string> = new Set([
   "composition",
   "production",
 ]);
+
+/** One joint of a rig authored in rest coordinates: name, parent (null: root), position in cm. */
+export type JointRow = readonly [name: string, parent: string | null, cm: V3];
+
+/**
+ * A contract and a concrete rig from joint positions given once, in the rest coordinates of the
+ * assembly (cm). Bone positions are the parent offsets in meters, rest orientations are identity.
+ * Anchor positions are bone-local meters; an anchor without a position is declared by the contract
+ * only, to be filled by the physical asset from an authored frame region. Poles are asset-space m.
+ */
+export function jointRig(spec: {
+  readonly key: string;
+  readonly joints: readonly JointRow[];
+  readonly anchors?: readonly {
+    readonly name: string;
+    readonly bone: string;
+    readonly position?: V3;
+  }[];
+  readonly chains?: readonly {
+    readonly name: string;
+    readonly root: string;
+    readonly end: string;
+    readonly pole: V3;
+  }[];
+}): RigDef {
+  const at = new Map(spec.joints.map(([name, , cm]) => [name, cm]));
+  const offset = (name: string, parent: string | null): V3 => {
+    const own = at.get(name) as V3;
+    const base = parent === null ? ([0, 0, 0] as const) : at.get(parent);
+    if (!base)
+      throw new Error(`joint '${name}' has unknown parent '${parent}'`);
+    return [
+      (own[0] - base[0]) / 100,
+      (own[1] - base[1]) / 100,
+      (own[2] - base[2]) / 100,
+    ];
+  };
+  const contract = rigContract({
+    key: `${spec.key}_contract`,
+    bones: spec.joints.map(([name, parent]) =>
+      parent === null ? { name } : { name, parent },
+    ),
+    anchors: (spec.anchors ?? []).map((a) => ({ name: a.name, bone: a.bone })),
+    chains: (spec.chains ?? []).map((c) => ({
+      name: c.name,
+      root: c.root,
+      end: c.end,
+    })),
+  });
+  return rig({
+    key: `${spec.key}_rig`,
+    contract,
+    bones: spec.joints.map(([name, parent]) => ({
+      name,
+      position: [...offset(name, parent)] as [number, number, number],
+    })),
+    anchors: (spec.anchors ?? []).flatMap((a) =>
+      a.position
+        ? [
+            {
+              name: a.name,
+              position: [...a.position] as [number, number, number],
+            },
+          ]
+        : [],
+    ),
+    chains: (spec.chains ?? []).map((c) => ({
+      name: c.name,
+      pole: [...c.pole] as [number, number, number],
+    })),
+  });
+}

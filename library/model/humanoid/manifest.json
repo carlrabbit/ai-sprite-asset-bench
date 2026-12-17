@@ -1,0 +1,8 @@
+{
+  "id": "model.character.humanoid",
+  "kind": "parametric_model",
+  "summary": "Clothed adult figure in independently attachable body segments, with a matching articulated rig module.",
+  "category": "organisms.human",
+  "uses": ["detailing.pattern"],
+  "source": "model.ts#humanoidBody"
+}

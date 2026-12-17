@@ -218,3 +218,42 @@ export function validateWire(x: unknown): WireResult {
     },
   };
 }
+
+/**
+ * The part of a scene's appearance extension that belongs to one target: the bindings of the
+ * assets the target realizes and the layers they use. A scene assembled from sources carries
+ * every physical asset, but an editor project takes only its own. A target that cannot be read
+ * from the bundle is left to the realizing side to refuse.
+ */
+export function wireForTarget(
+  wire: AuthoringWire,
+  bundle: {
+    readonly declarations: readonly {
+      readonly kind: string;
+      readonly id: string;
+      readonly instances?: readonly { readonly asset: string }[];
+    }[];
+  },
+  target: { readonly kind: string; readonly id: string },
+): AuthoringWire | null {
+  const found = bundle.declarations.filter(
+    (d) =>
+      d.kind === target.kind &&
+      (d.id === target.id || d.id.slice(d.id.indexOf("#") + 1) === target.id),
+  );
+  if (found.length !== 1) return wire;
+  const only = found[0] as (typeof found)[number];
+  const assets = new Set(
+    target.kind === "composition"
+      ? (only.instances ?? []).map((i) => i.asset)
+      : [only.id],
+  );
+  const bindings = wire.bindings.filter((b) => assets.has(b.asset));
+  if (bindings.length === 0) return null;
+  const used = new Set(bindings.flatMap((b) => b.layers));
+  return {
+    version: wire.version,
+    layers: wire.layers.filter((l) => used.has(l.id)),
+    bindings,
+  };
+}

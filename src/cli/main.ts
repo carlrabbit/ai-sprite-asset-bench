@@ -2,9 +2,16 @@
 // document to stdout; failures exit non-zero with { ok:false, error:{ code, message } }. Native
 // commands talk to the authenticated editor bridge directly; they never print the token.
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { selectBundles, selectModel } from "../author/select";
+import { physicalAssetId } from "../author/bundle";
+import {
+  selectBundles,
+  selectDefinitions,
+  selectModel,
+  selectModelOrAsset,
+} from "../author/select";
+import type { PhysicalAssetDef } from "../author/values";
 import { type Authored, type AuthorRequest, author } from "../authoring/asset";
 import {
   CATALOG_PATH,
@@ -29,8 +36,10 @@ import {
 import { formatJson } from "../authoring/json";
 import { layerName } from "../authoring/lower";
 import { type LoadedRegistry, loadRegistry } from "../authoring/registry";
+import { assembleScene, type Scene } from "../authoring/scene";
 import { sizeOf } from "../authoring/spatial";
 import { AuthoringError, type Json, type Scalar } from "../authoring/types";
+import { wireForTarget } from "../authoring/wire";
 import {
   BridgeClient,
   BridgeUnavailable,
@@ -56,7 +65,12 @@ Discovery (pure, no editor needed)
   compatible <id> [--param k=v] [--fits W,H,D [--any-orientation]] [--region role[:count]] [--prop key:op:value]
 Resolution (pure)
   resolve  --use <id> [--param k=v ...] [--variant v] [--name n] [--detail] [--bundle-out file.json]
-  resolve  --spec <source.ts#export>    a model, configurable model or configured use of the production
+  resolve  --spec <source.ts#export>    a model, configurable model, configured use or physical asset
+Sources with articulated assets and motion (resolve, inspect, realize)
+  --source <source.ts[#export]> (repeatable, inside --workspace, default the current directory)
+           rigs, clips, poses, compositions, profiles and physical assets; choose one target:
+  --asset <key>          a physical asset of the sources (with --animation <name> | --pose <name>)
+  --composition <name>   a composition; every physical asset it instances is built from source
   inspect  [model options] [--component path ...] [--region ref ...]   only the selected interfaces: frames, intent and region
            geometry (box: 8 corners, planar/face: 4 corners + normal, frame: origin/axes; designated support face)
            [--profile id]   with a selection: project its origin, corners and frame-axis tips through the profile
@@ -70,8 +84,12 @@ Resolution (pure)
 Catalog
   catalog generate | check | format
 Native (needs the editor bridge: AI_SPRITE_BRIDGE_PORT / AI_SPRITE_BRIDGE_TOKEN)
-  realize  <same model options> --key k [--replace]
+  realize  <same model or source options> --key k [--replace] [--time s] [--static-inspection]
+  evaluate --key k --times t,... [--instances a,b] [--joints all|a,b] [--events from,to] [--out file.json]
   preview  --key k --out file.png [--mode orientation|profile --profile id] [--views a,b] [--ppu n]
+           [--time s | --times t,...]
+  preview  --key k --out name.apng --animate --profile id [--views a,b] [--from s] [--to s] [--fps n]
+           [--loop true|false] [--overwrite]   one registered APNG per view: name.<view>.apng
   produce  --key k --out <new directory> [--profile id]
   release  --key k
 Common: --library <dir> (default ./library)  --help
@@ -172,6 +190,153 @@ function modelRequest(io: Io, p: Parsed): AuthorRequest {
   };
 }
 
+const numbers = (text: string, flag: string): number[] => {
+  const out = text.split(",").map(Number);
+  if (text.trim() === "" || out.some((x) => !Number.isFinite(x)))
+    throw new UsageError(`--${flag} expects numbers; got '${text}'`);
+  return out;
+};
+
+const number = (p: Parsed, flag: string): number | undefined => {
+  const v = one(p, flag);
+  return v === undefined ? undefined : (numbers(v, flag)[0] as number);
+};
+
+/** What the model/source options select: one authored asset, or a scene assembled from sources. */
+type Selection =
+  | { readonly kind: "model"; readonly authored: Authored }
+  | {
+      readonly kind: "scene";
+      readonly scene: Scene;
+      readonly target: { kind: "asset" | "composition"; id: string };
+      /** The asset target's authored model, when the target is one asset. */
+      readonly authored: Authored | null;
+    };
+
+/** The asset named by its local key, or by its qualified id when modules share the key. */
+function findPhysical(
+  defs: readonly PhysicalAssetDef[],
+  name: string,
+  locate: (file: string) => string,
+): PhysicalAssetDef {
+  const found = defs.filter((a) => {
+    const id = physicalAssetId(a, locate);
+    return [a.key, id, id.slice(id.indexOf("/") + 1)].includes(name);
+  });
+  if (found.length === 1) return found[0] as PhysicalAssetDef;
+  const list = (from: readonly PhysicalAssetDef[]): string =>
+    from.map((a) => physicalAssetId(a, locate)).join(", ") || "none";
+  throw new AuthoringError(
+    found.length ? "source.ambiguous-asset" : "source.unknown-asset",
+    found.length
+      ? `'${name}' names several physical assets; select one by qualified id: ${list(found)}`
+      : `the sources define no physical asset '${name}' (available: ${list(defs)})`,
+  );
+}
+
+function select(io: Io, p: Parsed, reg: LoadedRegistry): Selection {
+  const refs = many(p, "source");
+  const assetKey = one(p, "asset");
+  const composition = one(p, "composition");
+  const spec = one(p, "spec");
+  const library = one(p, "library") ?? join(io.repoRoot, "library");
+  const workspace = resolve(io.cwd, one(p, "workspace") ?? io.cwd);
+  const picked = spec
+    ? selectModelOrAsset(
+        resolve(
+          io.cwd,
+          one(p, "workspace") ??
+            dirname(resolve(io.cwd, spec.split("#")[0] as string)),
+        ),
+        spec,
+        io.cwd,
+      )
+    : null;
+  if (refs.length === 0 && !(picked && "asset" in picked)) {
+    if (assetKey || composition)
+      throw new UsageError("--asset and --composition need --source");
+    return { kind: "model", authored: author(reg, modelRequest(io, p)) };
+  }
+  if (one(p, "use"))
+    throw new UsageError("--use selects a library model; it takes no --source");
+  if (picked && !("asset" in picked))
+    throw new UsageError(
+      "with --source, --spec must select a physical asset (or use --asset)",
+    );
+  if (
+    [assetKey, composition, picked].filter((x) => x !== undefined && x !== null)
+      .length !== 1
+  )
+    throw new UsageError(
+      "choose exactly one target: --asset <key>, --composition <name> or --spec <physical asset>",
+    );
+  const selected = selectDefinitions(
+    workspace,
+    refs,
+    io.cwd,
+    "workspace/",
+    library,
+  );
+  const scale = one(p, "ppu")
+    ? { pixelsPerUnit: number(p, "ppu") as number }
+    : {};
+  const options = { locate: selected.locate, production: scale };
+  if (composition) {
+    const scene = assembleScene(reg, {
+      bundles: selected.bundles,
+      physical: selected.physical,
+      ...options,
+    });
+    return {
+      kind: "scene",
+      scene,
+      target: { kind: "composition", id: composition },
+      authored: null,
+    };
+  }
+  const def =
+    picked && "asset" in picked
+      ? picked.asset
+      : findPhysical(selected.physical, assetKey as string, selected.locate);
+  // only the target asset is built; compositions of other assets are not part of this scene
+  const assetOnly = selected.bundles.map((b) => ({
+    ...b,
+    declarations: b.declarations.filter((d) => d.kind !== "composition"),
+  }));
+  const scene = assembleScene(reg, {
+    bundles: assetOnly,
+    physical: [def],
+    ...options,
+  });
+  return {
+    kind: "scene",
+    scene,
+    target: {
+      kind: "asset",
+      id: (scene.assets[0] as Authored).lowered.assetId,
+    },
+    authored: scene.assets[0] as Authored,
+  };
+}
+
+/** A scene target's declarations: production profiles and motion a caller can name. */
+function sceneSummary(scene: Scene) {
+  const names = (kind: string): string[] =>
+    scene.bundle.declarations.filter((d) => d.kind === kind).map((d) => d.id);
+  return {
+    assets: scene.assets.map((a) => ({
+      asset: a.lowered.assetId,
+      profile: a.lowered.profile,
+      articulation: a.lowered.articulation,
+    })),
+    compositions: names("composition"),
+    animations: names("animation"),
+    poses: names("pose"),
+    profiles: names("production"),
+    diagnostics: scene.diagnostics,
+  };
+}
+
 function summarize(a: Authored, detail: boolean): Record<string, unknown> {
   const b = a.flat.bounds;
   return {
@@ -202,6 +367,7 @@ function summarize(a: Authored, detail: boolean): Record<string, unknown> {
       ...(r.spec.stepCm ? { step_cm: r.spec.stepCm } : {}),
     })),
     appearance: a.appearance.report,
+    ...(a.lowered.articulation ? { articulation: a.lowered.articulation } : {}),
     diagnostics: a.diagnostics,
     ...(detail
       ? {
@@ -473,14 +639,29 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       case "resolve":
       case "inspect": {
         const reg = await loadReg(io, p);
-        const a = author(reg, modelRequest(io, p));
+        const chosen = select(io, p, reg);
+        if (chosen.kind === "scene" && !chosen.authored) {
+          const bundleOut = one(p, "bundle-out");
+          if (bundleOut) {
+            mkdirSync(dirname(resolve(io.cwd, bundleOut)), { recursive: true });
+            writeFileSync(
+              resolve(io.cwd, bundleOut),
+              `${JSON.stringify(chosen.scene.bundle)}\n`,
+            );
+          }
+          return ok(io, {
+            target: chosen.target,
+            ...sceneSummary(chosen.scene),
+          });
+        }
+        const a = chosen.authored as Authored;
         const bundleOut = one(p, "bundle-out");
         if (bundleOut) {
           // the data-only declarations, e.g. for the editor's own import action
           mkdirSync(dirname(resolve(io.cwd, bundleOut)), { recursive: true });
           writeFileSync(
             resolve(io.cwd, bundleOut),
-            `${JSON.stringify(a.lowered.bundle)}\n`,
+            `${JSON.stringify(chosen.kind === "scene" ? chosen.scene.bundle : a.lowered.bundle)}\n`,
           );
         }
         if (cmd === "inspect") {
@@ -569,25 +750,103 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         const key = one(p, "key");
         if (!key) throw new UsageError("realize needs --key");
         const reg = await loadReg(io, p);
-        const a = author(reg, modelRequest(io, p));
+        const chosen = select(io, p, reg);
+        const animation = one(p, "animation");
+        const pose = one(p, "pose");
+        const time = number(p, "time");
+        const target = {
+          ...(chosen.kind === "scene"
+            ? chosen.target
+            : { kind: "asset", id: chosen.authored.lowered.assetId }),
+          ...(animation ? { animation } : {}),
+          ...(pose ? { pose } : {}),
+          ...(time !== undefined ? { time } : {}),
+        };
+        const wire =
+          chosen.kind === "model"
+            ? chosen.authored.wire
+            : chosen.scene.wire &&
+              wireForTarget(chosen.scene.wire, chosen.scene.bundle, target);
         const c = await bridge(io);
         try {
           const r = (await c.call("realize", {
-            bundle: a.lowered.bundle,
-            target: { kind: "asset", id: a.lowered.assetId },
+            bundle:
+              chosen.kind === "scene"
+                ? chosen.scene.bundle
+                : chosen.authored.lowered.bundle,
+            target,
             key,
+            ...(has(p, "static-inspection")
+              ? { options: { staticInspection: true } }
+              : {}),
             ...(has(p, "replace") ? { replace: true } : {}),
-            ...(a.wire ? { authoring: a.wire } : {}),
+            ...(wire ? { authoring: wire } : {}),
           })) as { ok: boolean };
-          const body = { authored: summarize(a, false), result: r };
+          const body = {
+            ...(chosen.authored
+              ? { authored: summarize(chosen.authored, false) }
+              : chosen.kind === "scene"
+                ? { authored: sceneSummary(chosen.scene) }
+                : {}),
+            result: r,
+          };
           if (!r.ok)
             return fail(
               io,
               "realize.failed",
-              JSON.stringify((r as { message?: string }).message ?? r),
+              JSON.stringify(
+                (r as { failure?: { message?: string } }).failure?.message ?? r,
+              ),
               body,
             );
           return ok(io, body);
+        } finally {
+          c.close();
+        }
+      }
+      case "evaluate": {
+        const key = one(p, "key");
+        const times = one(p, "times");
+        if (!key || times === undefined)
+          throw new UsageError("evaluate needs --key and --times t,...");
+        const events = one(p, "events");
+        const range = events ? numbers(events, "events") : null;
+        if (range && range.length !== 2)
+          throw new UsageError("--events expects from,to");
+        const instances = one(p, "instances")?.split(",");
+        const joints = one(p, "joints");
+        const inspect =
+          instances || joints
+            ? {
+                ...(instances ? { instances } : {}),
+                ...(joints
+                  ? { joints: joints === "all" ? "all" : joints.split(",") }
+                  : {}),
+              }
+            : undefined;
+        const c = await bridge(io);
+        try {
+          const r = (await c.call("evaluate", {
+            key,
+            times: numbers(times, "times"),
+            ...(range ? { events: { from: range[0], to: range[1] } } : {}),
+            ...(inspect ? { inspect } : {}),
+          })) as { ok: boolean; failure?: { message?: string } };
+          if (!r.ok)
+            return fail(
+              io,
+              "evaluate.failed",
+              String(r.failure?.message ?? "evaluation failed"),
+              { result: r },
+            );
+          const out = one(p, "out");
+          if (out) {
+            const abs = resolve(io.cwd, out);
+            mkdirSync(dirname(abs), { recursive: true });
+            writeFileSync(abs, `${JSON.stringify(r)}\n`, { flag: "wx" });
+            return ok(io, { file: abs });
+          }
+          return ok(io, { evaluation: r });
         } finally {
           c.close();
         }
@@ -597,9 +856,29 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         const out = one(p, "out");
         if (!key || !out)
           throw new UsageError("preview needs --key and --out <file.png>");
+        const time = number(p, "time");
+        const times = one(p, "times");
+        const animated = has(p, "animate");
+        const loop = one(p, "loop");
+        if (loop !== undefined && loop !== "true" && loop !== "false")
+          throw new UsageError("--loop expects true or false");
         const c = await bridge(io);
         try {
-          const mode = one(p, "mode") ?? "orientation";
+          const mode =
+            one(p, "mode") ??
+            (animated || time !== undefined || times !== undefined
+              ? "profile"
+              : "orientation");
+          const range = {
+            ...(number(p, "from") !== undefined
+              ? { from: number(p, "from") }
+              : {}),
+            ...(number(p, "to") !== undefined ? { to: number(p, "to") } : {}),
+            ...(number(p, "fps") !== undefined
+              ? { fps: number(p, "fps") }
+              : {}),
+            ...(loop !== undefined ? { loop: loop === "true" } : {}),
+          };
           const r = (await c.call("preview", {
             key,
             mode,
@@ -608,20 +887,34 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
               ? { views: (one(p, "views") as string).split(",") }
               : {}),
             ...(one(p, "ppu") ? { pixelsPerUnit: Number(one(p, "ppu")) } : {}),
-            includeViews: !has(p, "no-views"),
+            ...(animated
+              ? { animate: range }
+              : { includeViews: !has(p, "no-views") }),
+            ...(time !== undefined ? { time } : {}),
+            ...(times !== undefined ? { times: numbers(times, "times") } : {}),
             ...(has(p, "sheet") ? { sheet: true } : {}),
           })) as {
             ok: boolean;
-            message?: string;
+            failure?: { message?: string };
             preview?: {
               sheet?: { png: string; width: number; height: number };
               views: {
                 name: string;
+                timeIndex: number;
+                time: number | null;
                 width: number;
                 height: number;
                 png?: string;
                 coveredPixels: number;
                 offset: readonly number[];
+              }[];
+              animations?: {
+                name: string;
+                width: number;
+                height: number;
+                offset: readonly number[];
+                timing: object;
+                apng: string;
               }[];
             };
           };
@@ -629,22 +922,54 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             return fail(
               io,
               "preview.failed",
-              String(r.message ?? "preview failed"),
+              String(r.failure?.message ?? "preview failed"),
               { result: r },
             );
           const abs = resolve(io.cwd, out);
           mkdirSync(dirname(abs), { recursive: true });
-          const written: string[] = [];
           const pv = r.preview;
+          if (pv.animations) {
+            const ext = /\.a?png$/i.exec(abs)?.[0] ?? ".apng";
+            const stem = abs.replace(/\.a?png$/i, "");
+            const files = pv.animations.map((a) => ({
+              file: `${stem}.${a.name}${ext}`,
+              a,
+            }));
+            const flag = has(p, "overwrite") ? "w" : "wx";
+            const taken = files.filter((f) => existsSync(f.file));
+            if (flag === "wx" && taken.length > 0)
+              return fail(
+                io,
+                "preview.output-exists",
+                `${taken.map((f) => f.file).join(", ")} already exists; pass --overwrite to replace`,
+              );
+            for (const f of files)
+              writeFileSync(f.file, Buffer.from(f.a.apng, "base64"), { flag });
+            return ok(io, {
+              animations: files.map(({ file, a }) => ({
+                file,
+                view: a.name,
+                width: a.width,
+                height: a.height,
+                offset: a.offset,
+                timing: a.timing,
+              })),
+            });
+          }
+          const written: string[] = [];
           if (pv.sheet) {
             writeFileSync(abs, Buffer.from(pv.sheet.png, "base64"));
             written.push(abs);
           }
           const base = abs.replace(/\.png$/i, "");
+          const timed = new Set(pv.views.map((v) => v.timeIndex)).size > 1;
           for (const v of pv.views)
             if (v.png) {
+              const stamp = timed ? `.t${v.timeIndex}` : "";
               const f =
-                pv.sheet || pv.views.length > 1 ? `${base}.${v.name}.png` : abs;
+                pv.sheet || pv.views.length > 1
+                  ? `${base}${stamp}.${v.name}.png`
+                  : abs;
               writeFileSync(f, Buffer.from(v.png, "base64"));
               if (!written.includes(f)) written.push(f);
             }
@@ -652,6 +977,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             files: written,
             views: pv.views.map((v) => ({
               name: v.name,
+              time: v.time,
               width: v.width,
               height: v.height,
               covered_pixels: v.coveredPixels,
@@ -684,7 +1010,10 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             : fail(
                 io,
                 "produce.failed",
-                String(r.message ?? "production failed"),
+                String(
+                  (r as { failure?: { message?: string } }).failure?.message ??
+                    "production failed",
+                ),
                 { result: r },
               );
         } finally {

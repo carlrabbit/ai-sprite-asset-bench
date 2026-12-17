@@ -1,6 +1,7 @@
 import type { GroupContext } from "../context";
 import type { GroupName } from "../selection";
 import { appearance } from "./appearance";
+import { articulation } from "./articulation";
 import { authoring } from "./authoring";
 import { composition } from "./composition";
 import { example } from "./example";
@@ -28,4 +29,5 @@ export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   motion,
   production,
   authoring,
+  articulation,
 };

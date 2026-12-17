@@ -1,0 +1,8 @@
+{
+  "id": "model.door.sliding_pocket",
+  "kind": "parametric_model",
+  "summary": "Pocket sliding door with a fixed frame and one sliding leaf; a matching one-joint rig module.",
+  "category": "architecture.opening_assembly.door",
+  "uses": ["detailing.pattern"],
+  "source": "model.ts#slidingDoor"
+}

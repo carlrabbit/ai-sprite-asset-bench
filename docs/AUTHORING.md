@@ -2,6 +2,8 @@
 
 Concise guidance served by the MCP server (`get_reference` topic `guide`, resource `asset-bench://reference/guide`). The API is described by the `api` topic; this page is the working loop and the tool conventions.
 
+Use the repository's [task prompts](prompts/README.md) for production responsibilities; the `modeling` and `review` reference topics contain the common authoring methodology. Use MCP only when the production task permits it.
+
 ## The loop
 
 1. **Retrieve knowledge.** `get_reference` (no topic) lists topics. Read `api` or one area slice (`geometry`, `rigging`, `appearance`, `motion`, `composition`, `production`), `models` for physical models and the library, `modeling` and `review` for working habits, and the complete `example`.
@@ -46,3 +48,7 @@ Animations are evaluated at exact times, never played back by the tools: there i
 
 - Domain outcomes are returned as results: `ok: false` with `failure { phase, code, message, diagnostics? }` and the MCP result flagged `isError`. Bridge/editor problems use phases `bridge` and codes `bridge.*` (editor absent, wrong token, timeout). Malformed tool input is a protocol error.
 - Mutating tools never close or change anything you did not realize: `release` closes only generated projects; `save` needs `overwrite: true` to replace a file; `open` loads an existing `.bbmodel` for inspection only.
+
+## Articulated production and numerical inspection
+
+Select physicalAsset exports or compositions with physical instances; qualified ids disambiguate equal local keys. Use evaluate with inspect.joints and selected times/instances for actual native joint/anchor transforms and IK residuals. Use preview.animate for registered per-view APNG inspection (image/png); see [API](API.md) and [direct guide](PHYSICAL-AUTHORING.md#articulated-source-production). Prefer numerical feedback during motion authoring, reserving compact previews for final qualitative review. Source selection initializes the loader automatically.

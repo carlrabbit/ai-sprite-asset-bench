@@ -8,6 +8,9 @@ export type Scalar = string | number | boolean;
 export type Json =
   Scalar | null | readonly Json[] | { readonly [k: string]: Json };
 
+/** Logical source of every declaration lowered from physical authoring. */
+export const AUTHORED_SOURCE = "authoring";
+
 export type CellCm = 1 | 10 | 100;
 export const CELL_SIZES: readonly CellCm[] = [100, 10, 1];
 

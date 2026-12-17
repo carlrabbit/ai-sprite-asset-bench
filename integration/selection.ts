@@ -16,6 +16,7 @@ export const GROUP_NAMES = [
   "motion",
   "production",
   "authoring",
+  "articulation",
 ] as const;
 export type GroupName = (typeof GROUP_NAMES)[number];
 
