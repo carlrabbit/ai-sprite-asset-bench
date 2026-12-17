@@ -275,7 +275,7 @@ async function shippingCase(ctx: GroupContext): Promise<void> {
   const c = await sample(ctx, chained, grid(2, 24));
   satisfied(c);
   const wanted = (x: Sample) =>
-    within(anchorOf(x, "left_grip", "actor"), pose([0, 0, 0], [0, 180, 0]));
+    within(anchorOf(x, "left_wrist", "actor"), pose([0, 0, 0], [0, 180, 0]));
   const downstream = {
     position_m: Math.max(
       ...c.map((x) =>

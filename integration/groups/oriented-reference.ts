@@ -11,7 +11,7 @@ import { decodePng } from "../../tests/support/png";
 import type { GroupContext } from "../context";
 import { ROOT } from "../host";
 import { ORIENTED_REVIEW_DIR } from "../review";
-import { callOk, connectServer, startBridge, stopBridge } from "./mcp";
+import { call, callOk, connectServer, startBridge, stopBridge } from "./mcp";
 import { expectClosedPackage, readPackage } from "./production";
 
 const P = "productions/m0019";
@@ -245,6 +245,28 @@ async function mcpRoute(ctx: GroupContext): Promise<void> {
     expect(text).toContain('"orientationError"');
     expect(text).toContain('"left_grip"');
     await callOk(c, "release", { key });
+
+    // the same diagnostics through MCP: an unmet goal is reported, a cycle is refused
+    const far = await callOk(c, "realize", {
+      workspace: ROOT,
+      sources: [`${P}/grip.ts`],
+      target: { kind: "composition", id: "stationary_grip_unreachable" },
+    });
+    const farKey: string = far.structuredContent?.summary.key;
+    const unmet = await callOk(c, "evaluate", {
+      key: farKey,
+      times: [1],
+      inspect: { instances: ["actor"], joints: ["left_hand"] },
+    });
+    expect(JSON.stringify(unmet.structuredContent)).toContain('"unsatisfied"');
+    await callOk(c, "release", { key: farKey });
+    const cycle = await call(c, "realize", {
+      workspace: ROOT,
+      sources: ["integration/fixtures/oriented_cycle.ts"],
+      target: { kind: "composition", id: "oriented_cycle" },
+    });
+    expect(cycle.isError).toBe(true);
+    expect(JSON.stringify(cycle.structuredContent)).toContain("cycle");
   } finally {
     await c.close();
     await stopBridge(ctx);

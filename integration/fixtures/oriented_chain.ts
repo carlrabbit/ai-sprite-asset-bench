@@ -1,5 +1,6 @@
 // A dependency chain of oriented follows: a case drives one worker's arms, and a second worker's
-// right hand follows the first worker's left grip. The follower is listed first on purpose.
+// right hand follows the first worker's left wrist (an anchor with no offset from its joint).
+// The follower is listed first on purpose.
 import { composition, follow, instance } from "ai-sprite-asset-bench/author";
 import { worker } from "../../library/model/humanoid/rig";
 import {
@@ -36,7 +37,7 @@ export const chainScene = composition({
     follow(
       "helper",
       "right_arm",
-      { instance: "actor", anchor: "left_grip" },
+      { instance: "actor", anchor: "left_wrist" },
       0,
       DURATION,
       { anchor: "right_grip", offset: { rotation: [0, 180, 0] } },
