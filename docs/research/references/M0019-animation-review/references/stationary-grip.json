@@ -1,0 +1,66 @@
+{
+  "name": "stationary-grip",
+  "source": "productions/m0019/grip.ts",
+  "target": "--composition stationary_grip",
+  "profile": "motion_review",
+  "animations": [
+    {
+      "view": "side",
+      "file": "apng/stationary-grip.side.apng",
+      "width": 44,
+      "height": 142,
+      "offset": [
+        -22,
+        -134
+      ],
+      "frames": 17,
+      "fps": 16,
+      "loop": false,
+      "seconds": 1.0625
+    },
+    {
+      "view": "front",
+      "file": "apng/stationary-grip.front.apng",
+      "width": 61,
+      "height": 143,
+      "offset": [
+        -20,
+        -134
+      ],
+      "frames": 17,
+      "fps": 16,
+      "loop": false,
+      "seconds": 1.0625
+    },
+    {
+      "view": "oblique",
+      "file": "apng/stationary-grip.oblique.apng",
+      "width": 51,
+      "height": 141,
+      "offset": [
+        -23,
+        -132
+      ],
+      "frames": 17,
+      "fps": 16,
+      "loop": false,
+      "seconds": 1.0625
+    }
+  ],
+  "contact_sheet": {
+    "file": "sheets/stationary-grip.png",
+    "view": "oblique",
+    "times": [
+      0,
+      0.2,
+      0.4,
+      0.6,
+      1
+    ]
+  },
+  "package": {
+    "frames": 17,
+    "directions": 3,
+    "layers": 5
+  }
+}

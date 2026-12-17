@@ -1,0 +1,12 @@
+{
+  "spine_breathe": {
+    "shared_joint_angle_rad": 4.2146848510894035e-8,
+    "shared_joint_position_m": 0.0005759579952319599,
+    "half_turn_difference_rad": 5.16191365590357e-8
+  },
+  "spine_walk": {
+    "shared_joint_angle_rad": 4.2146848510894035e-8,
+    "shared_joint_position_m": 4.440892098500626e-16,
+    "half_turn_difference_rad": 0
+  }
+}
