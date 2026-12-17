@@ -1,25 +1,31 @@
 {
   "milestone": "M0018",
   "accepted_planning_revision": "c51fe82a8e774fdb96af147da4716ce23c371956",
-  "source_revision": "4a1f496",
+  "source_revision": "51ff06d",
   "produced_by": "bun run test:integration:blockbench articulation",
   "host": "Blockbench 5.2.4, Windows 11",
   "host_result": {
-    "assertions": 32399,
+    "assertions": 32413,
     "passed": 1,
     "failed": 0,
-    "runtime_ms": 156127,
+    "runtime_ms": 190388,
     "cleanup_failures": 0
   },
   "checks": [
     "humanoid-run.json",
     "gondola-incident.json"
   ],
+  "contact_sheets": [
+    "sheets/humanoid-run.png",
+    "sheets/gondola-incident.png"
+  ],
   "review_artifacts": [
     "apng/humanoid-run.side.apng",
     "apng/humanoid-run.front.apng",
     "apng/humanoid-run.oblique.apng",
     "apng/gondola-incident.side.apng",
-    "apng/gondola-incident.oblique.apng"
+    "apng/gondola-incident.oblique.apng",
+    "sheets/humanoid-run.png",
+    "sheets/gondola-incident.png"
   ]
 }

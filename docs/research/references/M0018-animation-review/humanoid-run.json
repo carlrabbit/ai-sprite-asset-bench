@@ -74,11 +74,22 @@
   "native_metrics": {
     "max_ik_residual_m": 0.00006108434940992093,
     "max_limb_length_variation_m": 2.220446049250313e-16,
-    "loop_joint_gap_m": 0,
+    "loop_joint_count": 22,
+    "max_loop_joint_position_discontinuity_m": 0,
+    "max_loop_joint_rotation_discontinuity_rad": 2.9802322387695312e-8,
     "minimum_flight_sole_height_m": 0.03901518963724607,
     "minimum_stance_sole_m": -0.00018547436786259253,
     "maximum_stance_sole_m": 0.000008786304092643638,
-    "stance_slip_m": 0.00008254301273646902,
+    "stance_ankle_slip_m": 0.00008254301273646902,
+    "left_rolling_contact_offset_range_m": 0.2693558294310295,
+    "right_rolling_contact_offset_range_m": 0.2693558294310294,
+    "maximum_rolling_contact_offset_range_m": 0.2693558294310295,
     "nominal_speed_m_s": 2.046783625730994
+  },
+  "native_measurement_method": {
+    "loop_positions": "Maximum Euclidean gap between native joint origins at t=0 and t=0.72s over every evaluated joint.",
+    "loop_rotations": "Maximum quaternion angular distance 2*acos(abs(dot(q0,qD))); abs(dot) treats q and -q as the same orientation.",
+    "stance_ankle_slip": "For each foot separately, measure the range of ankle-anchor Z plus nominalSpeed*time during stance phase 0.05 through 0.33; this excludes edge transitions and does not constrain shoe roll.",
+    "rolling_contact": "Transform the unchanged foot/toe shoe-box corners through evaluated native joint frames; average lowest support vertices and report the within-stance range of contact-center Z relative to the ankle. Ground support remains bounded by the recorded stance sole minimum/maximum; heel-to-toe offset change is intentional roll, not ankle slip."
   }
 }

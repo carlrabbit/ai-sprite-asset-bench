@@ -8,10 +8,10 @@
     {
       "view": "side",
       "file": "apng/gondola-incident.side.apng",
-      "width": 240,
+      "width": 242,
       "height": 156,
       "offset": [
-        -240,
+        -242,
         -122
       ],
       "frames": 37,
@@ -23,10 +23,10 @@
     {
       "view": "oblique",
       "file": "apng/gondola-incident.oblique.apng",
-      "width": 200,
-      "height": 190,
+      "width": 201,
+      "height": 191,
       "offset": [
-        -143,
+        -144,
         -107
       ],
       "frames": 37,
@@ -59,9 +59,17 @@
   "native_metrics": {
     "pivot_drift_m": 0.0010581274405304956,
     "gondola_min_clearance_m": -0.0008314539110032548,
-    "bottle_min_clearance_m": 0.00011656830787840078,
+    "bottle_min_clearance_m": 0.000006616175446866324,
     "shelf_contact_error_m": 0.00038177541086825695,
     "rail_overlap_samples": 0,
-    "final_separation_m": 0.23373463557886787
+    "final_separation_m": 0.25376324360354374,
+    "intended_pre_release_occupied_cell_contacts": 0,
+    "post_release_occupied_cell_intersections": 0,
+    "minimum_sat_separation_m": 0.015287074795578417
+  },
+  "native_measurement_method": {
+    "occupied_geometry": "Bottle occupied voxel cells (cell size from resolved VoxelGeo) transformed by the evaluated bottle root, tested against each of the gondola's 39 resolved occupied boxes after inverse evaluated gondola-root transform using oriented-box/AABB SAT. Every other 60 Hz native sample is tested, plus every sample in 0.68–0.82 s, release, and terminal time.",
+    "separation": "minimumSatSeparation is the smallest positive SAT separating-axis clearance or broad-phase AABB gap across sampled post-release occupied-cell/fixture-box pairs; it is a conservative lower-bound measure, not whole-asset AABB overlap.",
+    "intended_contact": "Shelf support is measured separately as bottle occupied-bound bottom versus the 0.98 m shelf through 0.45 s. Direct cell/box intersections at release and any post-release sample are counted separately; post-release count must be zero."
   }
 }
