@@ -1,0 +1,8 @@
+{
+  "id": "model.container.shipping_carton",
+  "kind": "parametric_model",
+  "summary": "Corrugated shipping carton with tape strip and printed shipping label.",
+  "category": "containers.rigid_container.box",
+  "uses": ["detailing.pattern", "detailing.variation"],
+  "source": "model.ts#shippingCarton"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "model.outdoor.waste_bin",
+  "kind": "parametric_model",
+  "summary": "Street waste or recycling bin with hinged-style lid, slot and printed label.",
+  "category": "containers.waste_container.waste_bin",
+  "uses": ["detailing.pattern", "detailing.text"],
+  "source": "model.ts#wasteBin"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "model.door.sliding_entrance",
+  "kind": "parametric_model",
+  "summary": "Automatic sliding shop entrance with fixed sidelights, transom, two glazed leaves and a configurable opening state.",
+  "category": "architecture.opening_assembly.door",
+  "uses": ["detailing.pattern"],
+  "provides": ["passage_opening"],
+  "source": "model.ts#slidingEntrance"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "model.awning.striped",
+  "kind": "parametric_model",
+  "summary": "Stepped sloping fabric awning with a scalloped valance and printed two-color stripes.",
+  "category": "architecture.architectural_finish.awning",
+  "uses": ["detailing.pattern"],
+  "source": "model.ts#stripedAwning"
+}

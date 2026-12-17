@@ -1,0 +1,7 @@
+{
+  "id": "model.climate.roof_vent",
+  "kind": "parametric_model",
+  "summary": "Roof exhaust stack with flashing collar, octagonal pipe and rain cap.",
+  "category": "appliances.climate_control.ventilation_unit",
+  "source": "model.ts#roofVent"
+}

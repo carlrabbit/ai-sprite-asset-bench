@@ -1,0 +1,9 @@
+{
+  "id": "model.furniture.produce_stand",
+  "kind": "parametric_model",
+  "summary": "Two-tier wooden produce display with a support deck per tier and a chalkboard fascia.",
+  "category": "furniture.service_furniture.display_case",
+  "uses": ["detailing.pattern", "detailing.text"],
+  "provides": ["display_volume"],
+  "source": "model.ts#produceStand"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "model.container.produce_crate",
+  "kind": "parametric_model",
+  "summary": "50x22x36 cm slatted wooden crate heaped with round produce of a configurable color.",
+  "category": "containers.rigid_container.crate",
+  "source": "model.ts#produceCrate"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "model.container.jar",
+  "kind": "parametric_model",
+  "summary": "9x13x9 cm preserve jar with a screw lid and printed label.",
+  "category": "containers.rigid_container.jar",
+  "uses": ["detailing.pattern"],
+  "source": "model.ts#jar"
+}
