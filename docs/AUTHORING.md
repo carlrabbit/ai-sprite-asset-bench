@@ -48,3 +48,7 @@ Animations are evaluated at exact times, never played back by the tools: there i
 
 - Domain outcomes are returned as results: `ok: false` with `failure { phase, code, message, diagnostics? }` and the MCP result flagged `isError`. Bridge/editor problems use phases `bridge` and codes `bridge.*` (editor absent, wrong token, timeout). Malformed tool input is a protocol error.
 - Mutating tools never close or change anything you did not realize: `release` closes only generated projects; `save` needs `overwrite: true` to replace a file; `open` loads an existing `.bbmodel` for inspection only.
+
+## Articulated production and numerical inspection
+
+Select physicalAsset exports or compositions with physical instances; qualified ids disambiguate equal local keys. Use evaluate with inspect.joints and selected times/instances for actual native joint/anchor transforms and IK residuals. Use preview.animate for registered per-view APNG inspection (image/png); see [API](API.md) and [direct guide](PHYSICAL-AUTHORING.md#articulated-source-production). Prefer numerical feedback during motion authoring, reserving compact previews for final qualitative review. Source selection initializes the loader automatically.
