@@ -399,8 +399,7 @@ export function resolveComposition(
           const onPivot =
             !f.orient &&
             anchor.bone === ch.root &&
-            rest !== undefined &&
-            rest.position.every((c) => c === 0);
+            rest?.position.every((c) => c === 0) === true;
           return !onPivot;
         });
       };
