@@ -3,7 +3,7 @@
 > Completeness inventory; milestone remains authoritative.
 
 **Milestone:** docs/milestones/M0017-articulated-physical-assets-and-animation.md
-**Updated:** 2026-12-17 (A3 corrections delivered, awaiting planner review)
+**Updated:** 2026-12-17 (closed; planner accepted A3 and synchronized documentation)
 **Implementation revision:** `d8376a7f24463f70d68f37599bf899633cf3ddf9` (A3); initial delivery `3a7c06db1d42356babbe986752db9ec6d58e0365`
 **Review artifacts:** `docs/research/references/M0017-animation-review/` (`index.json`, `apng/`, `sheets/`)
 
@@ -18,8 +18,8 @@
 | AC-07 | Deliver a coordinated humanoid/cupboard interaction and demonstrate appearance/rig/clip reuse across two concrete variants. | delivered | `interaction.ts`; `worker` and `visitor` share one rig and clips. |
 | AC-08 | Verify actual source-based native evaluation, reference motion and APNG/PNG outputs through numerical/structural/pixel/file checks; preserve existing static authoring and motion contracts and supply factual completion evidence with reviewer-accessible original motion artifacts. | delivered | See Validation. |
 | AC-09 | Deliver reusable TypeScript motion-authoring helpers and compact programmatic sampled-motion inspection/validation helpers, exercised by reference assets and independent numeric checks without routine visual analysis. | delivered | `src/author/motion.ts`, `src/author/analysis.ts`. No rendered image was viewed during implementation. |
-| REV-01 | Planner: review original reference animations and source, relay focused corrections as warranted, and accept convincing motion and established capability; no executor experiment. | pending | Owner APNG review and planner contact-sheet/source review accept artistic quality for this stage; technical closure pending A3. |
-| DOC-01 | Planner: reconcile target/delivered specs, architecture, API/direct operation guidance, executable examples navigation and modeling/review prompts with actual implementation facts at review/closure. | pending | Planner-owned at review/closure. |
+| REV-01 | Planner: review original reference animations and source, relay focused corrections as warranted, and accept convincing motion and established capability; no executor experiment. | accepted | Owner APNG review and planner source/contact-sheet review accepted; A3 corrections accepted. |
+| DOC-01 | Planner: reconcile target/delivered specs, architecture, API/direct operation guidance, executable examples navigation and modeling/review prompts with actual implementation facts at review/closure. | delivered | Planner synchronized API, architecture, physical/production specs, direct/MCP guidance, modeling/review prompts and research. |
 | A3-01 | Preserve source-qualified physical asset identity across composition and appearance binding; regression for duplicate local keys. | delivered | Asset id is `authoring/<source>#<key>`, shared by lowering and composition bundling; CLI `--asset` asks for a qualified id when a key is shared. Unit and native appearance regressions. |
 | A3-02 | Correct APNG representable delays and remove arbitrary frame quota; focused format-boundary tests. | delivered | Delay denominator chosen per frame; 10,000-frame quota removed; limits are the format's. |
 | A3-03 | Validate registered canvas representation before padded frame allocation; focused rejection test. | delivered | `registerFrames` refuses with `preview.canvas-too-large` before reading or padding any frame. |
@@ -63,8 +63,8 @@ Measured on native samples (meters; full values in `index.json`):
 - The figures are built from stepped boxes. Joint cohesion, silhouette and how convincing the motion looks need planner and owner review.
 - No collision or self-penetration checking.
 - Walks are in place; world travel is the consumer's, at the nominal speeds above.
-- Code that imports a rig module directly, before the source loader has run, gets a different contract id than the loaded asset and fails with `motion.contract-mismatch`. CLI and MCP source selection are not affected.
-- The MCP `get_reference` topics and project prose do not yet describe articulated assets, the new CLI options or APNG previews (DOC-01).
+- Historical initial-delivery limitation (superseded by A3-04): direct imports before loader initialization could produce a contract mismatch. Qualified bundling now rejects missing provenance early.
+- Historical initial-delivery documentation gap, addressed at planner closure.
 
 ## A3 validation
 
@@ -82,7 +82,7 @@ Measured on native samples (meters; full values in `index.json`):
 - An APNG still refuses fps above 65535 and a delay above 65535 s. An interval shorter than 1/65535 s is written as 1/65535 s and counted in `maxErrorSeconds`.
 - The canvas check covers one padded frame. All padded frames of a view are held together, and their total memory is not preflighted.
 - Animation requests whose frame timing cannot fit one bridge response are refused before the timing is built.
-- Prose for the preload and the new diagnostics is not written (DOC-01).
+- Preload and diagnostic guidance synchronized at planner closure.
 
 ## A3 review correction: frame registration
 
@@ -92,3 +92,7 @@ Implementation revision `b01bcb9a3ae338ca9ed71a891ad5f5c5b7651b4f`. Review of `d
 - Regression: one million references to a 1x1 image, refused by a 1-byte limit so nothing is padded. It failed before the fix with `Maximum call stack size exceeded` and passes now.
 - `bun test tests/unit/preview/apng.test.ts`: 16 pass. `bun run check:static`: pass; 435 unit tests; catalog ok; the same two `noExplicitAny` warnings.
 - No Blockbench run and no artifact regeneration: the computed bounds are the same, so frames are unchanged.
+
+## Planner closure
+
+All implementation obligations accepted at `4b759349af50bd261f9d0877292230f0bcec89c9`; REV-01 accepted and DOC-01 delivered. No further implementation round. Planner reviewed source and reported verification, did not independently rerun native tests. Owner authorized closure and merge.
