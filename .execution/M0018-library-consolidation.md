@@ -3,15 +3,17 @@
 > Completeness inventory; milestone remains authoritative.
 
 **Milestone:** docs/milestones/M0018-library-consolidation.md
-**Updated:** 2026-12-17 (planner preconsolidation)
+**Updated:** 2026-12-17 — corrected scope; draft
 
-| ID | Material outcome | Status | Brief evidence |
+| ID | Outcome | Status | Evidence |
 |---|---|---|---|
-| AC-01 | 28 selected types, comparative selection and provenance | pending | 28 Luna source/manifest pairs staged unchanged; Haiku comparison pending. |
-| AC-02 | Portable sources, canonical IDs, metadata and dependency closure | pending | Original manifests copied; final integration checks pending. |
-| AC-03 | Generated catalog, default and representative configuration checks, static checks | pending | Baseline catalog intentionally unchanged; regenerate in equipped environment. |
-| AC-04 | Representative native verification and review artifacts, cleanup | pending | Reuse existing owned-host route. |
-| REV-01 | Planner acceptance | pending | Planner-owned. |
-| DOC-01 | Documentation reconciliation and closure | pending | Planner-owned. |
+| PRE-01 | Planner final library consolidation | pending | 28 Luna candidates staged; comparison and final IDs pending. |
+| PRE-02 | Planner detailed motion designs and seeds | pending | Existing gondola/product and M0017 humanoid selected in principle. |
+| AC-01 | Executable library integration | pending | Catalog unchanged. |
+| AC-02 | Coordinated tipping/falling animation | pending | |
+| AC-03 | Cyclic humanoid run | pending | |
+| AC-04 | Numerical verification and sprite/APNG production | pending | |
+| REV-01 | Planner qualitative acceptance | pending | |
+| DOC-01 | Planner documentation and closure | pending | |
 
-Record final model IDs, source revisions, selection rationale, commands/results, deviations, artifact paths, cleanup and remaining limitations. No prose synchronization by implementer.
+No implementation handoff until PRE-01 and PRE-02 complete. Record actual executor, commands, results, deviations, artifacts and cleanup.
