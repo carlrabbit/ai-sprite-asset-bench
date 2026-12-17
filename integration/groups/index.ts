@@ -10,6 +10,8 @@ import { lifecycle } from "./lifecycle";
 import { mcp } from "./mcp";
 import { motion } from "./motion";
 import { oriented } from "./oriented";
+import { orientedMotion } from "./oriented-motion";
+import { orientedReference } from "./oriented-reference";
 import { persistence } from "./persistence";
 import { pose } from "./pose";
 import { preview } from "./preview";
@@ -31,5 +33,9 @@ export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   production,
   authoring,
   articulation,
-  oriented,
+  oriented: async (ctx) => {
+    await oriented(ctx);
+    await orientedMotion(ctx);
+    await orientedReference(ctx);
+  },
 };
