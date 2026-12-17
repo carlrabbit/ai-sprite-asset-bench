@@ -3,7 +3,7 @@
 > Completeness inventory; milestone remains authoritative.
 
 **Milestone:** docs/milestones/M0017-articulated-physical-assets-and-animation.md
-**Updated:** 2026-12-17 (implementation delivered, awaiting planner review)
+**Updated:** 2026-12-17 (A3 ready; initial implementation reviewed, focused corrections pending)
 **Implementation revision:** `3a7c06db1d42356babbe986752db9ec6d58e0365`
 **Review artifacts:** `docs/research/references/M0017-animation-review/` (`index.json`, `apng/`, `sheets/`)
 
@@ -18,8 +18,13 @@
 | AC-07 | Deliver a coordinated humanoid/cupboard interaction and demonstrate appearance/rig/clip reuse across two concrete variants. | delivered | `interaction.ts`; `worker` and `visitor` share one rig and clips. |
 | AC-08 | Verify actual source-based native evaluation, reference motion and APNG/PNG outputs through numerical/structural/pixel/file checks; preserve existing static authoring and motion contracts and supply factual completion evidence with reviewer-accessible original motion artifacts. | delivered | See Validation. |
 | AC-09 | Deliver reusable TypeScript motion-authoring helpers and compact programmatic sampled-motion inspection/validation helpers, exercised by reference assets and independent numeric checks without routine visual analysis. | delivered | `src/author/motion.ts`, `src/author/analysis.ts`. No rendered image was viewed during implementation. |
-| REV-01 | Planner: review original reference animations and source, relay focused corrections as warranted, and accept convincing motion and established capability; no executor experiment. | pending | Planner-owned at review/closure. |
+| REV-01 | Planner: review original reference animations and source, relay focused corrections as warranted, and accept convincing motion and established capability; no executor experiment. | pending | Owner APNG review and planner contact-sheet/source review accept artistic quality for this stage; technical closure pending A3. |
 | DOC-01 | Planner: reconcile target/delivered specs, architecture, API/direct operation guidance, executable examples navigation and modeling/review prompts with actual implementation facts at review/closure. | pending | Planner-owned at review/closure. |
+
+| A3-01 | Preserve source-qualified physical asset identity across composition and appearance binding; regression for duplicate local keys. | pending | Planner review finding. |
+| A3-02 | Correct APNG representable delays and remove arbitrary frame quota; focused format-boundary tests. | pending | Planner review finding. |
+| A3-03 | Validate registered canvas representation before padded frame allocation; focused rejection test. | pending | Planner review finding. |
+| A3-04 | Supported source loader initialization and early actionable missing-provenance diagnostic; isolated import-order regressions. | pending | Owner agreed to retain loader/bundler; no API redesign. |
 
 ## Validation
 
