@@ -81,9 +81,10 @@ export const tip = animation({
   tracks: gondolaTracks,
 });
 const release = 0.65;
-const impactAfterRelease = 0.33;
+// First supported-ground contact solved for the updated shelf-relative release point.
+const impactAfterRelease = 0.3144103618;
 const impactTime = release + impactAfterRelease;
-const c0 = shelfAt([0.5, 1.15, 0.91], release);
+const c0 = shelfAt([0.5, 1.15, 1.0], release);
 const center = (t: number): Vec3 => {
   if (t <= 0.45) return shelfAt([0.5, 1.11, 0.7 + (0.08 * t) / 0.45], t);
   if (t <= 0.53) {
@@ -92,7 +93,7 @@ const center = (t: number): Vec3 => {
   }
   if (t <= release) {
     const u = (t - 0.53) / (release - 0.53);
-    return shelfAt([0.5, 1.15, 0.81 + 0.1 * u], t);
+    return shelfAt([0.5, 1.15, 0.81 + 0.19 * u], t);
   }
   const d = t - release;
   if (d <= impactAfterRelease)
