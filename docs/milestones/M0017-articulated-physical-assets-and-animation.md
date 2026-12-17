@@ -1,6 +1,6 @@
 # Milestone — Articulated physical assets and reference animations
 
-**ID:** M0017. **State:** ready (A3 corrections). **Date:** 2026-12-17. **Repository:** carlrabbit/ai-sprite-asset-bench. **Branch:** planning/M0013-asset-authoring-methodology (PR #16). **Pre-planning baseline:** `686627cf420b9193505df1cdb020da0a4cc007d8`. Continue on the exact accepted planning head supplied at handoff; no merge or release authorization. M0014–M0016 remain independent production evidence, not implementation dependencies.
+**ID:** M0017. **State:** done (planner accepted, 2026-12-17). **Date:** 2026-12-17. **Repository:** carlrabbit/ai-sprite-asset-bench. **Branch:** planning/M0013-asset-authoring-methodology (PR #16). **Pre-planning baseline:** `686627cf420b9193505df1cdb020da0a4cc007d8`. Continue on the exact accepted planning head supplied at handoff; no merge or release authorization. M0014–M0016 remain independent production evidence, not implementation dependencies.
 
 ## Amendment A3 — focused robustness corrections (2026-12-17)
 
@@ -106,3 +106,7 @@ In scope: full coherent physical-to-motion integration described above, APNG pre
 ## Documentation and completion
 
 Planner-owned REV-01 and DOC-01: review actual animated artifacts and source against intended movement, iterate focused corrections as needed before acceptance; at review/closure reconcile actual API/CLI/MCP, physical/animation specifications and architecture, examples, library navigation, preview/production docs and modeling/review prompt guidance as relevant; capability authority already promoted by this planning commit. Implementer owns code, test and executable examples, machine-readable metadata, generated catalog and factual ledger/completion evidence only. Report technical deviations from recommended design, actual delivered references/paths and checks, genuine limits and any unmet outcomes. No prose writing assignment for implementer. No merge authorization; keep PR #16 for review.
+
+## Closure (2026-12-17)
+
+Accepted implementation head `4b759349af50bd261f9d0877292230f0bcec89c9`. All AC-01–09 and A3-01–04 delivered and reviewed; owner accepted APNG motion quality, planner accepted source and evidence. Final correction replaces spread-based registration bounds with one pass and a million-reference regression. Reported 435 unit tests, 16 focused APNG tests, 82 infrastructure tests and A3 native articulation 28,645 assertions; unchanged preview artifacts. Planner synchronized API, architecture, physical/production contracts, direct and MCP guidance, modeling/review prompts and research. No independent Windows host rerun by planner. Deferred aggregate APNG memory preflight, collision, advanced retargeting and gait refinement; no closure blocker. Owner authorized merge.
