@@ -1,0 +1,10 @@
+{
+  "id": "model.fixture.wall_bay",
+  "kind": "parametric_model",
+  "summary": "Wall-mounted retail bay, 190 cm high, five board tiers with price rails; width 75 to 140 cm.",
+  "category": "furniture.shelving",
+  "source": "model.ts#wallBay",
+  "uses": [
+    "detailing.pattern"
+  ]
+}

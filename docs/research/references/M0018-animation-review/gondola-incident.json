@@ -1,0 +1,79 @@
+{
+  "name": "gondola-incident",
+  "source": "productions/m0018/incident.ts",
+  "target": "--composition m0018_gondola_incident",
+  "clip": "m0018_gondola_incident",
+  "profile": "motion_review",
+  "animations": [
+    {
+      "view": "side",
+      "file": "apng/gondola-incident.side.apng",
+      "width": 242,
+      "height": 156,
+      "offset": [
+        -242,
+        -122
+      ],
+      "frames": 37,
+      "fps": 16,
+      "loop": false,
+      "seconds": 2.2625,
+      "timing_error_seconds": 0
+    },
+    {
+      "view": "oblique",
+      "file": "apng/gondola-incident.oblique.apng",
+      "width": 201,
+      "height": 191,
+      "offset": [
+        -144,
+        -107
+      ],
+      "frames": 37,
+      "fps": 16,
+      "loop": false,
+      "seconds": 2.2625,
+      "timing_error_seconds": 0
+    }
+  ],
+  "contact_sheet": {
+    "file": "sheets/gondola-incident.png",
+    "view": "side",
+    "times": [
+      0,
+      0.3143,
+      0.6286,
+      0.9429,
+      1.2571,
+      1.5714,
+      1.8857,
+      2.2
+    ]
+  },
+  "package": {
+    "frames": 37,
+    "directions": 3,
+    "layers": 2
+  },
+  "max_ik_residual_m": null,
+  "native_metrics": {
+    "pivot_drift_m": 0.0010581274405304956,
+    "gondola_min_clearance_m": -0.0008314539110032548,
+    "bottle_min_clearance_m": 0.000006616175446866324,
+    "shelf_contact_error_m": 0.00038177541086825695,
+    "rail_overlap_samples": 0,
+    "final_separation_m": 0.25376324360354374,
+    "intended_pre_release_occupied_cell_contacts": 0,
+    "post_release_occupied_cell_intersections": 0,
+    "minimum_sat_separation_m": 0.015287074795578417,
+    "release_boundary_s": 0.65,
+    "impact_boundary_s": 0.9644103618,
+    "max_boundary_position_discontinuity_m": 0.0007995769251464442,
+    "max_boundary_rotation_discontinuity_rad": 0.0006544112030937741
+  },
+  "native_measurement_method": {
+    "occupied_geometry": "Bottle occupied voxel cells (cell size from resolved VoxelGeo) transformed by the evaluated bottle root, tested against each of the gondola's 39 resolved occupied boxes after inverse evaluated gondola-root transform using oriented-box/AABB SAT. Every other 60 Hz native sample is tested, plus every sample in 0.68–0.82 s, release, and terminal time.",
+    "separation": "minimumSatSeparation is the smallest positive SAT separating-axis clearance or broad-phase AABB gap across sampled post-release occupied-cell/fixture-box pairs; it is a conservative lower-bound measure, not whole-asset AABB overlap.",
+    "intended_contact": "Shelf support is measured separately as bottle occupied-bound bottom versus the 0.98 m shelf through 0.45 s. Direct cell/box intersections at release and any post-release sample are counted separately; post-release count must be zero."
+  }
+}

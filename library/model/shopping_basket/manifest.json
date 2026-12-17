@@ -1,0 +1,7 @@
+{
+  "id": "model.container.shopping_basket",
+  "kind": "fixed_model",
+  "summary": "Open slatted hand basket with raised handle.",
+  "category": "containers.rigid_container.basket",
+  "source": "model.ts#shoppingBasket"
+}

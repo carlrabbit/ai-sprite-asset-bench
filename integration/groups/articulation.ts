@@ -174,6 +174,144 @@ function pixelOf(
 
 const CLI_TOKEN = "t0ken-for-tests-only-0123456789abcdef";
 
+type NativeFrame = { position: readonly number[]; rotation: readonly number[] };
+type NativeSample = {
+  time: number;
+  instances: {
+    name: string;
+    root: NativeFrame;
+    anchors: (NativeFrame & { name: string })[];
+    joints?: (NativeFrame & { name: string })[];
+  }[];
+  ik: { status: string; error: number }[];
+};
+const rotatePoint = (v: readonly number[], q: readonly number[]) => {
+  const [x, y, z] = v as [number, number, number];
+  const [a, b, c, w] = q as [number, number, number, number];
+  const tx = 2 * (b * z - c * y);
+  const ty = 2 * (c * x - a * z);
+  const tz = 2 * (a * y - b * x);
+  return [
+    x + w * tx + b * tz - c * ty,
+    y + w * ty + c * tx - a * tz,
+    z + w * tz + a * ty - b * tx,
+  ] as [number, number, number];
+};
+const worldPoint = (frame: NativeFrame, local: readonly number[]) => {
+  const r = rotatePoint(local, frame.rotation);
+  return [
+    r[0] + (frame.position[0] as number),
+    r[1] + (frame.position[1] as number),
+    r[2] + (frame.position[2] as number),
+  ] as [number, number, number];
+};
+const localPoint = (frame: NativeFrame, world: readonly number[]) => {
+  const relative = world.map((v, i) => v - (frame.position[i] as number));
+  const q = frame.rotation;
+  return rotatePoint(relative, [
+    -(q[0] as number),
+    -(q[1] as number),
+    -(q[2] as number),
+    q[3] as number,
+  ]);
+};
+const boundsOf = (points: readonly (readonly number[])[]) => ({
+  min: [0, 1, 2].map((i) => Math.min(...points.map((p) => p[i] as number))),
+  max: [0, 1, 2].map((i) => Math.max(...points.map((p) => p[i] as number))),
+});
+const corners = (lo: readonly number[], hi: readonly number[]) =>
+  [0, 1].flatMap((x) =>
+    [0, 1].flatMap((y) =>
+      [0, 1].map((z) => [
+        (x ? hi[0] : lo[0]) as number,
+        (y ? hi[1] : lo[1]) as number,
+        (z ? hi[2] : lo[2]) as number,
+      ]),
+    ),
+  );
+const distance = (a: readonly number[], b: readonly number[]) =>
+  Math.hypot(...a.map((v, i) => v - (b[i] as number)));
+const piecePoint = (
+  piece: { frame: { r: readonly number[]; t: readonly number[] } },
+  p: readonly number[],
+) => {
+  const { r, t } = piece.frame;
+  return [
+    (r[0] as number) * (p[0] as number) +
+      (r[1] as number) * (p[1] as number) +
+      (r[2] as number) * (p[2] as number) +
+      (t[0] as number),
+    (r[3] as number) * (p[0] as number) +
+      (r[4] as number) * (p[1] as number) +
+      (r[5] as number) * (p[2] as number) +
+      (t[1] as number),
+    (r[6] as number) * (p[0] as number) +
+      (r[7] as number) * (p[1] as number) +
+      (r[8] as number) * (p[2] as number) +
+      (t[2] as number),
+  ].map((v) => v / 100);
+};
+const obbAabbGap = (
+  center: readonly number[],
+  axes: readonly (readonly number[])[],
+  half: readonly number[],
+  lo: readonly number[],
+  hi: readonly number[],
+) => {
+  const bCenter = lo.map((v, i) => (v + (hi[i] as number)) / 2);
+  const bHalf = lo.map((v, i) => ((hi[i] as number) - v) / 2);
+  const obbHalfAabb = [0, 1, 2].map((axis) =>
+    axes.reduce(
+      (sum, a, i) => sum + (half[i] as number) * Math.abs(a[axis] as number),
+      0,
+    ),
+  );
+  const axisGaps = [0, 1, 2].map((i) =>
+    Math.max(
+      (lo[i] as number) - ((center[i] as number) + (obbHalfAabb[i] as number)),
+      (center[i] as number) - (obbHalfAabb[i] as number) - (hi[i] as number),
+      0,
+    ),
+  );
+  if (axisGaps.some((g) => g > 0)) return Math.hypot(...axisGaps);
+  const delta = center.map((v, i) => v - (bCenter[i] as number));
+  const candidates: number[][] = [
+    ...axes.map((a) => [...a]),
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+    ...axes.flatMap((a) => [
+      [0, a[2] as number, -(a[1] as number)],
+      [-(a[2] as number), 0, a[0] as number],
+      [a[1] as number, -(a[0] as number), 0],
+    ]),
+  ];
+  let maxGap = -Infinity;
+  for (const raw of candidates) {
+    const n = Math.hypot(...raw);
+    if (n < 1e-9) continue;
+    const axis = raw.map((v) => v / n);
+    const radiusA = axes.reduce(
+      (sum, a, i) =>
+        sum +
+        (half[i] as number) *
+          Math.abs(axis.reduce((d, v, k) => d + v * (a[k] as number), 0)),
+      0,
+    );
+    const radiusB = bHalf.reduce(
+      (sum, v, i) => sum + v * Math.abs(axis[i] as number),
+      0,
+    );
+    maxGap = Math.max(
+      maxGap,
+      Math.abs(delta.reduce((sum, v, i) => sum + v * (axis[i] as number), 0)) -
+        radiusA -
+        radiusB,
+    );
+  }
+  return maxGap;
+};
+
 interface Reference {
   readonly name: string;
   readonly source: string;
@@ -212,6 +350,23 @@ const asset = (
 });
 
 export const REFERENCES: readonly Reference[] = [
+  asset(
+    "humanoid-run",
+    "productions/m0018/run",
+    "worker",
+    "humanoid_run",
+    ["side", "oblique", "front"],
+    loopSpread(0.72),
+  ),
+  {
+    name: "gondola-incident",
+    source: "productions/m0018/incident",
+    target: ["--composition", "m0018_gondola_incident"],
+    clip: "m0018_gondola_incident",
+    views: ["side", "oblique"],
+    sheet: spread(2.2),
+    sheetView: "side",
+  },
   asset(
     "humanoid-walk",
     "humanoid",
@@ -328,7 +483,27 @@ async function produceReference(
 ): Promise<void> {
   const port = await startBridge(ctx, CLI_TOKEN);
   try {
-    const source = `${P}/${r.source}.ts`;
+    const source = `${r.source.includes("/") ? r.source : `${P}/${r.source}`}.ts`;
+    const incidentSourceScene =
+      r.name === "gondola-incident" ? sceneOf([source]) : null;
+    const incidentClip = incidentSourceScene?.bundle.declarations.find(
+      (d) => d.kind === "animation" && d.id.endsWith("#bottle_fall"),
+    );
+    const sourceBoundary = (name: "release" | "impact") => {
+      const time =
+        incidentClip?.kind === "animation"
+          ? incidentClip.events?.find((event) => event.name === name)?.time
+          : undefined;
+      if (time === undefined)
+        throw new Error(
+          `authoritative bottle_fall source omitted ${name} event`,
+        );
+      return time;
+    };
+    const incidentReleaseTime =
+      r.name === "gondola-incident" ? sourceBoundary("release") : undefined;
+    const incidentImpactTime =
+      r.name === "gondola-incident" ? sourceBoundary("impact") : undefined;
     const key = `ref-${r.name}`;
     const apngDir = join(MOTION_REVIEW_DIR, "apng");
     const sheetDir = join(MOTION_REVIEW_DIR, "sheets");
@@ -336,17 +511,472 @@ async function produceReference(
     const profile = ["--profile", PROFILE];
     await cli(port, ["resolve", "--source", source, ...r.target.slice(0, 2)]);
     await cli(port, ["realize", "--source", source, ...r.target, "--key", key]);
+    const nativeTimes =
+      r.name === "humanoid-run"
+        ? Array.from({ length: 201 }, (_, i) => (0.72 * i) / 200)
+        : r.name === "gondola-incident"
+          ? [
+              ...Array.from({ length: 133 }, (_, i) => (2.2 * i) / 132),
+              0.45,
+              0.53,
+              incidentReleaseTime as number,
+              (incidentReleaseTime as number) - 0.0001,
+              (incidentReleaseTime as number) + 0.0001,
+              incidentImpactTime as number,
+              (incidentImpactTime as number) - 0.0001,
+              (incidentImpactTime as number) + 0.0001,
+            ]
+          : undefined;
     const evaluated = (await cli(port, [
       "evaluate",
       "--key",
       key,
       "--times",
-      r.sheet.join(","),
+      (nativeTimes ?? r.sheet).join(","),
+      "--joints",
+      "all",
     ])) as {
-      evaluation: { samples: { ik: { error: number; status: string }[] }[] };
+      evaluation: { samples: NativeSample[] };
     };
-    const ik = evaluated.evaluation.samples.flatMap((s) => s.ik);
+    const native = evaluated.evaluation.samples;
+    const ik = native.flatMap((s) => s.ik);
     expect(ik.filter((o) => o.status !== "satisfied")).toEqual([]);
+    let nativeMetrics: Record<string, number> | null = null;
+    let nativeMeasurementMethod: Record<string, string> | null = null;
+    if (r.name === "humanoid-run") {
+      const actor = (s: NativeSample) =>
+        s.instances[0] as NativeSample["instances"][number];
+      const point = (s: NativeSample, name: string) => {
+        const found = actor(s).joints?.find((j) => j.name === name);
+        if (!found) throw new Error(`native run sample omitted joint ${name}`);
+        return found.position;
+      };
+      let segmentVariation = 0;
+      for (const [a, b, expected] of [
+        ["left_thigh", "left_shin", Math.hypot(0.41, 0.05)],
+        ["left_shin", "left_foot", Math.hypot(0.38, 0.05)],
+        ["right_thigh", "right_shin", Math.hypot(0.41, 0.05)],
+        ["right_shin", "right_foot", Math.hypot(0.38, 0.05)],
+      ] as const) {
+        for (const s of native)
+          segmentVariation = Math.max(
+            segmentVariation,
+            Math.abs(distance(point(s, a), point(s, b)) - expected),
+          );
+      }
+      expect(segmentVariation).toBeLessThan(0.001);
+      const seamA = actor(native[0] as NativeSample);
+      const seamB = actor(native[native.length - 1] as NativeSample);
+      let seamPositionGap = 0;
+      let seamRotationGap = 0;
+      for (const item of seamA.joints ?? []) {
+        const name = item.name;
+        const a = seamA.joints?.find((j) => j.name === name);
+        const b = seamB.joints?.find((j) => j.name === name);
+        expect(a && b).toBeTruthy();
+        seamPositionGap = Math.max(
+          seamPositionGap,
+          distance((a as NativeFrame).position, (b as NativeFrame).position),
+        );
+        const dot = Math.abs(
+          (a as NativeFrame).rotation.reduce(
+            (sum, v, i) => sum + v * ((b as NativeFrame).rotation[i] as number),
+            0,
+          ),
+        );
+        seamRotationGap = Math.max(
+          seamRotationGap,
+          2 * Math.acos(Math.min(1, dot)),
+        );
+      }
+      expect(seamA.joints?.length).toBeGreaterThan(0);
+      expect(seamPositionGap).toBeLessThan(0.001);
+      expect(seamRotationGap).toBeLessThan(0.01);
+      const sole = (s: NativeSample, name: string) => {
+        const found = actor(s).anchors.find((a) => a.name === name);
+        if (!found) throw new Error(`native run sample omitted ${name}`);
+        return found.position;
+      };
+      for (const [phase, sides] of [
+        [0.44, ["left_sole", "right_sole"]],
+        [0.94, ["left_sole", "right_sole"]],
+      ] as const) {
+        const s = native.reduce(
+          (best, item) =>
+            Math.abs(item.time - phase * 0.72) <
+            Math.abs(best.time - phase * 0.72)
+              ? item
+              : best,
+          native[0] as NativeSample,
+        );
+        for (const name of sides)
+          expect(sole(s, name)[1]).toBeGreaterThan(0.01);
+      }
+      const maxIk = ik.length ? Math.max(...ik.map((o) => o.error)) : 0;
+      expect(maxIk).toBeLessThan(0.002);
+      const flightClearance = Math.min(
+        ...[0.44, 0.94].flatMap((phase) => {
+          const s = native.reduce(
+            (best, item) =>
+              Math.abs(item.time - phase * 0.72) <
+              Math.abs(best.time - phase * 0.72)
+                ? item
+                : best,
+            native[0] as NativeSample,
+          );
+          return [
+            sole(s, "left_sole")[1] as number,
+            sole(s, "right_sole")[1] as number,
+          ];
+        }),
+      );
+      const nominalSpeed = (2 * 0.28) / (0.38 * 0.72);
+      let minimumStanceSole = Infinity;
+      let maximumStanceSole = -Infinity;
+      const compensatedContacts: Record<"left" | "right", number[]> = {
+        left: [],
+        right: [],
+      };
+      const rollingContactOffsets: Record<"left" | "right", number[]> = {
+        left: [],
+        right: [],
+      };
+      for (const s of native) {
+        const actorSample = actor(s);
+        for (const side of ["left", "right"] as const) {
+          const phase =
+            (((s.time / 0.72 + (side === "left" ? 0 : 0.5)) % 1) + 1) % 1;
+          const foot = actorSample.joints?.find(
+            (j) => j.name === `${side}_foot`,
+          );
+          const toe = actorSample.joints?.find((j) => j.name === `${side}_toe`);
+          if (!foot || !toe)
+            throw new Error(`native run sample omitted ${side} shoe joints`);
+          const points = [
+            ...corners([-0.05, -0.09, -0.06], [0.05, 0.03, 0.13]).map((p) =>
+              worldPoint(foot, p),
+            ),
+            ...corners([-0.05, -0.04, 0.01], [0.05, 0.03, 0.09]).map((p) =>
+              worldPoint(toe, p),
+            ),
+          ];
+          const min = Math.min(...points.map((p) => p[1] as number));
+          if (min < -0.003)
+            throw new Error(
+              `native ${side} shoe penetrates ground by ${-min} m at ${s.time}s`,
+            );
+          if (phase < 0.38) {
+            minimumStanceSole = Math.min(minimumStanceSole, min);
+            maximumStanceSole = Math.max(maximumStanceSole, min);
+            if (phase >= 0.05 && phase <= 0.33) {
+              const ankle = actorSample.anchors.find(
+                (a) => a.name === `${side}_ankle`,
+              );
+              if (!ankle)
+                throw new Error(`native run sample omitted ${side}_ankle`);
+              compensatedContacts[side].push(
+                (ankle.position[2] as number) + nominalSpeed * s.time,
+              );
+            }
+            const ankle = actorSample.anchors.find(
+              (a) => a.name === `${side}_ankle`,
+            );
+            if (!ankle)
+              throw new Error(`native run sample omitted ${side}_ankle`);
+            const supportPoints = points.filter(
+              (p) => Math.abs((p[1] as number) - min) <= 1e-6,
+            );
+            if (supportPoints.length > 0) {
+              const contactCenterZ =
+                supportPoints.reduce((sum, p) => sum + (p[2] as number), 0) /
+                supportPoints.length;
+              rollingContactOffsets[side].push(
+                contactCenterZ - (ankle.position[2] as number),
+              );
+            }
+          }
+        }
+      }
+      expect(minimumStanceSole).toBeGreaterThanOrEqual(-0.003);
+      expect(maximumStanceSole).toBeLessThanOrEqual(0.003);
+      const ankleSlip = Math.max(
+        ...Object.values(compensatedContacts).map(
+          (samples) => Math.max(...samples) - Math.min(...samples),
+        ),
+      );
+      expect(ankleSlip).toBeLessThan(0.005);
+      const rollRanges = Object.values(rollingContactOffsets).map(
+        (samples) => Math.max(...samples) - Math.min(...samples),
+      );
+      const maxRollingContactRange = Math.max(...rollRanges);
+      expect(maxRollingContactRange).toBeGreaterThan(0.01);
+      nativeMetrics = {
+        max_ik_residual_m: maxIk,
+        max_limb_length_variation_m: segmentVariation,
+        loop_joint_count: seamA.joints?.length ?? 0,
+        max_loop_joint_position_discontinuity_m: seamPositionGap,
+        max_loop_joint_rotation_discontinuity_rad: seamRotationGap,
+        minimum_flight_sole_height_m: flightClearance,
+        minimum_stance_sole_m: minimumStanceSole,
+        maximum_stance_sole_m: maximumStanceSole,
+        stance_ankle_slip_m: ankleSlip,
+        left_rolling_contact_offset_range_m: rollRanges[0] as number,
+        right_rolling_contact_offset_range_m: rollRanges[1] as number,
+        maximum_rolling_contact_offset_range_m: maxRollingContactRange,
+        nominal_speed_m_s: nominalSpeed,
+      };
+      nativeMeasurementMethod = {
+        loop_positions:
+          "Maximum Euclidean gap between native joint origins at t=0 and t=0.72s over every evaluated joint.",
+        loop_rotations:
+          "Maximum quaternion angular distance 2*acos(abs(dot(q0,qD))); abs(dot) treats q and -q as the same orientation.",
+        stance_ankle_slip:
+          "For each foot separately, measure the range of ankle-anchor Z plus nominalSpeed*time during stance phase 0.05 through 0.33; this excludes edge transitions and does not constrain shoe roll.",
+        rolling_contact:
+          "Transform the unchanged foot/toe shoe-box corners through evaluated native joint frames; average lowest support vertices and report the within-stance range of contact-center Z relative to the ankle. Ground support remains bounded by the recorded stance sole minimum/maximum; heel-to-toe offset change is intentional roll, not ankle slip.",
+      };
+    }
+    if (r.name === "gondola-incident") {
+      const authored = incidentSourceScene as ReturnType<typeof sceneOf>;
+      const gondolaAsset = authored.assets.find(
+        (a) => a.name === "m0018_tipping_gondola",
+      );
+      const bottleAsset = authored.assets.find(
+        (a) => a.name === "m0018_falling_bottle",
+      );
+      if (!gondolaAsset || !bottleAsset)
+        throw new Error(
+          "could not resolve actual incident geometry for separation checks",
+        );
+      const fixtureBoxes = gondolaAsset.flat.pieces.map((p) => ({
+        key: `${p.component}/${p.key}`,
+        lo: p.box.min.map((v) => v / 100),
+        hi: p.box.max.map((v) => v / 100),
+      }));
+      const bottleCells = bottleAsset.flat.pieces.flatMap((p) => {
+        const geo = p.voxels;
+        if (!geo) return [];
+        const step = geo.cellCm;
+        const cells: {
+          piece: typeof p;
+          center: [number, number, number];
+          step: number;
+        }[] = [];
+        for (let x = geo.bounds.min[0]; x < geo.bounds.max[0]; x += step)
+          for (let y = geo.bounds.min[1]; y < geo.bounds.max[1]; y += step)
+            for (let z = geo.bounds.min[2]; z < geo.bounds.max[2]; z += step) {
+              const center = [x + step / 2, y + step / 2, z + step / 2] as [
+                number,
+                number,
+                number,
+              ];
+              if (geo.contains(center)) cells.push({ piece: p, center, step });
+            }
+        return cells;
+      });
+      expect(bottleCells.length).toBeGreaterThan(0);
+      const minY = (
+        frame: NativeFrame,
+        lo: readonly number[],
+        hi: readonly number[],
+      ) => Math.min(...corners(lo, hi).map((p) => worldPoint(frame, p)[1]));
+      const dist = (a: readonly number[], b: readonly number[]) =>
+        distance(a, b);
+      let pivotDrift = 0;
+      let gondolaClearance = Infinity;
+      let bottleClearance = Infinity;
+      let shelfContactError = 0;
+      let railOverlapSamples = 0;
+      let minimumSatSeparation = Infinity;
+      let postReleaseIntersections = 0;
+      let intendedReleaseContacts = 0;
+      const postReleaseHits: string[] = [];
+      for (const s of native) {
+        const fixture = s.instances.find((i) => i.name === "gondola");
+        const product = s.instances.find((i) => i.name === "bottle");
+        if (!fixture || !product)
+          throw new Error("native incident sample is missing an instance");
+        pivotDrift = Math.max(
+          pivotDrift,
+          dist(worldPoint(fixture.root, [0, 0, 0.9]), [0, 0, 0.9]),
+        );
+        gondolaClearance = Math.min(
+          gondolaClearance,
+          minY(fixture.root, [0, 0, 0], [1, 1.6, 0.9]),
+        );
+        bottleClearance = Math.min(
+          bottleClearance,
+          minY(product.root, [0, 0, 0], [0.08, 0.26, 0.08]),
+        );
+        expect(pivotDrift).toBeLessThan(0.002);
+        expect(gondolaClearance).toBeGreaterThanOrEqual(-0.002);
+        expect(bottleClearance).toBeGreaterThanOrEqual(-0.002);
+        if (s.time <= 0.45 + 1e-8) {
+          const bottleInShelf = boundsOf(
+            corners([0, 0, 0], [0.08, 0.26, 0.08]).map((p) =>
+              localPoint(fixture.root, worldPoint(product.root, p)),
+            ),
+          );
+          shelfContactError = Math.max(
+            shelfContactError,
+            Math.abs((bottleInShelf.min[1] as number) - 0.98),
+          );
+          expect(shelfContactError).toBeLessThan(0.002);
+        }
+        if (s.time <= (incidentReleaseTime as number) + 1e-8) {
+          const box = boundsOf(
+            corners([0, 0, 0], [0.08, 0.26, 0.08]).map((p) =>
+              localPoint(fixture.root, worldPoint(product.root, p)),
+            ),
+          );
+          const overlap =
+            (box.min[0] as number) < 0.96 &&
+            (box.max[0] as number) > 0.04 &&
+            (box.min[1] as number) < 1.01 &&
+            (box.max[1] as number) > 0.98 &&
+            (box.min[2] as number) < 0.86 &&
+            (box.max[2] as number) > 0.84;
+          if (overlap) railOverlapSamples++;
+        }
+        if (
+          s.time < (incidentReleaseTime as number) - 1e-8 ||
+          (Math.round(s.time * 60) % 2 !== 0 &&
+            (s.time < 0.68 || s.time > 0.82))
+        )
+          continue;
+        let sampleIntersections = 0;
+        for (const cell of bottleCells) {
+          const centerAsset = piecePoint(cell.piece, cell.center);
+          const centerScene = localPoint(
+            fixture.root,
+            worldPoint(product.root, centerAsset),
+          );
+          const axes = [0, 1, 2].map((axis) => {
+            const offset = [...cell.center];
+            offset[axis] = (offset[axis] as number) + cell.step;
+            const endpoint = localPoint(
+              fixture.root,
+              worldPoint(product.root, piecePoint(cell.piece, offset)),
+            );
+            const vector = endpoint.map(
+              (v, i) => v - (centerScene[i] as number),
+            );
+            const length = Math.hypot(...vector);
+            return vector.map((v) => v / length);
+          });
+          const half = [cell.step / 200, cell.step / 200, cell.step / 200];
+          for (const box of fixtureBoxes) {
+            const gap = obbAabbGap(centerScene, axes, half, box.lo, box.hi);
+            if (gap < -1e-9) {
+              sampleIntersections++;
+              if (
+                s.time > (incidentReleaseTime as number) + 1e-8 &&
+                postReleaseHits.length < 8
+              )
+                postReleaseHits.push(
+                  JSON.stringify({
+                    time: s.time,
+                    gondola_piece: box.key,
+                    bottle_cell: cell.center,
+                    gap_m: gap,
+                  }),
+                );
+            } else if (s.time > (incidentReleaseTime as number) + 1e-8)
+              minimumSatSeparation = Math.min(minimumSatSeparation, gap);
+          }
+        }
+        if (s.time <= (incidentReleaseTime as number) + 1e-8)
+          intendedReleaseContacts += sampleIntersections;
+        else postReleaseIntersections += sampleIntersections;
+        if (
+          s.time > (incidentReleaseTime as number) + 1e-8 &&
+          sampleIntersections > 0
+        )
+          throw new Error(
+            `post-release occupied geometry intersections: ${postReleaseHits.join("; ")}`,
+          );
+      }
+      expect(railOverlapSamples).toBe(0);
+      let maxBoundaryPositionGap = 0;
+      let maxBoundaryRotationGap = 0;
+      for (const boundary of [
+        incidentReleaseTime as number,
+        incidentImpactTime as number,
+      ]) {
+        const before = native.find(
+          (s) => Math.abs(s.time - (boundary - 0.0001)) < 1e-8,
+        ) as NativeSample;
+        const after = native.find(
+          (s) => Math.abs(s.time - (boundary + 0.0001)) < 1e-8,
+        ) as NativeSample;
+        const a = before.instances.find((i) => i.name === "bottle")
+          ?.root as NativeFrame;
+        const b = after.instances.find((i) => i.name === "bottle")
+          ?.root as NativeFrame;
+        maxBoundaryPositionGap = Math.max(
+          maxBoundaryPositionGap,
+          distance(a.position, b.position),
+        );
+        const dot = Math.abs(
+          a.rotation.reduce(
+            (sum, v, i) => sum + v * (b.rotation[i] as number),
+            0,
+          ),
+        );
+        maxBoundaryRotationGap = Math.max(
+          maxBoundaryRotationGap,
+          2 * Math.acos(Math.min(1, dot)),
+        );
+      }
+      expect(maxBoundaryPositionGap).toBeLessThan(0.005);
+      expect(maxBoundaryRotationGap).toBeLessThan(0.002);
+      const last = native.find(
+        (s) => Math.abs(s.time - 2.2) < 1e-8,
+      ) as NativeSample;
+      const finalG = last.instances.find(
+        (i) => i.name === "gondola",
+      ) as NativeSample["instances"][number];
+      const finalB = last.instances.find(
+        (i) => i.name === "bottle",
+      ) as NativeSample["instances"][number];
+      const finalGBox = boundsOf(
+        corners([0, 0, 0], [1, 1.6, 0.9]).map((p) =>
+          worldPoint(finalG.root, p),
+        ),
+      );
+      const finalBBox = boundsOf(
+        corners([0, 0, 0], [0.08, 0.26, 0.08]).map((p) =>
+          worldPoint(finalB.root, p),
+        ),
+      );
+      const finalSeparation =
+        (finalBBox.min[2] as number) - (finalGBox.max[2] as number);
+      expect(finalSeparation).toBeGreaterThan(0.2);
+      expect(postReleaseIntersections).toBe(0);
+      nativeMetrics = {
+        pivot_drift_m: pivotDrift,
+        gondola_min_clearance_m: gondolaClearance,
+        bottle_min_clearance_m: bottleClearance,
+        shelf_contact_error_m: shelfContactError,
+        rail_overlap_samples: railOverlapSamples,
+        final_separation_m: finalSeparation,
+        intended_pre_release_occupied_cell_contacts: intendedReleaseContacts,
+        post_release_occupied_cell_intersections: postReleaseIntersections,
+        minimum_sat_separation_m: minimumSatSeparation,
+        release_boundary_s: incidentReleaseTime as number,
+        impact_boundary_s: incidentImpactTime as number,
+        max_boundary_position_discontinuity_m: maxBoundaryPositionGap,
+        max_boundary_rotation_discontinuity_rad: maxBoundaryRotationGap,
+      };
+      nativeMeasurementMethod = {
+        occupied_geometry:
+          "Bottle occupied voxel cells (cell size from resolved VoxelGeo) transformed by the evaluated bottle root, tested against each of the gondola's 39 resolved occupied boxes after inverse evaluated gondola-root transform using oriented-box/AABB SAT. Every other 60 Hz native sample is tested, plus every sample in 0.68–0.82 s, release, and terminal time.",
+        separation:
+          "minimumSatSeparation is the smallest positive SAT separating-axis clearance or broad-phase AABB gap across sampled post-release occupied-cell/fixture-box pairs; it is a conservative lower-bound measure, not whole-asset AABB overlap.",
+        intended_contact:
+          "Shelf support is measured separately as bottle occupied-bound bottom versus the 0.98 m shelf through 0.45 s. Direct cell/box intersections at release and any post-release sample are counted separately; post-release count must be zero.",
+      };
+    }
     const animated = (await cli(port, [
       "preview",
       "--key",
@@ -467,6 +1097,8 @@ async function produceReference(
           max_ik_residual_m: ik.length
             ? Math.max(...ik.map((o) => o.error))
             : null,
+          native_metrics: nativeMetrics,
+          native_measurement_method: nativeMeasurementMethod,
         },
         null,
         2,

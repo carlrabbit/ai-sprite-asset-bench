@@ -1,0 +1,7 @@
+{
+  "id": "model.container.planter",
+  "kind": "fixed_model",
+  "summary": "Square tapered planter with inset soil and staggered foliage.",
+  "category": "agriculture.cultivation_system.planter",
+  "source": "model.ts#planter"
+}
