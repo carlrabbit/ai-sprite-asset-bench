@@ -65,7 +65,11 @@
     "final_separation_m": 0.25376324360354374,
     "intended_pre_release_occupied_cell_contacts": 0,
     "post_release_occupied_cell_intersections": 0,
-    "minimum_sat_separation_m": 0.015287074795578417
+    "minimum_sat_separation_m": 0.015287074795578417,
+    "release_boundary_s": 0.65,
+    "impact_boundary_s": 0.9644103618,
+    "max_boundary_position_discontinuity_m": 0.0007995769251464442,
+    "max_boundary_rotation_discontinuity_rad": 0.0006544112030937741
   },
   "native_measurement_method": {
     "occupied_geometry": "Bottle occupied voxel cells (cell size from resolved VoxelGeo) transformed by the evaluated bottle root, tested against each of the gondola's 39 resolved occupied boxes after inverse evaluated gondola-root transform using oriented-box/AABB SAT. Every other 60 Hz native sample is tested, plus every sample in 0.68–0.82 s, release, and terminal time.",
