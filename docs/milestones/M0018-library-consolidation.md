@@ -1,6 +1,6 @@
 # Milestone — Planner-led animated asset production
 
-**ID:** M0018. **State:** accepted — documentation reconciled; merge pending. **Date:** 2026-12-17. **Baseline:** `c8deeb9e6303542bad14ca947e530d7d855082d0`. **Branch:** planning/M0018-library-consolidation.
+**ID:** M0018. **State:** review correction pending — impact-boundary verification. **Date:** 2026-12-17. **Baseline:** `c8deeb9e6303542bad14ca947e530d7d855082d0`. **Branch:** planning/M0018-library-consolidation.
 
 ## Goal
 Produce convincing coordinated tipping gondola/falling product and cyclic humanoid running animations using existing physical assets and M0017 capabilities. This is the planner–implementer animation production assignment, not a library-selection assignment or framework extension.
@@ -24,8 +24,8 @@ Use existing physical models, preserving appearance and configuration. Gondola a
 - DOC-01: planner reconciles project prose and closes milestone; implementer owns executable assets, generated metadata and factual ledger only.
 
 ## Feasibility and handoff
-Existing Windows 11/Bun/Blockbench setup and M0017 native evidence establish a documented route; current availability assumed, verify at handoff. Planner cannot execute local native checks. Owner-selected executor (Luna or Haiku) recorded at handoff. No persistent host changes or merge authorization. Planner preparation and executable validation delivered.
+The executor used the existing Windows 11/Bun/Blockbench 5.2.4 route. Planner preparation and executable validation were delivered; the planner did not independently rerun native checks. No persistent host changes or merge authorization.
 
 ## Accepted outcome
 
-All PRE, AC and review obligations accepted after focused C01–C04 corrections. The owner accepted initial APNGs; the corrected incident was technically reviewed without independent replay. See [final evidence](../research/references/M0018-animation-review/) and [ledger](../../.execution/M0018-library-consolidation.md). No framework changes. Remaining limitations: sampled rather than continuous collision verification, geometric shoe-roll characterization rather than complete no-slip analysis. Retargeting and orientation-aware IK remain future work. Documentation reconciled; merge requires owner authorization.
+PRE-01/02, AC-01–03 and qualitative acceptance remain accepted after focused C01–C04 corrections. AC-04 is reopened solely for impact-boundary verification: use the actual production impact time (0.9644103618 s), not the stale 0.98 s constant, and verify native transform continuity around that boundary. Keep the accepted animation unchanged unless the check demonstrates a defect. Reconcile evidence before final closure. The owner accepted initial APNGs; the corrected incident was technically reviewed without independent replay. See [final evidence](../research/references/M0018-animation-review/) and [ledger](../../.execution/M0018-library-consolidation.md). No framework changes. Remaining limitations: sampled rather than continuous collision verification, geometric shoe-roll characterization rather than complete no-slip analysis. Retargeting and orientation-aware IK remain future work. Documentation reconciled to current evidence; final closure and merge remain pending.
