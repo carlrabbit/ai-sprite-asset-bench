@@ -1,6 +1,6 @@
 # M0019 execution ledger
 
-State: draft; not authorized for implementation.
+State: ready for owner-selected executor handoff; all obligations pending.
 
 | ID | Outcome | Status | Evidence |
 |---|---|---|---|
