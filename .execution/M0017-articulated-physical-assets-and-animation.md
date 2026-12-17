@@ -83,3 +83,12 @@ Measured on native samples (meters; full values in `index.json`):
 - The canvas check covers one padded frame. All padded frames of a view are held together, and their total memory is not preflighted.
 - Animation requests whose frame timing cannot fit one bridge response are refused before the timing is built.
 - Prose for the preload and the new diagnostics is not written (DOC-01).
+
+## A3 review correction: frame registration
+
+Implementation revision `b01bcb9a3ae338ca9ed71a891ad5f5c5b7651b4f`. Review of `d4e5294` found that `registerFrames` spread every frame into `Math.min`/`Math.max`, which limited the frame count by the engine's argument limit (affects A3-02).
+
+- The canvas bounds are now computed in one pass; registration, the canvas check, its diagnostic and its order before padding are unchanged.
+- Regression: one million references to a 1x1 image, refused by a 1-byte limit so nothing is padded. It failed before the fix with `Maximum call stack size exceeded` and passes now.
+- `bun test tests/unit/preview/apng.test.ts`: 16 pass. `bun run check:static`: pass; 435 unit tests; catalog ok; the same two `noExplicitAny` warnings.
+- No Blockbench run and no artifact regeneration: the computed bounds are the same, so frames are unchanged.
