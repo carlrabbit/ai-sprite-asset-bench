@@ -9,6 +9,7 @@ import { mkdir } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { type AuthoringWire, wireForTarget } from "../authoring/wire";
 import { BRIDGE_PROTOCOL, OPERATIONS } from "../bridge/protocol";
 import { compatibility } from "../bridge/version";
 import { BridgeClient, BridgeUnavailable, endpointFromEnv } from "./client";
@@ -343,6 +344,8 @@ export function createMcpServer(deps: ServerDeps): McpServer {
             format: "image/png (RGBA8, binary alpha, straight color)",
             colorOnly: true,
             orientationViews: ["front", "left", "back", "right"],
+            animation:
+              "profile mode with 'animate': one registered image/apng per view; preview output only",
           },
           production: {
             output:
@@ -353,7 +356,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         },
         deferred: [
           "atlas packing and engine-specific texture optimization (the consuming engine's import pipeline owns them)",
-          "GIF or animated images",
+          "GIF output and animated production packages (animation is preview only: APNG)",
           "hidden or minimized editor operation (a visible window is expected)",
         ],
       };
@@ -591,12 +594,20 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           "source.input",
           "give target.id, or select a 'model'",
         );
+      // a scene carries every selected physical asset; the project takes only its target's
+      const wire = src.value.authoring
+        ? wireForTarget(
+            src.value.authoring as AuthoringWire,
+            src.value.bundle as Parameters<typeof wireForTarget>[1],
+            { kind, id },
+          )
+        : null;
       return withSourceWarnings(
         await viaBridge(
           "realize",
           {
             bundle: src.value.bundle,
-            ...(src.value.authoring ? { authoring: src.value.authoring } : {}),
+            ...(wire ? { authoring: wire } : {}),
             target: { ...input.target, kind, id },
             options: { staticInspection: input.staticInspection ?? false },
             replace: input.replace ?? false,
@@ -726,6 +737,15 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         events: z
           .object({ from: z.number().min(0), to: z.number().min(0) })
           .optional(),
+        inspect: z
+          .object({
+            instances: z.array(z.string()).optional(),
+            joints: z.union([z.literal("all"), z.array(z.string())]).optional(),
+          })
+          .optional()
+          .describe(
+            "Add the rig description (bones, rest frames, anchors, IK chains, part bindings) and each sample's selected joint world frames",
+          ),
       }),
       outputSchema: z.looseObject({
         ...outcomeShape,
@@ -922,6 +942,17 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           .boolean()
           .optional()
           .describe("Return each view's own PNG (default true)"),
+        animate: z
+          .object({
+            from: z.number().min(0).optional(),
+            to: z.number().min(0).optional(),
+            fps: z.number().positive().optional(),
+            loop: z.boolean().optional(),
+          })
+          .optional()
+          .describe(
+            "Animated projects, profile mode: one registered animated PNG (APNG) per view of this interval instead of stills; a standalone looping clip loops by default",
+          ),
         outputDir: z
           .string()
           .optional()
@@ -972,6 +1003,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           time: number | null;
         })[];
         sheet?: Json & { png: string };
+        animations?: (Json & { apng: string; name: string; index: number })[];
       };
       const timed = (data.times as number[] | undefined) !== undefined;
       const images: {
@@ -983,6 +1015,13 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         data: string;
       }[] = [];
       if (data.sheet?.png) images.push({ role: "sheet", data: data.sheet.png });
+      for (const a of data.animations ?? [])
+        images.push({
+          role: "animation",
+          index: a.index,
+          name: a.name,
+          data: a.apng,
+        });
       for (const v of data.views)
         if (v.png)
           images.push({
@@ -1027,6 +1066,12 @@ export function createMcpServer(deps: ServerDeps): McpServer {
             im.timeIndex === v.timeIndex,
         );
       }
+      for (const a of (meta.animations as Json[]) ?? []) {
+        delete a.apng;
+        a.image = images.findIndex(
+          (im) => im.role === "animation" && im.index === a.index,
+        );
+      }
       if (meta.sheet) {
         delete (meta.sheet as Json).png;
         (meta.sheet as Json).image = images.findIndex(
@@ -1038,7 +1083,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         `${String(data.mode)} preview of '${String(data.key)}'; color preview only.`,
         ...images.map(
           (im, i) =>
-            `image ${i}: ${im.role === "sheet" ? "contact sheet" : `view ${im.index} '${im.name}'${im.time !== undefined && im.time !== null ? ` at time ${im.time}` : ""}`}`,
+            `image ${i}: ${im.role === "sheet" ? "contact sheet" : `${im.role === "animation" ? "animation of " : ""}view ${im.index} '${im.name}'${im.time !== undefined && im.time !== null ? ` at time ${im.time}` : ""}`}`,
         ),
         ...(data.views as Json[]).map(
           (v) =>
@@ -1141,6 +1186,7 @@ export function imageFileStem(
   timed: boolean,
 ): string {
   if (im.role === "sheet") return "sheet";
+  if (im.role === "animation") return `animation-view-${im.index}-${im.name}`;
   return timed
     ? `time-${im.timeIndex}-view-${im.index}-${im.name}`
     : `view-${im.index}-${im.name}`;

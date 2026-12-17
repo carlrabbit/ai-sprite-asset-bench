@@ -237,6 +237,55 @@ const be32 = (n: number): Uint8Array =>
     n & 255,
   ]);
 
+export const PNG_SIGNATURE: readonly number[] = [
+  137, 80, 78, 71, 13, 10, 26, 10,
+];
+export { be32 };
+
+/** One PNG chunk: length, type, body, CRC of type and body. */
+export function pngChunk(type: string, body: Uint8Array): Uint8Array {
+  const t = new Uint8Array([...type].map((c) => c.charCodeAt(0)));
+  const out = new Uint8Array(12 + body.length);
+  out.set(be32(body.length), 0);
+  out.set(t, 4);
+  out.set(body, 8);
+  out.set(be32(crc32([t, body])), 8 + body.length);
+  return out;
+}
+
+/** RGBA8 rows with filter byte 0 each: the uncompressed image data of a PNG or APNG frame. */
+export function pngScanlines(
+  width: number,
+  height: number,
+  rgba: Uint8Array | Uint8ClampedArray,
+): Uint8Array {
+  const stride = width * 4;
+  const raw = new Uint8Array(height * (stride + 1));
+  for (let y = 0; y < height; y++) {
+    raw.set(rgba.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
+  }
+  return raw;
+}
+
+export function pngHeader(width: number, height: number): Uint8Array {
+  const ihdr = new Uint8Array(13);
+  ihdr.set(be32(width), 0);
+  ihdr.set(be32(height), 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 6; // RGBA
+  return ihdr;
+}
+
+export function concatBytes(parts: readonly Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
 /**
  * Lossless RGBA8 PNG of raw straight-alpha pixels, no filtering, no color chunks (no gamma,
  * profile or sRGB tag that a loader could act on, so the stored bytes are exactly the samples).
@@ -248,40 +297,12 @@ export function encodePngBytes(
   rgba: Uint8Array | Uint8ClampedArray,
   deflate: (raw: Uint8Array) => Uint8Array = storedZlib,
 ): Uint8Array {
-  const stride = width * 4;
-  const raw = new Uint8Array(height * (stride + 1));
-  for (let y = 0; y < height; y++) {
-    raw.set(rgba.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
-  }
-  const ihdr = new Uint8Array(13);
-  ihdr.set(be32(width), 0);
-  ihdr.set(be32(height), 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
-  const idat = deflate(raw);
-  const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-  const chunk = (type: string, body: Uint8Array): Uint8Array => {
-    const t = new Uint8Array([...type].map((c) => c.charCodeAt(0)));
-    const out = new Uint8Array(12 + body.length);
-    out.set(be32(body.length), 0);
-    out.set(t, 4);
-    out.set(body, 8);
-    out.set(be32(crc32([t, body])), 8 + body.length);
-    return out;
-  };
-  const parts = [
-    sig,
-    chunk("IHDR", ihdr),
-    chunk("IDAT", idat),
-    chunk("IEND", new Uint8Array(0)),
-  ];
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) {
-    out.set(p, at);
-    at += p.length;
-  }
-  return out;
+  return concatBytes([
+    new Uint8Array(PNG_SIGNATURE),
+    pngChunk("IHDR", pngHeader(width, height)),
+    pngChunk("IDAT", deflate(pngScanlines(width, height, rgba))),
+    pngChunk("IEND", new Uint8Array(0)),
+  ]);
 }
 
 // ---- file names ------------------------------------------------------------------------------------------

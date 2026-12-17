@@ -1,6 +1,8 @@
 // Reusable realization operations. Transport independent: plain data in, plain data out, no CDP,
 // no UI, no MCP. The plugin exposes them through `AiSpriteAssetBench` and the editor action.
 
+import { restFrames } from "../authoring/faces";
+import { toBase64 } from "../authoring/wire";
 import {
   BudgetError,
   fitCount,
@@ -15,10 +17,18 @@ import {
   formatDiagnostic,
   type ResolvedModel,
 } from "../domain";
+import { matQuat } from "../domain/math";
 import {
   EDITOR_MAX_STRING_LENGTH,
   MAX_BUFFER_BYTES,
 } from "../domain/representation";
+import {
+  type AnimationFrameTime,
+  type AnimationTiming,
+  animationTiming,
+  encodeApngBytes,
+  registerFrames,
+} from "../preview/apng";
 import {
   ORIENTATION_DEFAULT_PPU,
   ORIENTATION_ELEVATION,
@@ -41,10 +51,12 @@ import {
   tidyVec,
 } from "../preview/production";
 import type { SheetView } from "../preview/sheet";
+import { apply, type Frame } from "../realize/frames";
 import { MotionRangeError, timeProblem } from "../realize/motion";
 import {
   type EvaluatedAnchors,
   type MotionRequest,
+  type PlanInstance,
   planRealization,
   type RealizationPlan,
   type RealizeDiagnostic,
@@ -86,6 +98,7 @@ import {
   addSamples,
   basesOf,
   captureFrame,
+  deflater,
   layersOf,
   newInstances,
   PackageWriter,
@@ -842,6 +855,7 @@ function sampleSection(
   restore: boolean,
   body?: (ev: Evaluation, index: number) => void,
   budget?: LengthBudget,
+  inspect?: Inspection,
 ): Sampling {
   const session = r.session as MotionSession;
   const prior = session.time;
@@ -856,7 +870,15 @@ function sampleSection(
       try {
         times.forEach((t, i) => {
           const ev = evaluateAt(r.owned, session, t);
-          const sample = readSample(r.owned, session, ev);
+          const read = readSample(r.owned, session, ev, inspect?.joints);
+          const sample = inspect?.instances
+            ? {
+                ...read,
+                instances: read.instances.filter((x) =>
+                  inspect.instances?.has(x.name),
+                ),
+              }
+            : read;
           const scene = { ...sample, warnings: sampleWarnings(sample) };
           // Account the sample's real UTF-8 size now; a refusal restores the prior state below.
           if (budget && !budget.addJson(scene))
@@ -976,6 +998,83 @@ export interface EvaluateRequest {
   readonly times: readonly number[];
   /** Also list event occurrences in this closed interval of seconds. */
   readonly events?: { readonly from: number; readonly to: number };
+  /**
+   * Inspection: add the rig description of the selected instances (bones, rest frames, part
+   * bindings, anchors, IK chains) and, per sample, the evaluated world frame of the selected joints.
+   */
+  readonly inspect?: {
+    readonly instances?: readonly string[];
+    readonly joints?: "all" | readonly string[];
+  };
+}
+
+interface Inspection {
+  readonly instances?: ReadonlySet<string>;
+  readonly joints?: ReadonlySet<string> | "all";
+}
+
+/** Static rig facts of one instance, in the asset's own rest space (meters). */
+export interface RigInspection {
+  readonly instance: string;
+  readonly asset: string;
+  readonly rig: string;
+  readonly bones: readonly {
+    readonly name: string;
+    readonly parent: string | null;
+    /** Rest world position and unit quaternion in asset space. */
+    readonly position: readonly number[];
+    readonly rotation: readonly number[];
+    /** Rest offset from the parent joint, meters. */
+    readonly length: number;
+  }[];
+  readonly anchors: readonly {
+    readonly name: string;
+    readonly bone: string;
+    readonly position: readonly number[];
+  }[];
+  readonly chains: readonly {
+    readonly name: string;
+    readonly bones: readonly string[];
+    readonly segmentLengths: readonly number[];
+    readonly reach: number;
+    readonly pole: readonly number[];
+  }[];
+  readonly parts: readonly { readonly name: string; readonly bone: string }[];
+}
+
+function rigInspection(inst: PlanInstance): RigInspection {
+  const frames = restFrames(inst);
+  return {
+    instance: inst.name,
+    asset: inst.asset,
+    rig: inst.rig,
+    bones: inst.bones.map((b) => {
+      const f = frames.get(b.name) as Frame;
+      return {
+        name: b.name,
+        parent: b.parent,
+        position: f.t,
+        rotation: matQuat(f.r),
+        length: b.parent ? Math.hypot(...b.rest.position) : 0,
+      };
+    }),
+    anchors: inst.anchors.map((a) => ({
+      name: a.name,
+      bone: a.bone,
+      position: apply(
+        frames.get(a.bone) as Frame,
+        a.position,
+      ) as readonly number[],
+    })),
+    chains: inst.chains.map((c) => ({
+      name: c.name,
+      bones: c.bones,
+      segmentLengths: c.segmentLengths,
+      reach: c.reach,
+      pole: c.pole,
+    })),
+    parts: inst.parts.map((x) => ({ name: x.name, bone: x.bone })),
+  };
 }
 
 export type EvaluateResult = Outcome<{
@@ -983,6 +1082,8 @@ export type EvaluateResult = Outcome<{
   readonly motion: MotionState;
   /** One entry per requested time, in request order. */
   readonly samples: readonly SampledScene[];
+  /** Present when `inspect` was requested. */
+  readonly rigs?: readonly RigInspection[];
   readonly events?: {
     readonly from: number;
     readonly to: number;
@@ -1051,6 +1152,45 @@ function evaluateNow(req: EvaluateRequest): EvaluateResult {
       throw e;
     }
   }
+  let inspect: Inspection | undefined;
+  let rigs: RigInspection[] | undefined;
+  if (req.inspect) {
+    const instances = r.owned.plan.instances;
+    const wanted = req.inspect.instances;
+    const missing = (wanted ?? []).filter(
+      (n) => !instances.some((i) => i.name === n),
+    );
+    const selected = instances.filter(
+      (i) => !wanted || wanted.includes(i.name),
+    );
+    const joints = req.inspect.joints;
+    const unknown = Array.isArray(joints)
+      ? joints.filter(
+          (n) => !selected.some((i) => i.bones.some((b) => b.name === n)),
+        )
+      : [];
+    if (missing.length > 0 || unknown.length > 0)
+      return fail(
+        "motion",
+        "motion.unknown-selection",
+        missing.length > 0
+          ? `unknown instance(s) ${missing.join(", ")}; available: ${instances.map((i) => i.name).join(", ")}`
+          : `unknown joint(s) ${unknown.join(", ")}; available: ${[...new Set(selected.flatMap((i) => i.bones.map((b) => b.name)))].join(", ")}`,
+        { key: req.key },
+      );
+    inspect = {
+      ...(wanted ? { instances: new Set(wanted) } : {}),
+      ...(joints ? { joints: joints === "all" ? "all" : new Set(joints) } : {}),
+    };
+    rigs = selected.map(rigInspection);
+    if (!budget.addJson(rigs))
+      return fail(
+        "motion",
+        "motion.response-too-large",
+        "the rig description alone exceeds one response; select fewer instances",
+        { key: req.key },
+      );
+  }
   const sampling = sampleSection(
     r,
     req.key,
@@ -1058,6 +1198,7 @@ function evaluateNow(req: EvaluateRequest): EvaluateResult {
     true,
     undefined,
     budget,
+    inspect,
   );
   if (!sampling.ok) return sampling;
   const result = {
@@ -1065,6 +1206,7 @@ function evaluateNow(req: EvaluateRequest): EvaluateResult {
     key: req.key,
     motion: motionState(r.owned, r.session),
     samples: sampling.scenes,
+    ...(rigs ? { rigs } : {}),
     ...(range && events ? { events: { ...range, occurrences: events } } : {}),
   };
   // Final verification of the accumulated total against the real serialized bytes.
@@ -1557,6 +1699,17 @@ export interface PreviewRequest {
   readonly time?: number;
   /** Animated projects: render these exact times in the order given (a temporal contact sheet). */
   readonly times?: readonly number[];
+  /**
+   * Animated projects, profile mode: play the interval `[from, to]` (default the whole duration)
+   * at `fps` (default the profile's) as one registered APNG per view. A standalone looping clip
+   * loops by default; `loop` overrides.
+   */
+  readonly animate?: {
+    readonly from?: number;
+    readonly to?: number;
+    readonly fps?: number;
+    readonly loop?: boolean;
+  };
 }
 
 export interface PreviewView {
@@ -1630,6 +1783,21 @@ export interface PreviewData {
     }[];
   };
   readonly warnings: readonly RealizeDiagnostic[];
+  /** Animated preview requests: one registered APNG per selected view (no per-view PNGs). */
+  readonly animations?: readonly {
+    readonly index: number;
+    readonly name: string;
+    readonly azimuth: number;
+    readonly elevation: number;
+    readonly pixelsPerUnit: number;
+    /** Canvas shared by every frame: the union of the frame crops; `offset` is its top-left. */
+    readonly width: number;
+    readonly height: number;
+    readonly offset: readonly [number, number];
+    readonly timing: AnimationTiming;
+    /** Base64 APNG (RGBA8, straight alpha). */
+    readonly apng: string;
+  }[];
 }
 
 export type PreviewResult = Outcome<{ readonly preview: PreviewData }>;
@@ -1763,18 +1931,63 @@ function previewNow(req: PreviewRequest): PreviewResult {
     );
 
   const session = r.session;
+  let timing: AnimationTiming | undefined;
+  if (req.animate) {
+    if (!session)
+      return bad(
+        "preview.not-animated",
+        `'${req.key}' is not an animated project, so it has nothing to play; realize an asset with an animation, or a composition with motion`,
+      );
+    if (mode !== "profile")
+      return bad("preview.bad-request", "animated previews use a profile");
+    if (
+      req.time !== undefined ||
+      req.times !== undefined ||
+      req.sheet !== undefined ||
+      req.includeViews !== undefined
+    )
+      return bad(
+        "preview.bad-request",
+        "an animated preview takes its times from 'animate' and returns no stills or sheet",
+      );
+    const motion = r.owned.plan.motion;
+    const from = req.animate.from ?? 0;
+    const to = req.animate.to ?? motion.duration;
+    if (!(to <= motion.duration && from >= 0 && from < to))
+      return bad(
+        "preview.time-invalid",
+        `animation interval [${from}, ${to}] must lie within [0, ${motion.duration}] and be non-empty`,
+      );
+    const prod = r.model.find("production", profileInfo?.id as string);
+    // a standalone looping clip loops by default; a composition only when asked to
+    const loop =
+      req.animate.loop ??
+      (motion.mode === "clip" && motion.clips[0]?.loop === true);
+    try {
+      timing = animationTiming(
+        from,
+        to,
+        req.animate.fps ?? (prod?.fps as number),
+        loop,
+      );
+    } catch (e) {
+      return bad("preview.bad-request", errorMessage(e));
+    }
+  }
   const reason = unreliable.get(r.owned);
   if (
     reason &&
     !(session && req.times !== undefined) &&
-    !(session && req.time !== undefined)
+    !(session && req.time !== undefined) &&
+    !timing
   )
     return bad(
       "preview.state-unreliable",
       `the native model of '${req.key}' is not a reliable evaluated state (${reason}); evaluate or set a time (or pose) first, or request explicit time/times`,
     );
-  const timeList: readonly number[] | undefined =
-    req.times ?? (req.time !== undefined ? [req.time] : undefined);
+  const timeList: readonly number[] | undefined = timing
+    ? timing.frames.map((f) => f.time)
+    : (req.times ?? (req.time !== undefined ? [req.time] : undefined));
   if (req.times !== undefined && req.time !== undefined)
     return bad("preview.bad-request", "give either time or times, not both");
   if (timeList) {
@@ -1945,7 +2158,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
   restoreViewports();
 
   try {
-    const includeViews = req.includeViews ?? true;
+    const includeViews = !timing && (req.includeViews ?? true);
     const timed = session !== null && !restPlan;
     const refuse = (what: string): PreviewResult =>
       bad(
@@ -1953,7 +2166,51 @@ function previewNow(req: PreviewRequest): PreviewResult {
         `the encoded response (${what}) would be larger than one bridge response can carry (${budgets.response} characters; ${respBudget.used} so far); request fewer views or times per call, a smaller pixels_per_unit, or no per-view images`,
       );
     const views: PreviewView[] = [];
-    for (const { job, view, timeIndex, time } of rendered) {
+    let animations: PreviewData["animations"];
+    if (timing) {
+      const played = timing;
+      const out: NonNullable<PreviewData["animations"]>[number][] = [];
+      for (const job of selected) {
+        const own = rendered.filter((x) => x.job.index === job.index);
+        const canvas = registerFrames(
+          own.map(({ view }) => ({
+            width: view.width,
+            height: view.height,
+            data: view.rgba,
+            offset: view.offset,
+          })),
+        );
+        if (!imageFits(canvas.width, canvas.height, budgets.image))
+          return refuse("an animation canvas");
+        const bytes = encodeApngBytes(
+          canvas.width,
+          canvas.height,
+          canvas.frames.map((data, i) => ({
+            data,
+            delayNum: (played.frames[i] as AnimationFrameTime).delayNum,
+            delayDen: (played.frames[i] as AnimationFrameTime).delayDen,
+          })),
+          played.loop,
+          deflater(),
+        );
+        const item = {
+          index: job.index,
+          name: job.name,
+          azimuth: job.azimuth,
+          elevation,
+          pixelsPerUnit: ppu,
+          width: canvas.width,
+          height: canvas.height,
+          offset: canvas.offset,
+          timing: played,
+          apng: toBase64(bytes),
+        };
+        if (!respBudget.addJson(item)) return refuse("the animations");
+        out.push(item);
+      }
+      animations = out;
+    }
+    for (const { job, view, timeIndex, time } of timing ? [] : rendered) {
       const item: PreviewView = {
         timeIndex,
         time,
@@ -1980,7 +2237,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
       if (!respBudget.addJson(item)) return refuse(`${views.length + 1} views`);
       views.push(item);
     }
-    const wantSheet = req.sheet ?? rendered.length > 1;
+    const wantSheet = !timing && (req.sheet ?? rendered.length > 1);
     let sheet: PreviewData["sheet"];
     if (wantSheet) {
       const sheetViews: SheetView[] = rendered.map(({ job, view, time }) => ({
@@ -2073,6 +2330,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
         hostScale: HOST_SCALE,
         views,
         ...(sheet ? { sheet } : {}),
+        ...(animations ? { animations } : {}),
         warnings,
       },
     };

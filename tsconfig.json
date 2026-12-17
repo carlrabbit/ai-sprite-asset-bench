@@ -20,5 +20,13 @@
       "ai-sprite-asset-bench/author/operations": ["./src/author/operations.ts"]
     }
   },
-  "include": ["src", "tests", "integration", "scripts", "library", "examples", "productions"]
+  "include": [
+    "src",
+    "tests",
+    "integration",
+    "scripts",
+    "library",
+    "examples",
+    "productions"
+  ]
 }

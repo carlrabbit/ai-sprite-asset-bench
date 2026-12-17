@@ -1,0 +1,11 @@
+import { join, resolve } from "node:path";
+
+/**
+ * Where the reference productions of a host run are written: a fresh, ignored directory of the
+ * repository, outside the disposable editor profile, so that the artifacts survive the run.
+ */
+export const MOTION_REVIEW_DIR = join(
+  resolve(import.meta.dir, ".."),
+  ".tmp",
+  "m0017-review",
+);

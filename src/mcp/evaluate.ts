@@ -4,9 +4,10 @@
 
 import { isAbsolute, join, resolve } from "node:path";
 import { mergeBundles } from "../author/bundle";
-import { selectBundles, selectModel } from "../author/select";
+import { selectDefinitions, selectModelOrAsset } from "../author/select";
 import { author } from "../authoring/asset";
 import { loadRegistry } from "../authoring/registry";
+import { assembleScene } from "../authoring/scene";
 import { AuthoringError, type Diagnostic } from "../authoring/types";
 import { DiskSource, diskImporter } from "../cli/disk";
 
@@ -45,10 +46,33 @@ function evaluate(selection: Selection, cwd: string): Evaluation {
   const inWorkspace = (ref: string): string =>
     isAbsolute(ref) ? ref : join(workspace, ref);
   const sources = (selection.sources ?? []).map(inWorkspace);
-  const bundles = sources.length
-    ? selectBundles(workspace, sources, cwd, "workspace/", selection.library)
-    : ([] as ReturnType<typeof selectBundles>);
-  if (selection.model === undefined) {
+  const selected = sources.length
+    ? selectDefinitions(
+        workspace,
+        sources,
+        cwd,
+        "workspace/",
+        selection.library,
+      )
+    : null;
+  const bundles = selected?.bundles ?? [];
+  const picked =
+    selection.model !== undefined && /\.tsx?(#|$)/.test(selection.model)
+      ? selectModelOrAsset(workspace, inWorkspace(selection.model), cwd)
+      : null;
+  const physical = [
+    ...(selected?.physical ?? []),
+    ...(picked && "asset" in picked ? [picked.asset] : []),
+  ];
+  const modelRef =
+    selection.model === undefined
+      ? undefined
+      : picked === null
+        ? selection.model
+        : "model" in picked
+          ? picked.model
+          : undefined;
+  if (modelRef === undefined && physical.length === 0) {
     if (bundles.length === 0)
       return {
         ok: false,
@@ -70,20 +94,48 @@ function evaluate(selection: Selection, cwd: string): Evaluation {
         .map((d) => `${d.code}: ${d.message}`)
         .join("; "),
     );
-  const production = {
-    ...(selection.pixelsPerUnit
-      ? { pixelsPerUnit: selection.pixelsPerUnit }
-      : {}),
-    ...(bundles.length ? { sources: bundles } : {}),
-  };
+  const scale = selection.pixelsPerUnit
+    ? { pixelsPerUnit: selection.pixelsPerUnit }
+    : {};
+  if (modelRef === undefined) {
+    const scene = assembleScene(registry, {
+      bundles,
+      physical,
+      ...(selected ? { locate: selected.locate } : {}),
+      production: scale,
+    });
+    const only = picked && "asset" in picked ? picked.asset.key : undefined;
+    const asset = only
+      ? scene.assets.find((a) => a.name === only)
+      : scene.assets.length === 1
+        ? scene.assets[0]
+        : undefined;
+    return {
+      ok: true,
+      bundle: scene.bundle,
+      ...(asset ? { assetId: asset.lowered.assetId } : {}),
+      ...(scene.wire ? { authoring: scene.wire } : {}),
+      ...(scene.diagnostics.length
+        ? { sourceWarnings: scene.diagnostics }
+        : {}),
+    };
+  }
+  if (physical.length > 0)
+    return {
+      ok: false,
+      code: "source.input",
+      message:
+        "select either a 'model' or sources with physical assets, not both",
+    };
   const authored = author(registry, {
-    use: /\.tsx?(#|$)/.test(selection.model)
-      ? selectModel(workspace, inWorkspace(selection.model), cwd)
-      : selection.model,
+    use: modelRef,
     parameters: selection.parameters ?? {},
     ...(selection.variant ? { variant: selection.variant } : {}),
     ...(selection.name ? { name: selection.name } : {}),
-    production,
+    production: {
+      ...scale,
+      ...(bundles.length ? { sources: bundles } : {}),
+    },
   });
   return {
     ok: true,

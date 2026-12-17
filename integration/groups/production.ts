@@ -86,7 +86,7 @@ async function walk(dir: string, base = dir): Promise<string[]> {
 }
 
 /** Read a published package from disk exactly as a consumer would (manifest-relative paths). */
-async function readPackage(dir: string): Promise<Package> {
+export async function readPackage(dir: string): Promise<Package> {
   const manifest = JSON.parse(
     await readFile(join(dir, "manifest.json"), "utf8"),
   ) as Manifest;
@@ -105,7 +105,7 @@ const exists = (p: string) =>
     () => false,
   );
 
-async function produceOk(
+export async function produceOk(
   ctx: GroupContext,
   req: Record<string, unknown>,
 ): Promise<Extract<ProduceResult, { ok: true }>> {
@@ -132,7 +132,7 @@ const sprite = (
 };
 
 /** Structural closure every package must satisfy, whatever its content. */
-async function expectClosedPackage(pkg: Package): Promise<void> {
+export async function expectClosedPackage(pkg: Package): Promise<void> {
   const m = pkg.manifest;
   expect(m.schemaVersion).toBe(1);
   const layerIds = new Set(m.layers.map((l) => l.id));
@@ -185,7 +185,7 @@ async function expectClosedPackage(pkg: Package): Promise<void> {
 }
 
 /** Minimal test-only recomposition at one global pixel: higher q, then priority, then ascending id. */
-async function recomposePixel(
+export async function recomposePixel(
   pkg: Package,
   frame: number,
   dir: number,

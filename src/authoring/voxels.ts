@@ -8,10 +8,14 @@ import type { GeometryDef } from "../author/values";
 import { BUNDLE_VERSION, compileBundle } from "../domain";
 import { declaredMaterial, materialKey } from "./materials";
 import type { Box, V3 } from "./spatial";
-import { AuthoringError, type CellCm, type VoxelGeo } from "./types";
+import {
+  AUTHORED_SOURCE,
+  AuthoringError,
+  type CellCm,
+  type VoxelGeo,
+} from "./types";
 
-/** Logical source of every declaration lowered from physical authoring. */
-export const AUTHORED_SOURCE = "authoring";
+export { AUTHORED_SOURCE };
 
 export function evaluateGeometry(
   def: GeometryDef,

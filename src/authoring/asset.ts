@@ -4,6 +4,7 @@
 import type { ModelRef } from "../author/physical";
 import { planRealization, type RealizationPlan } from "../realize/plan";
 import { type Appearance, prepareAppearance } from "./appearance";
+import type { Articulation } from "./articulate";
 import { type Lowered, lower, type ProductionOptions } from "./lower";
 import {
   type Context,
@@ -24,6 +25,8 @@ export interface AuthorRequest {
   /** Asset identifier (default derived from the reusable id or model key). */
   readonly name?: string;
   readonly production?: ProductionOptions;
+  /** Publish the model on a concrete rig instead of a single static root. */
+  readonly articulation?: Articulation;
 }
 export interface Authored {
   readonly name: string;
@@ -65,7 +68,13 @@ export function author(reg: LoadedRegistry, req: AuthorRequest): Authored {
       );
     throw e;
   }
-  const lowered = lower(flat, name, reg.colorOf, req.production);
+  const lowered = lower(
+    flat,
+    name,
+    reg.colorOf,
+    req.production,
+    req.articulation,
+  );
   const planned = planRealization(lowered.model, {
     kind: "asset",
     id: lowered.assetId,

@@ -13,6 +13,9 @@ const BOOLEAN = new Set([
   "json",
   "check",
   "no-views",
+  "animate",
+  "overwrite",
+  "static-inspection",
 ]);
 
 export function parseArgs(argv: readonly string[]): Parsed {

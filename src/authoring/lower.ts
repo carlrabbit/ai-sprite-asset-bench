@@ -20,6 +20,12 @@ import {
 } from "../author/values";
 import { compileBundle, type ResolvedModel } from "../domain";
 import type { Bundle } from "../domain/declarations";
+import {
+  type Articulation,
+  type ArticulationReport,
+  articulate,
+  rigIds,
+} from "./articulate";
 import { declaredMaterial, mangle } from "./materials";
 import type { AssetPiece, FlatAsset } from "./model";
 import { eulerDegrees, rotToQuarterTurns, sizeOf, type V3 } from "./spatial";
@@ -124,6 +130,8 @@ export interface Lowered {
     partition: string;
     priority: number;
   }[];
+  /** Present for an articulated asset: which joint carries which component. */
+  readonly articulation: ArticulationReport | null;
 }
 
 export function lower(
@@ -131,6 +139,7 @@ export function lower(
   assetName: string,
   colorOf: (material: string) => string,
   production: ProductionOptions = {},
+  articulation?: Articulation,
 ): Lowered {
   if (flat.pieces.length === 0)
     throw new AuthoringError("lower.empty", "the model has no occupied pieces");
@@ -206,26 +215,35 @@ export function lower(
     seen.add(l.name);
   }
 
-  const contract = rigContract({
-    key: `${assetName}_contract`,
-    bones: [{ name: "root" }],
-  });
-  const staticRig = rig({
-    key: `${assetName}_rig`,
-    contract,
-    bones: [{ name: "root", position: [0, 0, 0] }],
-  });
+  // a static asset keeps every part on the one root bone at its authored frame
+  const bound = articulation ? articulate(flat, assetName, articulation) : null;
+  const usedRig =
+    bound?.rig ??
+    rig({
+      key: `${assetName}_rig`,
+      contract: rigContract({
+        key: `${assetName}_contract`,
+        bones: [{ name: "root" }],
+      }),
+      bones: [{ name: "root", position: [0, 0, 0] }],
+    });
+  const placeOf = (p: AssetPiece) => {
+    if (bound) return bound.place(p);
+    const e = eulerDegrees(rotToQuarterTurns(p.frame.r));
+    return { bone: "root", position: vec(p.frame.t), rotation: e };
+  };
   const appearanceLayers: Layer[] = layers.map((l) =>
     layer(
       l.name,
       l.priority,
       flat.pieces.flatMap((p, i) => {
         if (p.partition !== l.partition) return [];
-        const e = eulerDegrees(rotToQuarterTurns(p.frame.r));
+        const at = placeOf(p);
+        const e = at.rotation;
         return [
           part(partOf[i] as string, stubs[i] as ReturnType<typeof geometry>, {
-            attach: "root",
-            position: vec(p.frame.t),
+            attach: at.bone,
+            position: at.position,
             ...(e[0] || e[1] || e[2] ? { rotation: e } : {}),
           }),
         ];
@@ -234,7 +252,7 @@ export function lower(
   );
   const look = appearance({
     key: `${assetName}_appearance`,
-    rig: staticRig,
+    rig: usedRig,
     layers: appearanceLayers,
   });
   const b = flat.bounds;
@@ -273,7 +291,12 @@ export function lower(
         : [],
     ),
   );
-  const own = bundleOf(AUTHORED_SOURCE, [...geometryDefs, root, profile]);
+  const locate = articulation?.locate;
+  const own = bundleOf(
+    AUTHORED_SOURCE,
+    [...geometryDefs, root, profile],
+    locate ? { locate } : undefined,
+  );
   const owned: Bundle = {
     ...own,
     declarations: own.declarations.filter(
@@ -324,5 +347,12 @@ export function lower(
       generated: x.id.startsWith(`${AUTHORED_SOURCE}#`),
     })),
     layers,
+    articulation:
+      bound && articulation
+        ? {
+            ...rigIds(AUTHORED_SOURCE, bound.rig, locate),
+            ...bound.report,
+          }
+        : null,
   };
 }

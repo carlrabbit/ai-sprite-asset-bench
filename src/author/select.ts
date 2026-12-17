@@ -5,10 +5,10 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { AuthoringError } from "../authoring/types";
 import type { Bundle } from "../domain/declarations";
-import { bundleOf, definitionsIn } from "./bundle";
+import { bundleOf, definitionsIn, physicalAssetsIn } from "./bundle";
 import { loadModule } from "./load";
 import type { ModelRef } from "./physical";
-import { isDef } from "./values";
+import { isDef, type PhysicalAssetDef } from "./values";
 
 export interface Selected {
   /** Absolute file path. */
@@ -84,40 +84,65 @@ export function selectSource(
   };
 }
 
+const MODEL_TAGS = ["model", "configurable", "use"];
+
+/** The selected export of `ref`: a model reference or a physical asset. */
+export function selectModelOrAsset(
+  workspace: string,
+  ref: string,
+  cwd: string,
+): { model: ModelRef } | { asset: PhysicalAssetDef } {
+  const s = selectSource(workspace, ref, cwd, "model source");
+  const value =
+    s.exportName === undefined
+      ? (s.value as Record<string, unknown>).default
+      : s.value;
+  if (isDef(value) && value.$def === "physical")
+    return { asset: value as PhysicalAssetDef };
+  if (!isDef(value) || !MODEL_TAGS.includes(value.$def))
+    throw new AuthoringError(
+      "source.not-a-model",
+      `'${ref}' does not export a model, configurable model, configured use or physical asset (name one with '#export')`,
+      s.rel,
+    );
+  return { model: value as unknown as ModelRef };
+}
+
 /** The selected model: a model, configurable model or configured use. */
 export function selectModel(
   workspace: string,
   ref: string,
   cwd: string,
 ): ModelRef {
-  const s = selectSource(workspace, ref, cwd, "model source");
-  const value =
-    s.exportName === undefined
-      ? (s.value as Record<string, unknown>).default
-      : s.value;
-  if (
-    !isDef(value) ||
-    !["model", "configurable", "use"].includes((value as { $def: string }).$def)
-  )
+  const s = selectModelOrAsset(workspace, ref, cwd);
+  if ("asset" in s)
     throw new AuthoringError(
       "source.not-a-model",
-      `'${ref}' does not export a model, configurable model or configured use (name one with '#export')`,
-      s.rel,
+      `'${ref}' exports a physical asset where a model is expected`,
     );
-  return value as unknown as ModelRef;
+  return s.model;
+}
+
+export interface SelectedDefinitions {
+  /** Declarations of each selected source, qualified as `<prefix><workspace-relative path>#key`. */
+  readonly bundles: Bundle[];
+  /** Physical assets the selection exports or instances; they are lowered by the caller. */
+  readonly physical: PhysicalAssetDef[];
+  /** The source naming used for `bundles`, so later lowering names shared rigs identically. */
+  readonly locate: (file: string) => string;
 }
 
 /**
- * The declarations of each selected source, qualified as `<prefix><workspace-relative path>#key`.
- * A ref without `#export` selects every definition the module exports.
+ * The definitions of each selected source. A ref without `#export` selects every definition the
+ * module exports.
  */
-export function selectBundles(
+export function selectDefinitions(
   workspace: string,
   refs: readonly string[],
   cwd: string,
   prefix = "workspace/",
   library?: string,
-): Bundle[] {
+): SelectedDefinitions {
   const root = resolve(cwd, workspace);
   const libraryRoot = resolve(cwd, library ?? join(root, "library"));
   // Where a definition was written, independent of which export selected it and of the machine.
@@ -135,14 +160,31 @@ export function selectBundles(
     list.push(s.value);
     bySource.set(s.rel, list);
   }
-  return [...bySource].map(([rel, values]) => {
+  const bundles: Bundle[] = [];
+  const physical = new Set<PhysicalAssetDef>();
+  for (const [rel, values] of bySource) {
     const defs = definitionsIn(values);
-    if (defs.length === 0)
+    const assets = physicalAssetsIn(values);
+    if (defs.length === 0 && assets.length === 0)
       throw new AuthoringError(
         "source.no-definitions",
         `'${rel}' exports no domain definitions in the selection`,
         rel,
       );
-    return bundleOf(`${prefix}${rel}`, defs, { locate });
-  });
+    for (const a of assets) physical.add(a);
+    if (defs.length > 0)
+      bundles.push(bundleOf(`${prefix}${rel}`, defs, { locate }));
+  }
+  return { bundles, physical: [...physical], locate };
+}
+
+/** The declaration bundles of the selected sources (see `selectDefinitions`). */
+export function selectBundles(
+  workspace: string,
+  refs: readonly string[],
+  cwd: string,
+  prefix = "workspace/",
+  library?: string,
+): Bundle[] {
+  return selectDefinitions(workspace, refs, cwd, prefix, library).bundles;
 }

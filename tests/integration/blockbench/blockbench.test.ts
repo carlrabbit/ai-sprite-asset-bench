@@ -6,7 +6,7 @@
  * <group...>` or BLOCKBENCH_GROUPS; unknown names fail before any editor is launched.
  */
 import { expect, test } from "bun:test";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { makeContext } from "../../../integration/context";
@@ -20,6 +20,7 @@ import {
   waitFor,
   withHost,
 } from "../../../integration/host";
+import { MOTION_REVIEW_DIR } from "../../../integration/review";
 import { assertEditorIsolation } from "../../../integration/scenarios";
 import { parseSelection } from "../../../integration/selection";
 
@@ -39,13 +40,19 @@ test(
         // and its `fs` permission for the run's own artifact directory (sprite production output).
         // Nothing outside the run's profile is granted.
         prepare: async (profile) => {
+          await mkdir(MOTION_REVIEW_DIR, { recursive: true });
           await writeFile(
             join(profile, "plugin_permissions.json"),
             JSON.stringify({
               ai_sprite_asset_bench: {
                 allowed: {
                   net: true,
-                  fs: { directories: [join(profile, "m0003-artifacts")] },
+                  fs: {
+                    directories: [
+                      join(profile, "m0003-artifacts"),
+                      MOTION_REVIEW_DIR,
+                    ],
+                  },
                 },
               },
             }),

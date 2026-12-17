@@ -1,7 +1,13 @@
 // The public authoring API: `import { ... } from "ai-sprite-asset-bench/author"`.
 // Sources are ordinary trusted TypeScript evaluated by Bun; they never run in the editor.
 
-export { bundleOf, definitionsIn, mergeBundles } from "./bundle";
+export * from "./analysis";
+export {
+  bundleOf,
+  definitionsIn,
+  mergeBundles,
+  physicalAssetsIn,
+} from "./bundle";
 export {
   bool,
   type ConfigInput,
@@ -17,5 +23,6 @@ export {
   seed,
   string,
 } from "./config";
+export * from "./motion";
 export * from "./physical";
 export * from "./values";

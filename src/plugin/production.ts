@@ -316,7 +316,7 @@ export class PackageWriter {
 
 let zlibDeflate: ((raw: Uint8Array) => Uint8Array) | null | undefined;
 /** The host's zlib (a safe, permission-free module) for compact PNGs; stored blocks if unavailable. */
-function deflater(): ((raw: Uint8Array) => Uint8Array) | undefined {
+export function deflater(): ((raw: Uint8Array) => Uint8Array) | undefined {
   if (zlibDeflate === undefined) {
     zlibDeflate = null;
     try {

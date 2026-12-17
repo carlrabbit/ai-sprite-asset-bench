@@ -1,0 +1,8 @@
+{
+  "id": "model.furniture.cupboard",
+  "kind": "parametric_model",
+  "summary": "Low cupboard with a reusable hinged leaf and handle; a matching one-hinge rig module.",
+  "category": "furniture",
+  "uses": ["detailing.pattern"],
+  "source": "model.ts#cupboard"
+}

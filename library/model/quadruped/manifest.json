@@ -1,0 +1,7 @@
+{
+  "id": "model.animal.quadruped",
+  "kind": "parametric_model",
+  "summary": "Dog-like quadruped in independently attachable segments, with a matching articulated rig module.",
+  "category": "organisms.mammal.dog",
+  "source": "model.ts#quadrupedBody"
+}

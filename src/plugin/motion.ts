@@ -19,7 +19,11 @@ import {
   type RealizeTarget,
 } from "../realize/plan";
 import { chainJobs, prerequisiteJobs } from "../realize/schedule";
-import { hostApi, type NativeLocator } from "./native";
+import {
+  type NativeGroup as Group,
+  hostApi,
+  type NativeLocator,
+} from "./native";
 import { applyPlan, type Owned } from "./realizer";
 import {
   type IkOutcome,
@@ -213,6 +217,11 @@ export interface SampledInstance {
     readonly name: string;
     readonly bone: string;
   })[];
+  /** Selected joints (inspection requests only): evaluated native world frames. */
+  readonly joints?: readonly (FrameSample & {
+    readonly name: string;
+    readonly parent: string | null;
+  })[];
   readonly clip: {
     readonly animation: string;
     readonly start: number;
@@ -262,6 +271,7 @@ const sampleOf = (f: Frame): FrameSample => ({
 export function readInstances(
   owned: Owned,
   plan: RealizationPlan,
+  joints?: ReadonlySet<string> | "all",
 ): SampledInstance[] {
   return plan.instances.map((inst): SampledInstance => {
     const nat = owned.instances.get(inst.name);
@@ -288,6 +298,17 @@ export function readInstances(
           worldFrame((nat.anchors.get(a.name) as NativeLocator).mesh),
         ),
       })),
+      ...(joints
+        ? {
+            joints: inst.bones
+              .filter((b) => joints === "all" || joints.has(b.name))
+              .map((b) => ({
+                name: b.name,
+                parent: b.parent,
+                ...sampleOf(worldFrame((nat.bones.get(b.name) as Group).mesh)),
+              })),
+          }
+        : {}),
       clip: info?.clock
         ? {
             animation: info.animation,
@@ -310,9 +331,10 @@ export function readSample(
   owned: Owned,
   session: MotionSession,
   evaluation: Evaluation,
+  joints?: ReadonlySet<string> | "all",
 ): SceneSample {
   const plan = evaluation.plan;
-  const instances = readInstances(owned, plan);
+  const instances = readInstances(owned, plan, joints);
   const active = new Set(plan.motion.active);
   const constraints = plan.motion.constraints.map(
     (c, index): SampledConstraint => ({

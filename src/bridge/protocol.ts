@@ -10,7 +10,9 @@
 // ignore the new request fields and answer with a static state, so the versions must match.
 // 3: `produce` (sprite package production written directly by the plugin). An older plugin does not
 // know the operation and must never be mistaken for one that can produce packages.
-export const BRIDGE_PROTOCOL = 4;
+// 4: authoring appearance extension on `realize`.
+// 5: `evaluate` rig inspection and animated (APNG) `preview`.
+export const BRIDGE_PROTOCOL = 5;
 export const DEFAULT_PORT = 48731;
 /**
  * Largest frame body in UTF-8 bytes: what the 4-byte unsigned length prefix can express. Whether
