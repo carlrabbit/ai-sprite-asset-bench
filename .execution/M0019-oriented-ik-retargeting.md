@@ -1,6 +1,6 @@
 # M0019 execution ledger
 
-State: implementation delivered; awaiting planner review. REV-01 and DOC-01 are open.
+State: A2 corrections pending after first planner review. REV-01 and DOC-01 are open.
 Intended executor: Claude Sonnet (owner selection, observational metadata only).
 Actual executor: a Claude Code agent. Environment: Windows 11 Pro, Bun 1.4.5,
 Blockbench 5.2.4; no persistent installation or host change.
@@ -14,6 +14,9 @@ Blockbench 5.2.4; no persistent installation or host change.
 | AC-07 | Structural serial-split retargeting | delivered | Lower spine split 0.5/0.5 as an exact per-track quaternion power. Unit fixture with noncommuting keys; `checks/split-spine.json`: shared joint angle difference 4e-8 rad for breathing and walk. |
 | AC-05 | Reference rigs and convincing animations | delivered; quality judgement is REV-01 | `productions/m0019/`: stationary grip, oriented cupboard, two-handed case, compact walk and run, split-spine walk and breathing. |
 | AC-06 | Numerical and publication verification | delivered, with the launch deviation below | `docs/research/references/M0019-animation-review/` (index, checks, APNGs, contact sheets); color/depth packages produced and closed-package checked for all seven references. |
+| C01 | Diagnose and correct combined native production failure | pending | |
+| C02 | Validate complete ordered IK chain correspondence | pending | |
+| C03 | Explicit anatomical orientation reference mapping | pending | |
 | REV-01 | Planner qualitative and technical review | pending | |
 | DOC-01 | Planner authority reconciliation and closure | pending | |
 
