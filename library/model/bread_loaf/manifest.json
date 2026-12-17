@@ -1,5 +1,5 @@
 {
-  "id": "model.bread_loaf",
+  "id": "model.goods.loaf",
   "kind": "fixed_model",
   "summary": "Rounded bread loaf with scored crown and exposed crumb at one end.",
   "category": "goods.food.prepared_food.bread",

@@ -1,5 +1,5 @@
 {
-  "id": "model.lettuce",
+  "id": "model.goods.lettuce",
   "kind": "fixed_model",
   "summary": "Lettuce head with irregular layered leaves and pale heart.",
   "category": "goods.food.fresh_food.vegetable",

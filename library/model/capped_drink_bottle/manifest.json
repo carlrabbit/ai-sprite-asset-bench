@@ -1,5 +1,5 @@
 {
-  "id": "model.capped_drink_bottle",
+  "id": "model.container.bottle",
   "kind": "parametric_model",
   "summary": "Octagonal drink bottle with stepped shoulder, neck, cap and independently printed labels.",
   "category": "containers.rigid_container.bottle",

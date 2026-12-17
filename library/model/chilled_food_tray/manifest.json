@@ -1,5 +1,5 @@
 {
-  "id": "model.chilled_food_tray",
+  "id": "model.goods.chilled_tray",
   "kind": "parametric_model",
   "summary": "Filled retail meat tray with a rim and printed top label.",
   "category": "goods.food.fresh_food.meat",

@@ -1,5 +1,5 @@
 {
-  "id": "model.apple",
+  "id": "model.goods.apple",
   "kind": "parametric_model",
   "summary": "Stepped apple with a stem, leaf and configurable skin color.",
   "category": "goods.food.fresh_food.fruit",

@@ -1,5 +1,5 @@
 {
-  "id": "model.gable_carton",
+  "id": "model.container.carton",
   "kind": "parametric_model",
   "summary": "Gable-top carton with a folded ridge and configurable printed side and front.",
   "category": "containers.rigid_container.carton",

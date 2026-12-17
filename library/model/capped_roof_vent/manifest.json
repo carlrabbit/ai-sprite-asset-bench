@@ -1,5 +1,5 @@
 {
-  "id": "model.capped_roof_vent",
+  "id": "model.appliance.roof_vent",
   "kind": "fixed_model",
   "summary": "Roof vent with flashing, tall stack and raised weather hood.",
   "category": "appliances.climate_control.ventilation_unit",

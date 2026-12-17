@@ -1,5 +1,5 @@
 {
-  "id": "model.hand_truck",
+  "id": "model.vehicle.hand_truck",
   "kind": "fixed_model",
   "summary": "Two-wheeled stock hand truck with stepped tires, toe plate and grips.",
   "category": "vehicles.offroad_vehicle.cart",
