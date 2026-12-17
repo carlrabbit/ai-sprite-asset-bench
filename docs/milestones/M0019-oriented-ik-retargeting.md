@@ -4,7 +4,7 @@
 **State:** draft
 **Type:** feature
 **Date:** 2026-12-17
-**Provisional baseline:** 7d84c1715609b05e11fe03ce01a0541b653af2f9 (M0018 PR #23, not yet merged).
+**Baseline:** f067c36a40c98a045057f950658042e69b74e358 (M0018 merged).
 **Branch:** planning/M0019-oriented-ik-retargeting
 
 ## Implementation responsibility
@@ -37,7 +37,7 @@ Excluded: custom IK, external IK libraries, Blockbench replacement, cross-anatom
 
 ## Validation
 Use actual native samples, not target declarations. Contrast position-only and oriented goals, rotated parent and nonzero grip offset, reachable/unreachable targets, downstream anchors, conflict/cycle cases and shuffled time requests. Compare source/target motion intent, external contact and loop continuity; reject invalid mappings. Use existing M0017/M0018 numerical evidence and focused native articulation group; one owned host launch where feasible. No routine implementer visual analysis. See seed for proposed thresholds and discriminators.
-Feasibility: repository source inspected; Windows 11/Bun/Blockbench 5.2.4 route documented by prior milestones, not independently executed here. Owner-selected Luna or Haiku executor not yet recorded. No persistent setup changes authorized. Draft until M0018 baseline accepted, retarget contract resolved and concrete seeds reviewed. No release qualification in scope.
+Feasibility: repository source inspected; Windows 11/Bun/Blockbench 5.2.4 route documented by prior milestones, not independently executed here. Owner-selected Luna or Haiku executor not yet recorded. No persistent setup changes authorized. Draft until retarget contract resolved and concrete seeds reviewed. No release qualification in scope.
 
 ## Documentation and completion
 Follow AGENTS.md, docs/PROJECT-GUIDANCE.md, docs/ENGINEERING.md and existing specs. Planner owns prose; implementer owns executable assets/tests/generated metadata and factual ledger. No merge authorization. Record actual deviations and limitations at closure.

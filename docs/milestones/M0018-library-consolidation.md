@@ -1,6 +1,6 @@
 # Milestone — Planner-led animated asset production
 
-**ID:** M0018. **State:** review correction pending — impact-boundary verification. **Date:** 2026-12-17. **Baseline:** `c8deeb9e6303542bad14ca947e530d7d855082d0`. **Branch:** planning/M0018-library-consolidation.
+**ID:** M0018. **State:** done. **Date:** 2026-12-17. **Baseline:** `c8deeb9e6303542bad14ca947e530d7d855082d0`. **Branch:** planning/M0018-library-consolidation.
 
 ## Goal
 Produce convincing coordinated tipping gondola/falling product and cyclic humanoid running animations using existing physical assets and M0017 capabilities. This is the planner–implementer animation production assignment, not a library-selection assignment or framework extension.
@@ -28,4 +28,4 @@ The executor used the existing Windows 11/Bun/Blockbench 5.2.4 route. Planner pr
 
 ## Accepted outcome
 
-PRE-01/02, AC-01–03 and qualitative acceptance remain accepted after focused C01–C04 corrections. AC-04 is reopened solely for impact-boundary verification: use the actual production impact time (0.9644103618 s), not the stale 0.98 s constant, and verify native transform continuity around that boundary. Keep the accepted animation unchanged unless the check demonstrates a defect. Reconcile evidence before final closure. The owner accepted initial APNGs; the corrected incident was technically reviewed without independent replay. See [final evidence](../research/references/M0018-animation-review/) and [ledger](../../.execution/M0018-library-consolidation.md). No framework changes. Remaining limitations: sampled rather than continuous collision verification, geometric shoe-roll characterization rather than complete no-slip analysis. Retargeting and orientation-aware IK remain future work. Documentation reconciled to current evidence; final closure and merge remain pending.
+PRE-01/02, AC-01–03 and qualitative acceptance remain accepted after focused C01–C04 corrections. AC-04 accepted after C05: production events supply actual release/impact boundaries; reported native gaps 0.800 mm and 0.000654 rad meet existing tolerances. Motion tracks unchanged. The owner accepted initial APNGs; the corrected incident was technically reviewed without independent replay. See [final evidence](../research/references/M0018-animation-review/) and [ledger](../../.execution/M0018-library-consolidation.md). No framework changes. Remaining limitations: sampled rather than continuous collision verification, geometric shoe-roll characterization rather than complete no-slip analysis. Retargeting and orientation-aware IK remain future work. Documentation reconciled; milestone complete.
