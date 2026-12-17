@@ -44,7 +44,7 @@ export const rotateBy = (q: Q, v: readonly number[]): V3 => {
   );
   return [x, y, z];
 };
-export const then = (parent: Pose, child: Pose): Pose => {
+export const within = (parent: Pose, child: Pose): Pose => {
   const p = rotateBy(parent.rotation, child.position);
   return {
     position: [
