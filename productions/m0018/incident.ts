@@ -85,11 +85,15 @@ const impactAfterRelease = 0.33;
 const impactTime = release + impactAfterRelease;
 const c0 = shelfAt([0.5, 1.15, 0.91], release);
 const center = (t: number): Vec3 => {
-  if (t <= release)
-    return shelfAt(
-      [0.5, 1.15, 0.7 + 0.21 * Math.max(0, Math.min(1, (t - 0.3) / 0.35))],
-      t,
-    );
+  if (t <= 0.45) return shelfAt([0.5, 1.11, 0.7 + (0.08 * t) / 0.45], t);
+  if (t <= 0.53) {
+    const u = (t - 0.45) / 0.08;
+    return shelfAt([0.5, 1.11 + 0.04 * u, 0.78 + 0.03 * u], t);
+  }
+  if (t <= release) {
+    const u = (t - 0.53) / (release - 0.53);
+    return shelfAt([0.5, 1.15, 0.81 + 0.1 * u], t);
+  }
   const d = t - release;
   if (d <= impactAfterRelease)
     return [c0[0], c0[1] - 0.5 * d - 4.905 * d * d, c0[2] + 2.8 * d];
