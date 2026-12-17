@@ -1,0 +1,59 @@
+{
+  "name": "gondola-incident",
+  "source": "productions/m0018/incident.ts",
+  "target": "--composition m0018_gondola_incident",
+  "clip": "m0018_gondola_incident",
+  "profile": "motion_review",
+  "animations": [
+    {
+      "view": "side",
+      "file": "apng/gondola-incident.side.apng",
+      "width": 240,
+      "height": 156,
+      "offset": [
+        -240,
+        -122
+      ],
+      "frames": 37,
+      "fps": 16,
+      "loop": false,
+      "seconds": 2.2625,
+      "timing_error_seconds": 0
+    },
+    {
+      "view": "oblique",
+      "file": "apng/gondola-incident.oblique.apng",
+      "width": 200,
+      "height": 190,
+      "offset": [
+        -143,
+        -107
+      ],
+      "frames": 37,
+      "fps": 16,
+      "loop": false,
+      "seconds": 2.2625,
+      "timing_error_seconds": 0
+    }
+  ],
+  "contact_sheet": {
+    "file": "sheets/gondola-incident.png",
+    "view": "side",
+    "times": [
+      0,
+      0.3143,
+      0.6286,
+      0.9429,
+      1.2571,
+      1.5714,
+      1.8857,
+      2.2
+    ]
+  },
+  "package": {
+    "frames": 37,
+    "directions": 3,
+    "layers": 2
+  },
+  "max_ik_residual_m": null
+}

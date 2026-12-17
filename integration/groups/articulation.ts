@@ -213,6 +213,23 @@ const asset = (
 
 export const REFERENCES: readonly Reference[] = [
   asset(
+    "humanoid-run",
+    "productions/m0018/run",
+    "worker",
+    "humanoid_run",
+    ["side", "oblique", "front"],
+    loopSpread(0.72),
+  ),
+  {
+    name: "gondola-incident",
+    source: "productions/m0018/incident",
+    target: ["--composition", "m0018_gondola_incident"],
+    clip: "m0018_gondola_incident",
+    views: ["side", "oblique"],
+    sheet: spread(2.2),
+    sheetView: "side",
+  },
+  asset(
     "humanoid-walk",
     "humanoid",
     "worker",
@@ -328,7 +345,7 @@ async function produceReference(
 ): Promise<void> {
   const port = await startBridge(ctx, CLI_TOKEN);
   try {
-    const source = `${P}/${r.source}.ts`;
+    const source = `${r.source.includes("/") ? r.source : `${P}/${r.source}`}.ts`;
     const key = `ref-${r.name}`;
     const apngDir = join(MOTION_REVIEW_DIR, "apng");
     const sheetDir = join(MOTION_REVIEW_DIR, "sheets");

@@ -1,0 +1,74 @@
+{
+  "name": "humanoid-run",
+  "source": "productions/m0018/run.ts",
+  "target": "--asset worker --animation humanoid_run",
+  "clip": "humanoid_run",
+  "profile": "motion_review",
+  "animations": [
+    {
+      "view": "side",
+      "file": "apng/humanoid-run.side.apng",
+      "width": 79,
+      "height": 132,
+      "offset": [
+        -46,
+        -126
+      ],
+      "frames": 12,
+      "fps": 16,
+      "loop": true,
+      "seconds": 0.72,
+      "timing_error_seconds": 0
+    },
+    {
+      "view": "front",
+      "file": "apng/humanoid-run.front.apng",
+      "width": 46,
+      "height": 138,
+      "offset": [
+        -23,
+        -123
+      ],
+      "frames": 12,
+      "fps": 16,
+      "loop": true,
+      "seconds": 0.72,
+      "timing_error_seconds": 0
+    },
+    {
+      "view": "oblique",
+      "file": "apng/humanoid-run.oblique.apng",
+      "width": 77,
+      "height": 139,
+      "offset": [
+        -45,
+        -125
+      ],
+      "frames": 12,
+      "fps": 16,
+      "loop": true,
+      "seconds": 0.72,
+      "timing_error_seconds": 0
+    }
+  ],
+  "contact_sheet": {
+    "file": "sheets/humanoid-run.png",
+    "view": "side",
+    "times": [
+      0,
+      0.09,
+      0.18,
+      0.27,
+      0.36,
+      0.45,
+      0.54,
+      0.63
+    ]
+  },
+  "package": {
+    "frames": 12,
+    "directions": 3,
+    "layers": 5
+  },
+  "max_ik_residual_m": 0.00004750224287636181
+}
