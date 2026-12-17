@@ -3,20 +3,61 @@
 > Completeness inventory; milestone remains authoritative.
 
 **Milestone:** docs/milestones/M0017-articulated-physical-assets-and-animation.md
-**Updated:** 2026-12-17 (planner A1 amendment, ready)
+**Updated:** 2026-12-17 (implementation delivered, awaiting planner review)
+**Implementation revision:** `3a7c06db1d42356babbe986752db9ec6d58e0365`
+**Review artifacts:** `docs/research/references/M0017-animation-review/` (`index.json`, `apng/`, `sheets/`)
 
 | ID | Material outcome | Status | Brief result |
 |---|---|---|---|
-| AC-01 | Integrate reusable physical component subtrees, explicit bone bindings, rig rest transforms and animated anchors with the existing domain lowering. | pending | — |
-| AC-02 | Preserve localized surface appearance, per-instance identity, partitions and deterministic color/depth publication on articulated and composed assets. | pending | — |
-| AC-03 | Provide direct source-based CLI realization, clip/pose/composition selection, temporal inspection and production; maintain corresponding existing MCP capability. | pending | — |
-| AC-04 | Generate deterministic registered APNG color previews for selected views and animation intervals, without changing production packages. | pending | — |
-| AC-05 | Author reusable reference humanoid, quadruped and mechanical rigs with clear source-local ownership, anchors, IK chains and independently attachable geometry. | pending | — |
-| AC-06 | Deliver original hinged/sliding door, humanoid and quadruped walk, reach and breathing reference animations, using FK, IK and ordinary TS procedural track generation as appropriate. | pending | — |
-| AC-07 | Deliver a coordinated humanoid/cupboard interaction and demonstrate appearance/rig/clip reuse across two concrete variants. | pending | — |
-| AC-08 | Verify actual source-based native evaluation, reference motion and APNG/PNG outputs through numerical/structural/pixel/file checks; preserve existing static authoring and motion contracts and supply factual completion evidence with reviewer-accessible original motion artifacts. | pending | — |
-| AC-09 | Deliver reusable TypeScript motion-authoring helpers and compact programmatic sampled-motion inspection/validation helpers, exercised by reference assets and independent numeric checks without routine visual analysis. | pending | — |
+| AC-01 | Integrate reusable physical component subtrees, explicit bone bindings, rig rest transforms and animated anchors with the existing domain lowering. | delivered | `physicalAsset` (`src/author/values.ts`), `src/authoring/articulate.ts`; nested reused door leaf and handle in the cupboard; frame regions become anchors. |
+| AC-02 | Preserve localized surface appearance, per-instance identity, partitions and deterministic color/depth publication on articulated and composed assets. | delivered | Per-asset layer renaming and per-target filtering (`src/authoring/scene.ts`, `wireForTarget`); pixel, partition and color/depth mask checks on the real host. |
+| AC-03 | Provide direct source-based CLI realization, clip/pose/composition selection, temporal inspection and production; maintain corresponding existing MCP capability. | delivered | CLI `--source/--asset/--composition/--animation/--pose`, `evaluate`, `preview --animate`; MCP `evaluate.inspect`, `preview.animate`. |
+| AC-04 | Generate deterministic registered APNG color previews for selected views and animation intervals, without changing production packages. | delivered | `src/preview/apng.ts`; decoded frames equal timed renders padded by offset. |
+| AC-05 | Author reusable reference humanoid, quadruped and mechanical rigs with clear source-local ownership, anchors, IK chains and independently attachable geometry. | delivered | `library/model/{humanoid,quadruped,cupboard,sliding_door}`; catalog regenerated (38 records). |
+| AC-06 | Deliver original hinged/sliding door, humanoid and quadruped walk, reach and breathing reference animations, using FK, IK and ordinary TS procedural track generation as appropriate. | delivered | `productions/motion_reference/`. Artistic quality is not assessed (REV-01). |
+| AC-07 | Deliver a coordinated humanoid/cupboard interaction and demonstrate appearance/rig/clip reuse across two concrete variants. | delivered | `interaction.ts`; `worker` and `visitor` share one rig and clips. |
+| AC-08 | Verify actual source-based native evaluation, reference motion and APNG/PNG outputs through numerical/structural/pixel/file checks; preserve existing static authoring and motion contracts and supply factual completion evidence with reviewer-accessible original motion artifacts. | delivered | See Validation. |
+| AC-09 | Deliver reusable TypeScript motion-authoring helpers and compact programmatic sampled-motion inspection/validation helpers, exercised by reference assets and independent numeric checks without routine visual analysis. | delivered | `src/author/motion.ts`, `src/author/analysis.ts`. No rendered image was viewed during implementation. |
 | REV-01 | Planner: review original reference animations and source, relay focused corrections as warranted, and accept convincing motion and established capability; no executor experiment. | pending | Planner-owned at review/closure. |
 | DOC-01 | Planner: reconcile target/delivered specs, architecture, API/direct operation guidance, executable examples navigation and modeling/review prompts with actual implementation facts at review/closure. | pending | Planner-owned at review/closure. |
 
-No implementation or executable verification claimed by planning.
+## Validation
+
+Windows 11, Bun 1.4.5, Blockbench 5.2.4.
+
+- Baseline at `b1a21ff`: `bun run check:static` failed on a formatting error in `tsconfig.json` (fixed here); 401 unit tests passed.
+- `bun run check:static` on the implementation: pass; 423 unit tests; catalog ok (38 records). Two `noExplicitAny` warnings in `integration/groups/mcp.ts` predate this work.
+- `bun run test:integration:blockbench authoring motion preview production composition mcp articulation`: pass, one owned launch, 36,261 assertions, 257 s, graceful shutdown, 0 cleanup failures. This ran on the working tree before the last added test assertions.
+- `bun run test:integration:blockbench articulation` at the implementation revision: pass, 28,636 assertions, 168 s, graceful shutdown, 0 cleanup failures. This run produced the committed review artifacts.
+- Infrastructure category not run: host process and lifecycle code (`integration/host.ts`, `integration/process.ts`) is unchanged. The host test now also grants the plugin write access to `.tmp/m0017-review` in its disposable profile.
+
+Measured on native samples (meters; full values in `index.json`):
+
+| Check | Result |
+|---|---|
+| Humanoid walk stance slip at 0.645 m/s | 0.00014 |
+| Quadruped walk stance slip at 0.364 m/s | 0.00012 |
+| Lowest sole (humanoid, quadruped) | -0.00009, -0.00006 |
+| Swing clearance (humanoid, quadruped) | 0.100, 0.070 |
+| Reach endpoint error | 0.00006 |
+| Interaction wrist-to-handle gap inside follow | 0.00005 |
+| Same gap before and after follow | 0.214, 0.194 |
+| Loop seam (both walks, breathing) | 0 |
+
+## Decisions and deviations
+
+- Quadruped hind legs use two-segment IK (thigh to hock) with a computed hock rotation, the seed's fallback. Three-segment FABRIK was not tried first.
+- Bridge protocol 4 → 5. Plugin, CLI and MCP server must come from the same build.
+- MCP returns animations with MIME type `image/png`: APNG is a valid PNG and clients commonly reject `image/apng`.
+- A non-looping APNG holds its exact final frame for one frame interval, so it plays for duration + 1/fps. Delays are written as 1/fps, or in 1/10000 s when an interval is shorter; no error accumulates.
+- Bone assignment lives in a rig module beside each model, so the models stay usable as static assets.
+- The CLI `produce` failure message now reports the plugin's failure text.
+- `tsconfig.json` includes `productions`.
+
+## Limitations
+
+- The figures are built from stepped boxes. Joint cohesion, silhouette and how convincing the motion looks need planner and owner review.
+- No collision or self-penetration checking.
+- Walks are in place; world travel is the consumer's, at the nominal speeds above.
+- Code that imports a rig module directly, before the source loader has run, gets a different contract id than the loaded asset and fails with `motion.contract-mismatch`. CLI and MCP source selection are not affected.
+- The MCP `get_reference` topics and project prose do not yet describe articulated assets, the new CLI options or APNG previews (DOC-01).
