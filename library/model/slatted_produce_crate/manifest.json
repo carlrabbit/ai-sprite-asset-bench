@@ -1,5 +1,5 @@
 {
-  "id": "model.slatted_produce_crate",
+  "id": "model.container.produce_crate",
   "kind": "parametric_model",
   "summary": "Open produce crate with slatted walls and an optional raised display insert.",
   "category": "containers.rigid_container.crate",

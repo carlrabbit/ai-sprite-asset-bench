@@ -1,5 +1,5 @@
 {
-  "id": "model.wood_pallet",
+  "id": "model.container.pallet",
   "kind": "fixed_model",
   "summary": "Slatted timber pallet with three runners and a named support deck.",
   "category": "containers.transport_support.pallet",

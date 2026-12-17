@@ -1,5 +1,5 @@
 {
-  "id": "model.orange",
+  "id": "model.goods.orange",
   "kind": "parametric_model",
   "summary": "Stepped orange with configurable rind color.",
   "category": "goods.food.fresh_food.fruit",

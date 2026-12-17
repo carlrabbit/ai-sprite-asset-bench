@@ -1,5 +1,5 @@
 {
-  "id": "model.service_bollard",
+  "id": "model.infrastructure.bollard",
   "kind": "fixed_model",
   "summary": "Ochre safety bollard with dark band, cap and base plate.",
   "category": "infrastructure.boundary.bollard",
