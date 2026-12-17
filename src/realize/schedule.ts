@@ -1,7 +1,7 @@
 // Pure dependency scheduling of IK chain solves at chain/bone granularity.
 //
 // A chain job *writes* the rotations of its chain bones except the end bone (the solver rotates
-// each bone toward the next) and *reads* the rotations that move what it starts from: the strict
+// each bone toward the next; an oriented job also writes the end bone's rotation) and *reads* the rotations that move what it starts from: the strict
 // ancestors of the chain root (they carry the root pivot, the holder frame of a local target, and
 // the whole chain), plus, for a follow, the rotations that move the followed anchor. A job must
 // run after every job that writes something it reads. Independent chains - also on one instance -
@@ -42,13 +42,14 @@ function strictAncestors(inst: PlanInstance, bone: string): string[] {
   return out;
 }
 
-/** Rotations that move a point attached to `bone` with local offset `offset`. */
+/** Rotations that move a point attached to `bone` with local offset `offset` (null: a frame). */
 function anchorReads(
   inst: PlanInstance,
   bone: string,
-  offset: readonly [number, number, number],
+  offset: readonly [number, number, number] | null,
 ): string[] {
-  const own = offset[0] === 0 && offset[1] === 0 && offset[2] === 0;
+  const own =
+    offset !== null && offset[0] === 0 && offset[1] === 0 && offset[2] === 0;
   // An anchor on a bone's own pivot is not moved by that bone's rotation, only by its ancestors'.
   return [...(own ? [] : [bone]), ...strictAncestors(inst, bone)].map((b) =>
     boneKey(inst.name, b),
@@ -83,7 +84,12 @@ export function chainJobs(plan: RealizationPlan): ChainJob[] {
           (a) => a.name === c.constraint?.targetAnchor,
         );
         if (ti && anchor) {
-          for (const r of anchorReads(ti, anchor.bone, anchor.position))
+          // an oriented follow reads the anchor's rotation too: the bone itself always counts
+          for (const r of anchorReads(
+            ti,
+            anchor.bone,
+            c.oriented ? null : anchor.position,
+          ))
             reads.add(r);
           follow = { instance: ti.name, anchor: anchor.name };
         }
@@ -94,7 +100,9 @@ export function chainJobs(plan: RealizationPlan): ChainJob[] {
         chain: c.name,
         driver: c.driver,
         constraint: c.constraint?.index ?? null,
-        writes: c.bones.slice(0, -1).map((b) => boneKey(inst.name, b)),
+        writes: (c.oriented ? c.bones : c.bones.slice(0, -1)).map((b) =>
+          boneKey(inst.name, b),
+        ),
         reads: [...reads],
         follow,
       });

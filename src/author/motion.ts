@@ -2,7 +2,10 @@
 // source could write by hand. Time is in seconds, distances in meters, angles in degrees. Which
 // joint moves how much is the source's choice; nothing here knows an anatomy.
 
-import type { KeyInput, Vec3 } from "./values";
+import { eulerMatrix, matQuat } from "../domain/math";
+import { compose, frameOf, invert, matrixToEuler } from "../realize/frames";
+import { quatMatrix, slerp } from "../realize/motion";
+import type { KeyInput, PoseKeyInput, Vec3 } from "./values";
 
 const DEG = 180 / Math.PI;
 
@@ -91,6 +94,65 @@ export function easedKeys(
     }
   }
   return out;
+}
+
+/**
+ * `easedKeys` for full-transform waypoints: smoothstep timing inside every segment, linear
+ * position and shortest quaternion path between the waypoint rotations.
+ */
+export function easedPoseKeys(
+  waypoints: readonly PoseKeyInput[],
+  perSegment = 6,
+): PoseKeyInput[] {
+  const first = waypoints[0];
+  if (!first) return [];
+  const out: PoseKeyInput[] = [[first[0], tidy(first[1]), tidy(first[2])]];
+  for (let i = 1; i < waypoints.length; i++) {
+    const [t0, a, qa] = waypoints[i - 1] as PoseKeyInput;
+    const [t1, b, qb] = waypoints[i] as PoseKeyInput;
+    if (!(t1 > t0))
+      throw new Error("easedPoseKeys needs strictly increasing times");
+    const from = matQuat(eulerMatrix(qa));
+    const to = matQuat(eulerMatrix(qb));
+    const same =
+      a.every((x, k) => x === b[k]) && qa.every((x, k) => x === qb[k]);
+    const steps = same ? 1 : Math.max(1, perSegment);
+    for (let s = 1; s <= steps; s++) {
+      const u = smoothstep(s / steps);
+      out.push([
+        s === steps ? t1 : round(t0 + ((t1 - t0) * s) / steps),
+        tidy([
+          a[0] + (b[0] - a[0]) * u,
+          a[1] + (b[1] - a[1]) * u,
+          a[2] + (b[2] - a[2]) * u,
+        ]),
+        s === steps
+          ? tidy(qb)
+          : tidy(matrixToEuler(quatMatrix(slerp(from, to, u)))),
+      ]);
+    }
+  }
+  return out;
+}
+
+/** A rigid pose: position (m) and Euler degrees (fixed X, Y, Z), in some parent space. */
+export interface Pose {
+  readonly position: Vec3;
+  readonly rotation: Vec3;
+}
+
+/** `child`, expressed in `parent`'s frame, expressed in `parent`'s space. */
+export function composePose(parent: Pose, child: Pose): Pose {
+  const f = compose(
+    frameOf(parent.position, parent.rotation),
+    frameOf(child.position, child.rotation),
+  );
+  return { position: tidy(f.t), rotation: tidy(matrixToEuler(f.r)) };
+}
+
+export function invertPose(pose: Pose): Pose {
+  const f = invert(frameOf(pose.position, pose.rotation));
+  return { position: tidy(f.t), rotation: tidy(matrixToEuler(f.r)) };
 }
 
 export interface Step {

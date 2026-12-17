@@ -178,12 +178,18 @@ export interface ResolvedPose extends Declared {
     readonly chain: string;
     readonly space: SpaceName;
     readonly position: Vec3;
+    /** Desired terminal rotation (Euler degrees in `space`); absent: position only. */
+    readonly orientation?: Vec3;
+    /** Source anchor on the end bone (oriented targets); absent: the end pivot. */
+    readonly anchor?: string;
   }[];
 }
 
 export interface ResolvedKey {
   readonly time: number;
   readonly value: Vec3;
+  /** Oriented target tracks only. */
+  readonly orientation?: Vec3;
 }
 export interface ResolvedTrack {
   readonly property: "rotate" | "translate" | "target";
@@ -192,6 +198,10 @@ export interface ResolvedTrack {
   /** Target space (target tracks only). */
   readonly space: SpaceName | null;
   readonly interpolation: Interpolation;
+  /** Oriented target tracks only: source anchor on the end bone. */
+  readonly anchor?: string;
+  /** Rotate tracks only: quaternion power applied to the sampled rotation. */
+  readonly fraction?: number;
   readonly keys: readonly ResolvedKey[];
 }
 export interface ResolvedEvent {
@@ -250,6 +260,11 @@ export type ResolvedConstraint =
       readonly targetAnchor: string;
       readonly start: number;
       readonly end: number;
+      /** Oriented follow; absent: the end pivot follows the target anchor's position. */
+      readonly orient?: {
+        readonly anchor: string;
+        readonly offset: { readonly position: Vec3; readonly rotation: Vec3 };
+      };
     }
   | {
       readonly kind: "plant";

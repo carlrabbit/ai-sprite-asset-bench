@@ -9,6 +9,7 @@ import { geometry } from "./geometry";
 import { lifecycle } from "./lifecycle";
 import { mcp } from "./mcp";
 import { motion } from "./motion";
+import { oriented } from "./oriented";
 import { persistence } from "./persistence";
 import { pose } from "./pose";
 import { preview } from "./preview";
@@ -30,4 +31,5 @@ export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   production,
   authoring,
   articulation,
+  oriented,
 };

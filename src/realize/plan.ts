@@ -153,6 +153,8 @@ export interface PlanChain {
     readonly kind: "follow" | "plant";
     readonly targetInstance?: string;
     readonly targetAnchor?: string;
+    /** Oriented follow: the target-anchor-local mating frame. */
+    readonly offset?: Frame;
   } | null;
   /** Root-to-end bone path, inclusive. */
   readonly bones: readonly string[];
@@ -174,7 +176,15 @@ export interface PlanChain {
     readonly asset: Vec3;
     /** Distance from the chain root pivot, for context only. */
     readonly distanceFromRoot: number;
+    /**
+     * Oriented targets: desired rotation (Euler degrees in `space`; a follow takes it from the
+     * followed anchor at solve time) and the source anchor on the end bone (null: the pivot).
+     */
+    readonly orientation: Vec3 | null;
+    readonly anchor: string | null;
   } | null;
+  /** Whether this chain's job also rotates the end bone (an oriented target is in effect). */
+  readonly oriented: boolean;
 }
 
 export interface PlanInstance {
@@ -742,6 +752,17 @@ export function planRealization(
             kind: "follow",
             targetInstance: cs.targetInstance,
             targetAnchor: cs.targetAnchor,
+            ...(cs.orient
+              ? {
+                  orient: {
+                    anchor: cs.orient.anchor,
+                    offset: frameOf(
+                      cs.orient.offset.position,
+                      cs.orient.offset.rotation,
+                    ),
+                  },
+                }
+              : {}),
             // Estimate from the FK pose; the evaluator reads the real anchor at solve time.
             position: compose(tp, ta.frame).t,
           };
@@ -826,6 +847,8 @@ interface ChainOverride {
   readonly kind: "follow" | "plant";
   readonly targetInstance?: string;
   readonly targetAnchor?: string;
+  /** Oriented follow. */
+  readonly orient?: { readonly anchor: string; readonly offset: Frame };
   /** Composition-space position (follow: FK estimate; plant: captured, null until captured). */
   readonly position: Vec3 | null;
 }
@@ -868,7 +891,11 @@ function planChain(
     space: SpaceName,
     authored: Vec3,
     asset: Vec3,
+    orientation: Vec3 | null = null,
+    anchor: string | null = null,
   ): NonNullable<PlanChain["target"]> => ({
+    orientation,
+    anchor,
     space,
     authored,
     asset,
@@ -885,6 +912,8 @@ function planChain(
         "composition",
         override.position,
         apply(invert(placement), override.position),
+        null,
+        override.orient?.anchor ?? null,
       );
   } else if (t) {
     driver = t.source ?? "pose";
@@ -894,7 +923,13 @@ function planChain(
         : t.space === "asset"
           ? t.position
           : apply(parentFrame, t.position);
-    target = fromAsset(t.space, t.position, asset);
+    target = fromAsset(
+      t.space,
+      t.position,
+      asset,
+      t.orientation ?? null,
+      t.anchor ?? null,
+    );
   }
   return {
     ok: true,
@@ -911,6 +946,7 @@ function planChain(
                   targetAnchor: override.targetAnchor as string,
                 }
               : {}),
+            ...(override.orient ? { offset: override.orient.offset } : {}),
           }
         : null,
       bones: c.bones,
@@ -923,6 +959,9 @@ function planChain(
       endPivot: end.frame.t,
       rootPivot: root.frame.t,
       target,
+      oriented: override
+        ? override.orient !== undefined
+        : (target?.orientation ?? null) !== null,
     },
   };
 }

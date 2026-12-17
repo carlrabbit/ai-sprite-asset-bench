@@ -4,8 +4,17 @@
 // upstream chain that moved a parent bone is honored. The scheduling itself is pure (see
 // ../realize/schedule); this file only talks to the host.
 
-import type { Vec3 } from "../domain/math";
-import { apply, distance, type Frame } from "../realize/frames";
+import { matQuat, type Vec3 } from "../domain/math";
+import {
+  apply,
+  compose,
+  distance,
+  type Frame,
+  frameOf,
+  IDENTITY_FRAME,
+  invert,
+  matrixToEuler,
+} from "../realize/frames";
 import type { PlanChain, PlanInstance, RealizationPlan } from "../realize/plan";
 import {
   type ChainJob,
@@ -26,6 +35,8 @@ import type { InstanceNatives, Owned } from "./realizer";
 export const HOST_SCALE = 16;
 /** Operational tolerance for "target reached", measured against the host (see docs). Physical units. */
 export const IK_TOLERANCE = 1e-3;
+/** Operational angular tolerance of an oriented target, radians. */
+export const IK_ORIENTATION_TOLERANCE = 0.01;
 
 export interface IkOutcome {
   readonly instance: string;
@@ -41,6 +52,20 @@ export interface IkOutcome {
   readonly driver: string;
   /** Composition constraint index for a follow/plant. */
   readonly constraint: number | null;
+  /**
+   * Oriented jobs only. `error`, `target` and `end` then describe the requested anchor (the end
+   * pivot without one); `reach` and `distanceFromRoot` still refer to the pivot target.
+   */
+  readonly oriented?: {
+    readonly anchor: string | null;
+    /** Angular distance between the achieved and desired frame, radians. */
+    readonly orientationError: number;
+    /** Distance of the end pivot from the pivot target implied by the desired frame. */
+    readonly pivotError: number;
+    /** Desired and achieved frame rotations, unit quaternions x y z w. */
+    readonly target: readonly [number, number, number, number];
+    readonly end: readonly [number, number, number, number];
+  };
 }
 
 /** A schedule the evaluator can not honor: ambiguous writes, a dependency cycle, a missing capture. */
@@ -110,6 +135,98 @@ function targetWorld(
     : nat.frame;
   return apply(worldFrame(holder.mesh), t.authored);
 }
+
+/** The source anchor relative to the end joint (rigid, so independent of the current pose). */
+function gripLocal(inst: PlanInstance, name: string | null): Frame {
+  if (name === null) return IDENTITY_FRAME;
+  const a = inst.anchors.find((x) => x.name === name);
+  if (!a) throw new Error(`no anchor '${name}' on instance '${inst.name}'`);
+  return frameOf(a.position, a.rotation);
+}
+
+interface Goal {
+  /** Where the end pivot is aimed, composition space. */
+  readonly pivot: Vec3;
+  /** Oriented jobs: the desired anchor frame and the implied end joint frame. */
+  readonly frames: { readonly anchor: Frame; readonly joint: Frame } | null;
+}
+
+/** The goal of a job from the frames the editor has right now. */
+function goalOf(
+  owned: Owned,
+  plan: RealizationPlan,
+  inst: PlanInstance,
+  chain: PlanChain,
+  job: ChainJob,
+): Goal {
+  if (!chain.oriented)
+    return {
+      pivot: targetWorld(owned, plan, inst, chain, job),
+      frames: null,
+    };
+  const nat = instanceOf(owned, inst.name);
+  let anchor: Frame;
+  if (job.follow) {
+    const other = instanceOf(owned, job.follow.instance);
+    const locator = other.anchors.get(job.follow.anchor);
+    if (!locator) throw new Error(`no anchor '${job.follow.anchor}'`);
+    anchor = compose(
+      worldFrame(locator.mesh),
+      chain.constraint?.offset ?? IDENTITY_FRAME,
+    );
+  } else {
+    const t = chain.target as NonNullable<PlanChain["target"]>;
+    const space = spaceFrame(nat, chain, t.space);
+    anchor = compose(space, frameOf(t.authored, t.orientation as Vec3));
+  }
+  const joint = compose(
+    anchor,
+    invert(gripLocal(inst, chain.target?.anchor ?? null)),
+  );
+  return { pivot: joint.t, frames: { anchor, joint } };
+}
+
+/** The frame a target space denotes, from the editor's current state. */
+function spaceFrame(
+  nat: InstanceNatives,
+  chain: PlanChain,
+  space: "local" | "asset" | "composition",
+): Frame {
+  if (space === "composition") return IDENTITY_FRAME;
+  if (space === "asset") return worldFrame(nat.frame.mesh);
+  // local: the chain root's parent frame (the instance frame for a root bone)
+  const holder = chain.controllerParent
+    ? (nat.bones.get(chain.controllerParent) as NativeGroup)
+    : nat.frame;
+  return worldFrame(holder.mesh);
+}
+
+/**
+ * Terminal correction: after the native solve placed the end pivot, set only the end bone's own
+ * rotation so that its frame has the desired orientation under the solved parent. The editor's
+ * local rotation is the whole local rotation (rest and offset), as the layout writes it.
+ */
+function orientEnd(
+  H: HostApi,
+  nat: InstanceNatives,
+  chain: PlanChain,
+  joint: Frame,
+): void {
+  const end = nat.bones.get(chain.end) as NativeGroup;
+  const parent = nat.bones.get(
+    chain.bones[chain.bones.length - 2] as string,
+  ) as NativeGroup;
+  const local = compose(invert(worldFrame(parent.mesh)), joint);
+  end.rotation = [...matrixToEuler(local.r)] as [number, number, number];
+  refresh(H);
+}
+
+const angleBetween = (a: Frame, b: Frame): number => {
+  const p = matQuat(a.r);
+  const q = matQuat(b.r);
+  const dot = Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3]);
+  return 2 * Math.acos(Math.min(1, dot));
+};
 
 /**
  * Put the controller where the target is, expressed the way the editor stores it: the holder's
@@ -216,7 +333,8 @@ export function solveChains(
       ) as PlanInstance;
       const chain = inst.chains.find((c) => c.name === j.chain) as PlanChain;
       const nat = instanceOf(owned, j.instance);
-      placeController(H, nat, chain, targetWorld(owned, plan, inst, chain, j));
+      const goal = goalOf(owned, plan, inst, chain, j);
+      placeController(H, nat, chain, goal.pivot);
       anim
         .getBoneAnimator(nat.controllers.get(j.chain) as NativeNull)
         ?.displayIK();
@@ -234,6 +352,7 @@ export function solveChains(
         ];
       }
       refresh(H);
+      if (goal.frames) orientEnd(H, nat, chain, goal.frames.joint);
     }
   } finally {
     anim.remove(false);
@@ -251,23 +370,47 @@ export function solveChains(
     ) as PlanInstance;
     const chain = inst.chains.find((c) => c.name === j.chain) as PlanChain;
     const nat = instanceOf(owned, j.instance);
-    const target = targetWorld(owned, plan, inst, chain, j);
-    const end = worldPosition((nat.bones.get(chain.end) as NativeGroup).mesh);
+    const goal = goalOf(owned, plan, inst, chain, j);
+    const pivot = worldPosition((nat.bones.get(chain.end) as NativeGroup).mesh);
     const root = worldPosition(
       (nat.bones.get(chain.bones[0] as string) as NativeGroup).mesh,
     );
+    let target = goal.pivot;
+    let end = pivot;
+    let oriented: IkOutcome["oriented"];
+    if (goal.frames) {
+      const name = chain.target?.anchor ?? null;
+      const actual = worldFrame(
+        name === null
+          ? (nat.bones.get(chain.end) as NativeGroup).mesh
+          : (nat.anchors.get(name)?.mesh as SceneObject),
+      );
+      target = goal.frames.anchor.t;
+      end = actual.t;
+      oriented = {
+        anchor: name,
+        orientationError: angleBetween(actual, goal.frames.anchor),
+        pivotError: distance(pivot, goal.pivot),
+        target: matQuat(goal.frames.anchor.r),
+        end: matQuat(actual.r),
+      };
+    }
     const error = distance(end, target);
+    const satisfied =
+      error <= IK_TOLERANCE &&
+      (!oriented || oriented.orientationError <= IK_ORIENTATION_TOLERANCE);
     return {
       instance: j.instance,
       chain: j.chain,
-      status: error <= IK_TOLERANCE ? "satisfied" : "unsatisfied",
+      status: satisfied ? "satisfied" : "unsatisfied",
       error,
       reach: chain.reach,
-      distanceFromRoot: distance(root, target),
+      distanceFromRoot: distance(root, goal.pivot),
       target,
       end,
       driver: j.driver,
       constraint: j.constraint,
+      ...(oriented ? { oriented } : {}),
     };
   });
 }

@@ -101,3 +101,47 @@ export function matQuat(m: Mat3): Quat {
 export function isIdentity(m: Mat3, tolerance = 1e-9): boolean {
   return m.every((v, i) => Math.abs(v - (IDENTITY[i] ?? 0)) <= tolerance);
 }
+
+/** The same rotation with w >= 0; at exactly w = 0 the first non-zero component is positive. */
+export function canonicalQuat(q: Quat): Quat {
+  const lead = q[3] !== 0 ? q[3] : (q.find((n) => n !== 0) ?? 1);
+  return lead < 0 ? [-q[0], -q[1], -q[2], -q[3]] : q;
+}
+
+/** The rotation about the same axis by `w` times the (principal, at most 180 degree) angle. */
+export function quatPower(q: Quat, w: number): Quat {
+  const [x, y, z, v] = canonicalQuat(q);
+  const l = Math.hypot(x, y, z);
+  if (l === 0) return [0, 0, 0, 1];
+  const h = Math.atan2(l, v) * w;
+  const k = Math.sin(h) / l;
+  return [x * k, y * k, z * k, Math.cos(h)];
+}
+
+/** Smallest w of a split rotation: closer to 180 degrees the power is ambiguous. */
+const BRANCH_EPS = 1e-6;
+
+/**
+ * Why a fractional (split) rotation track over these Euler keys would not be continuous, or null.
+ * The sampled quaternion must stay on the principal branch: no key at 180 degrees, and no
+ * shortest-path interpolation between two keys that passes through 180 degrees.
+ */
+export function branchProblem(
+  keys: readonly { readonly time: number; readonly value: Vec3 }[],
+  interpolation: "linear" | "step",
+): string | null {
+  let previous: { q: Quat; time: number } | null = null;
+  for (const k of keys) {
+    const q = canonicalQuat(matQuat(eulerMatrix(k.value)));
+    if (!(q[3] > BRANCH_EPS))
+      return `the rotation at key time ${k.time} is 180 degrees: its fraction has no unique axis direction`;
+    if (previous && interpolation === "linear") {
+      const p = previous.q;
+      const dot = p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3];
+      if (dot < 0)
+        return `the shortest path between key times ${previous.time} and ${k.time} passes through 180 degrees, where a fraction of the rotation jumps; add an intermediate key or keep the source rotation inside the principal range`;
+    }
+    previous = { q, time: k.time };
+  }
+  return null;
+}

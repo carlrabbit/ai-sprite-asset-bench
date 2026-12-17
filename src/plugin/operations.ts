@@ -112,6 +112,7 @@ import {
   buildProject,
   closeProject,
   HOST_SCALE,
+  IK_ORIENTATION_TOLERANCE,
   IK_TOLERANCE,
   type IkOutcome,
   inProject,
@@ -651,10 +652,13 @@ function ikWarning(o: IkOutcome, time?: number | null): RealizeDiagnostic {
   const when = time === undefined || time === null ? "" : ` at time ${time}`;
   const by =
     o.driver === "follow" || o.driver === "plant" ? ` (${o.driver})` : "";
+  const angle = o.oriented
+    ? `; orientation off ${o.oriented.orientationError.toFixed(4)} rad (tolerance ${IK_ORIENTATION_TOLERANCE}) at ${o.oriented.anchor === null ? "the end pivot" : `anchor '${o.oriented.anchor}'`}`
+    : "";
   return {
     severity: "warning",
     code: "realize.ik-unsatisfied",
-    message: `IK chain '${o.instance}.${o.chain}'${by}${when} did not reach its target: ${o.error.toFixed(4)} units short (target is ${o.distanceFromRoot.toFixed(4)} from the chain root, chain reach ${o.reach.toFixed(4)}, native tolerance ${IK_TOLERANCE}); expected ${fmt3(o.target)}, achieved ${fmt3(o.end)}`,
+    message: `IK chain '${o.instance}.${o.chain}'${by}${when} did not reach its target${angle}: ${o.error.toFixed(4)} units short (target is ${o.distanceFromRoot.toFixed(4)} from the chain root, chain reach ${o.reach.toFixed(4)}, native tolerance ${IK_TOLERANCE}); expected ${fmt3(o.target)}, achieved ${fmt3(o.end)}`,
     member: `${o.instance}.${o.chain}`,
   };
 }

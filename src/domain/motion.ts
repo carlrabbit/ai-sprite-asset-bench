@@ -3,13 +3,43 @@
 import { type Ctx, splitId, suggest } from "./context";
 import type { InputOf } from "./declarations";
 import type { DiagnosticExtras } from "./diagnostics";
+import { branchProblem } from "./math";
 import type {
   ResolvedAnimation,
+  ResolvedContract,
   ResolvedEvent,
   ResolvedPose,
   ResolvedTrack,
 } from "./model";
 import { resolveContract } from "./rigs";
+
+type Fail = (code: string, message: string, extras?: DiagnosticExtras) => void;
+
+/** A source anchor of an oriented target must exist and ride on the chain's end bone. */
+export function checkTerminalAnchor(
+  contract: ResolvedContract,
+  chain: string,
+  anchor: string,
+  fail: Fail,
+): void {
+  const c = contract.chains.find((x) => x.name === chain);
+  const a = contract.anchors.find((x) => x.name === anchor);
+  if (!a)
+    fail(
+      "motion.unknown-anchor",
+      `contract '${contract.name}' has no anchor '${anchor}'${suggest(
+        anchor,
+        contract.anchors.map((x) => x.name),
+      )}`,
+      { member: anchor },
+    );
+  else if (c && a.bone !== c.end)
+    fail(
+      "motion.anchor-not-terminal",
+      `anchor '${anchor}' is on bone '${a.bone}', but chain '${chain}' ends on '${c.end}'; a source anchor must be rigidly attached to the chain's end bone`,
+      { member: anchor, expected: c.end, actual: a.bone },
+    );
+}
 
 export function resolvePose(
   ctx: Ctx,
@@ -64,6 +94,16 @@ export function resolvePose(
     const targets = (node.targets ?? []).filter((t) =>
       check("target", t.chain),
     );
+    for (const t of targets)
+      if (t.anchor !== undefined) {
+        if (t.orientation === undefined)
+          fail(
+            "motion.target-channels",
+            `target of chain '${t.chain}' names source anchor '${t.anchor}' without an orientation; position-only targets aim the end pivot`,
+            { member: t.chain },
+          );
+        else checkTerminalAnchor(contract, t.chain, t.anchor, fail);
+      }
     if (!ok) return undefined;
     return {
       kind: "pose",
@@ -158,6 +198,48 @@ export function resolveAnimation(
         );
         continue;
       }
+      const oriented = t.keys.filter((k) => k.orientation !== undefined).length;
+      if (t.property !== "target" && (oriented > 0 || t.anchor !== undefined)) {
+        fail(
+          "motion.target-channels",
+          `'${t.property} ${t.target}' track has an orientation channel or source anchor; only target tracks take them`,
+          { member: t.target },
+        );
+        continue;
+      }
+      if (oriented > 0 && oriented !== t.keys.length) {
+        fail(
+          "motion.target-channels",
+          `target track '${t.target}' gives an orientation on ${oriented} of ${t.keys.length} keys; a target is atomic, so give every key one or none`,
+          { member: t.target },
+        );
+        continue;
+      }
+      if (t.anchor !== undefined) {
+        if (oriented === 0) {
+          fail(
+            "motion.target-channels",
+            `target track '${t.target}' names source anchor '${t.anchor}' without orientation keys; position-only targets aim the end pivot`,
+            { member: t.target },
+          );
+          continue;
+        }
+        checkTerminalAnchor(contract, t.target, t.anchor, fail);
+      }
+      if (t.fraction !== undefined) {
+        const bad =
+          t.property !== "rotate"
+            ? "only rotate tracks can take a fraction"
+            : !(t.fraction >= 0 && t.fraction <= 1)
+              ? `a fraction must lie in [0, 1] (found ${t.fraction})`
+              : branchProblem(t.keys, t.interpolation ?? "linear");
+        if (bad) {
+          fail("motion.fraction", `'${t.property} ${t.target}' track: ${bad}`, {
+            member: t.target,
+          });
+          continue;
+        }
+      }
       const key = `${t.property}:${t.target}`;
       if (seen.has(key)) {
         fail(
@@ -197,6 +279,8 @@ export function resolveAnimation(
         target: t.target,
         space: t.space ?? null,
         interpolation: t.interpolation ?? "linear",
+        ...(t.anchor !== undefined ? { anchor: t.anchor } : {}),
+        ...(t.fraction !== undefined ? { fraction: t.fraction } : {}),
         keys: t.keys,
       });
     }
