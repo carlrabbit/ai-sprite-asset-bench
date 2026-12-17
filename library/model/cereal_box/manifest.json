@@ -1,0 +1,11 @@
+{
+  "id": "model.cereal_box",
+  "kind": "parametric_model",
+  "summary": "Printed cereal box with front badge, rear information panel and flap seam.",
+  "category": "goods.food.preserved_food.dried_food",
+  "uses": [
+    "detailing.pattern",
+    "detailing.text"
+  ],
+  "source": "model.ts#cerealBox"
+}
