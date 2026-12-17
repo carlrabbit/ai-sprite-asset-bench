@@ -25,6 +25,12 @@ export const post = geometry({
 });
 ```
 
+### Source initialization and qualified physical assets
+
+CLI/MCP selection registers the Bun source loader automatically. For standalone scripts/tests importing authored modules, use `bun --preload ai-sprite-asset-bench/author/register script.ts` (or configure preload in bunfig.toml) before any authored module is evaluated. Missing provenance during qualified bundling raises `source.missing-provenance`. For intentional runtime-generated declarations use `generatedDefinitions(() => ...)`; these belong to the declaring bundle. Do not use this to disguise missing module provenance. Object spread does not preserve provenance; JS modules and node_modules are not instrumented.
+
+Physical assets have ids `authoring/<source>#<key>`; unique local keys remain selectable, but ambiguous keys require qualification. Programmatic assembly without a locator uses `authoring#<key>`. Old physical ids are not aliases.
+
 ## Materials and slots
 
 - `material(key, "#RRGGBB")` declares a named sRGB material.
@@ -129,7 +135,11 @@ Descriptors: `integer`, `number`, `bool`, `string`, `seed`, `list`, `object`, `r
 - `rigContract({ key, bones, anchors?, chains? })`: the named skeleton, without transforms.
 - `rig({ key, contract, bones, anchors?, chains? })`: concrete rest positions, anchor transforms and chain poles.
 
+- `jointRig({key, joints, anchors?, chains?})` creates a rig and its exact contract from rows [name, parent-or-null, absolute rest position in cm]. Joint offsets are converted to meters; anchor positions and chain poles use domain units (meters). The resulting rig exposes its contract.
+
 ## Appearance and assets
+
+`physicalAsset({key, model, parameters?, variant?, rig?, bindings?, anchors?})` wraps a physical model or configured use. Without rig it is static. With rig, bindings map component paths (empty string for root, e.g. door/leaf or bolts.0) to bones; descendants inherit the nearest binding, otherwise root. Anchors map contract anchor names to authored frame regions (root id or component/path:id); the component must follow the anchor bone. Rest placement is preserved; partitions and localized effects remain independent of rig hierarchy. `instance` accepts physical assets directly.
 
 - `part(name, geometry, { attach, position?, rotation? })` places a geometry's origin relative to a bone.
 - `layer(name, priority, parts, sublayers?)` and `sublayer(name, parts)` define the render partitions. Production never regroups them.
@@ -146,6 +156,12 @@ Physical models describe surface detail with ordered `effects`: `{ region, use: 
 - Tracks: `rotate(bone, keys)`, `translate(bone, keys)`, `reach(chain, space, keys)` with `space` one of `local`, `asset`, `composition`. Keys are `[seconds, [x, y, z]]`; `{ interpolation: "step" }` holds values.
 
 Motion names the contract, so every rig of that contract can use it.
+
+### Motion authoring and inspection helpers
+
+Time is seconds, motion distances meters, angles degrees. `cyclePhase`, `smoothstep`, `periodicKeys(duration, {samples, breakpoints?}, value)`, `easedKeys(waypoints, perSegment?)` generate explicit keys. `stepOffset(phase, {duty, halfStroke, lift})` returns [dy,dz]; `nominalSpeed(step,duration)`, `stepBreakpoints(duty,offset?)`, `twoBoneJoint` and `pitchBetween` support source-authored gait geometry, not a second solver.
+
+Use actual evaluated samples (request joints when needed) with `offsetOf`, `distanceBetween`, `jointIn`, `anchorIn`, `axisOf`, `drift`, `segmentDrift`, `poseGap`, `stanceSlip`, `worstResidual`. Sample positions are scene-space meters, rotations unit quaternions (x,y,z,w); poseGap rotation is radians. Helpers measure, not evaluate, motion. See [reference sources](../productions/motion_reference/) and [native checks](../integration/groups/articulation.ts).
 
 ## Composition
 
