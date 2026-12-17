@@ -1,6 +1,7 @@
 # M0019 execution ledger
 
-State: draft; A1 planning correction delivered, owner executor selection pending.
+State: ready; A1 planning correction delivered.
+Intended executor: Claude Sonnet (owner selection, observational metadata only). Record actual executor and environment at handoff.
 
 | ID | Outcome | Status | Evidence |
 |---|---|---|---|
