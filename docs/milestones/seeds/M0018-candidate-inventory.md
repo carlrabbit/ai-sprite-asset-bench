@@ -34,3 +34,7 @@ Luna source revision: `c3690f9fd22b51e5a12bff5ac674d3161c039573` (PR 22). All 28
 | wood_pallet | pallet |
 
 Prefer Luna gondola as initial candidate (four levels each side, eight storage regions, width 80–140 cm, 90 cm depth, 160 cm height, price rails). Compare actual Haiku source before final choice. Prefer existing hierarchical semantic ID convention where meaningful; use Haiku manifest IDs as candidates, not a mandate to rename unrelated baseline assets. Keep one design per type unless genuinely distinct use is demonstrated and owner agrees. No dedicated jar in either catalog; bottle/can are available for later animation. Do not author a jar in this milestone.
+
+## Final planner selection
+
+Haiku revision `d0bca91d2969225b676f26fca6ec5604b46f798c`: grocery_gondola (price color), refrigerated_merchandiser (hood text), retail_wall_shelf (price color), roof_condenser (stepped fan and guard). Retain Luna for other 24: 19 paired candidates have matching catalog geometry metrics and parameter names, five unique Luna types. Catalog equivalence is not proof of exact geometry equivalence; no claim of exhaustive visual/source comparison. Selected sources remain in staged Luna folder paths. All manifests normalized to hierarchical IDs; canonical categories preserved; explicit detailing dependencies retained for substituted fixtures. No baseline ID collisions in catalog comparison. Actual dependency closure and catalog regeneration remain executable AC-01. Final IDs are authoritative in manifests. Existing bottle selected for animation. No jar in catalogs.

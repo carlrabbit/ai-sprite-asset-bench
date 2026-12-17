@@ -3,12 +3,12 @@
 > Completeness inventory; milestone remains authoritative.
 
 **Milestone:** docs/milestones/M0018-library-consolidation.md
-**Updated:** 2026-12-17 — corrected scope; draft
+**Updated:** 2026-12-17 — planner preparation delivered; ready
 
 | ID | Outcome | Status | Evidence |
 |---|---|---|---|
-| PRE-01 | Planner final library consolidation | pending | 28 Luna candidates staged; comparison and final IDs pending. |
-| PRE-02 | Planner detailed motion designs and seeds | pending | Existing gondola/product and M0017 humanoid selected in principle. |
+| PRE-01 | Planner final library consolidation | done | 24 Luna / 4 Haiku, normalized IDs; catalog-level comparison and focused source review. Executable integration AC-01 pending. |
+| PRE-02 | Planner detailed motion designs and seeds | done | seeds/M0018-motion-design.md; analytic run envelope, rigid transforms, source-level TS sketches. Native verification pending. |
 | AC-01 | Executable library integration | pending | Catalog unchanged. |
 | AC-02 | Coordinated tipping/falling animation | pending | |
 | AC-03 | Cyclic humanoid run | pending | |
@@ -16,4 +16,4 @@
 | REV-01 | Planner qualitative acceptance | pending | |
 | DOC-01 | Planner documentation and closure | pending | |
 
-No implementation handoff until PRE-01 and PRE-02 complete. Record actual executor, commands, results, deviations, artifacts and cleanup.
+Ready for implementation handoff. Record actual executor, commands, results, deviations, artifacts and cleanup.
