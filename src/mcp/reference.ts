@@ -2,6 +2,7 @@
 // (text imports), their topic index and the version/provenance of this distribution.
 
 import api from "../../docs/API.md" with { type: "text" };
+import animation from "../../docs/ANIMATION.md" with { type: "text" };
 import guide from "../../docs/AUTHORING.md" with { type: "text" };
 import example from "../../docs/examples/articulated-character.md" with {
   type: "text",
@@ -23,6 +24,7 @@ export const BUILD: { commit: string } = { commit: PRODUCT_COMMIT };
 
 export const DOCUMENTS: Documents = {
   api,
+  animation,
   semantics,
   production,
   models,
@@ -42,6 +44,7 @@ export const SOURCES: readonly {
 }[] = [
   { topic: "guide", path: "docs/AUTHORING.md", text: guide },
   { topic: "api", path: "docs/API.md", text: api },
+  { topic: "motion", path: "docs/ANIMATION.md", text: animation },
   { topic: "semantics", path: "docs/specs/dsl-semantics.md", text: semantics },
   {
     topic: "production-contract",

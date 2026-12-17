@@ -3,6 +3,7 @@
 
 export interface Documents {
   readonly api: string;
+  readonly animation?: string;
   readonly semantics: string;
   readonly production: string;
   readonly models: string;
@@ -93,7 +94,7 @@ const TOPIC_SUMMARIES: Record<string, { title: string; summary: string }> = {
   },
   motion: {
     title: "Poses and animation",
-    summary: "Poses, tracks, IK targets, events and evaluation order.",
+    summary: "Animation design, poses, tracks, oriented IK, retargeting and reference examples.",
   },
   composition: {
     title: "Composition",
@@ -153,6 +154,9 @@ export function buildTopics(docs: Documents): Topic[] {
         `# ${TOPIC_SUMMARIES[name]?.title}`,
         ...pick(api, area.api),
         ...pick(sem, area.semantics),
+        ...(name === "motion" && docs.animation
+          ? [normalize(docs.animation).trim()]
+          : []),
       ].join("\n\n"),
     );
   add(

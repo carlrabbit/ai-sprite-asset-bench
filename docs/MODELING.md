@@ -59,3 +59,5 @@ These are existing runnable sources, not new example implementations. Use target
 ## Articulated assets and motion
 
 Keep physical geometry, concrete rig, exact rig contract and reusable motion distinct. Bind component subtrees explicitly and expose meaningful frame anchors; use ordinary TypeScript motion helpers for phase, easing and trajectories. Verify actual evaluated joint/anchor samples before rendering; use compact APNGs for qualitative review. See [API](API.md#motion), [reference sources](../productions/motion_reference/) and [review guidance](REVIEW.md).
+
+For motion design, locomotion, mechanical articulation, oriented interactions and retargeting, use [Animation authoring](ANIMATION.md).
