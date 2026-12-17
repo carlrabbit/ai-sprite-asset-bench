@@ -49,6 +49,20 @@ export interface TranslationRule {
   readonly scale?: Vec3;
 }
 
+/**
+ * Corresponding reference orientations of an anatomical chain's end anchor. Oriented targets are
+ * absolute frames in their declared space, so they carry over relative to these references:
+ * `target = targetRef * C * (inverse(sourceRef) * source) * inverse(C)` (column vectors).
+ */
+export interface OrientationReference {
+  /** Euler degrees, in the declared space of the source's targets. */
+  readonly source: Vec3;
+  /** Euler degrees, in that space of the target. */
+  readonly target: Vec3;
+  /** C: proper rotation taking source reference-local axes to target reference-local axes. */
+  readonly basis: Basis;
+}
+
 export type ChainMap = {
   readonly to: string;
   /** Source anchor to target anchor, for oriented targets with a source anchor. */
@@ -63,7 +77,10 @@ export type ChainMap = {
       readonly intent: "anatomical";
       readonly reference: { readonly source: Vec3; readonly target: Vec3 };
       readonly scale: Vec3;
+      /** Maps displacement axes of the target space. */
       readonly basis?: Basis;
+      /** Required when the chain has oriented channels. */
+      readonly orientation?: OrientationReference;
     }
 );
 
@@ -251,6 +268,14 @@ function checkJoints(
         fail("split", `the weights of '${from}' sum to ${sum}, not 1`, from);
     }
   }
+}
+
+/** Ancestry among mapped joints must agree on both rigs. */
+function checkAnatomy(
+  spec: RetargetSpec,
+  source: Skeleton,
+  target: Skeleton,
+): void {
   const entries = Object.entries(spec.joints);
   for (const [a, ma] of entries)
     for (const [b, mb] of entries) {
@@ -264,6 +289,31 @@ function checkJoints(
           b,
         );
     }
+}
+
+function checkOrientation(o: OrientationReference, chain: string): void {
+  for (const v of [o.source, o.target])
+    if (!(v?.length === 3 && finite(v)))
+      fail(
+        "reference",
+        `the reference orientations of '${chain}' must be finite Euler degrees, source and target`,
+        chain,
+      );
+  if (o.basis === undefined)
+    fail("basis", `'${chain}' needs an orientation basis`, chain);
+  checkBasis(o.basis, chain);
+}
+
+/** target = targetRef C (sourceRef^-1 source) C^-1, as Euler degrees. */
+function reoriented(o: OrientationReference): (v: Vec3) => Vec3 {
+  const into = mulMat(eulerMatrix(o.target), o.basis);
+  const sourceRef = transpose(eulerMatrix(o.source));
+  const back = transpose(o.basis);
+  // constant factors on both sides, so shortest-path interpolation between keys carries over
+  return (v) =>
+    matrixToEuler(
+      mulMat(into, mulMat(mulMat(sourceRef, eulerMatrix(v)), back)),
+    );
 }
 
 function checkChains(
@@ -286,21 +336,34 @@ function checkChains(
         map.to,
       );
     used.add(map.to);
-    const ends = [0, a.length - 1].map((i) => {
-      const joint = spec.joints[a[i] as string];
-      return joint && "to" in joint ? joint.to : undefined;
-    });
-    if (a.length !== b.length || ends[0] !== b[0] || ends[1] !== b.at(-1))
+    if (a.length !== b.length)
       fail(
         "incompatible-chain",
-        `chain '${from}' (${a.join(" > ")}) does not correspond to '${map.to}' (${b.join(" > ")}): map its root and end joints one to one`,
+        `chain '${from}' (${a.join(" > ")}) does not correspond to '${map.to}' (${b.join(" > ")}): the chains differ in length`,
         from,
       );
+    for (const [i, name] of a.entries()) {
+      const joint = spec.joints[name];
+      const to = joint && "to" in joint ? joint.to : undefined;
+      if (to !== b[i])
+        fail(
+          "incompatible-chain",
+          `chain '${from}' to '${map.to}': joint '${name}' must map one to one to '${b[i]}', ${
+            joint === undefined
+              ? "but it is not mapped"
+              : to === undefined
+                ? "but it is split"
+                : `not to '${to}'`
+          }`,
+          name,
+        );
+    }
     if (map.intent === "anatomical") {
       checkScale(map.scale, from);
       checkBasis(map.basis, from);
       if (!finite(map.reference.source) || !finite(map.reference.target))
         fail("reference", `the reference of '${from}' must be finite`, from);
+      if (map.orientation) checkOrientation(map.orientation, from);
     }
     for (const [sa, ta] of Object.entries(map.anchors ?? {})) {
       if (source.anchors.get(sa) !== a.at(-1))
@@ -344,12 +407,17 @@ function mapTarget(
       `'${chain}' is a composition target (external); it cannot adapt to anatomy`,
       chain,
     );
-  if (map.intent === "anatomical" && oriented && !map.basis)
-    fail(
-      "basis",
-      `'${chain}' is oriented: state the basis of its anatomical orientation mapping`,
-      chain,
-    );
+  const turn =
+    map.intent === "anatomical" && oriented
+      ? reoriented(
+          map.orientation ??
+            fail(
+              "reference",
+              `'${chain}' is oriented: state the reference orientations and basis of its anatomical mapping`,
+              chain,
+            ),
+        )
+      : same;
   const mapped =
     anchor === undefined
       ? undefined
@@ -377,7 +445,7 @@ function mapTarget(
         reference.target[2] + d[2],
       ];
     },
-    orientation: (v) => turned(basis, v),
+    orientation: turn,
     anchor: mapped,
   };
 }
@@ -411,6 +479,34 @@ const rotationMap = (spec: RetargetSpec, bone: string): JointMap =>
 
 const channel = (c: ChannelRef): string => `${c.property}:${c.target}`;
 
+/** Reference orientations are stated in one space; a chain's oriented channels must share it. */
+function checkSpaces(
+  spec: RetargetSpec,
+  kept: (property: ChannelRef["property"], name: string) => boolean,
+): void {
+  const spaces = new Map<string, string>();
+  const note = (chain: string, space: string): void => {
+    if (spec.chains?.[chain]?.intent !== "anatomical") return;
+    if (!kept("target", chain)) return;
+    const first = spaces.get(chain) ?? space;
+    if (first !== space)
+      fail(
+        "reference",
+        `'${chain}' has oriented targets in '${first}' and '${space}' space; one pair of reference orientations cannot serve both`,
+        chain,
+      );
+    spaces.set(chain, first);
+  };
+  for (const r of spec.clip.basePose?.targets ?? [])
+    if (r.orientation !== undefined) note(r.chain, r.space);
+  for (const t of spec.clip.tracks ?? [])
+    if (
+      t.property === "target" &&
+      t.keys.some((k) => k.orientation !== undefined)
+    )
+      note(t.target, t.space as string);
+}
+
 export function retargetClip(spec: RetargetSpec): AnimationDef {
   const { clip } = spec;
   if (clip.contract !== spec.source.contract)
@@ -423,6 +519,7 @@ export function retargetClip(spec: RetargetSpec): AnimationDef {
   const target = skeleton(spec.target);
   checkJoints(spec, source, target);
   checkChains(spec, source, target);
+  checkAnatomy(spec, source, target);
   for (const bone of Object.keys(spec.translations ?? {}))
     if (!source.parents.has(bone))
       fail("unknown-source", `the source has no joint '${bone}'`, bone);
@@ -448,6 +545,8 @@ export function retargetClip(spec: RetargetSpec): AnimationDef {
   }
   const kept = (property: ChannelRef["property"], name: string): boolean =>
     !replaced.has(`${property}:${name}`);
+
+  checkSpaces(spec, kept);
 
   const tracks: Track[] = [];
   for (const t of clip.tracks ?? []) {

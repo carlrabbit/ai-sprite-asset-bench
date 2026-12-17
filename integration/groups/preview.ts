@@ -112,6 +112,12 @@ export function expectBlockMap(
   }
 }
 
+/** Page globals of the lost-context scenario. */
+interface ContextSpy {
+  __contexts: WebGL2RenderingContext[];
+  __restoreGetContext(): void;
+}
+
 export async function preview(ctx: GroupContext): Promise<void> {
   const { page } = ctx;
   await previewLighting(ctx);
@@ -824,6 +830,83 @@ export async function previewPose(ctx: GroupContext): Promise<void> {
         sheet: false,
       });
       expect((ok.views[0] as PreviewView).offset).toEqual([4, -8]);
+    },
+  );
+
+  await ctx.scenario(
+    "preview",
+    "a lost graphics context is reported as such and the next request renders again",
+    async () => {
+      // Start without a renderer, then remember the context the plugin creates for its own one.
+      await page.evaluate(async () => {
+        await Plugins.registered.ai_sprite_asset_bench?.unload?.();
+      });
+      await ctx.ensureProduct();
+      const key = await realizeSeed(ctx, ASSET, { replace: true });
+      const request = { key, profile: "flat", views: ["front"], sheet: false };
+      await page.evaluate(() => {
+        const g = globalThis as unknown as ContextSpy;
+        const original = HTMLCanvasElement.prototype.getContext;
+        g.__restoreGetContext = () => {
+          HTMLCanvasElement.prototype.getContext = original;
+        };
+        g.__contexts = [];
+        HTMLCanvasElement.prototype.getContext = function (
+          this: HTMLCanvasElement,
+          ...args: unknown[]
+        ) {
+          const made = (original as (...a: unknown[]) => unknown).apply(
+            this,
+            args,
+          ) as WebGL2RenderingContext | null;
+          if (made && /webgl/.test(String(args[0]))) g.__contexts.push(made);
+          return made;
+        } as typeof original;
+      });
+      try {
+        const before = await previewOk(ctx, request);
+        const contexts = await page.evaluate(
+          () => (globalThis as unknown as ContextSpy).__contexts.length,
+        );
+        expect(contexts).toBeGreaterThan(0);
+        // the renderer's context is the last one made by the first render
+        await page.evaluate(() => {
+          (globalThis as unknown as ContextSpy).__contexts
+            .at(-1)
+            ?.getExtension("WEBGL_lose_context")
+            ?.loseContext();
+        });
+        // A renderer found dead at the start of a request is replaced before anything is drawn.
+        const after = await previewOk(ctx, request);
+        expect(after.views[0]).toEqual(before.views[0]);
+        expect(
+          await page.evaluate(
+            () => (globalThis as unknown as ContextSpy).__contexts.length,
+          ),
+        ).toBeGreaterThan(contexts);
+
+        // Lost while the request is running: refused as a lost context, never as a light limit.
+        await page.evaluate(() => {
+          const gl = (globalThis as unknown as ContextSpy).__contexts.at(
+            -1,
+          ) as WebGL2RenderingContext;
+          const read = gl.readPixels.bind(gl) as (...a: unknown[]) => void;
+          gl.readPixels = (...args: unknown[]) => {
+            read(...args);
+            gl.getExtension("WEBGL_lose_context")?.loseContext();
+          };
+        });
+        const refused = await op<PreviewResult>(page, "preview", request);
+        expect(refused.ok).toBe(false);
+        if (!refused.ok)
+          expect(refused.failure.code).toBe("preview.context-lost");
+        const again = await previewOk(ctx, request);
+        expect(again.views[0]).toEqual(before.views[0]);
+      } finally {
+        await page.evaluate(() =>
+          (globalThis as unknown as ContextSpy).__restoreGetContext(),
+        );
+      }
     },
   );
 

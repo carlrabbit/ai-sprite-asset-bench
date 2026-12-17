@@ -1,4 +1,6 @@
+import { rm } from "node:fs/promises";
 import type { GroupContext } from "../context";
+import { ORIENTED_REVIEW_DIR } from "../review";
 import type { GroupName } from "../selection";
 import { appearance } from "./appearance";
 import { articulation } from "./articulation";
@@ -34,6 +36,8 @@ export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   authoring,
   articulation,
   oriented: async (ctx) => {
+    // Productions refuse to replace existing files: start from an empty review folder.
+    await rm(ORIENTED_REVIEW_DIR, { recursive: true, force: true });
     await oriented(ctx);
     await orientedMotion(ctx);
     await orientedReference(ctx);

@@ -40,6 +40,7 @@ import {
   detailKey,
   disposeAllDetail,
   type PoolTextures,
+  releaseDetailTextures,
   restAttribute,
 } from "./detail";
 import { hostApi } from "./native";
@@ -172,6 +173,8 @@ const three = (): ThreeNs => hostApi().THREE as unknown as ThreeNs;
 
 let shared: Renderer | null = null;
 function renderer(): Renderer {
+  // A context lost since the last request is dead for good: build a new renderer.
+  if (shared?.getContext().isContextLost()) dropRenderer();
   if (shared) return shared;
   const T = three();
   const canvas = document.createElement("canvas");
@@ -196,11 +199,31 @@ function renderer(): Renderer {
 export function disposePreviewRenderer(): void {
   if (!shared) return;
   disposeAllDetail();
+  dropRenderer();
+}
+
+/** Discard the renderer and every GPU resource made with it; owners keep their appearance data. */
+function dropRenderer(): void {
+  releaseDetailTextures();
   try {
-    shared.dispose();
-    shared.forceContextLoss();
+    shared?.dispose();
+    shared?.forceContextLoss();
   } catch {}
   shared = null;
+}
+
+/**
+ * The host can lose a graphics context at any time (driver reset, GPU process restart). Its queries
+ * then answer null and its draws do nothing, so a lost context is reported as itself, before any
+ * limit is read from it and before any pixels read from it are returned.
+ */
+function requireContext(r: Renderer): void {
+  if (!r.getContext().isContextLost()) return;
+  dropRenderer();
+  throw new PreviewError(
+    "preview.context-lost",
+    "the graphics context of the preview renderer was lost (for example by a graphics driver reset); no image was produced. Repeat the request to render with a new context",
+  );
 }
 
 /** Whether a private renderer currently exists (for lifecycle checks). */
@@ -695,6 +718,7 @@ export function renderView(
   };
   // The only limit is the real one: fragment uniform vectors of this GPU/driver (a few are
   // needed for the other uniforms).
+  requireContext(r);
   const gl = r.getContext();
   const uniformVectors = gl.getParameter(
     gl.MAX_FRAGMENT_UNIFORM_VECTORS,
@@ -812,6 +836,7 @@ export function renderView(
       if (context.isContextLost()) break;
     r.render(sceneGraph, camera);
     const glError = context.getError();
+    requireContext(r);
     // A texture that failed to allocate stays marked as uploaded: drop it so a later render retries.
     if (glError !== context.NO_ERROR)
       for (const state of drawnDetail) {
@@ -919,6 +944,8 @@ export function renderView(
         depthCovered: dCovered,
       };
     }
+    // both passes and their readbacks happened on a live context, or nothing is returned
+    requireContext(r);
     return {
       width: crop.width,
       height: crop.height,

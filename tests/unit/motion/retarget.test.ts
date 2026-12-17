@@ -22,7 +22,7 @@ import {
 } from "../../../src/author/index";
 import { compileBundle, type OfKind } from "../../../src/domain";
 import { eulerMatrix, mulMat, mulVec } from "../../../src/domain/math";
-import { sampleTrack } from "../../../src/realize/motion";
+import { sampleOrientation, sampleTrack } from "../../../src/realize/motion";
 
 const ARM = [
   ["left_upper", "chest", [20, 140, 0]],
@@ -258,6 +258,229 @@ describe("a retargeted clip", () => {
       out.basePose?.targets?.[0]?.position as number[],
       [0.216, 1.03, 0.225],
     );
+  });
+});
+
+describe("IK chain correspondence", () => {
+  const external = {
+    left_arm: { to: "left_arm", intent: "external" as const },
+  };
+  const refused = (joints: Record<string, JointMap>, joint: string) =>
+    expect(() => retarget({ joints, chains: external })).toThrow(
+      expect.objectContaining({
+        code: "retarget.incompatible-chain",
+        path: joint,
+      }),
+    );
+
+  test("every ordered chain joint mapped one to one is accepted", () => {
+    expect(retarget({ chains: external }).contract).toBe(rigs.target.contract);
+  });
+
+  test("a missing intermediate joint", () => {
+    const { left_fore: _, ...joints } = SPLIT;
+    refused(joints, "left_fore");
+  });
+
+  test("an intermediate joint mapped outside the target chain", () => {
+    const { head: _, ...joints } = SPLIT;
+    refused({ ...joints, left_fore: { to: "head" } }, "left_fore");
+  });
+
+  test("a split intermediate joint", () => {
+    refused(
+      { ...SPLIT, left_fore: { split: [{ to: "left_fore", weight: 1 }] } },
+      "left_fore",
+    );
+  });
+});
+
+// An independent column-vector oracle: elementary rotations (Euler degrees, X then Y then Z about
+// fixed axes), products, transposes and the geodesic midpoint by Rodrigues' formula.
+type M = number[][];
+const cell = (m: M, i: number, j: number): number => m[i]?.[j] ?? Number.NaN;
+const mm = (...ms: M[]): M =>
+  ms.reduce((a, b) =>
+    a.map((row) =>
+      [0, 1, 2].map((j) => row.reduce((n, v, k) => n + v * cell(b, k, j), 0)),
+    ),
+  );
+const tr = (a: M): M => [0, 1, 2].map((i) => a.map((row) => row[i] as number));
+const euler = ([x, y, z]: Vec3): M => {
+  const of = (degrees: number): [number, number] => {
+    const r = (degrees * Math.PI) / 180;
+    return [Math.cos(r), Math.sin(r)];
+  };
+  const [[ca, sa], [cb, sb], [cc, sc]] = [of(x), of(y), of(z)];
+  const rx = [
+    [1, 0, 0],
+    [0, ca, -sa],
+    [0, sa, ca],
+  ];
+  const ry = [
+    [cb, 0, sb],
+    [0, 1, 0],
+    [-sb, 0, cb],
+  ];
+  const rz = [
+    [cc, -sc, 0],
+    [sc, cc, 0],
+    [0, 0, 1],
+  ];
+  return mm(rz, ry, rx);
+};
+/** The geodesic midpoint: a, then half of the turn from a to b (Rodrigues). */
+const halfway = (a: M, b: M): M => {
+  const d = mm(tr(a), b);
+  const angle = Math.acos(
+    (cell(d, 0, 0) + cell(d, 1, 1) + cell(d, 2, 2) - 1) / 2,
+  );
+  const s = 2 * Math.sin(angle);
+  const x = (cell(d, 2, 1) - cell(d, 1, 2)) / s;
+  const y = (cell(d, 0, 2) - cell(d, 2, 0)) / s;
+  const z = (cell(d, 1, 0) - cell(d, 0, 1)) / s;
+  const k = [
+    [0, -z, y],
+    [z, 0, -x],
+    [-y, x, 0],
+  ];
+  const k2 = mm(k, k);
+  const h = angle / 2;
+  const step = k.map((row, i) =>
+    row.map(
+      (v, j) =>
+        (i === j ? 1 : 0) +
+        Math.sin(h) * v +
+        (1 - Math.cos(h)) * cell(k2, i, j),
+    ),
+  );
+  return mm(a, step);
+};
+
+describe("anatomical orientation reference mapping", () => {
+  const SOURCE_REF: Vec3 = [20, -35, 50];
+  const TARGET_REF: Vec3 = [-40, 15, 25];
+  const BASIS: Vec3 = [30, 60, -20];
+  const GOALS: readonly Vec3[] = [SOURCE_REF, [65, 10, -30]];
+  const rule = {
+    left_arm: {
+      to: "left_arm",
+      intent: "anatomical" as const,
+      reference: {
+        source: [0.2, 1.4, 0] as const,
+        target: [0.18, 1.3, 0] as const,
+      },
+      scale: [1, 1, 1] as const,
+      orientation: {
+        source: SOURCE_REF,
+        target: TARGET_REF,
+        basis: eulerBasis(BASIS),
+      },
+      anchors: { left_grip: "left_grip" },
+    },
+  };
+  const clip = (space: "asset" | "local" = "asset") =>
+    source({
+      basePose: pose({
+        key: "gesture_base",
+        contract: rigs.source.contract,
+        targets: [
+          {
+            chain: "left_arm",
+            space: "asset",
+            position: [0.2, 1.4, 0],
+            orientation: [65, 10, -30],
+            anchor: "left_grip",
+          },
+        ],
+      }),
+      tracks: [
+        orientedReach(
+          "left_arm",
+          space,
+          [
+            [0, [0.2, 1.4, 0], GOALS[0] as Vec3],
+            [1, [0.2, 1.4, 0], GOALS[1] as Vec3],
+          ],
+          { anchor: "left_grip" },
+        ),
+      ],
+    });
+  /** R_target_goal = R_target_ref C (R_source_ref^-1 R_source_goal) C^-1 */
+  const expected = (goal: M): M => {
+    const c = euler(BASIS);
+    return mm(euler(TARGET_REF), c, tr(euler(SOURCE_REF)), goal, tr(c));
+  };
+  const nearM = (a: M, b: M) => near(a.flat(), b.flat(), 1e-6);
+
+  test("maps keys, the midpoint and the base pose; the source reference lands on the target's", () => {
+    const out = retarget({ clip: clip(), chains: rule });
+    const track = compiled(out).clip.tracks[0] as never;
+    const at = (t: number) => euler(sampleOrientation(track, t) as Vec3);
+    nearM(at(0), euler(TARGET_REF));
+    nearM(at(0), expected(euler(GOALS[0] as Vec3)));
+    nearM(at(1), expected(euler(GOALS[1] as Vec3)));
+    nearM(
+      at(0.5),
+      expected(halfway(euler(GOALS[0] as Vec3), euler(GOALS[1] as Vec3))),
+    );
+    nearM(
+      euler(out.basePose?.targets?.[0]?.orientation as Vec3),
+      expected(euler([65, 10, -30])),
+    );
+  });
+
+  test("external oriented targets keep their frames", () => {
+    const out = retarget({
+      clip: clip(),
+      chains: {
+        left_arm: {
+          to: "left_arm",
+          intent: "external",
+          anchors: { left_grip: "left_grip" },
+        },
+      },
+    });
+    expect(out.tracks?.[0]?.keys.map((k) => k.orientation)).toEqual(
+      GOALS as never,
+    );
+    expect(out.basePose?.targets?.[0]?.orientation).toEqual([65, 10, -30]);
+  });
+
+  test("copied data does not follow the caller's references", () => {
+    const orientation = structuredClone(rule.left_arm.orientation);
+    const chains = { left_arm: { ...rule.left_arm, orientation } };
+    const out = retarget({ clip: clip(), chains });
+    const before = structuredClone(out.tracks?.[0]?.keys);
+    (orientation.target as unknown as number[])[0] = 99;
+    expect(out.tracks?.[0]?.keys).toEqual(before as never);
+  });
+
+  const refused = (
+    orientation: unknown,
+    code: string,
+    over: AnimationDef = clip(),
+  ) =>
+    expect(() =>
+      retarget({
+        clip: over,
+        chains: {
+          left_arm: { ...rule.left_arm, orientation: orientation as never },
+        },
+      }),
+    ).toThrow(expect.objectContaining({ code: `retarget.${code}` }));
+
+  test("missing or invalid references and basis are refused", () => {
+    const o = rule.left_arm.orientation;
+    refused(undefined, "reference");
+    refused({ ...o, source: undefined }, "reference");
+    refused({ ...o, target: [0, Number.NaN, 0] }, "reference");
+    refused({ ...o, basis: undefined }, "basis");
+    refused({ ...o, basis: [1, 0, 0, 0, 1, 0, 0, 0, -1] }, "basis");
+  });
+
+  test("one pair of references cannot serve two target spaces", () => {
+    refused(rule.left_arm.orientation, "reference", clip("local"));
   });
 });
 
