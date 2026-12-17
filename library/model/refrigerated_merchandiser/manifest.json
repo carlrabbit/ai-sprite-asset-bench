@@ -1,11 +1,11 @@
 {
-  "id": "model.refrigerated_merchandiser",
+  "id": "model.fixture.open_cooler",
   "kind": "parametric_model",
-  "summary": "Open-front refrigerated merchandiser with five supports, a compressor grille, canopy and controls.",
+  "summary": "Open-front refrigerated merchandiser, about 205 cm high, five open tiers with price strips and printed hood; width 90 to 150 cm.",
   "category": "appliances.refrigeration.refrigerated_display",
+  "source": "model.ts#openCooler",
   "uses": [
     "detailing.pattern",
     "detailing.text"
-  ],
-  "source": "model.ts#cooler"
+  ]
 }

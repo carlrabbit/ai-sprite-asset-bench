@@ -1,10 +1,10 @@
 {
-  "id": "model.grocery_gondola",
+  "id": "model.fixture.gondola",
   "kind": "parametric_model",
-  "summary": "Double-faced grocery gondola with four shelf levels, supports on both sides and printed price rails.",
+  "summary": "Double-faced retail gondola bay, 160 cm high, four shelf levels per side with support regions; width 80 to 140 cm.",
   "category": "furniture.shelving",
+  "source": "model.ts#gondola",
   "uses": [
     "detailing.pattern"
-  ],
-  "source": "model.ts#gondola"
+  ]
 }
