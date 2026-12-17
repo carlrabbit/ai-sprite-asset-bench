@@ -1,7 +1,7 @@
 # Milestone — Asset authoring and review methodology
 
 **ID:** M0013
-**State:** done (planner delivery; owner review/merge pending)
+**State:** done (owner accepted and authorized merge, 2026-12-17)
 **Type:** documentation with owner-approved static configuration correction (A1)
 **Baseline:** `769d0ca2f8f9dff7b833ec152eecfd611791e385` (M0012 accepted)
 **Responsibility:** planner-owned documentation task. No separate framework implementer or executable production assignment.
