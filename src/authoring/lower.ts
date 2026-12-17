@@ -4,6 +4,7 @@
 // source text is generated or parsed anywhere.
 
 import { bundleOf, mergeBundles } from "../author/bundle";
+import { generatedDefinitions } from "../author/origin";
 import {
   appearance,
   asset,
@@ -140,6 +141,22 @@ export function lower(
   colorOf: (material: string) => string,
   production: ProductionOptions = {},
   articulation?: Articulation,
+  /** Declaration source of the asset's own declarations (see `physicalSource`). */
+  source: string = AUTHORED_SOURCE,
+): Lowered {
+  // everything lowering creates belongs to the asset; authored rigs keep their own sources
+  return generatedDefinitions(() =>
+    lowerGenerated(flat, assetName, colorOf, production, articulation, source),
+  );
+}
+
+function lowerGenerated(
+  flat: FlatAsset,
+  assetName: string,
+  colorOf: (material: string) => string,
+  production: ProductionOptions,
+  articulation: Articulation | undefined,
+  source: string,
 ): Lowered {
   if (flat.pieces.length === 0)
     throw new AuthoringError("lower.empty", "the model has no occupied pieces");
@@ -195,7 +212,7 @@ export function lower(
       originCm: [-p.local.min[0], -p.local.min[1], -p.local.min[2]],
       operations: [fill(materialOf(p.material))],
     });
-    geometryIds.push(`${AUTHORED_SOURCE}#${key}`);
+    geometryIds.push(`${source}#${key}`);
     geometryDefs.push(def);
     return def;
   });
@@ -284,7 +301,7 @@ export function lower(
       p.voxels
         ? [
             [
-              `${AUTHORED_SOURCE}#${(stubs[i] as { key: string }).key}`,
+              `${source}#${(stubs[i] as { key: string }).key}`,
               geometryIds[i] as string,
             ] as const,
           ]
@@ -293,7 +310,7 @@ export function lower(
   );
   const locate = articulation?.locate;
   const own = bundleOf(
-    AUTHORED_SOURCE,
+    source,
     [...geometryDefs, root, profile],
     locate ? { locate } : undefined,
   );
@@ -304,9 +321,10 @@ export function lower(
     ),
   };
   const sources = production.sources ?? [];
+  const reserved = [`${AUTHORED_SOURCE}#`, `${AUTHORED_SOURCE}/`];
   for (const s of sources)
     for (const d of s.declarations)
-      if (d.id.startsWith(`${AUTHORED_SOURCE}#`))
+      if (reserved.some((p) => d.id.startsWith(p)))
         throw new AuthoringError(
           "lower.reserved-key",
           `source name '${AUTHORED_SOURCE}' is reserved for the lowered model`,
@@ -322,7 +340,7 @@ export function lower(
         .map((d) => `${d.code}: ${d.message}`)
         .join("; ")}`,
     );
-  const assetId = `${AUTHORED_SOURCE}#${assetName}`;
+  const assetId = `${source}#${assetName}`;
   const parts: PartInfo[] = flat.pieces.map((p, i) => ({
     part: partOf[i] as string,
     component: p.component,
@@ -344,13 +362,13 @@ export function lower(
     profiles: r.model.ofKind("production").map((x) => ({
       name: x.name,
       id: x.id,
-      generated: x.id.startsWith(`${AUTHORED_SOURCE}#`),
+      generated: x.id.startsWith(`${source}#`),
     })),
     layers,
     articulation:
       bound && articulation
         ? {
-            ...rigIds(AUTHORED_SOURCE, bound.rig, locate),
+            ...rigIds(source, bound.rig, locate),
             ...bound.report,
           }
         : null,

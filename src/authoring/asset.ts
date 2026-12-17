@@ -24,6 +24,8 @@ export interface AuthorRequest {
   readonly variant?: string;
   /** Asset identifier (default derived from the reusable id or model key). */
   readonly name?: string;
+  /** Declaration source of the asset (default: the plain lowered-model source). */
+  readonly source?: string;
   readonly production?: ProductionOptions;
   /** Publish the model on a concrete rig instead of a single static root. */
   readonly articulation?: Articulation;
@@ -74,6 +76,7 @@ export function author(reg: LoadedRegistry, req: AuthorRequest): Authored {
     reg.colorOf,
     req.production,
     req.articulation,
+    req.source,
   );
   const planned = planRealization(lowered.model, {
     kind: "asset",

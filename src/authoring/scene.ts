@@ -4,7 +4,12 @@
 // declarations. Appearance layer ids are renamed per asset, so assets never share a layer.
 
 import type { BundleOptions } from "../author/bundle";
-import { mergeBundles, physicalAssetsIn } from "../author/bundle";
+import {
+  mergeBundles,
+  physicalAssetId,
+  physicalAssetsIn,
+  physicalSource,
+} from "../author/bundle";
 import type { PhysicalAssetDef } from "../author/values";
 import { compileBundle } from "../domain";
 import type { Bundle } from "../domain/declarations";
@@ -30,19 +35,24 @@ export interface Scene {
   readonly diagnostics: readonly Diagnostic[];
 }
 
-/** Distinct keys for distinct definitions: a key is the asset's identity in the scene. */
+/**
+ * One entry per physical asset. An asset's identity is its source-qualified id, so modules may
+ * reuse local keys; two different definitions with the same id cannot both be declared.
+ */
 export function distinctPhysical(
   defs: readonly PhysicalAssetDef[],
+  locate?: BundleOptions["locate"],
 ): PhysicalAssetDef[] {
   const out = new Map<string, PhysicalAssetDef>();
   for (const d of defs) {
-    const have = out.get(d.key);
+    const id = physicalAssetId(d, locate);
+    const have = out.get(id);
     if (have && have !== d)
       throw new AuthoringError(
         "source.conflicting-key",
-        `two different physical assets use the key '${d.key}'; give them distinct keys`,
+        `two different physical assets are both '${id}'; give the assets of one source distinct keys`,
       );
-    out.set(d.key, d);
+    out.set(id, d);
   }
   return [...out.values()];
 }
@@ -61,6 +71,7 @@ export function authorPhysical(
   return author(reg, {
     use: def.model,
     name: def.key,
+    source: physicalSource(def, options.locate),
     ...(def.parameters ? { parameters: def.parameters } : {}),
     ...(def.variant ? { variant: def.variant } : {}),
     ...(options.production ? { production: options.production } : {}),
@@ -99,7 +110,7 @@ export function mergeWires(
 }
 
 export function assembleScene(reg: LoadedRegistry, req: SceneRequest): Scene {
-  const assets = distinctPhysical(req.physical).map((d) =>
+  const assets = distinctPhysical(req.physical, req.locate).map((d) =>
     authorPhysical(reg, d, req),
   );
   const bundle = mergeBundles([

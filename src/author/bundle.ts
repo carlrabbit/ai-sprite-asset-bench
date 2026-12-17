@@ -6,7 +6,7 @@ import {
   type Bundle,
   type Declarations,
 } from "../domain/declarations";
-import { originOf } from "./origin";
+import { provenanceOf } from "./origin";
 import {
   type CompositionDef,
   DOMAIN_KINDS,
@@ -27,8 +27,9 @@ export interface BundleOptions {
    */
   readonly material?: (m: MaterialInput) => MaterialDef | string;
   /**
-   * The logical source name of the module at `file`. A definition is qualified by the module that
-   * created it; without this (or outside a loaded module) by the bundle's own source.
+   * The logical source name of the module at `file`. With it, a definition is qualified by the
+   * module that created it (generated definitions by the bundle's own source) and a definition of
+   * unknown provenance is refused. Without it, every definition belongs to the bundle's source.
    */
   readonly locate?: (file: string) => string;
   /**
@@ -48,6 +49,49 @@ function hash(text: string): string {
   return h.toString(16).padStart(8, "0");
 }
 
+/**
+ * The source name `def` is declared under when source qualification applies: the module that
+ * created it, or `generated` for a definition the calling code generated itself.
+ */
+function qualifiedSource(
+  def: { readonly $def: string; readonly key: string },
+  locate: (file: string) => string,
+  generated: string,
+): string {
+  const from = provenanceOf(def);
+  if (from.kind === "module") return locate(from.file);
+  if (from.kind === "generated") return generated;
+  throw new AuthoringError(
+    "source.missing-provenance",
+    `the ${def.$def} definition '${def.key}' has no source provenance, so it cannot be qualified by its source: its module was evaluated before the authoring source loader was registered, or it was built at run time outside a module body. Start scripts and tests with 'bun --preload ai-sprite-asset-bench/author/register' (bunfig.toml: preload), load sources through the CLI or MCP selection, or build definitions your own code generates inside generatedDefinitions(() => ...)`,
+    def.key,
+  );
+}
+
+/**
+ * The declaration source of a physical asset, which is lowered separately from the modules that
+ * name it. It keeps the source identity of the asset definition under the reserved lowered-model
+ * namespace, so equal local keys of different modules stay different assets. Composition bundling
+ * and lowering both use this, so they name the same asset.
+ */
+export function physicalSource(
+  def: PhysicalAssetDef,
+  locate: BundleOptions["locate"],
+): string {
+  if (!locate) return AUTHORED_SOURCE;
+  return qualifiedSource(
+    def,
+    (file) => `${AUTHORED_SOURCE}/${locate(file)}`,
+    AUTHORED_SOURCE,
+  );
+}
+
+/** The declaration id of a lowered physical asset. */
+export const physicalAssetId = (
+  def: PhysicalAssetDef,
+  locate: BundleOptions["locate"],
+): string => `${physicalSource(def, locate)}#${def.key}`;
+
 export class Bundler {
   private readonly out = new Map<string, Declarations>();
   private readonly seen = new Map<object, string>();
@@ -63,9 +107,8 @@ export class Bundler {
   }
 
   private sourceOf(d: DomainDef): string {
-    const file = originOf(d);
-    return file !== undefined && this.options.locate
-      ? this.options.locate(file)
+    return this.options.locate
+      ? qualifiedSource(d, this.options.locate, this.source)
       : this.source;
   }
 
@@ -218,7 +261,7 @@ export class Bundler {
             // a physical asset is lowered separately; the composition names the lowered id
             asset:
               i.asset.$def === "physical"
-                ? `${AUTHORED_SOURCE}#${i.asset.key}`
+                ? physicalAssetId(i.asset, this.options.locate)
                 : this.add(i.asset),
             ...(i.pose ? { pose: this.add(i.pose) } : {}),
             ...(i.play

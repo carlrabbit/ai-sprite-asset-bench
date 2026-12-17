@@ -3,7 +3,7 @@
 // answers with data only (a declaration bundle and, for models, the appearance extension).
 
 import { isAbsolute, join, resolve } from "node:path";
-import { mergeBundles } from "../author/bundle";
+import { mergeBundles, physicalAssetId } from "../author/bundle";
 import { selectDefinitions, selectModelOrAsset } from "../author/select";
 import { author } from "../authoring/asset";
 import { loadRegistry } from "../authoring/registry";
@@ -46,20 +46,22 @@ function evaluate(selection: Selection, cwd: string): Evaluation {
   const inWorkspace = (ref: string): string =>
     isAbsolute(ref) ? ref : join(workspace, ref);
   const sources = (selection.sources ?? []).map(inWorkspace);
-  const selected = sources.length
-    ? selectDefinitions(
-        workspace,
-        sources,
-        cwd,
-        "workspace/",
-        selection.library,
-      )
-    : null;
-  const bundles = selected?.bundles ?? [];
   const picked =
     selection.model !== undefined && /\.tsx?(#|$)/.test(selection.model)
       ? selectModelOrAsset(workspace, inWorkspace(selection.model), cwd)
       : null;
+  // a physical asset is named by its source also when no definition sources are selected
+  const selected =
+    sources.length || (picked && "asset" in picked)
+      ? selectDefinitions(
+          workspace,
+          sources,
+          cwd,
+          "workspace/",
+          selection.library,
+        )
+      : null;
+  const bundles = selected?.bundles ?? [];
   const physical = [
     ...(selected?.physical ?? []),
     ...(picked && "asset" in picked ? [picked.asset] : []),
@@ -104,9 +106,12 @@ function evaluate(selection: Selection, cwd: string): Evaluation {
       ...(selected ? { locate: selected.locate } : {}),
       production: scale,
     });
-    const only = picked && "asset" in picked ? picked.asset.key : undefined;
+    const only =
+      picked && "asset" in picked
+        ? physicalAssetId(picked.asset, selected?.locate)
+        : undefined;
     const asset = only
-      ? scene.assets.find((a) => a.name === only)
+      ? scene.assets.find((a) => a.lowered.assetId === only)
       : scene.assets.length === 1
         ? scene.assets[0]
         : undefined;

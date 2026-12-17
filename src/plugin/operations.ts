@@ -25,7 +25,9 @@ import {
 import {
   type AnimationFrameTime,
   type AnimationTiming,
+  animationFrameCount,
   animationTiming,
+  CanvasRangeError,
   encodeApngBytes,
   registerFrames,
 } from "../preview/apng";
@@ -806,6 +808,9 @@ export function setBudgetsForTest(
   budgets.response = limits?.response ?? RESPONSE_BUDGET;
   budgets.image = limits?.image ?? MAX_BUFFER_BYTES;
 }
+
+/** Fewer characters than any animation frame's timing entry serializes to. */
+const MIN_FRAME_CHARS = 32;
 
 /** The refusal for an accumulation that passed its budget; names the count that would fit. */
 function overBudget(
@@ -1963,13 +1968,16 @@ function previewNow(req: PreviewRequest): PreviewResult {
     const loop =
       req.animate.loop ??
       (motion.mode === "clip" && motion.clips[0]?.loop === true);
+    const fps = req.animate.fps ?? (prod?.fps as number);
     try {
-      timing = animationTiming(
-        from,
-        to,
-        req.animate.fps ?? (prod?.fps as number),
-        loop,
-      );
+      // every frame's timing and sample travel in the response: refuse before building them
+      const count = animationFrameCount(from, to, fps, loop);
+      if (count * MIN_FRAME_CHARS > budgets.response)
+        return bad(
+          "preview.response-too-large",
+          `${count} animation frames cannot be described in one bridge response (${budgets.response} characters); animate a shorter interval or lower fps`,
+        );
+      timing = animationTiming(from, to, fps, loop);
     } catch (e) {
       return bad("preview.bad-request", errorMessage(e));
     }
@@ -2179,9 +2187,8 @@ function previewNow(req: PreviewRequest): PreviewResult {
             data: view.rgba,
             offset: view.offset,
           })),
+          budgets.image,
         );
-        if (!imageFits(canvas.width, canvas.height, budgets.image))
-          return refuse("an animation canvas");
         const bytes = encodeApngBytes(
           canvas.width,
           canvas.height,
@@ -2344,6 +2351,8 @@ function previewNow(req: PreviewRequest): PreviewResult {
     return result;
   } catch (e) {
     if (e instanceof PreviewError) return bad(e.code, e.message);
+    if (e instanceof CanvasRangeError)
+      return bad("preview.canvas-too-large", e.message);
     return bad("preview.failed", `preview failed: ${errorMessage(e)}`);
   }
 }

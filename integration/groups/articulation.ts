@@ -17,6 +17,7 @@ import {
   stanceSlip,
   worstResidual,
 } from "../../src/author/index";
+import { generatedDefinitions } from "../../src/author/origin";
 import { selectDefinitions } from "../../src/author/select";
 import { loadRegistry } from "../../src/authoring/registry";
 import { assembleScene } from "../../src/authoring/scene";
@@ -476,6 +477,36 @@ async function produceReference(
   }
 }
 
+/** Two modules that both call their asset `crate`, and a scene instancing one of them twice. */
+function sameKeySources(): Record<string, string> {
+  const crate = (width: number, body: string, mark: string): string =>
+    `import { defineModel, physicalAsset, string } from "ai-sprite-asset-bench/author";
+const box = defineModel({ tone: string({ default: "${body}" }) }, (p) => ({
+  pieces: [{ key: "slab", sizeCm: [${width}, 10, 4], material: p.tone }],
+  regions: [{ id: "face", kind: "planar_region", role: "panel_surface",
+    positionCm: [0, 0, 4], sizeCm: [${width}, 10], stepCm: 1 }],
+  effects: [{ region: "face", use: "detailing.pattern",
+    parameters: { kind: "fill", rect_cm: [1, 1, 6, 9], color: "${mark}" } }],
+}));
+export const item = physicalAsset({ key: "crate", model: box });
+`;
+  return {
+    "a.ts": crate(20, "#804020", "#FF0000"),
+    "b.ts": crate(30, "#204080", "#00FF00"),
+    "scene.ts": `import { composition, instance, production } from "ai-sprite-asset-bench/author";
+import { item as a } from "./a";
+import { item as b } from "./b";
+export const both = composition({ key: "both", duration: 1, instances: [
+  instance("a1", a), instance("a2", a, { position: [0.5, 0, 0] }),
+  instance("b1", b, { position: [1, 0, 0] }),
+] });
+export const crates = production({ key: "crates", elevation: ${ELEVATION},
+  views: [{ name: "front", azimuth: 0 }], pixelsPerUnit: ${PPU}, fps: 10,
+  depthRange: [-4, 4], lightingSpace: "world", ambient: 1, channels: ["color"] });
+`,
+  };
+}
+
 export async function articulation(ctx: GroupContext): Promise<void> {
   const out = join(MOTION_REVIEW_DIR, "checks");
   await rm(MOTION_REVIEW_DIR, {
@@ -495,7 +526,7 @@ export async function articulation(ctx: GroupContext): Promise<void> {
     async () => {
       const key = await realizeScene(ctx, doors, {
         kind: "asset",
-        id: "authoring#cabinet",
+        id: "cabinet",
         animation: "door_open90",
       });
       const times = grid(0.9, 12);
@@ -530,7 +561,7 @@ export async function articulation(ctx: GroupContext): Promise<void> {
 
       const slide = await realizeScene(ctx, doors, {
         kind: "asset",
-        id: "authoring#slider",
+        id: "slider",
         animation: "slide_open",
       });
       const t = await sample(ctx, slide, grid(0.9, 12));
@@ -554,7 +585,7 @@ export async function articulation(ctx: GroupContext): Promise<void> {
       const report: Record<string, unknown> = {};
       const walkKey = await realizeScene(ctx, humanoid, {
         kind: "asset",
-        id: "authoring#worker",
+        id: "worker",
         animation: "humanoid_walk",
       });
       const walk = await sample(ctx, walkKey, grid(1, 100));
@@ -636,7 +667,7 @@ export async function articulation(ctx: GroupContext): Promise<void> {
 
       const dogKey = await realizeScene(ctx, dogScene, {
         kind: "asset",
-        id: "authoring#dog",
+        id: "dog",
         animation: "quadruped_walk",
       });
       const dog = await sample(ctx, dogKey, grid(1.1, 110));
@@ -704,7 +735,7 @@ export async function articulation(ctx: GroupContext): Promise<void> {
 
       const reachKey = await realizeScene(ctx, humanoid, {
         kind: "asset",
-        id: "authoring#worker",
+        id: "worker",
         animation: "humanoid_reach",
       });
       const reach = await sample(ctx, reachKey, [0, 0.2, 0.6, 0.85, 1, 1.2]);
@@ -731,7 +762,7 @@ export async function articulation(ctx: GroupContext): Promise<void> {
 
       const breatheKey = await realizeScene(ctx, humanoid, {
         kind: "asset",
-        id: "authoring#worker",
+        id: "worker",
         animation: "humanoid_breathe",
       });
       const breath = await sample(ctx, breatheKey, grid(3, 30));
@@ -807,7 +838,7 @@ export async function articulation(ctx: GroupContext): Promise<void> {
     async () => {
       const key = await realizeScene(ctx, doors, {
         kind: "asset",
-        id: "authoring#cabinet",
+        id: "cabinet",
         animation: "door_open35",
       });
       const preview = await previewOk(ctx, {
@@ -896,14 +927,17 @@ export async function articulation(ctx: GroupContext): Promise<void> {
         if (!found) throw new Error(`no physical asset ${key}`);
         return found;
       };
-      const pair = composition({
-        key: "pair",
-        duration: 1,
-        instances: [
-          instance("a", asset("worker"), { position: [-0.6, 0, 0] }),
-          instance("b", asset("visitor"), { position: [0.6, 0, 0] }),
-        ],
-      });
+      // built by this test, not by a source module: declared as generated
+      const pair = generatedDefinitions(() =>
+        composition({
+          key: "pair",
+          duration: 1,
+          instances: [
+            instance("a", asset("worker"), { position: [-0.6, 0, 0] }),
+            instance("b", asset("visitor"), { position: [0.6, 0, 0] }),
+          ],
+        }),
+      );
       const scene = assembleScene(
         loadRegistry(new DiskSource(library), diskImporter(library)),
         {
@@ -972,11 +1006,73 @@ export async function articulation(ctx: GroupContext): Promise<void> {
 
   await ctx.scenario(
     "articulation",
+    "equal local keys of two sources keep their own geometry and appearance",
+    async () => {
+      const dir = join(out, "same-key");
+      await mkdir(dir, { recursive: true });
+      for (const [name, text] of Object.entries(sameKeySources()))
+        await writeFile(join(dir, name), text);
+      const library = join(ROOT, "library");
+      const selected = selectDefinitions(
+        dir,
+        ["scene.ts"],
+        dir,
+        "workspace/",
+        library,
+      );
+      const scene = assembleScene(
+        loadRegistry(new DiskSource(library), diskImporter(library)),
+        {
+          bundles: selected.bundles,
+          physical: selected.physical,
+          locate: selected.locate,
+        },
+      );
+      const key = await realizeScene(ctx, scene, {
+        kind: "composition",
+        id: "both",
+      });
+      const preview = await previewOk(ctx, {
+        key,
+        mode: "profile",
+        profile: "crates",
+        views: ["front"],
+      });
+      const view = preview.views[0] as (typeof preview.views)[number];
+      const png = decodePng(fromBase64(view.png as string));
+      // a point of the front face, x and y in cm from the instance origin
+      const at = (instanceX: number, x: number, y: number) =>
+        pixelAt(
+          png,
+          ...pixelOf({ ...view, azimuth: 0 }, [
+            instanceX + x / 100,
+            y / 100,
+            0.04,
+          ]),
+        );
+      for (const x of [0, 0.5]) {
+        // both instances of the first source: brown box, red mark
+        const [r, g, b] = at(x, 15, 5);
+        expect(r > g && g > b).toBe(true);
+        const mark = at(x, 3.5, 5);
+        expect(mark[0]).toBeGreaterThan(mark[1] + mark[2] + 60);
+      }
+      // the namesake: wider blue box, green mark
+      const [r, g, b] = at(1, 25, 5);
+      expect(b > g && g > r).toBe(true);
+      const mark = at(1, 3.5, 5);
+      expect(mark[1]).toBeGreaterThan(mark[0] + mark[2] + 60);
+      expect(at(0, 25, 5)[3]).toBe(0);
+    },
+  );
+
+  await ctx.scenario(
+    "articulation",
     "animated preview: registered frames equal timed renders; editor state kept",
     async () => {
       const key = await realizeScene(ctx, humanoid, {
         kind: "asset",
-        id: "authoring#worker",
+        id: "worker",
         animation: "humanoid_walk",
       });
       await op(ctx.page, "setTime", { key, time: 0.3 });

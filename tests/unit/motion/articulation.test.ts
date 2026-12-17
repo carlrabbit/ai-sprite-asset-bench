@@ -218,7 +218,7 @@ describe("articulation of a resolved asset", () => {
     const only = wireForTarget(
       scene.wire as NonNullable<typeof scene.wire>,
       scene.bundle,
-      { kind: "asset", id: "authoring#two" },
+      { kind: "asset", id: "two" },
     );
     expect(only?.bindings.every((b) => b.asset === "authoring#two")).toBe(true);
     expect(only?.layers.length).toBeGreaterThan(0);

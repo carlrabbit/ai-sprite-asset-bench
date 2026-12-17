@@ -24,5 +24,6 @@ export {
   string,
 } from "./config";
 export * from "./motion";
+export { generatedDefinitions } from "./origin";
 export * from "./physical";
 export * from "./values";

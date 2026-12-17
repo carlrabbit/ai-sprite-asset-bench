@@ -4,12 +4,14 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
+import { physicalAssetId } from "../author/bundle";
 import {
   selectBundles,
   selectDefinitions,
   selectModel,
   selectModelOrAsset,
 } from "../author/select";
+import type { PhysicalAssetDef } from "../author/values";
 import { type Authored, type AuthorRequest, author } from "../authoring/asset";
 import {
   CATALOG_PATH,
@@ -211,6 +213,27 @@ type Selection =
       readonly authored: Authored | null;
     };
 
+/** The asset named by its local key, or by its qualified id when modules share the key. */
+function findPhysical(
+  defs: readonly PhysicalAssetDef[],
+  name: string,
+  locate: (file: string) => string,
+): PhysicalAssetDef {
+  const found = defs.filter((a) => {
+    const id = physicalAssetId(a, locate);
+    return [a.key, id, id.slice(id.indexOf("/") + 1)].includes(name);
+  });
+  if (found.length === 1) return found[0] as PhysicalAssetDef;
+  const list = (from: readonly PhysicalAssetDef[]): string =>
+    from.map((a) => physicalAssetId(a, locate)).join(", ") || "none";
+  throw new AuthoringError(
+    found.length ? "source.ambiguous-asset" : "source.unknown-asset",
+    found.length
+      ? `'${name}' names several physical assets; select one by qualified id: ${list(found)}`
+      : `the sources define no physical asset '${name}' (available: ${list(defs)})`,
+  );
+}
+
 function select(io: Io, p: Parsed, reg: LoadedRegistry): Selection {
   const refs = many(p, "source");
   const assetKey = one(p, "asset");
@@ -274,12 +297,7 @@ function select(io: Io, p: Parsed, reg: LoadedRegistry): Selection {
   const def =
     picked && "asset" in picked
       ? picked.asset
-      : selected.physical.find((a) => a.key === assetKey);
-  if (!def)
-    throw new AuthoringError(
-      "source.unknown-asset",
-      `the sources define no physical asset '${assetKey}' (available: ${selected.physical.map((a) => a.key).join(", ") || "none"})`,
-    );
+      : findPhysical(selected.physical, assetKey as string, selected.locate);
   // only the target asset is built; compositions of other assets are not part of this scene
   const assetOnly = selected.bundles.map((b) => ({
     ...b,
