@@ -166,7 +166,7 @@ No animation, IK, retargeting or rendering behaviour was touched; no native Bloc
 
 ### Documentation excerpts and links
 
-- All 34 relative links in `docs/ANIMATION.md` resolve to existing files, and the three anchors
+- All 33 relative links in `docs/ANIMATION.md` resolve to existing files, and the three anchors
   (`API.md#motion`, `specs/dsl-semantics.md#5-poses-and-animation`,
   `PHYSICAL-AUTHORING.md#articulated-source-production`) exist.
 - The four TypeScript excerpts typecheck against the current exports and signatures (`animation`,
