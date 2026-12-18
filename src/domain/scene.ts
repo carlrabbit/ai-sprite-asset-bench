@@ -14,7 +14,7 @@ import type {
   ResolvedInstance,
   ResolvedRig,
 } from "./model";
-import { resolveAnimation, resolvePose } from "./motion";
+import { checkTerminalAnchor, resolveAnimation, resolvePose } from "./motion";
 import { resolveAsset } from "./rigs";
 
 interface InstInfo {
@@ -298,6 +298,16 @@ export function resolveComposition(
           );
           good = false;
         }
+        if (good && c.orient)
+          checkTerminalAnchor(
+            inst.contract,
+            c.chain,
+            c.orient.anchor,
+            (code, message, extras) => {
+              fail(code, message, extras);
+              good = false;
+            },
+          );
         if (good)
           constraints.push({
             kind: "follow",
@@ -307,6 +317,17 @@ export function resolveComposition(
             targetAnchor: c.target.anchor,
             start: c.start,
             end: c.end,
+            ...(c.orient
+              ? {
+                  orient: {
+                    anchor: c.orient.anchor,
+                    offset: {
+                      position: c.orient.offset?.position ?? [0, 0, 0],
+                      rotation: c.orient.offset?.rotation ?? [0, 0, 0],
+                    },
+                  },
+                }
+              : {}),
           });
       } else if (good)
         constraints.push({
@@ -374,10 +395,11 @@ export function resolveComposition(
           // is not moved by the chain. Anything else in the subtree is, and an anchor whose
           // rest offset is unknown is conservatively treated as dependent.
           const rest = ti.rig?.anchors.find((a) => a.name === anchor.name);
+          // an oriented follow also reads the anchor bone's rotation, pivot or not
           const onPivot =
+            !f.orient &&
             anchor.bone === ch.root &&
-            rest !== undefined &&
-            rest.position.every((c) => c === 0);
+            rest?.position.every((c) => c === 0) === true;
           return !onPivot;
         });
       };

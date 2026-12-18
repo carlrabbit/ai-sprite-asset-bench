@@ -7,6 +7,7 @@ import {
   type Mat3,
   matQuat,
   type Quat,
+  quatPower,
   type Vec3,
 } from "../domain/math";
 import type {
@@ -221,21 +222,17 @@ export function clipClock(
 
 // ---- track sampling -----------------------------------------------------------------------------
 
-/**
- * Key value of a track at clip-local time `tau`: first/last hold, step exact at the key time.
- * `compare(x)` orders the sample relative to the key time `x` (default: exact `tau` against `x`;
- * the clip clock supplies the reconstructed scene-time comparison, see the numerical policy).
- */
-export function sampleTrack(
+/** The keys around a sample: `b` is null when one key value applies exactly (hold, key, step). */
+function segmentAt(
   track: ResolvedTrack,
   tau: number,
-  compare: (x: number) => number = (x) => Math.sign(tau - x),
-): Vec3 {
+  compare: (x: number) => number,
+): { a: ResolvedKey; b: ResolvedKey | null; u: number } {
   const keys = track.keys as readonly ResolvedKey[];
   const first = keys[0] as ResolvedKey;
   const last = keys[keys.length - 1] as ResolvedKey;
-  if (compare(first.time) <= 0) return first.value;
-  if (compare(last.time) >= 0) return last.value;
+  if (compare(first.time) <= 0) return { a: first, b: null, u: 0 };
+  if (compare(last.time) >= 0) return { a: last, b: null, u: 0 };
   let a = first;
   let b = last;
   for (let i = 0; i < keys.length - 1; i++) {
@@ -247,14 +244,38 @@ export function sampleTrack(
       b = kb;
       break;
     }
-    if (c === 0) return kb.value; // on a key (step is exact here)
+    if (c === 0) return { a: kb, b: null, u: 0 }; // on a key (step is exact here)
   }
-  if (track.interpolation === "step") return a.value;
-  const u = (tau - a.time) / (b.time - a.time);
+  if (track.interpolation === "step") return { a, b: null, u: 0 };
+  return { a, b, u: (tau - a.time) / (b.time - a.time) };
+}
+
+/** Shortest quaternion path between two Euler rotations. */
+const slerpEuler = (a: Vec3, b: Vec3, u: number): Quat =>
+  slerp(eulerQuat(a), eulerQuat(b), u);
+
+/**
+ * Key value of a track at clip-local time `tau`: first/last hold, step exact at the key time.
+ * `compare(x)` orders the sample relative to the key time `x` (default: exact `tau` against `x`;
+ * the clip clock supplies the reconstructed scene-time comparison, see the numerical policy).
+ * A rotate track with a `fraction` yields that power of the interpolated rotation.
+ */
+export function sampleTrack(
+  track: ResolvedTrack,
+  tau: number,
+  compare: (x: number) => number = (x) => Math.sign(tau - x),
+): Vec3 {
+  const { a, b, u } = segmentAt(track, tau, compare);
   if (track.property === "rotate") {
-    const q = slerp(eulerQuat(a.value), eulerQuat(b.value), u);
-    return matrixToEuler(quatMatrix(q));
+    if (track.fraction !== undefined) {
+      const q = b ? slerpEuler(a.value, b.value, u) : eulerQuat(a.value);
+      return matrixToEuler(quatMatrix(quatPower(q, track.fraction)));
+    }
+    return b
+      ? matrixToEuler(quatMatrix(slerpEuler(a.value, b.value, u)))
+      : a.value;
   }
+  if (!b) return a.value;
   return [
     a.value[0] + (b.value[0] - a.value[0]) * u,
     a.value[1] + (b.value[1] - a.value[1]) * u,
@@ -262,11 +283,27 @@ export function sampleTrack(
   ];
 }
 
+/** Orientation channel of an oriented target track, sampled with the position's timing. */
+export function sampleOrientation(
+  track: ResolvedTrack,
+  tau: number,
+  compare: (x: number) => number = (x) => Math.sign(tau - x),
+): Vec3 | undefined {
+  const { a, b, u } = segmentAt(track, tau, compare);
+  if (a.orientation === undefined) return undefined;
+  if (!b) return a.orientation;
+  return matrixToEuler(
+    quatMatrix(slerpEuler(a.orientation, b.orientation as Vec3, u)),
+  );
+}
+
 // ---- channels -----------------------------------------------------------------------------------
 
 export interface TargetChannel {
   readonly space: SpaceName;
   readonly position: Vec3;
+  readonly orientation?: Vec3;
+  readonly anchor?: string;
   /** Where the winning value came from (diagnostics, metadata). */
   readonly source: "pose" | "base" | "track";
 }
@@ -279,6 +316,8 @@ export interface PoseData {
     chain: string;
     space: SpaceName;
     position: Vec3;
+    orientation?: Vec3;
+    anchor?: string;
     source?: "pose" | "base" | "track";
   }[];
 }
@@ -313,8 +352,15 @@ export function sampleInstance(
     if (!p) return;
     for (const r of p.rotations) rotations.set(r.bone, r.value);
     for (const r of p.translations) translations.set(r.bone, r.value);
+    // a target is atomic: the whole value (space, position, orientation, anchor) is replaced
     for (const r of p.targets)
-      targets.set(r.chain, { space: r.space, position: r.position, source });
+      targets.set(r.chain, {
+        space: r.space,
+        position: r.position,
+        ...(r.orientation !== undefined ? { orientation: r.orientation } : {}),
+        ...(r.anchor !== undefined ? { anchor: r.anchor } : {}),
+        source,
+      });
   };
   lay(instancePose, "pose");
   if (!clip)
@@ -325,12 +371,18 @@ export function sampleInstance(
   lay(clip.basePose, "base");
   for (const tr of clip.animation.tracks) {
     const v = sampleTrack(tr, clock.localTime, clock.compare);
+    const orientation =
+      tr.property === "target"
+        ? sampleOrientation(tr, clock.localTime, clock.compare)
+        : undefined;
     if (tr.property === "rotate") rotations.set(tr.target, v);
     else if (tr.property === "translate") translations.set(tr.target, v);
     else
       targets.set(tr.target, {
         space: tr.space as SpaceName,
         position: v,
+        ...(orientation !== undefined ? { orientation } : {}),
+        ...(tr.anchor !== undefined ? { anchor: tr.anchor } : {}),
         source: "track",
       });
   }
@@ -349,6 +401,8 @@ function toPoseData(
       chain,
       space: v.space,
       position: v.position,
+      ...(v.orientation !== undefined ? { orientation: v.orientation } : {}),
+      ...(v.anchor !== undefined ? { anchor: v.anchor } : {}),
       source: v.source,
     })),
   };

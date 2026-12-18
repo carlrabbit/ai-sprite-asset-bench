@@ -301,6 +301,34 @@ export const reach = (
   o?: { interpolation?: Interpolation },
 ): Track => track("target", chain, keys, { space, ...o });
 
+/** A full-transform key: position and terminal rotation (Euler degrees), both in the target space. */
+export type PoseKeyInput = readonly [
+  time: number,
+  position: V3,
+  orientation: V3,
+];
+/**
+ * Like `reach`, but every key also gives the desired rotation. With `anchor` (an anchor on the
+ * chain's end bone) the full transform applies to that anchor, otherwise to the end pivot.
+ */
+export const orientedReach = (
+  chain: string,
+  space: "local" | "asset" | "composition",
+  keys: readonly PoseKeyInput[],
+  o?: { anchor?: string; interpolation?: Interpolation },
+): Track => ({
+  property: "target",
+  target: chain,
+  space,
+  ...(o?.anchor ? { anchor: o.anchor } : {}),
+  ...(o?.interpolation ? { interpolation: o.interpolation } : {}),
+  keys: keys.map(([time, value, orientation]) => ({
+    time,
+    value: [...value],
+    orientation: [...orientation],
+  })),
+});
+
 export interface AnimationDef extends Def<"animation"> {
   readonly contract: RigContractDef;
   readonly duration: number;
@@ -372,7 +400,20 @@ export const follow = (
   target: { instance: string; anchor: string },
   start: number,
   end: number,
-): Constraint => ({ kind: "follow", instance, chain, target, start, end });
+  /** Oriented follow: the chain end's `anchor` mates with the target anchor frame. */
+  orient?: {
+    readonly anchor: string;
+    readonly offset?: { readonly position?: V3; readonly rotation?: V3 };
+  },
+): Constraint => ({
+  kind: "follow",
+  instance,
+  chain,
+  target,
+  start,
+  end,
+  ...(orient ? { orient: orient as never } : {}),
+});
 export const plant = (
   instance: string,
   chain: string,

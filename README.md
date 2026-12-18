@@ -6,7 +6,7 @@ Agents author ordinary TypeScript with spatially legible voxel declarations, reu
 
 ## Start here
 
-- **Asset production:** choose the [task prompt](docs/prompts/README.md), read the [modeling guidance](docs/MODELING.md) and use the [direct physical authoring CLI](docs/PHYSICAL-AUTHORING.md). Native realization/publication uses an [authorized owned host](docs/PHYSICAL-AUTHORING.md#native-execution-without-gui); no pre-running editor, GUI modeling or MCP is required.
+- **Asset production:** choose the [task prompt](docs/prompts/README.md), read the [modeling guidance](docs/MODELING.md) and, for motion, [animation guidance](docs/ANIMATION.md) and use the [direct physical authoring CLI](docs/PHYSICAL-AUTHORING.md). Native realization/publication uses an [authorized owned host](docs/PHYSICAL-AUTHORING.md#native-execution-without-gui); no pre-running editor, GUI modeling or MCP is required.
 - **Planning and review:** use the planner-led or review prompt, the [library catalog and discovery guide](library/README.md), and [review guidance](docs/REVIEW.md).
 - **Technical references and framework development:** [API](docs/API.md), [specifications](docs/SPECS.md), [engineering](docs/ENGINEERING.md), [milestones](docs/MILESTONES.md) and [research](docs/RESEARCH.md). MCP and interactive native inspection are optional mechanisms, not prerequisites for physical asset production.
 

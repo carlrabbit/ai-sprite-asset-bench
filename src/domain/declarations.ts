@@ -141,11 +141,24 @@ const pose = z.strictObject({
   rotations: list(z.strictObject({ bone: name, value: vec3 })).optional(),
   translations: list(z.strictObject({ bone: name, value: vec3 })).optional(),
   targets: list(
-    z.strictObject({ chain: name, space, position: vec3 }),
+    z.strictObject({
+      chain: name,
+      space,
+      position: vec3,
+      /** Desired rotation of the terminal frame, Euler degrees in `space`. */
+      orientation: vec3.optional(),
+      /** Source anchor on the chain's end bone that receives the full transform (with orientation). */
+      anchor: name.optional(),
+    }),
   ).optional(),
 });
 
-const key = z.strictObject({ time: num, value: vec3 });
+const key = z.strictObject({
+  time: num,
+  value: vec3,
+  /** Target tracks only: desired rotation (Euler degrees in the track's space). */
+  orientation: vec3.optional(),
+});
 const animation = z.strictObject({
   kind: z.literal("animation"),
   id: ref,
@@ -159,6 +172,10 @@ const animation = z.strictObject({
       target: name,
       space: space.optional(),
       interpolation: z.enum(["linear", "step"]).optional(),
+      /** Oriented target tracks only: source anchor on the chain's end bone. */
+      anchor: name.optional(),
+      /** Rotate tracks only: the sampled rotation is raised to this quaternion power. */
+      fraction: num.optional(),
       keys: list(key),
     }),
   ).optional(),
@@ -196,6 +213,19 @@ const composition = z.strictObject({
         target: anchorRef,
         start: num,
         end: num,
+        /** Oriented follow: the chain end's `anchor` mates with the target anchor frame. */
+        orient: z
+          .strictObject({
+            anchor: name,
+            /** Fixed target-anchor-local mating transform; default identity. */
+            offset: z
+              .strictObject({
+                position: vec3.optional(),
+                rotation: vec3.optional(),
+              })
+              .optional(),
+          })
+          .optional(),
       }),
       z.strictObject({
         kind: z.literal("plant"),

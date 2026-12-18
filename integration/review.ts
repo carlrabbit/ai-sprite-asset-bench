@@ -9,3 +9,10 @@ export const MOTION_REVIEW_DIR = join(
   ".tmp",
   "m0017-review",
 );
+
+/** Oriented targets and retargeting (M0019) review artifacts. */
+export const ORIENTED_REVIEW_DIR = join(
+  resolve(import.meta.dir, ".."),
+  ".tmp",
+  "m0019-review",
+);

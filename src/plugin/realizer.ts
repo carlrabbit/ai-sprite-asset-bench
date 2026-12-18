@@ -34,7 +34,12 @@ import {
   solveChains,
 } from "./solve";
 
-export { HOST_SCALE, IK_TOLERANCE, type IkOutcome } from "./solve";
+export {
+  HOST_SCALE,
+  IK_ORIENTATION_TOLERANCE,
+  IK_TOLERANCE,
+  type IkOutcome,
+} from "./solve";
 
 /** Edge length in pixels of each generated solid-color material texture. */
 export const TEXTURE_SIZE = 16;

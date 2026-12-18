@@ -275,6 +275,16 @@ export function disposeDetail(state: DetailState | undefined): void {
   state.disposed = true;
   live.delete(state);
 }
+/** Drop every uploaded texture (the renderer that uploaded them is gone); owners stay usable. */
+export function releaseDetailTextures(): void {
+  for (const s of live) {
+    for (const t of s.gpu.values()) {
+      t.cells.dispose();
+      t.table.dispose();
+    }
+    s.gpu.clear();
+  }
+}
 export function disposeAllDetail(): void {
   for (const s of [...live]) disposeDetail(s);
 }

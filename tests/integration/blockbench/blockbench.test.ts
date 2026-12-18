@@ -20,7 +20,10 @@ import {
   waitFor,
   withHost,
 } from "../../../integration/host";
-import { MOTION_REVIEW_DIR } from "../../../integration/review";
+import {
+  MOTION_REVIEW_DIR,
+  ORIENTED_REVIEW_DIR,
+} from "../../../integration/review";
 import { assertEditorIsolation } from "../../../integration/scenarios";
 import { parseSelection } from "../../../integration/selection";
 
@@ -41,6 +44,7 @@ test(
         // Nothing outside the run's profile is granted.
         prepare: async (profile) => {
           await mkdir(MOTION_REVIEW_DIR, { recursive: true });
+          await mkdir(ORIENTED_REVIEW_DIR, { recursive: true });
           await writeFile(
             join(profile, "plugin_permissions.json"),
             JSON.stringify({
@@ -51,6 +55,7 @@ test(
                     directories: [
                       join(profile, "m0003-artifacts"),
                       MOTION_REVIEW_DIR,
+                      ORIENTED_REVIEW_DIR,
                     ],
                   },
                 },

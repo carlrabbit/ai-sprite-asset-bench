@@ -155,9 +155,14 @@ Physical models describe surface detail with ordered `effects`: `{ region, use: 
 - `animation({ key, contract, duration, loop, basePose?, tracks?, events? })`.
 - Tracks: `rotate(bone, keys)`, `translate(bone, keys)`, `reach(chain, space, keys)` with `space` one of `local`, `asset`, `composition`. Keys are `[seconds, [x, y, z]]`; `{ interpolation: "step" }` holds values.
 
-Motion names the contract, so every rig of that contract can use it.
+Motion names the exact contract, so every rig of that contract can use it. Explicit adaptation to another compatible contract uses `retargetClip`.
+
+- `orientedReach(chain, space, keys, {anchor?, interpolation?})`: keys `[seconds, position, orientation]`, orientation Euler degrees; optional anchor must belong to terminal bone. Without anchor the terminal frame is targeted. Pose targets likewise accept `orientation` and `anchor`. Position-only reach is unchanged.
+- `retargetClip({key, clip, source, target, joints, translations?, chains?, replace?})` copies tracks, base pose and events into a target-contract clip. `sameJoints(names)` constructs explicit identity correspondences; `eulerBasis(degrees)` constructs a proper rotation matrix. Joint rules `{to,basis?}` or `{split:[{to,weight}],basis?}`; translation rules `{scale?}` (root defaults to unit scale; every other translated joint requires explicit scale). Chain rules `{to,intent:"external",anchors?}` or `{to,intent:"anatomical",reference:{source,target},scale,basis?,orientation?,anchors?}`. Anatomical orientation rule `{source,target,basis}` uses Euler reference orientations and a separate proper rotation basis. External intent preserves target coordinates and orientation in the declared space, including actor-relative targets. Replacement rules `{channels,tracks,rationale}` explicitly replace geometry-dependent channels. See [animation guidance](ANIMATION.md) and [semantics](specs/dsl-semantics.md#5-poses-and-animation).
 
 ### Motion authoring and inspection helpers
+
+`easedPoseKeys(waypoints, perSegment?)` generates eased full-frame keys; `composePose(parent,child)` and `invertPose(pose)` operate on `{position,rotation}` rigid frames.
 
 Time is seconds, motion distances meters, angles degrees. `cyclePhase`, `smoothstep`, `periodicKeys(duration, {samples, breakpoints?}, value)`, `easedKeys(waypoints, perSegment?)` generate explicit keys. `stepOffset(phase, {duty, halfStroke, lift})` returns [dy,dz]; `nominalSpeed(step,duration)`, `stepBreakpoints(duty,offset?)`, `twoBoneJoint` and `pitchBetween` support source-authored gait geometry, not a second solver.
 
@@ -168,7 +173,7 @@ Use actual evaluated samples (request joints when needed) with `offsetOf`, `dist
 `composition({ key, instances, duration?, constraints? })` places assets in a common frame.
 
 - `instance(name, asset, { position?, rotation?, pose?, play?, align? })`; `play: { animation, start }`.
-- `follow(instance, chain, { instance, anchor }, start, end)` and `plant(instance, chain, start, end)`.
+- `follow(instance, chain, { instance, anchor }, start, end)` and `plant(instance, chain, start, end)`. Oriented follow adds a final `{anchor, offset?: {position?, rotation?}}` argument (source terminal anchor and target-local rigid mating pose); see the [cupboard source](../productions/m0019/cupboard.ts) for exact usage. Plant remains positional.
 
 ## Production
 

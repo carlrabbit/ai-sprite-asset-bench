@@ -1,0 +1,66 @@
+{
+  "name": "shipping-case",
+  "source": "productions/m0019/shipping_case.ts",
+  "target": "--composition shipping_case_lift",
+  "profile": "motion_review",
+  "animations": [
+    {
+      "view": "side",
+      "file": "apng/shipping-case.side.apng",
+      "width": 59,
+      "height": 140,
+      "offset": [
+        -50,
+        -134
+      ],
+      "frames": 33,
+      "fps": 16,
+      "loop": false,
+      "seconds": 2.0625
+    },
+    {
+      "view": "front",
+      "file": "apng/shipping-case.front.apng",
+      "width": 55,
+      "height": 139,
+      "offset": [
+        -27,
+        -131
+      ],
+      "frames": 33,
+      "fps": 16,
+      "loop": false,
+      "seconds": 2.0625
+    },
+    {
+      "view": "oblique",
+      "file": "apng/shipping-case.oblique.apng",
+      "width": 66,
+      "height": 142,
+      "offset": [
+        -47,
+        -133
+      ],
+      "frames": 33,
+      "fps": 16,
+      "loop": false,
+      "seconds": 2.0625
+    }
+  ],
+  "contact_sheet": {
+    "file": "sheets/shipping-case.png",
+    "view": "oblique",
+    "times": [
+      0,
+      0.5,
+      1,
+      1.5,
+      2
+    ]
+  },
+  "package": {
+    "frames": 33,
+    "directions": 3,
+    "layers": 6
+  }
+}

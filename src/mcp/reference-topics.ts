@@ -3,6 +3,7 @@
 
 export interface Documents {
   readonly api: string;
+  readonly animation?: string;
   readonly semantics: string;
   readonly production: string;
   readonly models: string;
@@ -93,7 +94,13 @@ const TOPIC_SUMMARIES: Record<string, { title: string; summary: string }> = {
   },
   motion: {
     title: "Poses and animation",
-    summary: "Poses, tracks, IK targets, events and evaluation order.",
+    summary:
+      "Poses, tracks, oriented IK, retargeting and evaluation semantics.",
+  },
+  animation: {
+    title: "Animation authoring guidance",
+    summary:
+      "Motion design, locomotion, interactions and executable reference examples.",
   },
   composition: {
     title: "Composition",
@@ -165,6 +172,8 @@ export function buildTopics(docs: Documents): Topic[] {
   );
   add("models", normalize(docs.models).trim());
   add("modeling", normalize(docs.modeling).trim());
+  if (docs.animation !== undefined)
+    add("animation", normalize(docs.animation).trim());
   add("review", normalize(docs.review).trim());
   add("example", normalize(docs.example).trim());
   add("semantics", normalize(docs.semantics).trim());

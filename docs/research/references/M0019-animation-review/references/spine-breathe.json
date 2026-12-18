@@ -1,0 +1,69 @@
+{
+  "name": "spine-breathe",
+  "source": "productions/m0019/locomotion.ts",
+  "target": "--asset spine_worker --animation spine_breathe",
+  "profile": "motion_review",
+  "animations": [
+    {
+      "view": "side",
+      "file": "apng/spine-breathe.side.apng",
+      "width": 27,
+      "height": 138,
+      "offset": [
+        -17,
+        -132
+      ],
+      "frames": 48,
+      "fps": 16,
+      "loop": true,
+      "seconds": 3
+    },
+    {
+      "view": "front",
+      "file": "apng/spine-breathe.front.apng",
+      "width": 46,
+      "height": 141,
+      "offset": [
+        -23,
+        -133
+      ],
+      "frames": 48,
+      "fps": 16,
+      "loop": true,
+      "seconds": 3
+    },
+    {
+      "view": "oblique",
+      "file": "apng/spine-breathe.oblique.apng",
+      "width": 41,
+      "height": 143,
+      "offset": [
+        -21,
+        -134
+      ],
+      "frames": 48,
+      "fps": 16,
+      "loop": true,
+      "seconds": 3
+    }
+  ],
+  "contact_sheet": {
+    "file": "sheets/spine-breathe.png",
+    "view": "side",
+    "times": [
+      0,
+      0.375,
+      0.75,
+      1.125,
+      1.5,
+      1.875,
+      2.25,
+      2.625
+    ]
+  },
+  "package": {
+    "frames": 48,
+    "directions": 3,
+    "layers": 5
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "name": "cupboard-oriented",
+  "source": "productions/m0019/cupboard.ts",
+  "target": "--composition cupboard_interaction_oriented",
+  "profile": "motion_review",
+  "animations": [
+    {
+      "view": "side",
+      "file": "apng/cupboard-oriented.side.apng",
+      "width": 80,
+      "height": 162,
+      "offset": [
+        -76,
+        -148
+      ],
+      "frames": 40,
+      "fps": 16,
+      "loop": false,
+      "seconds": 2.4625
+    },
+    {
+      "view": "front",
+      "file": "apng/cupboard-oriented.front.apng",
+      "width": 92,
+      "height": 160,
+      "offset": [
+        -60,
+        -127
+      ],
+      "frames": 40,
+      "fps": 16,
+      "loop": false,
+      "seconds": 2.4625
+    },
+    {
+      "view": "oblique",
+      "file": "apng/cupboard-oriented.oblique.apng",
+      "width": 76,
+      "height": 174,
+      "offset": [
+        -77,
+        -141
+      ],
+      "frames": 40,
+      "fps": 16,
+      "loop": false,
+      "seconds": 2.4625
+    }
+  ],
+  "contact_sheet": {
+    "file": "sheets/cupboard-oriented.png",
+    "view": "side",
+    "times": [
+      0,
+      0.45,
+      0.75,
+      1.15,
+      1.55,
+      1.75,
+      2.1,
+      2.4
+    ]
+  },
+  "package": {
+    "frames": 40,
+    "directions": 3,
+    "layers": 7
+  }
+}

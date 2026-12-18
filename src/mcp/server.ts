@@ -383,7 +383,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
     {
       title: "Authoring reference and knowledge",
       description:
-        "Without `topic`: the topic index. With `topic`: that reference text (guide, modeling, review, api, geometry, rigging, appearance, motion, composition, production, semantics, production-contract). Version-matched to this server; available without the editor.",
+        `Without \`topic\`: the topic index. With \`topic\`: that reference text (${TOPICS.map((t) => t.name).join(", ")}). Version-matched to this server; available without the editor.`,
       inputSchema: z.object({
         topic: z
           .string()

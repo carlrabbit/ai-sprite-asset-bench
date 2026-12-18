@@ -17,8 +17,8 @@ import { review } from "../motion_reference/profiles";
 export { review, worker };
 
 const DURATION = 0.72;
-const STEP: Step = { duty: 0.38, halfStroke: 0.28, lift: 0.32 };
-const OFFSETS = { left: 0, right: 0.5 } as const;
+export const STEP: Step = { duty: 0.38, halfStroke: 0.28, lift: 0.32 };
+export const OFFSETS = { left: 0, right: 0.5 } as const;
 const TAU = Math.PI * 2;
 const sample = {
   samples: 48,
@@ -29,7 +29,7 @@ const sample = {
 const keys = (fn: (p: number) => readonly [number, number, number]) =>
   periodicKeys(DURATION, sample, fn);
 const drop = (p: number) => -0.13 - 0.045 * Math.cos(2 * TAU * (p - 0.19));
-const pitch = (f: number) =>
+export const pitch = (f: number) =>
   f < 0.19
     ? -8 * (1 - f / 0.19)
     : f < 0.38

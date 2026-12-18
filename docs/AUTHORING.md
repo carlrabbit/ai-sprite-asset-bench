@@ -42,7 +42,7 @@ Use the repository's [task prompts](prompts/README.md) for production responsibi
 
 ## Limits
 
-Animations are evaluated at exact times, not through an authoritative playback timeline. Registered APNG color previews are available for inspection; `produce` writes individual frames and a manifest, not an atlas. IK is position-only; unreachable targets, unsatisfied alignment and unsatisfied follow/plant constraints come back as warnings (with the time and the shortfall), not failures. A composition with clips or constraints is evaluated at time 0 by default; `staticInspection: true` restores the structure-only realization (rest/instance poses, no clips or constraints). Standalone clip times are any finite time ≥ 0 (a loop wraps, a non-loop holds its last pose); composition times are 0..duration. Event occurrences are reported as metadata only and are never executed.
+Animations are evaluated at exact times, not through an authoritative playback timeline. Registered APNG color previews are available for inspection; `produce` writes individual frames and a manifest, not an atlas. IK supports positional and optional full-transform targets; unreachable targets, unsatisfied alignment and unsatisfied follow/plant constraints come back as warnings (with the time and the shortfall), not failures. A composition with clips or constraints is evaluated at time 0 by default; `staticInspection: true` restores the structure-only realization (rest/instance poses, no clips or constraints). Standalone clip times are any finite time ≥ 0 (a loop wraps, a non-loop holds its last pose); composition times are 0..duration. Event occurrences are reported as metadata only and are never executed.
 
 ## Tool conventions
 
@@ -56,3 +56,5 @@ Select physicalAsset exports or compositions with physical instances; qualified 
 ### Reusing existing assets for motion
 
 See [coordinated gondola/bottle motion](../productions/m0018/incident.ts) for independent root-only rigs, pivot-compensated transforms, shelf-relative motion followed by independent flight, and synchronized composition. See [cyclic running](../productions/m0018/run.ts) for reuse of the unchanged M0017 worker and exact rig contract, phase-based IK targets, procedural foot pitch and FK upper-body motion. Both use existing APIs and registered sprite production. The in-place run has nominal travel speed 2.0468 m/s. See [review evidence](research/references/M0018-animation-review/).
+
+For motion design, mechanism selection, retargeting and a technique-oriented reference index, see [Animation authoring](ANIMATION.md).

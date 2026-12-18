@@ -1,0 +1,69 @@
+{
+  "name": "compact-walk",
+  "source": "productions/m0019/locomotion.ts",
+  "target": "--asset compact_worker --animation compact_walk",
+  "profile": "motion_review",
+  "animations": [
+    {
+      "view": "side",
+      "file": "apng/compact-walk.side.apng",
+      "width": 50,
+      "height": 125,
+      "offset": [
+        -30,
+        -120
+      ],
+      "frames": 16,
+      "fps": 16,
+      "loop": true,
+      "seconds": 1
+    },
+    {
+      "view": "front",
+      "file": "apng/compact-walk.front.apng",
+      "width": 44,
+      "height": 133,
+      "offset": [
+        -22,
+        -120
+      ],
+      "frames": 16,
+      "fps": 16,
+      "loop": true,
+      "seconds": 1
+    },
+    {
+      "view": "oblique",
+      "file": "apng/compact-walk.oblique.apng",
+      "width": 56,
+      "height": 134,
+      "offset": [
+        -33,
+        -121
+      ],
+      "frames": 16,
+      "fps": 16,
+      "loop": true,
+      "seconds": 1
+    }
+  ],
+  "contact_sheet": {
+    "file": "sheets/compact-walk.png",
+    "view": "side",
+    "times": [
+      0,
+      0.125,
+      0.25,
+      0.375,
+      0.5,
+      0.625,
+      0.75,
+      0.875
+    ]
+  },
+  "package": {
+    "frames": 16,
+    "directions": 3,
+    "layers": 5
+  }
+}

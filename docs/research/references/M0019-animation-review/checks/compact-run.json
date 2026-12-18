@@ -1,0 +1,13 @@
+{
+  "samples": 201,
+  "segment_variation_m": 2.7755575615628914e-16,
+  "seam_position_m": 0,
+  "seam_angle_rad": 4.2146848510894035e-8,
+  "lowest_shoe_m": -0.000056628307524217436,
+  "highest_stance_shoe_m": 0.000022952152891962674,
+  "nominal_speed_m_s": 1.810949477023138,
+  "ankle_slip_m": 0.00007979658753087815,
+  "flight_clearance_m": 0.035340548519190024,
+  "max_ik_error_m": 0.00006184602454924487,
+  "max_orientation_error_rad": 4.2146848510894035e-8
+}

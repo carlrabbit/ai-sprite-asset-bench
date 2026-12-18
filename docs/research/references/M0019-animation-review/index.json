@@ -1,0 +1,66 @@
+{
+  "milestone": "M0019",
+  "accepted_planning_revision": "42ea9aa1413764baa21c88381481823b0afe5434",
+  "source_revision": "bf08a49",
+  "produced_by": "bun run test:integration:blockbench oriented",
+  "host": "Blockbench 5.2.4, Windows 11, Bun 1.4.5",
+  "host_result": {
+    "assertions": 24773,
+    "passed": 1,
+    "failed": 0,
+    "cleanup_failures": 0
+  },
+  "checks": [
+    "checks/compact-run.json",
+    "checks/compact-walk.json",
+    "checks/cupboard-oriented.json",
+    "checks/downstream-follow.json",
+    "checks/grip-unreachable.json",
+    "checks/grip.json",
+    "checks/shipping-case.json",
+    "checks/spine-walk.json",
+    "checks/split-spine.json"
+  ],
+  "references": [
+    "references/compact-run.json",
+    "references/compact-walk.json",
+    "references/cupboard-oriented.json",
+    "references/shipping-case.json",
+    "references/spine-breathe.json",
+    "references/spine-walk.json",
+    "references/stationary-grip.json"
+  ],
+  "contact_sheets": [
+    "sheets/compact-run.png",
+    "sheets/compact-walk.png",
+    "sheets/cupboard-oriented.png",
+    "sheets/shipping-case.png",
+    "sheets/spine-breathe.png",
+    "sheets/spine-walk.png",
+    "sheets/stationary-grip.png"
+  ],
+  "animations": [
+    "apng/compact-run.front.apng",
+    "apng/compact-run.oblique.apng",
+    "apng/compact-run.side.apng",
+    "apng/compact-walk.front.apng",
+    "apng/compact-walk.oblique.apng",
+    "apng/compact-walk.side.apng",
+    "apng/cupboard-oriented.front.apng",
+    "apng/cupboard-oriented.oblique.apng",
+    "apng/cupboard-oriented.side.apng",
+    "apng/shipping-case.front.apng",
+    "apng/shipping-case.oblique.apng",
+    "apng/shipping-case.side.apng",
+    "apng/spine-breathe.front.apng",
+    "apng/spine-breathe.oblique.apng",
+    "apng/spine-breathe.side.apng",
+    "apng/spine-walk.front.apng",
+    "apng/spine-walk.oblique.apng",
+    "apng/spine-walk.side.apng",
+    "apng/stationary-grip.front.apng",
+    "apng/stationary-grip.oblique.apng",
+    "apng/stationary-grip.side.apng"
+  ],
+  "registered_color_depth_packages": "produced and structurally verified under .tmp/m0019-review/packages (18 MB, not tracked); regenerate with the command above"
+}
