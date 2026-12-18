@@ -1,6 +1,6 @@
 # M0019 execution ledger
 
-State: A2 corrections C01-C03 delivered; documentation integration verified at 04b3fdb (see below); ready for final planner review. REV-01 and DOC-01 are open.
+State: closed — all obligations accepted 2026-12-18; owner authorized merge.
 Intended executor: Claude Sonnet (owner selection, observational metadata only).
 Actual executor: a Claude Code agent. Environment: Windows 11 Pro, Bun 1.4.5,
 Blockbench 5.2.4; no persistent installation or host change.
@@ -17,8 +17,8 @@ Blockbench 5.2.4; no persistent installation or host change.
 | C01 | Diagnose and correct combined native production failure | delivered; the GPU hang itself is not explained | The preview context was lost during a GPU engine timeout and the loss was misreported. See "A2 corrections". Combined launch passes: 57181 assertions. |
 | C02 | Validate complete ordered IK chain correspondence | delivered | Every chain joint must map one to one, in order (`retarget.incompatible-chain`, path = the joint). Unit: valid, missing, outside-chain and split intermediate. No reference mapping needed a change. |
 | C03 | Explicit anatomical orientation reference mapping | delivered | `orientation: { source, target, basis }` on anatomical chain maps. Unit: independent matrix oracle at keys, midpoint and base pose; external targets unchanged; missing and invalid data refused. |
-| REV-01 | Planner qualitative and technical review | pending | |
-| DOC-01 | Planner authority reconciliation and closure | pending | |
+| REV-01 | Planner qualitative and technical review | accepted | Technical review complete; owner explicitly reviewed and approved animations 2026-12-18. |
+| DOC-01 | Planner authority reconciliation and closure | accepted | Animation guide, synchronized authority and verified MCP/distribution integration; final minor corrections recorded below. |
 
 Paths under `checks/` are relative to the review folder above.
 
@@ -205,3 +205,7 @@ No animation, IK, retargeting or rendering behaviour was touched; no native Bloc
 
 None blocking. This pass ran no native Blockbench test, as instructed; the one distribution
 server check ran offline over stdio.
+
+## Planner closure — 2026-12-18
+
+Accepted all AC and C01–C03 deliveries, including combined native 57181 assertions and final documentation integration 473 unit tests, build, lint and distribution verification at 2d10e136. Owner reviewed and approved the animations and authorized merge. Corrected the excerpt introduction (FOLLOW instead of LEG) and derived the get_reference tool description from TOPICS, eliminating the stale hardcoded list. These final text-only changes were source-reviewed, not independently built or tested. No native rerun required. The host GPU timeout cause remains unknown; context-loss handling and next-request recovery were verified. No release qualification or further capability work in scope.

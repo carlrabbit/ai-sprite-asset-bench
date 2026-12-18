@@ -1,7 +1,7 @@
 # Milestone — Orientation-aware IK and compatible-rig retargeting
 
 **ID:** M0019
-**State:** ready — A1 design complete
+**State:** closed — accepted 2026-12-18
 **Type:** feature
 **Date:** 2026-12-17
 **Baseline:** f067c36a40c98a045057f950658042e69b74e358 (M0018 merged).
@@ -34,7 +34,7 @@ Excluded: custom IK, external IK libraries, Blockbench replacement, cross-anatom
 - DOC-01: Planner reconciles authority, authoring guidance and ledger, then closes on authorization.
 
 ## Execution obligation ledger
-[Ledger](../../.execution/M0019-oriented-ik-retargeting.md). All obligations seeded pending.
+[Ledger](../../.execution/M0019-oriented-ik-retargeting.md). All obligations accepted; see closure evidence in the ledger.
 
 ## Validation
 Use actual native samples, not target declarations. Contrast position-only and oriented goals, rotated parent and nonzero grip offset, reachable/unreachable targets, downstream anchors, conflict/cycle cases and shuffled time requests. Compare source/target motion intent, external contact and loop continuity; reject invalid mappings. Use existing M0017/M0018 numerical evidence and focused native articulation group; one owned host launch where feasible. No routine implementer visual analysis. See seed for proposed thresholds and discriminators.
@@ -54,3 +54,7 @@ Reviewed implementation c4504233a0f1cc11b64d105250cebe44beb376f0. Core native or
 - C03 (AC-04): Anatomical oriented targets are absolute frames, not joint rotation deltas. Extend explicit anatomical mapping with source and target reference orientations, expressed in their respective declared target spaces, and proper basis C mapping source reference-local axes to target reference-local axes. Required formula using column-vector convention: D = inverse(R_source_ref) * R_source_goal; R_target_goal = R_target_ref * C * D * inverse(C). Position rule remains unchanged (its basis maps displacement axes; document distinction or expose separate orientation basis if needed). Require explicit orientation references and basis for anatomical oriented channels, including base poses; position-only rules need no orientation data. External target frames unchanged. Preserve atomic timing, shortest-path interpolation and source-independent copied data. Pure tests with nonidentity, noncommuting reference orientations and basis, source reference maps exactly to target reference, nonzero delta checked against independent matrix oracle at keys and midpoint, base pose and external oriented target unchanged, missing/invalid references rejected. Adapt existing call sites explicitly. No new runtime retargeting or general frame language.
 
 Verification economy: focused affected unit tests, typecheck/build, targeted lint and catalog check if affected, then combined native run. Reuse unchanged evidence; regenerate affected references only, record whether review artifacts changed. No unrelated framework refactor, prose synchronization or merge. Planner retains REV-01/DOC-01 and qualitative review.
+
+## Closure — 2026-12-18
+
+All AC and A2 correction obligations accepted. Owner explicitly reviewed and approved the reference animations and authorized closure and merge. Planner accepted the technical delivery and documentation integration at 2d10e13636aed9f6b21a313b4f1e65ea0c2b6141. Final corrections align excerpt names and derive the MCP tool description from the topic registry. See the ledger for verification and remaining limitations. No release qualification performed.

@@ -49,7 +49,7 @@ Use direct CLI or MCP source selection and exact-time evaluate with joints; see 
 
 ## Compact worked patterns
 
-These excerpts are adapted from the linked executable sources. Names such as cupboardRig, LEG and HANDLE_OFFSET refer to those sources, not new standalone assets.
+These excerpts are adapted from the linked executable sources. Names such as cupboardRig, FOLLOW and HANDLE_OFFSET refer to those sources, not new standalone assets.
 
 ### Hinge: known pivot and angle
 
