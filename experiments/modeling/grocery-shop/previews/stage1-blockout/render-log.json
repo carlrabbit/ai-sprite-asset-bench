@@ -1,0 +1,390 @@
+[
+ {
+  "key": "grocery-experiment:blockout",
+  "target": {
+   "kind": "asset",
+   "id": "blockout.voxel#blockout_shop"
+  },
+  "realizeMs": 426,
+  "realize": {
+   "key": "grocery-experiment:blockout",
+   "projectUuid": "443979e2-d042-980d-eff3-f0ac081da517",
+   "target": {
+    "kind": "asset",
+    "id": "blockout.voxel#blockout_shop",
+    "pose": null,
+    "animation": null
+   },
+   "motion": {
+    "evaluated": false,
+    "valid": true,
+    "invalid": null,
+    "mode": "static",
+    "animation": null,
+    "time": null,
+    "duration": null,
+    "loop": null,
+    "timeDomain": null,
+    "clips": [],
+    "playing": false
+   },
+   "instances": [
+    "blockout_shop"
+   ],
+   "counts": {
+    "groups": 2,
+    "cubes": 20,
+    "locators": 0,
+    "nullObjects": 0,
+    "textures": 5,
+    "collections": 1
+   },
+   "hostScale": 16,
+   "ikTolerance": 0.001
+  },
+  "describe": {
+   "ok": true,
+   "description": {
+    "summary": {
+     "key": "grocery-experiment:blockout",
+     "projectUuid": "443979e2-d042-980d-eff3-f0ac081da517",
+     "target": {
+      "kind": "asset",
+      "id": "blockout.voxel#blockout_shop",
+      "pose": null,
+      "animation": null
+     },
+     "motion": {
+      "evaluated": false,
+      "valid": true,
+      "invalid": null,
+      "mode": "static",
+      "animation": null,
+      "time": null,
+      "duration": null,
+      "loop": null,
+      "timeDomain": null,
+      "clips": [],
+      "playing": false
+     },
+     "instances": [
+      "blockout_shop"
+     ],
+     "counts": {
+      "groups": 2,
+      "cubes": 20,
+      "locators": 0,
+      "nullObjects": 0,
+      "textures": 5,
+      "collections": 1
+     },
+     "hostScale": 16,
+     "ikTolerance": 0.001
+    },
+    "identities": [
+     {
+      "kind": "frame",
+      "name": "blockout_shop",
+      "uuid": "c5d53e99-9951-cab5-6231-f24fb0731091"
+     },
+     {
+      "kind": "bone",
+      "name": "blockout_shop/root",
+      "uuid": "465c5a94-cb6f-ffd1-d50d-3490f8244ab3"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#0",
+      "uuid": "4fd764dd-a0e6-4359-82fd-8c8266be1776"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#1",
+      "uuid": "d26fc918-c4c3-f90e-4053-0d95d0b2d6b7"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#2",
+      "uuid": "db6d616c-8317-e739-aaad-b49dcca1faa3"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#3",
+      "uuid": "485679fa-6542-976a-7c67-51c3fcb41ed3"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#4",
+      "uuid": "56aeb67d-e571-0b5c-bd65-2f48165f6679"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#5",
+      "uuid": "88f68dd9-b6d3-98bb-24de-e7322ccad112"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#6",
+      "uuid": "5f5a1cac-b443-87a7-03c0-a0c28cf754b6"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#7",
+      "uuid": "4715b8a8-4969-1c06-0d77-6af7713ffe12"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#8",
+      "uuid": "31ae4b7b-5cf1-6fbb-ffc2-0fd07e2ec96a"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#9",
+      "uuid": "d623c3f7-9aa9-4cbe-f72a-0135d2e59f1b"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#10",
+      "uuid": "f37d145c-764a-cb2d-d0f8-c4e52c72e92c"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#11",
+      "uuid": "daed8efa-a0f6-1217-e7c4-af8b96d9a0d3"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#12",
+      "uuid": "8e07a85b-bcdf-c419-9f83-37c41466124a"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#13",
+      "uuid": "f82e4ac4-3690-d803-dbc9-3e6d925f2397"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#14",
+      "uuid": "c2206c62-dc3f-ed7d-041f-df70c70562df"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#15",
+      "uuid": "bd9fd331-bc98-cded-3fb5-9ff1acb55abb"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#16",
+      "uuid": "d05640f7-d45c-6ffc-46f2-5ccb002ca239"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:building#17",
+      "uuid": "51925c03-cac5-1b54-2f8f-9d337927fd50"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:pavement#0",
+      "uuid": "88771ee1-5eec-e3fc-936c-3236e8825bf8"
+     },
+     {
+      "kind": "cube",
+      "name": "blockout_shop/body:unit#0",
+      "uuid": "c1408bda-ec9e-7e0d-0e2f-1b616b752ac4"
+     }
+    ],
+    "collections": [
+     {
+      "name": "blockout_shop:body@10",
+      "children": [
+       "blockout_shop/body:building#0",
+       "blockout_shop/body:building#1",
+       "blockout_shop/body:building#2",
+       "blockout_shop/body:building#3",
+       "blockout_shop/body:building#4",
+       "blockout_shop/body:building#5",
+       "blockout_shop/body:building#6",
+       "blockout_shop/body:building#7",
+       "blockout_shop/body:building#8",
+       "blockout_shop/body:building#9",
+       "blockout_shop/body:building#10",
+       "blockout_shop/body:building#11",
+       "blockout_shop/body:building#12",
+       "blockout_shop/body:building#13",
+       "blockout_shop/body:building#14",
+       "blockout_shop/body:building#15",
+       "blockout_shop/body:building#16",
+       "blockout_shop/body:building#17",
+       "blockout_shop/body:pavement#0",
+       "blockout_shop/body:unit#0"
+      ]
+     }
+    ],
+    "textures": [
+     {
+      "material": "materials.voxel#plaster",
+      "uuid": "0627c716-72c9-1c68-299b-002dd9c61fbe",
+      "name": "mat:materials.voxel#plaster"
+     },
+     {
+      "material": "materials.voxel#roof_membrane",
+      "uuid": "db4a30d7-e590-2ed8-1ac9-d349be498c61",
+      "name": "mat:materials.voxel#roof_membrane"
+     },
+     {
+      "material": "materials.voxel#floor_light",
+      "uuid": "cc436d13-08a1-2e06-9756-496a33b63a49",
+      "name": "mat:materials.voxel#floor_light"
+     },
+     {
+      "material": "materials.voxel#pavement",
+      "uuid": "2ed41fc5-4839-9264-bac3-381a89841134",
+      "name": "mat:materials.voxel#pavement"
+     },
+     {
+      "material": "materials.voxel#metal",
+      "uuid": "e032c7c7-7c38-5c7a-ce76-ca18a823ee60",
+      "name": "mat:materials.voxel#metal"
+     }
+    ]
+   }
+  },
+  "previews": [
+   {
+    "name": "orientation-p16",
+    "request": {
+     "mode": "orientation",
+     "pixelsPerUnit": 16,
+     "sheet": true,
+     "sheetScale": 2,
+     "includeViews": false
+    },
+    "ms": 133,
+    "files": [
+     "orientation-p16.png"
+    ],
+    "meta": {
+     "mode": "orientation",
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "views": [
+      {
+       "name": "front",
+       "azimuth": 0,
+       "elevation": 0,
+       "pixelsPerUnit": 16,
+       "width": 192,
+       "height": 84,
+       "offset": [
+        -96,
+        -80
+       ],
+       "coveredPixels": 11456
+      },
+      {
+       "name": "left",
+       "azimuth": 90,
+       "elevation": 0,
+       "pixelsPerUnit": 16,
+       "width": 160,
+       "height": 84,
+       "offset": [
+        -96,
+        -80
+       ],
+       "coveredPixels": 8576
+      },
+      {
+       "name": "back",
+       "azimuth": 180,
+       "elevation": 0,
+       "pixelsPerUnit": 16,
+       "width": 192,
+       "height": 84,
+       "offset": [
+        -96,
+        -80
+       ],
+       "coveredPixels": 11456
+      },
+      {
+       "name": "right",
+       "azimuth": 270,
+       "elevation": 0,
+       "pixelsPerUnit": 16,
+       "width": 160,
+       "height": 84,
+       "offset": [
+        -64,
+        -80
+       ],
+       "coveredPixels": 8576
+      }
+     ],
+     "sheet": {
+      "width": 1556,
+      "height": 196,
+      "sheetScale": 2
+     }
+    }
+   },
+   {
+    "name": "e30-p16",
+    "request": {
+     "mode": "profile",
+     "profile": "profiles.voxel#e30_p16"
+    },
+    "ms": 47,
+    "files": [
+     "e30-p16.png"
+    ],
+    "meta": {
+     "mode": "profile",
+     "profile": {
+      "id": "profiles.voxel#e30_p16",
+      "elevation": 30,
+      "pixelsPerUnit": 16,
+      "ambient": 0.6,
+      "lightingSpace": "world",
+      "lights": [
+       {
+        "direction": [
+         0.53232731034541,
+         0.7259008777437409,
+         0.43554052664624454
+        ],
+        "intensity": 0.5
+       }
+      ],
+      "channels": [
+       "color"
+      ]
+     },
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "views": [
+      {
+       "name": "front_left",
+       "azimuth": 45,
+       "elevation": 30,
+       "pixelsPerUnit": 16,
+       "width": 238,
+       "height": 179,
+       "offset": [
+        -136,
+        -107
+       ],
+       "coveredPixels": 25169
+      }
+     ]
+    }
+   }
+  ]
+ }
+]

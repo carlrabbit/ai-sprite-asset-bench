@@ -1,0 +1,11 @@
+# Modeling experiment instructions
+
+This is asset authoring on the disposable experiment branch, not implementation of a product milestone. Read DESIGN.md and the shared design guides in ../design/. Read [DIRECT-WORKFLOW.md](../design/DIRECT-WORKFLOW.md) before executing anything. That document supersedes MCP-oriented execution guidance elsewhere in the repository for this experiment.
+
+1. Author an original shop under models/. You may write code as well as DSL: use experiment-local TypeScript/Bun scripts, procedural geometry generators, reusable modeling helpers, direct plugin invocations and batch preview commands. Keep source and useful generator code reproducible. Choose the most efficient approach for the design; do not hand-write repetitive geometry merely to avoid code.
+2. Start with a blockout and inspect actual offscreen PNG files returned by our plugin. Refine architecture, palette, detailing, roof and interior. Keep the existing DSL/compiler/plugin as the authoritative modeling and rendering path; .bbmodel is an optional derived artifact.
+3. Collect representative actual PNGs under previews/ using the direct API and filesystem writes. Compare cardinal views, oblique elevations 30/45/60 and top-down 90, 8/16/32 px/m at common settings, roof-on/off and a reference-person composition. Reuse views when comparisons overlap; no Cartesian product is required.
+4. Use targeted validation and visual inspection. No full regression suite or unrelated product changes. Experiment-local code is expressly authorized; record product defects or missing functionality separately. No MCP, screenshots, computer-use requests, GUI automation or external rendering. Record actual commands, agent/model/version if known, visual tradeoffs, authoring friction and evidence in OBSERVATIONS.md.
+5. Commit experiment sources, supporting code and representative evidence to this branch/PR only. Do not merge. No copied reference assets. Stop when a coherent first model and evidence are available, or report a concrete blocker.
+
+The agent owns the design within the shared conventions. Document purposeful deviations from the brief. Code is encouraged when useful; do not broaden the experiment into product development.

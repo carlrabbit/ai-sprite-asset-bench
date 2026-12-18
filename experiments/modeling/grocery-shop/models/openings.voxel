@@ -1,0 +1,142 @@
+// Window, door and vent units at 16 voxels/m, sized to sit inside the physical openings cut into the
+// 8 voxels/m walls (see shell.voxel). Glass is stylized opaque colour (renderer has no transparency).
+import "materials.voxel" as m
+
+// ---- front display window A: opening x -4.5..-1.0 (3.5 m) x y 0.875..2.625 (1.75 m) -----------------
+geometry window_a
+    size 56 28 4
+    density 16
+    fill m.frame all
+    remove from 1 1 0 to 54 26 3
+    fill m.glass from 1 1 1 to 54 20 1
+    fill m.glass from 1 22 1 to 54 26 1
+    fill m.glass_dark from 1 1 1 to 17 3 1
+    fill m.glass_dark from 19 1 1 to 36 3 1
+    fill m.glass_dark from 38 1 1 to 54 3 1
+    fill m.frame from 18 1 1 to 18 26 2
+    fill m.frame from 37 1 1 to 37 26 2
+    fill m.frame from 1 21 1 to 54 21 2
+    point m.glass_hi at 3 5 1
+    repeat from 3 5 1 to 3 5 1 offset 1 1 0 count 12
+    point m.glass_hi at 4 5 1
+    repeat from 4 5 1 to 4 5 1 offset 1 1 0 count 12
+    point m.glass_hi at 21 4 1
+    repeat from 21 4 1 to 21 4 1 offset 1 1 0 count 14
+    point m.glass_hi at 22 4 1
+    repeat from 22 4 1 to 22 4 1 offset 1 1 0 count 14
+    point m.glass_hi at 41 6 1
+    repeat from 41 6 1 to 41 6 1 offset 1 1 0 count 11
+    point m.glass_hi at 42 6 1
+    repeat from 42 6 1 to 42 6 1 offset 1 1 0 count 11
+
+// ---- front display window B: opening x 1.5..4.5 (3.0 m) ---------------------------------------------
+geometry window_b
+    size 48 28 4
+    density 16
+    fill m.frame all
+    remove from 1 1 0 to 46 26 3
+    fill m.glass from 1 1 1 to 46 20 1
+    fill m.glass from 1 22 1 to 46 26 1
+    fill m.glass_dark from 1 1 1 to 46 3 1
+    fill m.frame from 23 1 1 to 23 26 2
+    fill m.frame from 1 21 1 to 46 21 2
+    point m.glass_hi at 3 5 1
+    repeat from 3 5 1 to 3 5 1 offset 1 1 0 count 12
+    point m.glass_hi at 4 5 1
+    repeat from 4 5 1 to 4 5 1 offset 1 1 0 count 12
+    point m.glass_hi at 26 4 1
+    repeat from 26 4 1 to 26 4 1 offset 1 1 0 count 13
+    point m.glass_hi at 27 4 1
+    repeat from 27 4 1 to 27 4 1 offset 1 1 0 count 13
+    // paper offer poster taped to the right pane
+    fill m.label_cream from 36 6 1 to 43 15 1
+    fill m.green from 36 14 1 to 43 15 1
+    fill m.apple from 38 9 1 to 39 10 1
+    fill m.frame from 37 12 1 to 42 12 1
+    fill m.can_yellow from 41 7 1 to 42 8 1
+
+// ---- customer entrance frame: opening x -0.5..1.125 (26 voxels), y 0..2.625 -------------------------------
+// leaves (below) are separate parts: clear passage 1.5 m x 2.25 m
+geometry door_frame
+    size 26 42 4
+    density 16
+    fill m.frame all
+    remove from 1 0 0 to 24 40 3
+    fill m.frame from 1 36 1 to 24 37 2
+    fill m.glass from 1 38 1 to 24 40 1
+    fill m.frame from 12 38 1 to 13 40 2
+    fill m.glass_hi from 3 39 1 to 5 39 1
+    fill m.metal_dark from 1 0 1 to 24 0 2
+
+// ---- glazed leaf (left hand; the right leaf is this geometry rotated 180 degrees about Y) -----------------
+geometry door_leaf
+    size 12 36 4
+    density 16
+    fill m.frame from 0 0 1 to 11 35 2
+    remove from 2 6 1 to 9 33 2
+    fill m.glass from 2 6 1 to 9 33 1
+    fill m.glass_dark from 2 6 1 to 9 8 1
+    fill m.metal_dark from 2 1 0 to 9 4 0
+    fill m.metal_dark from 2 1 3 to 9 4 3
+    fill m.metal_light from 10 12 0 to 10 26 0
+    fill m.metal_light from 10 12 3 to 10 26 3
+    point m.glass_hi at 3 11 1
+    repeat from 3 11 1 to 3 11 1 offset 1 1 0 count 6
+    point m.glass_hi at 4 11 1
+    repeat from 4 11 1 to 4 11 1 offset 1 1 0 count 6
+
+// ---- service entrance (east wall): steel frame x 4.75..5.0, z -3.0..-1.5, y 0..2.375 -----------------------
+geometry service_frame
+    size 4 38 24
+    density 16
+    fill m.metal_dark all
+    remove from 0 0 1 to 3 36 22
+
+geometry service_leaf
+    size 3 36 22
+    density 16
+    fill m.green_dark all
+    remove from 2 22 7 to 2 29 14
+    fill m.glass_dark from 1 22 7 to 1 29 14
+    fill m.glass from 1 25 7 to 1 29 14
+    fill m.metal_dark from 2 1 2 to 2 6 19
+    fill m.metal_light from 2 15 3 to 2 16 18
+    fill m.metal_dark from 2 5 0 to 2 7 1
+    fill m.metal_dark from 2 17 0 to 2 19 1
+    fill m.metal_dark from 2 29 0 to 2 31 1
+    fill m.metal_dark from 2 33 8 to 2 34 19
+    fill m.rust from 2 1 15 to 2 1 17
+
+// ---- small east window beside the counter: opening z 0.5..2.0, y 1.25..2.25 --------------------------------
+geometry window_side
+    size 4 16 24
+    density 16
+    fill m.frame all
+    remove from 0 1 1 to 3 14 22
+    fill m.glass from 1 1 1 to 1 14 22
+    fill m.frame from 1 1 11 to 2 14 12
+    fill m.glass_dark from 1 1 1 to 1 3 22
+    point m.glass_hi at 1 5 3
+    repeat from 1 5 3 to 1 5 3 offset 0 1 1 count 8
+
+// ---- west clerestory windows: openings z -2.25..-0.75 and 0.75..2.25, y 2.0..2.625 ---------------------------
+geometry clerestory
+    size 4 10 24
+    density 16
+    fill m.frame all
+    remove from 0 1 1 to 3 8 22
+    fill m.glass from 1 1 1 to 1 8 22
+    fill m.frame from 1 1 7 to 2 8 7
+    fill m.frame from 1 1 15 to 2 8 15
+    point m.glass_hi at 1 3 3
+    repeat from 1 3 3 to 1 3 3 offset 0 1 1 count 4
+
+// ---- rear louvre vents (condenser air) -----------------------------------------------------------------
+geometry louvre
+    size 16 8 4
+    density 16
+    fill m.frame_light all
+    remove from 1 1 0 to 14 6 3
+    fill m.frame from 1 1 3 to 14 6 3
+    fill m.metal_dark from 1 1 1 to 14 1 2
+    repeat from 1 1 1 to 14 1 2 offset 0 2 0 count 2

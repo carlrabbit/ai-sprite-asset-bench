@@ -1,0 +1,217 @@
+// Structural shell at 8 voxels/m: floor slab, four exterior walls with real openings, interior
+// partitions and the exterior pavement. Origin of every geometry is its min corner; the building
+// footprint is x -5..5, z -4..4 with +Z the street side. Floor/pavement top is y = 0.
+import "materials.voxel" as m
+
+// ---- floor slab, 10 x 0.25 x 8 m, 0.5 m checker tiles ------------------------------------------
+geometry floor_slab
+    size 80 2 64
+    density 8
+    palette
+        C m.concrete_dark
+        L m.floor_light
+        D m.floor_dark
+        S m.floor_scuff
+    fill m.concrete_dark all
+    fill m.floor_light from 0 1 0 to 79 1 63
+    fill m.floor_dark from 0 1 0 to 3 1 3
+    repeat from 0 1 0 to 3 1 3 offset 8 0 0 count 9
+    fill m.floor_dark from 4 1 4 to 7 1 7
+    repeat from 4 1 4 to 7 1 7 offset 8 0 0 count 9
+    repeat from 0 1 0 to 79 1 7 offset 0 0 8 count 7
+    // worn path from the customer door toward the counter and aisles
+    replace m.floor_light with m.floor_scuff from 36 1 44 to 43 1 59
+    replace m.floor_light with m.floor_scuff from 40 1 36 to 55 1 43
+    replace m.floor_dark with m.floor_scuff from 36 1 44 to 43 1 59
+    replace m.floor_dark with m.floor_scuff from 40 1 36 to 55 1 43
+
+// ---- front wall (+Z face is the street facade), 9.5 x 3.25 x 0.25 m ------------------------------
+// x index i -> world x = -4.75 + i/8.  Openings: window A i2..29, door i34..46, window B i50..73.
+geometry wall_front
+    size 76 26 2
+    density 8
+    palette
+        P m.plaster
+        I m.interior_wall
+        S m.plinth
+        W m.plinth_dark
+        G m.green_dark
+        F m.green
+        D m.green
+        B m.plinth_dark
+        K m.brick_chip
+        Z m.stain
+    fill m.interior_wall all
+    fill m.plaster from 0 0 1 to 75 25 1
+    fill m.plinth from 0 0 1 to 1 3 1
+    fill m.plinth from 30 0 1 to 33 3 1
+    fill m.plinth from 47 0 1 to 49 3 1
+    fill m.plinth from 74 0 1 to 75 3 1
+    fill m.green_dark from 2 0 1 to 29 6 1
+    fill m.green_dark from 50 0 1 to 73 6 1
+    fill m.green from 2 21 1 to 73 25 1
+    fill m.green from 0 10 0 to 75 11 0
+    fill m.plinth_dark from 0 0 0 to 75 1 0
+    replace m.plinth with m.plinth_dark from 0 0 1 to 1 0 1
+    replace m.plinth with m.plinth_dark from 30 0 1 to 33 0 1
+    replace m.plinth with m.plinth_dark from 74 0 1 to 75 0 1
+    replace m.plaster with m.stain from 31 4 1 to 31 12 1
+    replace m.plaster with m.stain from 75 4 1 to 75 9 1
+    point m.brick_chip at 1 12 1
+    point m.brick_chip at 32 8 1
+    point m.brick_chip at 33 7 1
+    point m.brick_chip at 48 15 1
+    point m.brick_chip at 0 20 1
+    point m.brick_chip at 74 18 1
+    remove from 2 7 0 to 29 20 1
+    remove from 34 0 0 to 46 20 1
+    remove from 50 7 0 to 73 20 1
+
+// ---- rear wall, outer face at z index 0, two louvre openings -------------------------------------
+geometry wall_back
+    size 76 26 2
+    density 8
+    palette
+        P m.plaster_warm
+        I m.interior_wall
+        S m.plinth
+        W m.plinth_dark
+        D m.green
+        B m.plinth_dark
+        K m.brick_chip
+        Z m.stain
+    fill m.interior_wall all
+    fill m.plaster_warm from 0 0 0 to 75 25 0
+    fill m.plinth from 0 0 0 to 75 3 0
+    fill m.green from 0 10 1 to 75 11 1
+    fill m.plinth_dark from 0 0 1 to 75 1 1
+    replace m.plinth with m.plinth_dark from 0 0 0 to 75 0 0
+    replace m.plaster_warm with m.stain from 17 22 0 to 18 25 0
+    replace m.plaster_warm with m.stain from 57 22 0 to 58 25 0
+    replace m.plaster_warm with m.stain from 62 4 0 to 63 17 0
+    point m.brick_chip at 5 6 0
+    point m.brick_chip at 6 7 0
+    point m.brick_chip at 40 12 0
+    point m.brick_chip at 70 15 0
+    remove from 14 18 0 to 21 21 1
+    remove from 54 18 0 to 61 21 1
+
+// ---- left wall (outer face x index 0), two clerestory openings ------------------------------------
+// z index j -> world z = -4 + j/8
+geometry wall_left
+    size 2 26 64
+    density 8
+    palette
+        P m.plaster_warm
+        I m.interior_wall
+        S m.plinth
+        W m.plinth_dark
+        D m.green
+        B m.plinth_dark
+        K m.brick_chip
+        Z m.stain
+    fill m.interior_wall all
+    fill m.plaster_warm from 0 0 0 to 0 25 63
+    fill m.plinth from 0 0 0 to 0 3 63
+    fill m.green from 1 10 0 to 1 11 63
+    fill m.plinth_dark from 1 0 0 to 1 1 63
+    replace m.plinth with m.plinth_dark from 0 0 0 to 0 0 63
+    replace m.plaster_warm with m.stain from 0 15 14 to 0 15 25
+    replace m.plaster_warm with m.stain from 0 15 38 to 0 15 49
+    point m.brick_chip at 0 8 30
+    point m.brick_chip at 0 6 31
+    point m.brick_chip at 0 11 55
+    remove from 0 16 14 to 1 20 25
+    remove from 0 16 38 to 1 20 49
+
+// ---- right wall (outer face x index 1): service door and a small window -----------------------------
+geometry wall_right
+    size 2 26 64
+    density 8
+    palette
+        P m.plaster_warm
+        I m.interior_wall
+        S m.plinth
+        W m.plinth_dark
+        D m.green
+        B m.plinth_dark
+        K m.brick_chip
+        Z m.stain
+    fill m.interior_wall all
+    fill m.plaster_warm from 1 0 0 to 1 25 63
+    fill m.plinth from 1 0 0 to 1 3 63
+    fill m.green from 0 10 0 to 0 11 63
+    fill m.plinth_dark from 0 0 0 to 0 1 63
+    replace m.plinth with m.plinth_dark from 1 0 0 to 1 0 63
+    replace m.plaster_warm with m.stain from 1 19 8 to 1 25 8
+    point m.brick_chip at 1 9 24
+    point m.brick_chip at 1 8 25
+    point m.brick_chip at 1 12 58
+    remove from 0 0 8 to 1 18 19
+    remove from 0 10 36 to 1 17 47
+
+// ---- interior partitions (storeroom), 0.125 m studwork ------------------------------------------------
+geometry partition_z
+    size 18 26 1
+    density 8
+    palette
+        W m.interior_wall
+        D m.green
+        B m.plinth_dark
+    fill m.interior_wall all
+    fill m.green from 0 10 0 to 17 11 0
+    fill m.plinth_dark from 0 0 0 to 17 1 0
+    remove from 4 0 0 to 11 16 0
+
+geometry partition_x
+    size 1 26 22
+    density 8
+    palette
+        W m.interior_wall
+        D m.green
+        B m.plinth_dark
+    fill m.interior_wall all
+    fill m.green from 0 10 0 to 0 11 21
+    fill m.plinth_dark from 0 0 0 to 0 1 21
+
+// ---- exterior pavement: front 2 m strip (x -6..6) and a service apron east of the building ----------------
+geometry pavement_front
+    size 96 2 16
+    density 8
+    palette
+        C m.concrete_dark
+        P m.pavement
+        D m.pavement_dark
+        S m.pavement_seam
+        L m.pavement_light
+        K m.concrete
+    fill m.concrete_dark all
+    fill m.pavement from 0 1 0 to 95 1 15
+    fill m.pavement_seam from 0 1 0 to 95 1 0
+    repeat from 0 1 0 to 95 1 0 offset 0 0 8 count 1
+    fill m.pavement_seam from 0 1 0 to 0 1 15
+    repeat from 0 1 0 to 0 1 15 offset 8 0 0 count 11
+    fill m.pavement_dark from 17 1 9 to 22 1 14
+    fill m.pavement_dark from 41 1 1 to 46 1 6
+    fill m.pavement_light from 57 1 9 to 62 1 14
+    fill m.pavement_dark from 81 1 9 to 86 1 14
+    fill m.concrete from 0 1 14 to 95 1 15
+    fill m.pavement_seam from 0 1 13 to 95 1 13
+    // lighter threshold slabs in front of the customer door (x -0.5..1.125)
+    fill m.pavement_light from 44 1 1 to 57 1 7
+
+geometry service_apron
+    size 16 2 28
+    density 8
+    palette
+        C m.concrete_dark
+        P m.pavement
+        D m.pavement_dark
+        S m.pavement_seam
+    fill m.concrete_dark all
+    fill m.pavement from 0 1 0 to 15 1 27
+    fill m.pavement_seam from 0 1 0 to 0 1 27
+    fill m.pavement_seam from 8 1 0 to 8 1 27
+    fill m.pavement_seam from 0 1 0 to 15 1 0
+    repeat from 0 1 0 to 15 1 0 offset 0 0 8 count 3
+    fill m.pavement_dark from 9 1 9 to 14 1 14

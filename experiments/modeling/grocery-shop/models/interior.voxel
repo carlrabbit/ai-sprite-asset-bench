@@ -1,0 +1,221 @@
+// Interior fixtures at 16 voxels/m: gondola and wall shelving, refrigeration, counter, produce table,
+// storeroom racking and floor items. Each geometry's min corner is its origin; fronts are noted per item.
+import "materials.voxel" as m
+import "props.voxel" as props
+
+// ---- double-sided gondola bay: 0.75 m deep x 1.625 m high x 1.25 m long (open toward +/-X) ------------------
+geometry gondola_bay
+    size 12 26 20
+    density 16
+    fill m.frame_light from 0 0 0 to 11 1 19
+    fill m.metal_dark from 5 2 0 to 6 25 19
+    fill m.metal_dark from 4 2 0 to 7 25 0
+    fill m.metal_dark from 4 2 19 to 7 25 19
+    fill m.metal from 0 2 1 to 4 2 18
+    fill m.label_cream from 0 2 1 to 0 2 18
+    repeat from 0 2 1 to 4 2 18 offset 0 5 0 count 4
+    fill m.can_red from 1 3 1 to 3 6 2
+    fill m.label_cream from 1 3 3 to 3 6 3
+    repeat from 1 3 1 to 3 6 3 offset 0 0 4 count 3
+    fill m.can_blue from 1 8 1 to 3 11 2
+    fill m.can_white from 1 8 3 to 3 11 3
+    repeat from 1 8 1 to 3 11 3 offset 0 0 4 count 3
+    fill m.can_yellow from 1 13 1 to 3 16 2
+    fill m.can_red from 1 13 3 to 3 16 3
+    repeat from 1 13 1 to 3 16 3 offset 0 0 4 count 3
+    fill m.can_green from 1 18 1 to 3 21 2
+    fill m.label_cream from 1 18 3 to 3 21 3
+    repeat from 1 18 1 to 3 21 3 offset 0 0 4 count 3
+    fill m.can_purple from 1 23 1 to 3 25 2
+    fill m.can_yellow from 1 23 3 to 3 25 3
+    repeat from 1 23 1 to 3 25 3 offset 0 0 4 count 3
+    mirror from 0 0 0 to 5 25 19 across x at 6
+    replace m.can_red with m.tomato from 6 3 1 to 11 25 18
+    replace m.can_blue with m.fridge_blue from 6 3 1 to 11 25 18
+    replace m.can_yellow with m.orange_fruit from 6 3 1 to 11 25 18
+    replace m.can_green with m.lettuce from 6 3 1 to 11 25 18
+    replace m.can_purple with m.carton from 6 3 1 to 11 25 18
+
+// ---- single-sided wall bay: 0.5 m deep x 2.0 m high x 1.25 m long, back at x index 0, open toward +X -----------
+geometry wall_bay
+    size 8 32 20
+    density 16
+    fill m.frame_light from 0 0 0 to 7 1 19
+    fill m.metal_dark from 0 2 0 to 0 31 19
+    fill m.metal_dark from 0 2 0 to 7 31 0
+    fill m.metal_dark from 0 2 19 to 7 31 19
+    fill m.metal from 1 2 1 to 7 2 18
+    fill m.label_cream from 7 2 1 to 7 2 18
+    repeat from 1 2 1 to 7 2 18 offset 0 5 0 count 5
+    fill m.can_white from 2 3 1 to 4 6 2
+    fill m.can_green from 2 3 3 to 4 6 3
+    repeat from 2 3 1 to 4 6 3 offset 0 0 4 count 3
+    fill m.can_yellow from 2 8 1 to 4 11 2
+    fill m.can_red from 2 8 3 to 4 11 3
+    repeat from 2 8 1 to 4 11 3 offset 0 0 4 count 3
+    fill m.carton from 2 13 1 to 4 16 2
+    fill m.label_cream from 2 13 3 to 4 16 3
+    repeat from 2 13 1 to 4 16 3 offset 0 0 4 count 3
+    fill m.can_blue from 2 18 1 to 4 21 2
+    fill m.can_white from 2 18 3 to 4 21 3
+    repeat from 2 18 1 to 4 21 3 offset 0 0 4 count 3
+    fill m.can_red from 2 23 1 to 4 26 2
+    fill m.can_yellow from 2 23 3 to 4 26 3
+    repeat from 2 23 1 to 4 26 3 offset 0 0 4 count 3
+    fill m.can_purple from 2 28 1 to 4 31 2
+    fill m.can_white from 2 28 3 to 4 31 3
+    repeat from 2 28 1 to 4 31 3 offset 0 0 4 count 3
+
+// ---- open multi-deck chiller: 1.25 m wide x 0.75 m deep x 2.0 m high, faces +Z ---------------------------
+geometry chiller
+    size 20 32 12
+    density 16
+    fill m.fridge_dark from 0 0 0 to 19 3 11
+    fill m.fridge_blue from 1 4 0 to 18 28 1
+    fill m.fridge_dark from 0 4 0 to 0 31 11
+    fill m.fridge_dark from 19 4 0 to 19 31 11
+    fill m.fridge_dark from 0 29 0 to 19 31 11
+    fill m.green from 0 28 11 to 19 31 11
+    fill m.label_cream from 3 30 11 to 16 30 11
+    fill m.label_cream from 1 28 3 to 18 28 10
+    fill m.metal_light from 1 4 2 to 18 4 10
+    fill m.label_cream from 1 4 11 to 18 4 11
+    repeat from 1 4 2 to 18 4 11 offset 0 6 0 count 3
+    fill m.can_white from 2 5 3 to 3 8 9
+    fill m.can_blue from 4 5 3 to 4 8 9
+    repeat from 2 5 3 to 4 8 9 offset 4 0 0 count 3
+    fill m.lemon from 2 11 3 to 3 14 9
+    fill m.can_white from 4 11 3 to 4 14 9
+    repeat from 2 11 3 to 4 14 9 offset 4 0 0 count 3
+    fill m.can_red from 2 17 3 to 3 20 9
+    fill m.can_white from 4 17 3 to 4 20 9
+    repeat from 2 17 3 to 4 20 9 offset 4 0 0 count 3
+    fill m.can_green from 2 23 3 to 3 26 9
+    fill m.label_cream from 4 23 3 to 4 26 9
+    repeat from 2 23 3 to 4 26 9 offset 4 0 0 count 3
+
+// ---- upright glass-door drinks cooler: 0.875 x 0.6875 x 1.875 m, faces +Z -----------------------------------------
+geometry cooler
+    size 14 30 11
+    density 16
+    fill m.fridge_white all
+    fill m.fridge_dark from 0 0 0 to 13 2 10
+    fill m.frame from 2 1 10 to 11 1 10
+    fill m.glass_dark from 1 4 10 to 12 26 10
+    fill m.green from 0 27 10 to 13 29 10
+    fill m.label_cream from 2 28 10 to 11 28 10
+    fill m.lemon from 2 5 10 to 3 8 10
+    fill m.orange_fruit from 4 5 10 to 5 8 10
+    repeat from 2 5 10 to 5 8 10 offset 6 0 0 count 1
+    fill m.fridge_blue from 2 11 10 to 3 14 10
+    fill m.can_white from 4 11 10 to 5 14 10
+    repeat from 2 11 10 to 5 14 10 offset 6 0 0 count 1
+    fill m.apple from 2 17 10 to 3 20 10
+    fill m.lettuce from 4 17 10 to 5 20 10
+    repeat from 2 17 10 to 5 20 10 offset 6 0 0 count 1
+    fill m.can_purple from 2 23 10 to 3 25 10
+    fill m.lemon from 4 23 10 to 5 25 10
+    repeat from 2 23 10 to 5 25 10 offset 6 0 0 count 1
+    fill m.frame from 1 10 10 to 12 10 10
+    fill m.frame from 1 16 10 to 12 16 10
+    fill m.frame from 1 22 10 to 12 22 10
+    fill m.metal_light from 12 6 10 to 12 24 10
+    remove from 1 3 1 to 12 26 8
+
+// ---- chest freezer with sliding lid: 1.25 x 0.8 x 0.75 m, faces +Z ---------------------------------------------
+geometry chest_freezer
+    size 20 13 12
+    density 16
+    fill m.fridge_white from 0 0 0 to 19 11 11
+    fill m.fridge_dark from 0 0 0 to 19 1 11
+    fill m.fridge_blue from 2 4 11 to 17 7 11
+    fill m.glass_dark from 1 12 1 to 18 12 10
+    fill m.glass_hi from 2 12 2 to 6 12 4
+    fill m.metal_light from 0 12 0 to 19 12 0
+    fill m.metal_light from 0 12 11 to 19 12 11
+    fill m.metal_light from 0 12 0 to 0 12 11
+    fill m.metal_light from 19 12 0 to 19 12 11
+    fill m.can_red from 3 11 3 to 4 11 8
+    fill m.can_blue from 8 11 3 to 9 11 8
+    fill m.can_yellow from 13 11 3 to 14 11 8
+    remove from 1 2 1 to 18 10 10
+
+// ---- service counter: 3.0 x 0.6875 m, 1.0 m worktop, customers on the +Z side ------------------------------------
+geometry counter
+    size 48 22 11
+    density 16
+    fill m.green_dark from 0 0 0 to 47 14 10
+    fill m.frame from 0 0 10 to 47 1 10
+    fill m.green from 2 3 10 to 22 13 10
+    fill m.green from 25 3 10 to 45 13 10
+    fill m.laminate from 0 15 0 to 47 15 10
+    fill m.wood from 0 15 10 to 47 15 10
+    fill m.metal_dark from 30 16 2 to 37 19 8
+    fill m.frame from 30 20 5 to 37 21 6
+    fill m.glass from 31 20 6 to 36 21 6
+    fill m.frame from 24 16 6 to 26 17 8
+    fill m.can_green from 25 17 8 to 25 17 8
+    fill m.metal_light from 10 16 3 to 17 16 8
+    fill m.metal_dark from 12 17 4 to 15 17 6
+    fill m.can_white from 40 16 3 to 42 19 5
+    fill m.can_yellow from 3 16 7 to 5 17 9
+    fill m.can_red from 6 16 7 to 8 17 9
+    remove from 1 2 1 to 46 13 8
+
+// ---- produce display on a two-tier wooden table (crate geometry comes from props.voxel) ------------------------------
+geometry produce_table
+    size 40 20 12
+    density 16
+    fill m.wood_dark from 0 0 0 to 1 12 1
+    fill m.wood_dark from 38 0 0 to 39 12 1
+    fill m.wood_dark from 0 0 10 to 1 12 11
+    fill m.wood_dark from 38 0 10 to 39 12 11
+    fill m.wood from 0 3 0 to 39 3 11
+    fill m.wood from 0 12 0 to 39 12 11
+    include props.crate_tomato at 1 4 0
+    include props.crate_lettuce at 14 4 0
+    include props.crate_orange at 27 4 0
+    include props.crate_apple at 1 13 0
+    include props.crate_lemon at 14 13 0
+    include props.crate_lettuce at 27 13 0
+
+// ---- storeroom pallet rack bay: 1.25 x 0.625 x 2.25 m -------------------------------------------------------------
+geometry rack_bay
+    size 20 36 10
+    density 16
+    fill m.metal_dark from 0 0 0 to 1 35 1
+    fill m.metal_dark from 18 0 0 to 19 35 1
+    fill m.metal_dark from 0 0 8 to 1 35 9
+    fill m.metal_dark from 18 0 8 to 19 35 9
+    fill m.rack_orange from 0 4 0 to 19 5 1
+    fill m.rack_orange from 0 4 8 to 19 5 9
+    repeat from 0 4 0 to 19 5 9 offset 0 11 0 count 2
+    fill m.carton from 2 6 1 to 8 13 8
+    fill m.carton from 11 6 1 to 17 13 8
+    fill m.carton_dark from 5 6 8 to 5 13 8
+    fill m.carton_dark from 14 6 8 to 14 13 8
+    fill m.carton from 2 17 1 to 8 24 8
+    fill m.carton_dark from 5 17 8 to 5 24 8
+    fill m.label_cream from 3 20 8 to 4 21 8
+    fill m.carton from 11 28 1 to 17 33 8
+    fill m.carton_dark from 14 28 8 to 14 33 8
+    fill m.label_cream from 12 30 8 to 13 31 8
+
+
+geometry basket_stack
+    size 8 10 6
+    density 16
+    fill m.can_red from 0 0 0 to 7 8 5
+    fill m.tomato from 0 2 0 to 7 2 5
+    repeat from 0 2 0 to 7 2 5 offset 0 3 0 count 2
+    fill m.can_red from 0 9 0 to 7 9 0
+    fill m.can_red from 0 9 5 to 7 9 5
+    fill m.can_red from 0 9 0 to 0 9 5
+    fill m.can_red from 7 9 0 to 7 9 5
+
+geometry door_mat
+    size 24 1 12
+    density 16
+    fill m.mat_dark all
+    fill m.green_dark from 2 0 2 to 21 0 9
+    fill m.mat_dark from 4 0 4 to 19 0 7

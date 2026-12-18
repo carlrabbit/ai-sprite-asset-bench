@@ -1,0 +1,61 @@
+// Reference person, 1.75 m tall (28 voxels at 16/m), origin between the feet, face toward +Z.
+import "materials.voxel" as m
+import "library.voxel" as lib
+
+geometry person
+    parameters
+        coat material
+        legs material
+    size 12 28 6
+    density 16
+    fill m.shoe from 3 0 1 to 5 1 5
+    fill m.shoe from 6 0 1 to 8 1 5
+    fill $legs from 3 2 2 to 5 12 4
+    fill $legs from 6 2 2 to 8 12 4
+    fill $coat from 2 12 1 to 9 20 4
+    fill $coat from 0 12 1 to 1 20 4
+    fill $coat from 10 12 1 to 11 20 4
+    fill m.shirt_teal from 4 13 4 to 7 20 4
+    fill m.skin from 0 10 1 to 1 11 4
+    fill m.skin from 10 10 1 to 11 11 4
+    fill m.skin from 5 21 2 to 6 21 3
+    fill m.skin from 3 22 1 to 8 27 5
+    fill m.hair from 3 26 1 to 8 27 5
+    fill m.hair from 3 22 1 to 8 27 1
+    fill m.hair from 3 24 1 to 3 25 4
+    fill m.hair from 8 24 1 to 8 25 4
+    fill m.frame from 4 24 5 to 4 24 5
+    fill m.frame from 7 24 5 to 7 24 5
+
+geometry person_a
+    use person
+        coat m.jacket
+        legs m.trousers
+geometry person_b
+    use person
+        coat m.green
+        legs m.plinth_dark
+
+appearance ap_person_a
+    rig lib.static_rig
+    layer body
+        priority 10
+        part body
+            geometry person_a
+            attach root
+            position -0.375 0 -0.1875
+asset ref_person_a
+    appearance ap_person_a
+    bounds from -0.375 0 -0.1875 to 0.375 1.75 0.1875
+
+appearance ap_person_b
+    rig lib.static_rig
+    layer body
+        priority 10
+        part body
+            geometry person_b
+            attach root
+            position -0.375 0 -0.1875
+asset ref_person_b
+    appearance ap_person_b
+    bounds from -0.375 0 -0.1875 to 0.375 1.75 0.1875

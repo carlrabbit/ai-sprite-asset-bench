@@ -1,0 +1,137 @@
+// Grocery shop palette: warm cream plaster, green accent, dark frames, muted opaque glass, grey metal.
+material plaster
+    color #D6C7A8
+material plaster_warm
+    color #CDB993
+material interior_wall
+    color #E4DDC9
+material ceiling
+    color #ECE8DC
+material plinth
+    color #8D7F6E
+material plinth_dark
+    color #6E6458
+material stain
+    color #B3A281
+material brick_chip
+    color #B06A49
+material green_dark
+    color #2F5A40
+material green
+    color #43845A
+material green_light
+    color #72AA6C
+material cream_trim
+    color #EDE5D0
+material concrete
+    color #BAB6AC
+material concrete_dark
+    color #9A968D
+material pavement
+    color #A3A09A
+material pavement_dark
+    color #8E8B85
+material pavement_seam
+    color #7C7973
+material pavement_light
+    color #B4B1AA
+material frame
+    color #2B2E33
+material frame_light
+    color #474B52
+material glass
+    color #86AEB9
+material glass_hi
+    color #A9CAD1
+material glass_dark
+    color #6B93A0
+material roof_membrane
+    color #5A5E63
+material roof_seam
+    color #6C7176
+material roof_patch
+    color #4A4E53
+material metal
+    color #AAB0B6
+material metal_light
+    color #C2C7CC
+material metal_dark
+    color #7B828A
+material rust
+    color #8F6A4F
+material wood
+    color #A97E54
+material wood_dark
+    color #86603F
+material wood_light
+    color #C99F6C
+material laminate
+    color #E1D1AB
+material fridge_white
+    color #E8ECEE
+material fridge_blue
+    color #5C93A3
+material fridge_dark
+    color #38464E
+material floor_light
+    color #DDD6C4
+material floor_dark
+    color #BCB4A2
+material floor_scuff
+    color #C9C1AF
+material mat_dark
+    color #35383C
+material carton
+    color #BA986B
+material carton_dark
+    color #9D7D54
+material rack_orange
+    color #CB7B2C
+material apple
+    color #C4433A
+material orange_fruit
+    color #E39A3A
+material lemon
+    color #E6D04E
+material lettuce
+    color #6AA84A
+material tomato
+    color #D4573F
+material can_red
+    color #B8453B
+material can_blue
+    color #4C709F
+material can_yellow
+    color #D9B44A
+material can_white
+    color #ECECE4
+material can_purple
+    color #7B5C8F
+material can_green
+    color #5C9250
+material label_cream
+    color #F1E8CE
+material skin
+    color #C99C76
+material jacket
+    color #D8A23F
+material trousers
+    color #465069
+material hair
+    color #4B3B2F
+material shoe
+    color #2F2B29
+material shirt_teal
+    color #4F8F8A
+material bin_green
+    color #3D7A4C
+material bin_grey
+    color #5F666C
+material leaf
+    color #4F8F45
+material leaf_dark
+    color #3C6F38
+material soil
+    color #5B4636
+material gravel
+    color #7E7B75
