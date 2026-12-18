@@ -199,6 +199,7 @@ try {
   const docs: [string, string][] = [
     ["docs/AUTHORING.md", "authoring-guide.md"],
     ["docs/API.md", "api.md"],
+    ["docs/ANIMATION.md", "animation.md"],
     ["docs/PHYSICAL-AUTHORING.md", "physical-authoring.md"],
     ["docs/MODELING.md", "modeling.md"],
     ["docs/REVIEW.md", "review.md"],

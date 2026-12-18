@@ -94,11 +94,13 @@ const TOPIC_SUMMARIES: Record<string, { title: string; summary: string }> = {
   },
   motion: {
     title: "Poses and animation",
-    summary: "Poses, tracks, oriented IK, retargeting and evaluation semantics.",
+    summary:
+      "Poses, tracks, oriented IK, retargeting and evaluation semantics.",
   },
   animation: {
     title: "Animation authoring guidance",
-    summary: "Motion design, locomotion, interactions and executable reference examples.",
+    summary:
+      "Motion design, locomotion, interactions and executable reference examples.",
   },
   composition: {
     title: "Composition",

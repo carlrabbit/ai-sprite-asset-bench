@@ -1,6 +1,6 @@
 # M0019 execution ledger
 
-State: A2 corrections C01-C03 delivered; awaiting planner review. REV-01 and DOC-01 are open.
+State: A2 corrections C01-C03 delivered; documentation integration verified at 04b3fdb (see below); ready for final planner review. REV-01 and DOC-01 are open.
 Intended executor: Claude Sonnet (owner selection, observational metadata only).
 Actual executor: a Claude Code agent. Environment: Windows 11 Pro, Bun 1.4.5,
 Blockbench 5.2.4; no persistent installation or host change.
@@ -138,3 +138,70 @@ review folder, so a rerun failed with `preview.output-exists`. It now clears it 
   end-bone write; `ik[].oriented` results and the 0.01 rad tolerance.
 - `docs/REVIEW.md`: the oriented review folder and group. Reference topic summaries in
   `src/mcp/reference-topics.ts` may mention oriented follow once the prose exists.
+
+## Documentation integration verification (accepted revision 04b3fdb)
+
+No animation, IK, retargeting or rendering behaviour was touched; no native Blockbench run.
+
+### MCP reference integration (checked on the built distribution's own server over stdio)
+
+- `get_reference animation` returns `docs/ANIMATION.md` exactly (compared after the server's
+  line-ending normalization); the `animation` resource `asset-bench://reference/animation` is
+  registered (16 resources) and returns the same text.
+- `motion` does not contain the guide (6576 characters, no "Animation authoring" heading) and is
+  byte-for-byte unchanged by the new topic (the new test compares it with and without the guide).
+- The index lists `animation`; `status` reports it among the topics.
+- Provenance: `SOURCES` has `animation` -> `docs/ANIMATION.md`, its sha256 equals the file's, and
+  the documents digest covers it (digest `4c39760b...` for this tree).
+- Existing discovery is intact: every topic has text, is in the index and resolves by name.
+
+### Commands
+
+- `bun test tests/unit/mcp.test.ts tests/unit/mcp-dist-reference.test.ts tests/unit/motion/reference-discovery.test.ts`: 6 pass.
+- `bun run test:unit`: 473 pass, 0 fail (42 files).
+- `bun run typecheck`, `bun run build`, `bun run check:catalog` (66 records): pass.
+- `bun run lint`: pass with the two earlier warnings. At 04b3fdb it had 2 errors (below).
+- `bun run scripts/build-dist.ts <temp>`: before the correction `reference/` lacked the guide;
+  after it, `reference/animation.md` is identical to the source and listed in the manifest.
+
+### Documentation excerpts and links
+
+- All 34 relative links in `docs/ANIMATION.md` resolve to existing files, and the three anchors
+  (`API.md#motion`, `specs/dsl-semantics.md#5-poses-and-animation`,
+  `PHYSICAL-AUTHORING.md#articulated-source-production`) exist.
+- The four TypeScript excerpts typecheck against the current exports and signatures (`animation`,
+  `rotate`, `easedKeys`, `periodicKeys`, `stepBreakpoints`, `stepOffset`, `cyclePhase`, `reach`,
+  `follow`, `retargetClip`, `sameJoints`), and match their sources: hinge `doors.ts`, walk
+  `humanoid.ts` (the literals 0.1 and 0.09 are `LEG.footX` and `LEG.ankle[0]`), follow
+  `cupboard.ts` (113 lines of call), retarget `locomotion.ts` (the excerpt inlines `compact`).
+- Stated numbers hold: nominal speed is `2A/(dD)` (`nominalSpeed`); a 170 to 190 degree split is
+  refused by `branchProblem`, 0 to 179 is accepted, 0 to 180 is refused.
+
+### Corrections made
+
+1. `scripts/build-dist.ts`: the reference documents copied into `reference/` did not include
+   `docs/ANIMATION.md`, although the server embeds it. Added `animation.md`. Regression:
+   `tests/unit/mcp-dist-reference.test.ts` requires every served document path to be in the
+   script's list (fails without the correction).
+2. `src/mcp/reference.ts`, `src/mcp/reference-topics.ts`: formatting and import order only, which
+   made `bun run lint` pass (2 errors at the accepted revision). No behaviour change.
+3. `src/domain/math.ts`: the diagnostic for a split across 180 degrees said "add an intermediate
+   key", which cannot work (a key on that path is itself at 180 degrees, any other key changes the
+   motion) and contradicts the guide. It now says the turn cannot be split and extra keys do not
+   help. Message text only; no test depends on it.
+
+### Documentation discrepancies for the planner (not edited)
+
+- `docs/ANIMATION.md:52` names `cupboardRig`, `LEG` and `HANDLE_OFFSET` as source names, but the
+  excerpts use `FOLLOW` (line 99) and no excerpt uses `LEG`. Proposed: name `FOLLOW` in place of
+  `LEG`. `FOLLOW` is imported inside `productions/m0019/cupboard.ts`, not exported by it.
+- `src/mcp/server.ts:386` (the `get_reference` tool description) lists the topics without
+  `animation` (it also omits `models` and `example`, as before). `docs/MCP.md:50` does list it.
+  Not a defect of discovery (index, resources and status include it); proposed: add `animation`
+  to that string if the description is meant to be complete. Left as is, since it is public tool
+  text.
+
+### Remaining limitations
+
+None blocking. This pass ran no native Blockbench test, as instructed; the one distribution
+server check ran offline over stdio.

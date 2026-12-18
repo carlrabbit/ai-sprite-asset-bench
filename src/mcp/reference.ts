@@ -1,8 +1,8 @@
 // The reference knowledge the server ships: the authoritative documents embedded at build time
 // (text imports), their topic index and the version/provenance of this distribution.
 
-import api from "../../docs/API.md" with { type: "text" };
 import animation from "../../docs/ANIMATION.md" with { type: "text" };
+import api from "../../docs/API.md" with { type: "text" };
 import guide from "../../docs/AUTHORING.md" with { type: "text" };
 import example from "../../docs/examples/articulated-character.md" with {
   type: "text",

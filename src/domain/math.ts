@@ -139,7 +139,7 @@ export function branchProblem(
       const p = previous.q;
       const dot = p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3];
       if (dot < 0)
-        return `the shortest path between key times ${previous.time} and ${k.time} passes through 180 degrees, where a fraction of the rotation jumps; add an intermediate key or keep the source rotation inside the principal range`;
+        return `the shortest path between key times ${previous.time} and ${k.time} passes through 180 degrees, where a fraction of the rotation jumps; a turn through 180 degrees cannot be split (extra keys on its path do not help), so keep the source rotation inside the principal range`;
     }
     previous = { q, time: k.time };
   }
