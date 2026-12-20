@@ -1,0 +1,45 @@
+# Game engine consumer requirements — 2026-12-20
+
+## Status and provenance
+
+Owner-approved planning direction and candidate production requirements for the two games in [game engine research PR #29](https://github.com/carlrabbit/dotnet-ai-first-2d-game-engine/pull/29) (reviewed head `66c442825350a3fbc00c3c8e0d74c78d47c8eadb`). Selective consolidation of game-led asset integration, scene, navigation/perception, terrain, appearance and motion research, including the owner's explicit correction about granularity and FRESH. Reviewed bench documentation at main `25ede3bbd0aa7dbfcacd9b1ef774ac4d4d406f74`: [production specification](../specs/sprite-production.md), [modeling guidance](../MODELING.md), [planner-led prompt](../prompts/model-planner-led.md), [FRESH historical reference](references/fresh-grocery-shop/README.md) and [research index](../RESEARCH.md). Documentation inspection only, not a feature-by-feature implementation audit or executed integration. This is consumer planning input, not a new operative specification, milestone, implementation backlog or authorization.
+
+## Game-led granularity — agreed
+
+The game planner leads the determination of required granularity, working with the modeling planner. The game specifies intended gameplay, independently addressable states and objects, presentation and visibility, spatial queries, motion/appearance requirements and acceptable production economics. The modeling planner proposes the practical reusable models, authored partitions, configuration/variants, motion compatibility and production setup; feedback on feasibility, reuse, visual quality and cost can change the game plan by agreement.
+
+| Boundary | Deciding need |
+|---|---|
+| Model | Independent physical authoring, configuration, reuse |
+| Production/render partition | Independent display, hiding, animation, layer composition, selection |
+| Simulation identity/state | Gameplay lifecycle and independently mutable properties; a named component may suffice without a separate entity |
+| Spatial representation | Independent physical queries, placement or obstruction where needed |
+
+These boundaries need not match. A house assembled from reusable models and one authored house with named partitions can yield equivalent render inputs. A decorative cupboard might need only one static sprite; a searchable one can have an abstract inventory, while an articulated one may need independent doors and state-specific spatial maps. A constructible one may need authored stages. Do not produce every possible variant or model part merely because it exists.
+
+FRESH is an internal modeling/production and methodology experiment, not a reference design for a game asset, prefab, first integration workload, entity granularity or required production contract for either game. Its evidence remains useful on its original terms. A genuine consumer example must start with an actual game planner's brief and intended use; it may reuse suitable library models but is not constrained by FRESH's hierarchy or inventory.
+
+## Existing documented foundation and candidate extensions
+
+The games control model selection, configuration and offline production; the bench resolves and produces. The runtime consumes registered 2D sprites and compact metadata, never requires raw voxel geometry, native rigs or Blockbench. Gameplay semantics, identity, asset optimization and runtime composition remain game/engine-side.
+
+| Area | Documented foundation | Consumer need / extension to investigate |
+|---|---|---|
+| Production selection and granularity | Caller chooses target (asset/composition, pose/clip), profile, authored configuration; producer exports every authored partition independently. | Game-led selective variants, individual and grouped sprite representations, partition choices and accompanying metadata. Determine what can already be achieved by source configuration/appearances versus required new production capabilities. |
+| Spatial facts and fit | Metric physical source; manifest bounds, footprint, roots and anchors; authored spatial interfaces. | Export compact footprints/elevation intervals, named support/placement/clearance/containment/opening/interaction interfaces and relevant material facts where needed. No full model geometry by default. |
+| Navigation/perception | Not established by the documented color/depth publication contract. | Separate camera-independent, metric-registered **binary** horizontal X/Z movement-blocking and vision-blocking maps; author or derive by purpose, support relevant states such as open/closed doors. A normal table can obstruct movement but not vision. Game-authored equivalents permitted; no graded opacity or height-band maps. Resolution, yaw, update and composition contracts open. Pathfinding/perception policy remains game-side. |
+| Render partitions and component references | Source-qualified instance/layer IDs, per-instance records, independent color/depth outputs and shared registration; authoring controls partitions. | Preserve meaningful stable component/instance references and independently visible surfaces, with enough registration and metadata for selection and visibility. Depth cannot reveal surfaces hidden inside a baked partition. No one-part/one-entity mapping. |
+| Depth and composition | Profile-defined physical projection, crop offsets, common origin, registered color/coverage and linear depth, compatibility conventions. | Demonstrate compatible independent productions and cross-instance depth comparison in the actual game consumer. Overhead free yaw rotates the registered images together; oblique view selection uses appropriate authored productions. No assumption of a general 3D runtime. |
+| Appearance | Authored appearance variants/layers and motion evaluation. | Compatible body, clothing, hair and equipment sprites; condition/growth/age/decay variants as genuinely needed, optional lightweight recoloring masks. No per-garment collision or runtime skeletal model. |
+| Animation | Sample times, events, roots/anchors, concrete rig/motion compatibility and composition sampling documented. | Explicit motion-led compatibility for independently produced synchronized sequences, body/clothing timing and optional interaction synchronization. Concurrent playback is default; synchronization when authored compatible motion exists, not keyed to object category. No runtime IK or precise contact requirement. |
+| Terrain | Configurable metric models and ordinary sprite production. | Constrained authored physical patches with compatible boundary elevations, variable aligned sizes, slope/fit ranges as appropriate, resolved support/elevation metadata, compatible flat materials and deterministic appearance; production-time seam handling and registered color/depth. Keep vegetation separate. No runtime terrain mesh renderer, relief maps or complex material graphs required. |
+| Physical composition/prefab input | Resolved physical composition and instance/transform publication data. | Preserve game-selected meaningful instance references, spatial interfaces and visual partitions without forcing authoring hierarchy onto simulation identity. Game adds gameplay state and capabilities. Exact prefab format unresolved. |
+| Consumer integration | Reusable named profiles, selected targets, publication manifests; host-independent resolve and CLI/native production. | Game-controlled source pinning/configuration, provenance, affected rebuilds and compatibility validation. Engine-side packing, atlas management and runtime import remain consumer responsibility. |
+
+The current production specification explicitly says export does not merge, split, exclude, reprioritize or override authored partitions. Consumer-controlled granularity is therefore a requirement to **investigate**, not evidence of an existing export-time regrouping/filtering API or an agreement to replace author-owned boundaries. Game requirements may be satisfied via model/appearance configuration and distinct authored targets. Any change to that rule requires separate design and authority promotion.
+
+## Planning follow-up
+
+When an actual game needs an asset, the game and modeling planners establish its intended use, required independent visual/spatial/gameplay boundaries, relevant configurations and production profile; review the current implementation and existing model library before selecting new capabilities. Compare actual produced artifacts with consumer needs (e.g. visibility, fit, picking, animation compatibility and navigation masks); identify the minimal justified export or authoring gaps. This is a decision process, not a mandatory checklist, test suite, fixed milestone sequence or a commitment to implement all candidates.
+
+Revalidate on changes to game requirements/camera, bench production or model contracts, or representative integration evidence. Last assessed 2026-12-20. Authority impact: no operative production, modeling, validation or milestone contracts changed. No runtime or native production tests performed.
