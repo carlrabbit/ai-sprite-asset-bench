@@ -3,7 +3,7 @@
 State: planning, not ready
 Execution order: before M0020
 Branch: planning/M0021-general-rotation
-Baseline: main at branch creation; verify exact revision during detailed planning.
+Baseline investigated: main `25ede3bbd0aa7dbfcacd9b1ef774ac4d4d406f74`; confirm before implementation.
 
 ## Goal
 Generalize rotation across physical and future visual assets while preserving voxel-local authoring and sprite-based output. See [research](../research/2026-12-22-general-rotation.md).
@@ -19,4 +19,6 @@ Generalize rotation across physical and future visual assets while preserving vo
 - REV-01: Planner technical and owner visual review.
 - DOC-01: Planner documentation reconciliation and authorized closure.
 
-Obligations provisional until source investigation. Preserve existing animation semantics, no runtime 3D engine, no particle implementation, no arbitrary quotas. Numerical-first verification and focused actual native tests. No implementation authorization.
+Owner decision: no backwards compatibility requirement; evolve affected active contracts coherently, update maintained sources/tests, do not introduce legacy adapters or migrate historical experiment evidence.
+
+Initial source investigation recorded in research; obligations remain provisional until detailed design and fixture planning. Preserve existing animation semantics, no runtime 3D engine, no particle implementation, no arbitrary quotas. Numerical-first verification and focused actual native tests. No implementation authorization.
