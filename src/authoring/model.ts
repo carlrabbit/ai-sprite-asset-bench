@@ -28,18 +28,26 @@ import {
 } from "./partitions";
 import {
   alignFrames,
+  applyFrame,
   type Box,
   boxOf,
   compose,
+  containsPoint,
   type FitCandidate,
   type Frame,
   frameOf,
   IDENTITY_FRAME,
+  invert,
   modelRot,
-  quarterRot,
+  occupiedBounds,
   type Rot,
+  requireAngles,
   requireVec,
+  rotationOf,
+  type Shape,
   SUPPORT_ORIENTATION,
+  shapeOf,
+  tolerance,
   transformBox,
   unionBox,
   upFront,
@@ -120,7 +128,10 @@ export interface Resolved {
   readonly properties: Readonly<Record<string, string | number | boolean>>;
   readonly parameters: Readonly<Record<string, Json>>;
   readonly placements: readonly PlacementReport[];
+  /** Exact occupied AABB in this component's frame. */
   readonly bounds: Box | null;
+  /** Occupied geometry, for extents under any further rotation. */
+  readonly shape: Shape;
 }
 export interface PlacementReport {
   readonly key: string;
@@ -142,22 +153,6 @@ export interface Context {
   readonly registry: Registry;
   readonly diagnostics: Diagnostic[];
   readonly stack: readonly string[];
-}
-
-function boundsOf(
-  pieces: readonly Piece[],
-  children: Resolved["children"],
-  voxels: readonly VoxelGeo[] = [],
-): Box | null {
-  let b: Box | null = null;
-  const add = (x: Box): void => {
-    b = b ? unionBox(b, x) : x;
-  };
-  for (const p of pieces) add(p.box);
-  for (const v of voxels) add(v.bounds);
-  for (const c of children)
-    if (c.node.bounds) add(transformBox(c.frame, c.node.bounds));
-  return b;
 }
 
 /** A model invocation: the reference plus the configuration given at the call. */
@@ -288,13 +283,12 @@ function checkEnvelope(r: Resolved, at: string): void {
   if (!r.envelope || !r.bounds) return;
   const e = r.envelope;
   const b = r.bounds;
-  const outside =
-    b.min[0] < e.min[0] ||
-    b.min[1] < e.min[1] ||
-    b.min[2] < e.min[2] ||
-    b.max[0] > e.max[0] ||
-    b.max[1] > e.max[1] ||
-    b.max[2] > e.max[2];
+  const outside = [0, 1, 2].some((i) => {
+    const [lo, hi] = [b.min[i] as number, b.max[i] as number];
+    const [from, to] = [e.min[i] as number, e.max[i] as number];
+    const tol = tolerance(lo, hi, from, to);
+    return lo < from - tol || hi > to + tol;
+  });
   if (outside)
     throw new AuthoringError(
       "model.outside-envelope",
@@ -413,7 +407,7 @@ function placementOrientations(
     );
   return list.map((o: unknown, i) => {
     const where = `${at}.orientations[${i}]`;
-    if (Array.isArray(o)) return quarterRot(requireVec(o, where));
+    if (Array.isArray(o)) return rotationOf(requireAngles(o, where));
     const { up, front } = upFront(o, "uvw", where);
     return modelRot(up, front);
   });
@@ -496,6 +490,7 @@ function resolvePlace(
       node,
       fit: {
         bounds: node.bounds,
+        shape: node.shape,
         ...(node.envelope ? { envelope: node.envelope } : {}),
       } as FitCandidate,
     };
@@ -636,7 +631,7 @@ function childFrame(
     const { up, front } = upFront(c.orientation, "xyz", `${at}.orientation`);
     return { r: modelRot(up, front), t: c.positionCm ?? [0, 0, 0] };
   }
-  return frameOf(c.positionCm ?? [0, 0, 0], c.quarterTurns ?? [0, 0, 0]);
+  return frameOf(c.positionCm ?? [0, 0, 0], c.rotation ?? [0, 0, 0]);
 }
 
 /** Resolve a parsed component (own geometry, regions and children). */
@@ -766,14 +761,18 @@ export function resolveSpec(
       ),
     ),
   ];
-  const bounds = boundsOf(pieces, kids, voxels);
+  const shape = shapeOf(
+    [...pieces.map((p) => p.box), ...voxels.flatMap((v) => v.solids)],
+    kids.map((k) => ({ frame: k.frame, shape: k.node.shape })),
+  );
   const envelope = s.envelope ?? s.built?.envelope;
   return {
     pieces,
     voxels,
     regions,
     children: kids,
-    bounds,
+    bounds: shape.bounds,
+    shape,
     effects: s.effects.map((e) => ({
       region: e.region,
       use: e.use,
@@ -820,7 +819,10 @@ export interface AssetRegion {
 export interface AssetComponent {
   readonly path: string;
   readonly use?: string;
+  /** Component frame in the asset frame. */
   readonly frame: Frame;
+  /** Component frame in its parent component (the root's is the identity). */
+  readonly local: Frame;
   readonly bounds: Box | null;
   readonly intent?: Record<string, Json>;
   readonly properties: Readonly<Record<string, string | number | boolean>>;
@@ -858,6 +860,7 @@ export function flatten(root0: Resolved, rootName: string): FlatAsset {
     node: Resolved,
     path: string,
     frame: Frame,
+    local: Frame,
     invoked?: Record<string, Json>,
   ): Group<number>[] => {
     if (seen.has(path))
@@ -888,7 +891,7 @@ export function flatten(root0: Resolved, rootName: string): FlatAsset {
         key: vx.key,
         local: vx.bounds,
         frame,
-        box: transformBox(frame, vx.bounds),
+        box: occupiedBounds(shapeOf(vx.solids), frame) as Box,
         material: "",
         cellCm: vx.cellCm,
         partition: "",
@@ -913,7 +916,8 @@ export function flatten(root0: Resolved, rootName: string): FlatAsset {
       path,
       ...(node.use ? { use: node.use } : {}),
       frame,
-      bounds: node.bounds ? transformBox(frame, node.bounds) : null,
+      local,
+      bounds: occupiedBounds(node.shape, frame),
       ...((invoked ?? node.intent) ? { intent: invoked ?? node.intent } : {}),
       properties: node.properties,
       parameters: node.parameters,
@@ -926,12 +930,13 @@ export function flatten(root0: Resolved, rootName: string): FlatAsset {
         c.node,
         `${path}/${c.key}`,
         compose(frame, c.frame),
+        c.frame,
         c.intent,
       ),
     }));
     return composeGroups(node, own, instances);
   };
-  const root = walk(root0, rootName, IDENTITY_FRAME);
+  const root = walk(root0, rootName, IDENTITY_FRAME, IDENTITY_FRAME);
   // Declared priorities are kept; every other group follows in composition order.
   const declared = root.flatMap((g) =>
     g.declared === undefined ? [] : [g.declared],
@@ -974,4 +979,15 @@ export function flatten(root0: Resolved, rootName: string): FlatAsset {
     ),
     bounds,
   };
+}
+
+/**
+ * Whether an asset-frame point (cm) lies in the occupied geometry of a piece: the point is taken
+ * into the piece's own frame and tested there against its half-open box or voxel cells.
+ */
+export function pieceOccupies(piece: AssetPiece, point: V3): boolean {
+  const local = applyFrame(invert(piece.frame), point);
+  return piece.voxels
+    ? piece.voxels.contains(local)
+    : containsPoint(piece.local, local);
 }

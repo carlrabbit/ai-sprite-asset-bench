@@ -18,6 +18,7 @@ export const GROUP_NAMES = [
   "authoring",
   "articulation",
   "oriented",
+  "rotation",
 ] as const;
 export type GroupName = (typeof GROUP_NAMES)[number];
 

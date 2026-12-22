@@ -1,5 +1,6 @@
 // Versioned declarative appearance extension carried by the realize request: localized region layers
-// (base64 RGBA8 operation cells) and the ordered layer list of each bound physical face. Plain JSON,
+// (base64 RGBA8 operation cells, stored once each) and, for each bound physical face, the ordered
+// layers it reads with each layer's lattice placement in that part's local frame. Plain JSON,
 // validated completely before any native mutation.
 
 import { fitsBase64 } from "../domain/representation";
@@ -10,6 +11,7 @@ import {
   CELL_INHERIT,
   CELL_REPLACE,
   CELL_SUBTRACT,
+  type LayerMap,
   type RegionalLayer,
 } from "./regional";
 import type { V3 } from "./spatial";
@@ -17,7 +19,7 @@ import type { V3 } from "./spatial";
 declare const btoa: (s: string) => string;
 declare const atob: (s: string) => string;
 
-export const AUTHORING_WIRE_VERSION = 2;
+export const AUTHORING_WIRE_VERSION = 3;
 
 export interface WireLayer extends Omit<RegionalLayer, "cells"> {
   readonly data: string;
@@ -29,8 +31,12 @@ export interface WireBinding {
   /** Index of the box among the part's merged plan boxes. */
   readonly box: number;
   readonly face: FaceName;
-  /** Layer ids in layer-list (authored) order. */
-  readonly layers: readonly string[];
+  /** Layers in layer-list (authored) order, each placed in the part's local frame. */
+  readonly layers: readonly WireLayerMap[];
+}
+export interface WireLayerMap extends LayerMap {
+  /** Layer id. */
+  readonly layer: string;
 }
 export interface AuthoringWire {
   readonly version: number;
@@ -81,18 +87,9 @@ const unitAxis = (v: V3): boolean =>
   v.every((x) => x === 0 || x === 1 || x === -1);
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const TAGS = [CELL_INHERIT, CELL_SUBTRACT, CELL_ADD, CELL_REPLACE];
-const LAYER_FIELDS = [
-  "id",
-  "region",
-  "origin",
-  "u",
-  "v",
-  "width",
-  "height",
-  "stepCm",
-  "data",
-];
+const LAYER_FIELDS = ["id", "region", "width", "height", "stepCm", "data"];
 const BINDING_FIELDS = ["asset", "part", "box", "face", "layers"];
+const MAP_FIELDS = ["layer", "origin", "u", "v"];
 
 /** Complete structural validation; decodes cell data only after every size has been checked. */
 export function validateWire(x: unknown): WireResult {
@@ -122,16 +119,6 @@ export function validateWire(x: unknown): WireResult {
     order.set(l.id, n);
     if (typeof l.region !== "string")
       return no(`layers[${n}].region must be a region ref`);
-    if (!intVec(l.origin) || !intVec(l.u) || !intVec(l.v))
-      return no(`layers[${n}] origin/u/v must be integer triples`);
-    if (
-      !unitAxis(l.u) ||
-      !unitAxis(l.v) ||
-      l.u[0] * l.v[0] !== 0 ||
-      l.u[1] * l.v[1] !== 0 ||
-      l.u[2] * l.v[2] !== 0
-    )
-      return no(`layers[${n}] u and v must be orthogonal signed axes`);
     const { width, height } = l;
     if (
       !Number.isSafeInteger(width) ||
@@ -174,13 +161,28 @@ export function validateWire(x: unknown): WireResult {
     if (!Array.isArray(b.layers) || b.layers.length === 0)
       return no(`bindings[${n}].layers must be a non-empty list`);
     let last = -1;
-    for (const id of b.layers as unknown[]) {
-      const at = typeof id === "string" ? order.get(id) : undefined;
+    for (const [k, m] of (b.layers as unknown[]).entries()) {
+      const what = `bindings[${n}].layers[${k}]`;
+      if (!isObj(m)) return no(`${what} must be an object`);
+      for (const key of Object.keys(m))
+        if (!MAP_FIELDS.includes(key))
+          return no(`${what} has unknown field '${key}'`);
+      const at = typeof m.layer === "string" ? order.get(m.layer) : undefined;
       if (at === undefined)
-        return no(`bindings[${n}] references unknown layer '${String(id)}'`);
+        return no(
+          `bindings[${n}] references unknown layer '${String(m.layer)}'`,
+        );
       if (at <= last)
         return no(`bindings[${n}].layers must be unique and in layer order`);
       last = at;
+      if (!intVec(m.origin) || !intVec(m.u) || !intVec(m.v))
+        return no(`${what} origin/u/v must be integer triples`);
+      if (
+        !unitAxis(m.u) ||
+        !unitAxis(m.v) ||
+        m.u[0] * m.v[0] + m.u[1] * m.v[1] + m.u[2] * m.v[2] !== 0
+      )
+        return no(`${what} u and v must be orthogonal signed axes`);
     }
     const key = `${b.asset}|${b.part}|${b.box}|${b.face}`;
     if (seen.has(key))
@@ -250,7 +252,7 @@ export function wireForTarget(
   );
   const bindings = wire.bindings.filter((b) => assets.has(b.asset));
   if (bindings.length === 0) return null;
-  const used = new Set(bindings.flatMap((b) => b.layers));
+  const used = new Set(bindings.flatMap((b) => b.layers.map((m) => m.layer)));
   return {
     version: wire.version,
     layers: wire.layers.filter((l) => used.has(l.id)),

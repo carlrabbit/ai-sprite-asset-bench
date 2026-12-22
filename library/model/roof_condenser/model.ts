@@ -106,7 +106,7 @@ export const condenser = model({
   ],
   regions: [
     face("front_grille", [8, 20, 81], [82, 32]),
-    { ...face("left_grille", [4, 20, 4], [77, 32]), quarterTurns: [0, 3, 0] },
+    { ...face("left_grille", [4, 20, 4], [77, 32]), rotation: [0, -90, 0] },
     face("service_print", [94, 18, 84], [20, 35]),
   ],
   effects: [

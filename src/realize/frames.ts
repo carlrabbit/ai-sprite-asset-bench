@@ -64,25 +64,22 @@ export function basis(m: Mat3): [Vec3, Vec3, Vec3] {
 }
 
 const DEG = 180 / Math.PI;
-const clamp = (v: number): number => Math.max(-1, Math.min(1, v));
 const clean = (v: number): number => (Math.abs(v) < 1e-12 ? 0 : v);
+/** Cosine of Y below which only X - Z (or X + Z) is determined. */
+const GIMBAL = 1e-12;
 
 /**
- * Euler degrees (fixed X, Y, Z order, matrix Rz * Ry * Rx) for a rotation matrix. Gimbal lock
- * (|Y| = 90) puts the remaining freedom into Z. The result reproduces the matrix; it is not
- * unique, so compare frames, not Euler components.
+ * Euler degrees (fixed X, Y, Z order, matrix Rz * Ry * Rx) for a rotation matrix. Y is taken from
+ * atan2 of the sine and the cosine, and Z is solved from the chosen X, so the result reproduces
+ * the matrix accurately arbitrarily close to the poles. At a pole (|Y| = 90) the remaining freedom
+ * goes into Z. The result is not unique: compare frames, not Euler components.
  */
 export function matrixToEuler(m: Mat3): Vec3 {
-  const y = Math.asin(-clamp(m[6]));
-  let x: number;
-  let z: number;
-  if (Math.abs(m[6]) < 0.9999999) {
-    x = Math.atan2(m[7], m[8]);
-    z = Math.atan2(m[3], m[0]);
-  } else {
-    x = 0;
-    z = Math.atan2(-m[1], m[4]);
-  }
+  const cy = Math.hypot(m[0], m[3]);
+  const y = Math.atan2(-m[6], cy);
+  const x = cy > GIMBAL ? Math.atan2(m[7], m[8]) : 0;
+  const [sx, cx] = [Math.sin(x), Math.cos(x)];
+  const z = Math.atan2(sx * m[2] - cx * m[1], cx * m[4] - sx * m[5]);
   return [clean(x * DEG), clean(y * DEG), clean(z * DEG)];
 }
 

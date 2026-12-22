@@ -245,6 +245,7 @@ const production = z.strictObject({
   elevation: num,
   directions: int.optional(),
   views: list(z.strictObject({ name, azimuth: num })).optional(),
+  orientations: list(z.strictObject({ name, rotation: vec3 })).optional(),
   pixelsPerUnit: num,
   fps: num,
   depthRange: z.tuple([num, num]),

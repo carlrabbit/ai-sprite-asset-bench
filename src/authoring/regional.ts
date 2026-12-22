@@ -1,6 +1,7 @@
 // Localized appearance data: one layer per authored effect holding only that effect's own region
-// lattice, the pure reference sampler that folds layers over a base color at an asset rest point,
-// and the GPU pool layout the renderer reads. Nothing here is sized by the faces touched.
+// lattice, how a part reads it in its own local frame, the pure reference sampler that folds
+// layers over a base color, and the GPU pool layout the renderer reads. Nothing here is sized by
+// the faces touched, and nothing depends on where or how a part is placed or posed.
 
 import type { Grid, RGB } from "./effects";
 import type { V3 } from "./spatial";
@@ -15,11 +16,6 @@ export interface RegionalLayer {
   readonly id: string;
   /** Qualified region ref of the authored effect (provenance). */
   readonly region: string;
-  /** Asset rest integer cm of the region origin. */
-  readonly origin: V3;
-  /** Signed asset axes of the region's U and V. */
-  readonly u: V3;
-  readonly v: V3;
   /** Size in cells. */
   readonly width: number;
   readonly height: number;
@@ -27,6 +23,20 @@ export interface RegionalLayer {
   /** width*height*4 bytes, U-fast, origin row first: RGB (or amount in R) plus the operation tag. */
   readonly cells: Uint8Array;
 }
+
+/** Where a layer's lattice lies in one part's local frame (integer cm, signed axes). */
+export interface LayerMap {
+  readonly origin: V3;
+  readonly u: V3;
+  readonly v: V3;
+}
+export type MappedLayer = RegionalLayer & LayerMap;
+
+/** Code of a signed axis: +x, -x, +y, -y, +z, -z = 0..5. */
+export const axisCode = (a: V3): number => {
+  const i = a.findIndex((x) => x !== 0);
+  return i * 2 + ((a[i] as number) < 0 ? 1 : 0);
+};
 
 /** Encode a prepared effect grid; amounts beyond 255 saturate identically on 0..255 channels. */
 export function encodeCells(g: Grid): Uint8Array {
@@ -56,12 +66,12 @@ export const markedCells = (l: RegionalLayer): number => {
 };
 
 /**
- * Ordered fold of the layers at an asset rest point (cm) over `base`. Regions are half-open in U and
+ * Ordered fold of the layers at a part-local point (cm) over `base`. Regions are half-open in U and
  * V; later layers see the current color. Plane and target membership are decided by the caller (the
  * face binding), not here.
  */
 export function sampleLayers(
-  layers: readonly RegionalLayer[],
+  layers: readonly MappedLayer[],
   point: readonly [number, number, number],
   base: RGB,
 ): RGB {
@@ -99,9 +109,10 @@ export function sampleLayers(
 
 /**
  * One pool of region cells and the face layer lists reading them: a cell stream (U-fast per layer,
- * row-wrapped) and a table of 3 texels per layer followed by one texel per list entry. An entry
- * holds the face anchor's position in that layer's own U and V, so no absolute coordinate reaches
- * the GPU and cells are shared by every face reading the layer.
+ * row-wrapped) and a table of 2 texels per layer followed by one texel per list entry. An entry
+ * holds the face anchor's position in the layer's U and V and the part-local axes of U and V, so
+ * no absolute coordinate reaches the GPU and cells are shared by every face reading the layer,
+ * however each one maps it.
  */
 export interface Pool {
   readonly cellsWidth: number;
@@ -119,6 +130,8 @@ export interface ListEntry {
   /** cm from the layer origin to the face anchor along the layer's U and V. */
   readonly su: number;
   readonly sv: number;
+  /** `axisCode(u) + 6 * axisCode(v)` in the part's local frame. */
+  readonly axes: number;
 }
 export interface ListRef {
   readonly pool: number;
@@ -142,20 +155,16 @@ export const MAX_EXACT_TABLE_INTEGER = 2 ** 24;
 export const maxFaceSpanCm = (stepCm: number): number =>
   Math.min(MAX_EXACT_TABLE_INTEGER, stepCm * 2 ** 21);
 
-/** The entry of `layers[index]` for a face whose rest coordinates are relative to `anchor`. */
-export function listEntry(
-  layers: readonly RegionalLayer[],
-  index: number,
-  anchor: V3,
-): ListEntry {
-  const l = layers[index] as RegionalLayer;
-  const x = anchor[0] - l.origin[0];
-  const y = anchor[1] - l.origin[1];
-  const z = anchor[2] - l.origin[2];
+/** The entry of layer `index`, mapped by `map`, for a face anchored at the part-local `anchor`. */
+export function listEntry(index: number, map: LayerMap, anchor: V3): ListEntry {
+  const x = anchor[0] - map.origin[0];
+  const y = anchor[1] - map.origin[1];
+  const z = anchor[2] - map.origin[2];
   return {
     layer: index,
-    su: x * l.u[0] + y * l.u[1] + z * l.u[2] || 0,
-    sv: x * l.v[0] + y * l.v[1] + z * l.v[2] || 0,
+    su: x * map.u[0] + y * map.u[1] + z * map.u[2] || 0,
+    sv: x * map.v[0] + y * map.v[1] + z * map.v[2] || 0,
+    axes: axisCode(map.u) + 6 * axisCode(map.v),
   };
 }
 
@@ -201,7 +210,7 @@ export function packLayers(
           error: `layer '${at(e.layer).id}' is [${e.su}, ${e.sv}] cm from a face it covers, more than the ${MAX_EXACT_TABLE_INTEGER} cm the renderer addresses exactly`,
         };
     const ids = [...new Set(list.map((e) => e.layer))];
-    if (cost(ids) > capacity || ids.length * 3 + list.length > capacity)
+    if (cost(ids) > capacity || ids.length * 2 + list.length > capacity)
       return {
         ok: false,
         error: `the appearance of one face needs ${cost(ids)} cells in ${ids.length} layers, more than one ${maxDimension}x${maxDimension} texture of this graphics context holds`,
@@ -212,7 +221,7 @@ export function packLayers(
       const add = ids.filter((i) => !seen.has(i));
       if (
         group.cells + cost(add) > capacity ||
-        group.texels + add.length * 3 + list.length > capacity
+        group.texels + add.length * 2 + list.length > capacity
       )
         group = undefined;
     }
@@ -224,7 +233,7 @@ export function packLayers(
       if (!group.layers.has(i)) {
         group.layers.add(i);
         group.cells += cellsOf(at(i));
-        group.texels += 3;
+        group.texels += 2;
       }
     group.texels += list.length;
     group.lists.push(n);
@@ -248,25 +257,28 @@ export function packLayers(
       cells.set(l.cells, start * 4);
       table.set(
         [
-          ...l.u,
           l.width,
-          ...l.v,
           l.height,
-          start % cellsWidth,
-          Math.floor(start / cellsWidth),
           l.stepCm,
           0,
+          start % cellsWidth,
+          Math.floor(start / cellsWidth),
+          0,
+          0,
         ],
-        k * 12,
+        k * 8,
       );
       start += cellsOf(l);
     }
-    let next = ids.length * 3;
+    let next = ids.length * 2;
     for (const n of group.lists) {
       const list = lists[n] as readonly ListEntry[];
       refs[n] = { pool: p, start: next, count: list.length };
       for (const e of list)
-        table.set([local.get(e.layer) as number, e.su, e.sv, 0], next++ * 4);
+        table.set(
+          [local.get(e.layer) as number, e.su, e.sv, e.axes],
+          next++ * 4,
+        );
     }
     pools.push({
       cellsWidth,

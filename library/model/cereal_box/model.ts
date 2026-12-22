@@ -55,7 +55,7 @@ export const cerealBox = defineModel(
     pieces: [box("box", [0, 0, 0], [16, 28, 7], p.paper)],
     regions: [
       panel("front", [0, 0, 7], [16, 28]),
-      { ...panel("back", [16, 0, 0], [16, 28]), quarterTurns: [0, 2, 0] },
+      { ...panel("back", [16, 0, 0], [16, 28]), rotation: [0, 180, 0] },
       {
         id: "top",
         kind: "planar_region",
