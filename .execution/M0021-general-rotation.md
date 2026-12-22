@@ -1,7 +1,7 @@
 # Execution Obligation Ledger — M0021
 
 **Milestone:** docs/milestones/M0021-general-rotation.md
-**Updated:** 2026-12-22 — technical delivery of AC-01..AC-06; awaiting planner/owner review
+**Updated:** 2026-12-22 — complete; planner and owner acceptance
 **Product baseline:** 25ede3bbd0aa7dbfcacd9b1ef774ac4d4d406f74
 
 The milestone is authoritative. Planning retains PRE/REV/DOC; executor owns AC. No implementation/tests executed by planner.
@@ -16,8 +16,8 @@ The milestone is authoritative. Planning retains PRE/REV/DOC; executor owns AC. 
 | AC-04 | Explicit whole-target production orientations, consistent evaluated color/depth/lighting, root/anchor samples, indexing and publication atomicity. | done | Profile `orientations` sampled from one evaluation per frame for preview and production; manifest schema 2. Host: 24 records / 48 PNGs, anchors within 5e-10 m, color and ray-plane depth samples, preview pixels equal production, depth refusal on the second orientation leaves no package and restores the time. |
 | AC-05 | Multi-object static-versus-animated reference fixtures, numerical and real-host validation, and compact visual review evidence. | done | integration/fixtures/rotation_reference.ts, `rotation` host group, contact sheet, APNG and evidence.json. Static vs evaluated sprites: 0 channel and 0 depth-step difference; lit samples exact. |
 | AC-06 | Coherent affected TypeScript source/bridge/CLI/MCP, preview/APNG and inspect integration; maintained assets/catalog and executable examples/tests updated. | done | CLI `--orientations`, MCP preview `orientations` and file names, bridge protocol 6, inspect projections per orientation and view, 8 library models and 5 placement manifests migrated; catalog check passes (66 records). |
-| REV-01 | Planner technical review and owner visual review, focused correction if needed. | pending | Planner/owner; does not block technical handoff. |
-| DOC-01 | Planner reconciles project prose and milestone/ledger, then closes only on authorization. | pending | Planner; executor supplies factual sync hints. |
+| REV-01 | Planner technical review and owner visual review, focused correction if needed. | done | Targeted planner source review and owner visual acceptance; simple examples adequate for correctness, limited for complex assemblies. No amendment. MCP defect tracked in #29. |
+| DOC-01 | Planner reconciles project prose and milestone/ledger, then closes only on authorization. | done | Current specifications, API, architecture and authoring/review references synchronized; generated embedded references regenerate at build. Planner did not execute build or native tests. Owner authorized closure. |
 
 ## Progress and handoff
 
