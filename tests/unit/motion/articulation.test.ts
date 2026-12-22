@@ -77,7 +77,7 @@ const cabinet = defineModel({ tone: string({ default: "#606060" }) }, (p) => ({
     {
       key: "mount",
       positionCm: [40, 0, 0],
-      quarterTurns: [0, 1, 0],
+      rotation: [0, 90, 0],
       partition: "moving",
       inline: {
         children: [{ key: "leaf", use: leaf, positionCm: [0, 0, 0] }],
@@ -214,7 +214,7 @@ describe("articulation of a resolved asset", () => {
     const ids = scene.wire?.layers.map((l) => l.id) ?? [];
     expect(new Set(ids).size).toBe(ids.length);
     for (const b of scene.wire?.bindings ?? [])
-      for (const layer of b.layers) expect(ids).toContain(layer);
+      for (const m of b.layers) expect(ids).toContain(m.layer);
     const only = wireForTarget(
       scene.wire as NonNullable<typeof scene.wire>,
       scene.bundle,
@@ -239,11 +239,11 @@ describe("articulation of a resolved asset", () => {
     const wire = (color: string) => ({
       version: 1 as const,
       layers: [{ id: "l0", color }],
-      bindings: [{ asset: color, layers: ["l0"] }],
+      bindings: [{ asset: color, layers: [{ layer: "l0" }] }],
     });
     const merged = mergeWires([wire("x"), null, wire("y")] as never);
     expect(merged?.layers.map((l) => l.id)).toEqual(["a0_l0", "a1_l0"]);
-    expect(merged?.bindings.map((b) => b.layers)).toEqual([
+    expect(merged?.bindings.map((b) => b.layers.map((m) => m.layer))).toEqual([
       ["a0_l0"],
       ["a1_l0"],
     ]);

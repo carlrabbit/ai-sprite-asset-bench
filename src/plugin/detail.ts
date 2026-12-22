@@ -1,7 +1,7 @@
 // Renderer-owned localized appearance. The realize request's appearance extension is validated,
 // resolved and packed before any native mutation; the built project only remembers it. Nothing is
 // added to the native project (no textures, UVs or metadata): the offscreen renderer samples the
-// packed region layers at each fragment's asset rest point. State is disposed with its owner.
+// packed region layers at each fragment's part-local point. State is disposed with its owner.
 
 import {
   FACE_AXIS,
@@ -29,9 +29,9 @@ export interface BoundFace {
   readonly faceIndex: number;
   /** Index into the packed lists. */
   readonly list: number;
-  /** The face's integer rest corner (cm); shader coordinates are relative to it. */
+  /** The face's integer part-local corner (cm); shader coordinates are relative to it. */
   readonly anchor: V3;
-  /** Asset rest cm per box corner bits. */
+  /** Part-local cm per box corner bits. */
   readonly corners: ReadonlyMap<string, V3>;
 }
 interface Disposable {
@@ -113,7 +113,9 @@ export function prepareDetail(
   const byKey = new Map<string, number>();
   const listOf: number[] = [];
   for (const f of r.faces) {
-    const layers = f.layers.map((i) => v.value.layers[i] as RegionalLayer);
+    const layers = f.layers.map(
+      (m) => v.value.layers[m.index] as RegionalLayer,
+    );
     const span = Math.max(
       ...f.rect.max.map((x, a) => x - (f.rect.min[a] as number)),
     );
@@ -123,10 +125,10 @@ export function prepareDetail(
         ok: false,
         error: `authoring: face ${f.part}#${f.boxIndex}.${f.face} spans ${span} cm, more than the ${maxFaceSpanCm(step)} cm over which ${step} cm cells can be sampled accurately`,
       };
-    const entries = f.layers.map((i) =>
-      listEntry(v.value.layers, i, f.rect.min),
-    );
-    const key = entries.map((e) => `${e.layer}:${e.su}:${e.sv}`).join(",");
+    const entries = f.layers.map((m) => listEntry(m.index, m, f.rect.min));
+    const key = entries
+      .map((e) => `${e.layer}:${e.su}:${e.sv}:${e.axes}`)
+      .join(",");
     let n = byKey.get(key);
     if (n === undefined) {
       n = lists.push(entries) - 1;
@@ -185,7 +187,7 @@ export interface CubeGeometry {
 }
 
 /**
- * Face-local rest cm (from each face's anchor) for the 24 vertices of a native cube mesh (bound faces only). Verifies the actual
+ * Face-local part cm (from each face's anchor) for the 24 vertices of a native cube mesh (bound faces only). Verifies the actual
  * face order and index layout, so an unexpected host mesh is refused, never silently mis-sampled.
  */
 export function restAttribute(

@@ -3,8 +3,20 @@
 import { type Ctx, splitId } from "./context";
 import type { InputOf } from "./declarations";
 import type { DiagnosticExtras } from "./diagnostics";
-import { normalize, type Vec3 } from "./math";
-import type { ResolvedLight, ResolvedProduction, ResolvedView } from "./model";
+import {
+  canonicalQuat,
+  eulerMatrix,
+  exactAxes,
+  matQuat,
+  normalize,
+  type Vec3,
+} from "./math";
+import type {
+  ResolvedLight,
+  ResolvedOrientation,
+  ResolvedProduction,
+  ResolvedView,
+} from "./model";
 import { EDITOR_MAX_STRING_LENGTH } from "./representation";
 
 /** Canonical view names by azimuth degrees (anatomical sides, not viewer-relative). */
@@ -202,6 +214,35 @@ export function resolveProduction(
       }
     }
 
+    const orientations: ResolvedOrientation[] = [];
+    const declared = node.orientations ?? [
+      { name: "identity", rotation: [0, 0, 0] as Vec3 },
+    ];
+    if (declared.length === 0)
+      fail(
+        "production.orientations-empty",
+        "'orientations' needs at least one entry; omit it for the single identity orientation",
+      );
+    for (const [index, o] of declared.entries()) {
+      if (orientations.some((p) => p.name === o.name)) {
+        fail(
+          "production.orientation-duplicate",
+          `orientation name '${o.name}' is used twice`,
+          { member: o.name },
+        );
+        continue;
+      }
+      // Distinct names may select the same rotation: each is its own sample.
+      const matrix = exactAxes(eulerMatrix(o.rotation));
+      orientations.push({
+        index,
+        name: o.name,
+        rotationDegrees: o.rotation,
+        matrix,
+        quaternion: canonicalQuat(matQuat(matrix)),
+      });
+    }
+
     if (!ok) return undefined;
     return {
       kind: "production",
@@ -212,6 +253,7 @@ export function resolveProduction(
       elevation,
       viewSource,
       views,
+      orientations,
       pixelsPerUnit: ppu,
       fps,
       depthRange: { min, max },

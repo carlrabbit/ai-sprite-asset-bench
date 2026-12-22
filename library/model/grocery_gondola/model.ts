@@ -134,7 +134,7 @@ export const gondola = defineModel(
             ? surface(id, [4, y + 3, 86], [w - 8, 3])
             : {
                 ...surface(id, [w - 4, y + 3, 4], [w - 8, 3]),
-                quarterTurns: [0, 2, 0],
+                rotation: [0, 180, 0],
               },
         );
         effects.push({ ...stripe(id, p.price_color) });

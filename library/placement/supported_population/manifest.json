@@ -18,7 +18,7 @@
     },
     {
       "name": "orientations",
-      "description": "Permitted quarter-turn orientations in preference order."
+      "description": "Permitted orientations in preference order: {up, front} region axes or Euler degrees."
     },
     {
       "name": "reserved",

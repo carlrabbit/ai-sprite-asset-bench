@@ -12,7 +12,9 @@
 // know the operation and must never be mistaken for one that can produce packages.
 // 4: authoring appearance extension on `realize`.
 // 5: `evaluate` rig inspection and animated (APNG) `preview`.
-export const BRIDGE_PROTOCOL = 5;
+// 6: orientation sampling (preview selection, manifest 2) and the part-local appearance wire. An
+// older plugin would silently drop a profile's orientations or misread the appearance.
+export const BRIDGE_PROTOCOL = 6;
 export const DEFAULT_PORT = 48731;
 /**
  * Largest frame body in UTF-8 bytes: what the 4-byte unsigned length prefix can express. Whether

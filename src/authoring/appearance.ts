@@ -1,6 +1,8 @@
 // Appearance preparation. Every authored effect is prepared once on its own region lattice and bound
-// to the planned physical faces it touches. Nothing is allocated or traversed per face cell, nothing
-// is split for texture, and occupancy, partitions, coverage and depth never change.
+// to the planned physical faces it touches, in each target part's own frame, where the lattice must
+// lie on whole centimeters along the part's axes. Placement and motion therefore carry detail with
+// the geometry. Nothing is allocated or traversed per face cell, nothing is split for texture, and
+// occupancy, partitions, coverage and depth never change.
 
 import { bindSchema } from "../author/config";
 import type { DetailingDef } from "../author/physical";
@@ -13,16 +15,27 @@ import {
   type FaceRect,
   faceRect,
   intersects,
-  restFrames,
 } from "./faces";
 import type { PartInfo } from "./lower";
 import type { FlatAsset } from "./model";
-import { encodeCells, markedCells, type RegionalLayer } from "./regional";
-import { rotVec } from "./spatial";
+import {
+  encodeCells,
+  type LayerMap,
+  markedCells,
+  type RegionalLayer,
+} from "./regional";
+import {
+  compose,
+  type Frame,
+  IDENTITY_FRAME,
+  invert,
+  rotVec,
+  type V3,
+} from "./spatial";
 import { AuthoringError, type Diagnostic } from "./types";
 
 export { FACE_NAMES, type FaceName } from "./faces";
-export type { RegionalLayer } from "./regional";
+export type { LayerMap, RegionalLayer } from "./regional";
 
 export interface Binding {
   /** DSL part. */
@@ -30,8 +43,12 @@ export interface Binding {
   /** Index of the box inside the part's merged plan boxes. */
   readonly box: number;
   readonly face: FaceName;
-  /** Ids of the layers touching this face, in authored order. */
-  readonly layers: readonly string[];
+  /** The layers touching this face, in authored order, placed in the part's local frame. */
+  readonly layers: readonly (LayerMap & { readonly layer: string })[];
+}
+export interface Skipped {
+  readonly component: string;
+  readonly reason: string;
 }
 export interface Appearance {
   readonly layers: readonly RegionalLayer[];
@@ -49,6 +66,8 @@ export interface Appearance {
       readonly marked: number;
       /** Physical faces this layer is bound to. */
       readonly faces: number;
+      /** Targeted components whose own axes the region lattice does not align with. */
+      readonly skipped?: readonly Skipped[];
     }[];
     readonly faces: readonly {
       readonly part: string;
@@ -84,6 +103,8 @@ interface PreparedEffect {
   readonly at: string;
   readonly component: string;
   readonly targets: readonly string[] | undefined;
+  /** The region frame inside its owning component. */
+  readonly frame: Frame;
   readonly layer: RegionalLayer;
 }
 
@@ -149,18 +170,15 @@ function prepareEffects(
     const bound = bindSchema(op.config, e.parameters, `${at} <${e.use}>`);
     const grid = newGrid(width, height, step);
     op.run(grid, bound, at);
-    const R = region.frame.r;
     out.push({
       ref,
       at,
       component: region.component,
       targets: region.spec.targets,
+      frame: region.spec.frame,
       layer: {
         id: `layer${order}`,
         region: ref,
-        origin: region.frame.t,
-        u: rotVec(R, [1, 0, 0]),
-        v: rotVec(R, [0, 1, 0]),
         width,
         height,
         stepCm: step,
@@ -179,7 +197,7 @@ function prepareEffects(
   return out;
 }
 
-/** Every outward box face of the planned asset in asset rest coordinates (integer cm). */
+/** Every outward box face of the planned asset, each in its part's local frame (integer cm). */
 function planFaces(
   plan: RealizationPlan,
   parts: ReadonlyMap<string, PartInfo>,
@@ -187,11 +205,9 @@ function planFaces(
   const faces: Face[] = [];
   const inst = plan.instances[0];
   if (!inst) return faces;
-  const frames = restFrames(inst);
   for (const part of inst.parts) {
     const info = parts.get(part.name);
-    const bone = frames.get(part.bone);
-    if (!info || !bone) continue;
+    if (!info) continue;
     part.boxes.forEach((box, boxIdx) => {
       for (const face of FACE_NAMES)
         faces.push({
@@ -199,11 +215,76 @@ function planFaces(
           component: info.component,
           box: boxIdx,
           face,
-          ...faceRect(bone, part, box, face),
+          ...faceRect(part, box, face),
         });
     });
   }
   return faces;
+}
+
+type Relative =
+  | { readonly map: LayerMap; readonly reason?: undefined }
+  | { readonly map?: undefined; readonly reason: string };
+
+/**
+ * A region lattice seen from a part's component, composed below their common ancestor so that
+ * whatever places or turns the two together cancels before any rounding. Eligible only as whole
+ * centimeters along the component's own axes.
+ */
+function relativeMaps(flat: FlatAsset) {
+  const local = new Map(flat.components.map((c) => [c.path, c.local]));
+  const below = (path: string, depth: number): Frame => {
+    const segments = path.split("/");
+    let frame = IDENTITY_FRAME;
+    for (let n = depth + 1; n <= segments.length; n++)
+      frame = compose(
+        frame,
+        local.get(segments.slice(0, n).join("/")) ?? IDENTITY_FRAME,
+      );
+    return frame;
+  };
+  const cache = new Map<string, Relative>();
+  return (effect: PreparedEffect, component: string): Relative => {
+    const key = `${effect.layer.id}|${component}`;
+    const have = cache.get(key);
+    if (have) return have;
+    const a = effect.component.split("/");
+    const b = component.split("/");
+    let shared = 0;
+    while (shared < a.length && shared < b.length && a[shared] === b[shared])
+      shared++;
+    const f = compose(
+      invert(below(component, shared)),
+      compose(below(effect.component, shared), effect.frame),
+    );
+    const axis = (v: V3): V3 | null => {
+      const d = rotVec(f.r, v);
+      return d.every((x) => Math.abs(x - Math.round(x)) <= 1e-9)
+        ? (d.map((x) => Math.round(x) || 0) as unknown as V3)
+        : null;
+    };
+    const u = axis([1, 0, 0]);
+    const v = axis([0, 1, 0]);
+    const whole = f.t.every((x) => Math.abs(x - Math.round(x)) <= 1e-6);
+    const found: Relative = !(u && v)
+      ? {
+          reason:
+            "the region is turned against the part's axes by other than a whole quarter turn",
+        }
+      : !whole
+        ? {
+            reason: `the region origin is [${f.t.map((x) => Math.round(x * 1e4) / 1e4).join(", ")}] cm in the part's frame, not whole centimeters`,
+          }
+        : {
+            map: {
+              origin: f.t.map((x) => Math.round(x) || 0) as unknown as V3,
+              u,
+              v,
+            },
+          };
+    cache.set(key, found);
+    return found;
+  };
 }
 
 export function prepareAppearance(
@@ -216,28 +297,56 @@ export function prepareAppearance(
   const effects = prepareEffects(flat, detailing, diagnostics);
   const info = new Map(parts.map((p) => [p.part, p]));
   const faces = effects.length > 0 ? planFaces(plan, info) : [];
+  const relative = relativeMaps(flat);
   const bindings: Binding[] = [];
   const bound: Appearance["report"]["faces"][number][] = [];
   const count = new Map<string, number>();
+  const skipped = new Map<string, Map<string, string>>();
   for (const f of faces) {
-    const hit = effects.filter(
-      (e) =>
-        targeted(e.component, e.targets, f.component) && intersects(e.layer, f),
-    );
-    if (hit.length === 0) continue;
-    const layers = hit.map((e) => e.layer.id);
-    for (const id of layers) count.set(id, (count.get(id) ?? 0) + 1);
-    const at = { part: f.part, box: f.box, face: f.face, layers };
-    bindings.push(at);
-    bound.push({ ...at, component: f.component });
+    const layers: (LayerMap & { layer: string })[] = [];
+    for (const e of effects) {
+      if (!targeted(e.component, e.targets, f.component)) continue;
+      const r = relative(e, f.component);
+      if (!r.map) {
+        const list = skipped.get(e.layer.id) ?? new Map<string, string>();
+        list.set(f.component, r.reason);
+        skipped.set(e.layer.id, list);
+      } else if (intersects({ ...e.layer, ...r.map }, f))
+        layers.push({ layer: e.layer.id, ...r.map });
+    }
+    if (layers.length === 0) continue;
+    for (const l of layers) count.set(l.layer, (count.get(l.layer) ?? 0) + 1);
+    const at = { part: f.part, box: f.box, face: f.face };
+    bindings.push({ ...at, layers });
+    bound.push({
+      ...at,
+      layers: layers.map((l) => l.layer),
+      component: f.component,
+    });
   }
-  for (const e of effects)
+  const skippedOf = (id: string): Skipped[] =>
+    [...(skipped.get(id) ?? [])].map(([component, reason]) => ({
+      component,
+      reason,
+    }));
+  for (const e of effects) {
+    const out = skippedOf(e.layer.id);
+    const why = out.map((s) => `${s.component}: ${s.reason}`).join("; ");
     if (!count.has(e.layer.id))
       throw new AuthoringError(
         "appearance.no-target",
-        `effect '${e.at}' on region '${e.ref}' covers no face of its target components; effects need at least one targeted face on the region plane`,
+        `effect '${e.at}' on region '${e.ref}' covers no face of its target components; effects need at least one targeted face on the region plane, on the part's own centimeter lattice${why ? ` (${why})` : ""}`,
         e.component,
       );
+    if (out.length > 0)
+      diagnostics.push({
+        severity: "warning",
+        code: "appearance.skipped-target",
+        message: `'${e.ref}' is not applied to ${out.length} targeted component(s): ${why}`,
+        path: e.ref,
+        details: out,
+      });
+  }
   const layers = effects.map((e) => e.layer);
   const cells = layers.reduce((n, l) => n + l.width * l.height, 0);
   return {
@@ -254,6 +363,7 @@ export function prepareAppearance(
         cells: e.layer.width * e.layer.height,
         marked: markedCells(e.layer),
         faces: count.get(e.layer.id) ?? 0,
+        ...(skipped.has(e.layer.id) ? { skipped: skippedOf(e.layer.id) } : {}),
       })),
       faces: bound,
       totals: {

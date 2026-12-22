@@ -13,7 +13,7 @@ import { bundleOf, mergeBundles } from "../../src/author/bundle";
 import { type ModelSpec, model } from "../../src/author/physical";
 import { production } from "../../src/author/values";
 import { type AuthorRequest, author } from "../../src/authoring/asset";
-import { FACE_NAMES, faceRect, restFrames } from "../../src/authoring/faces";
+import { FACE_NAMES, faceRect } from "../../src/authoring/faces";
 import { CELL_REPLACE } from "../../src/authoring/regional";
 import type { LoadedRegistry } from "../../src/authoring/registry";
 import {
@@ -717,7 +717,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
             kind: "planar_region",
             role: "surface_region",
             positionCm: [20, 0, 10],
-            quarterTurns: [0, 1, 0],
+            rotation: [0, 90, 0],
             sizeCm: [10, 20],
             stepCm: 1,
             targets: ["slab_a"],
@@ -1833,7 +1833,6 @@ async function movingMark(ctx: GroupContext, art: string): Promise<void> {
   const plan = planOf(coordinated(), target as never);
   const prop = plan.instances.find((i) => i.name === "prop");
   if (!prop) throw new Error("no prop");
-  const frames = restFrames(prop);
   type V = [number, number, number];
   const axes: Record<(typeof FACE_NAMES)[number], [V, V]> = {
     south: [
@@ -1864,9 +1863,7 @@ async function movingMark(ctx: GroupContext, art: string): Promise<void> {
   const faces = prop.parts.flatMap((part) =>
     part.boxes.flatMap((b, box) =>
       FACE_NAMES.map((face) => {
-        const frame = frames.get(part.bone);
-        if (!frame) throw new Error(`no bone ${part.bone}`);
-        const rect = faceRect(frame, part, b, face);
+        const rect = faceRect(part, b, face);
         const [u, v] = axes[face];
         // the corner the (u, v) cell grid starts from; the plane coordinate is the face's own
         const origin = rect.min.map((lo, k) =>
@@ -1877,9 +1874,6 @@ async function movingMark(ctx: GroupContext, art: string): Promise<void> {
           layer: {
             id,
             region: id,
-            origin,
-            u,
-            v,
             width: 1,
             height: 1,
             stepCm: 100,
@@ -1890,7 +1884,7 @@ async function movingMark(ctx: GroupContext, art: string): Promise<void> {
             part: part.name,
             box,
             face,
-            layers: [id],
+            layers: [{ layer: id, origin, u, v }],
           },
         };
       }),

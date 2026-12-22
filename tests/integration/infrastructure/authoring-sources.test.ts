@@ -435,7 +435,7 @@ export const door = model({
               region: "shelf:compartment_0",
               candidates: [{ use: "model.goods.crate" }],
               count: 2,
-              orientations: [[1, 0, 0]],
+              orientations: [[90, 0, 0]],
             },
           },
         ],
@@ -588,7 +588,7 @@ describe("R4: spatial interface semantics", () => {
 
   test("a rotated box, a planar region and a frame each report their own typed geometry", async () => {
     const rot = await inspect(
-      boxSpec({ quarterTurns: [0, 1, 0] }),
+      boxSpec({ rotation: [0, 90, 0] }),
       "--region",
       "s:vol",
     );
@@ -657,7 +657,7 @@ describe("R4: spatial interface semantics", () => {
             region: "bay",
             candidates: [{ use: "model.goods.crate" }],
             count: 2,
-            orientations: [[1, 0, 0]],
+            orientations: [[90, 0, 0]],
             ...(use === "placement.grid"
               ? { options: { pitch_cm: [25, 20] } }
               : {}),

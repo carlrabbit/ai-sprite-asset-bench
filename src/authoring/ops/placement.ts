@@ -11,15 +11,15 @@ import {
   type FitCandidate,
   type FitRegion,
   floorLattice,
-  footprint,
   IDENTITY_ROT,
   mulRot,
   orientedSize,
   type Placement,
-  quarterRot,
   type Rot,
+  rotationOf,
   rotVec,
   SUPPORT_ORIENTATION,
+  tolerance,
   tryAt,
   type V3,
 } from "../spatial";
@@ -133,7 +133,8 @@ function alignPerp(
   if (align === "min") v = first;
   else if (align === "max") v = floorLattice(hi - extent, origin, step);
   else v = Math.max(first, floorLattice((lo + hi - extent) / 2, origin, step));
-  return v >= lo && v + extent <= hi ? v : null;
+  const tol = tolerance(lo, hi, extent);
+  return v >= lo - tol && v + extent <= hi + tol ? v : null;
 }
 
 export interface LinearOptions {
@@ -274,7 +275,10 @@ export function placeGrid(c: PlaceCommon, o: GridOptions = {}): PlaceResult {
     }
   let pitch: [number, number];
   if (o.pitch) {
-    if (o.pitch[0] < need[0] || o.pitch[1] < need[1])
+    if (
+      o.pitch[0] < need[0] - tolerance(need[0]) ||
+      o.pitch[1] < need[1] - tolerance(need[1])
+    )
       throw new AuthoringError(
         "place.pitch-too-small",
         `pitch [${o.pitch.join(", ")}] is smaller than the largest oriented footprint plus gap [${need.join(", ")}]`,
@@ -368,20 +372,21 @@ const INWARD: Record<Edge, V3> = {
   north: [0, -1, 0],
   west: [1, 0, 0],
 };
-/** The quarter turn about W after which this orientation's front points inward from the edge. */
+/**
+ * The turn about W after which this orientation's front, projected on the support, points inward
+ * from the edge. Tilt is preserved.
+ */
 function faceEdge(r: Rot, edge: Edge): Rot {
   const front = rotVec(r, [0, 0, 1]);
-  if (front[2] !== 0)
+  if (Math.hypot(front[0], front[1]) < 1e-9)
     throw new AuthoringError(
       "place.bad-orientation",
       "face_inward turns items about W; an orientation whose front points along +w or -w cannot face an edge",
     );
-  for (let q = 0; q < 4; q++) {
-    const turn = quarterRot([0, 0, q]);
-    const at = rotVec(turn, front);
-    if (at.every((x, i) => x === INWARD[edge][i])) return mulRot(turn, r);
-  }
-  throw new Error("unreachable: a horizontal front has a turn to every edge");
+  const inward = INWARD[edge];
+  const turn =
+    Math.atan2(inward[1], inward[0]) - Math.atan2(front[1], front[0]);
+  return mulRot(rotationOf([0, 0, (turn * 180) / Math.PI]), r);
 }
 
 /** Edge rows in the listed order; later edges respect every earlier accepted box (no corner duplicates). */
@@ -578,14 +583,15 @@ export function placeSeeded(c: PlaceCommon, o: SeededOptions): PlaceResult {
       const vLo = ceilLattice(domain.min[1], origin[1], step[1]);
       if (uHi < uLo || vHi < vLo) {
         // no start to sample (no draw): too wide for the domain, else no lattice position
-        const wide =
-          size[0] > domain.max[0] - domain.min[0] ||
-          size[1] > domain.max[1] - domain.min[1];
+        const wide = [0, 1].some((a) => {
+          const room = (domain.max[a] as number) - (domain.min[a] as number);
+          return (size[a] as number) > room + tolerance(room);
+        });
         trace.note(ci, oi, wide ? "outside" : "alignment");
         continue;
       }
-      const nu = (uHi - uLo) / step[0] + 1;
-      const nv = (vHi - vLo) / step[1] + 1;
+      const nu = Math.round((uHi - uLo) / step[0]) + 1;
+      const nv = Math.round((vHi - vLo) / step[1]) + 1;
       const u = uLo + rng.index(nu) * step[0];
       const v = vLo + rng.index(nv) * step[1];
       const placed = tryAt(
@@ -637,8 +643,6 @@ export function regionOf(size: V3, step: number | V3, supportW = 0): FitRegion {
     supportW,
   };
 }
-export { footprint };
-
 // ---- canonical placement operations (kind contract: context + bound options) ---------------------
 
 type Opts = Record<string, unknown>;

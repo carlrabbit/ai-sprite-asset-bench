@@ -13,10 +13,10 @@ import {
   encodeCells,
   listEntry,
   MAX_EXACT_TABLE_INTEGER,
+  type MappedLayer,
   maxFaceSpanCm,
   type Packed,
   packLayers,
-  type RegionalLayer,
   sampleLayers,
 } from "../../../src/authoring/regional";
 import { cellHash } from "../../../src/authoring/rng";
@@ -285,7 +285,7 @@ const surface = (
   positionCm: [number, number, number],
   sizeCm: [number, number],
   stepCm: 1 | 10,
-  quarterTurns?: [number, number, number],
+  rotation?: [number, number, number],
   targets = ["wall"],
 ) => ({
   id,
@@ -295,7 +295,7 @@ const surface = (
   sizeCm,
   stepCm,
   targets,
-  ...(quarterTurns ? { quarterTurns } : {}),
+  ...(rotation ? { rotation } : {}),
 });
 const fill = (region: string, color: string, rect?: number[]): Effect => ({
   region,
@@ -395,12 +395,13 @@ describe("localized appearance", () => {
         });
         const [face] = a.appearance.bindings;
         expect(face?.face).toBe("south");
-        const layers = must(face, "the wall face").layers.map((id) =>
-          must(
-            a.appearance.layers.find((l) => l.id === id),
-            id,
+        const layers = must(face, "the wall face").layers.map((m) => ({
+          ...must(
+            a.appearance.layers.find((l) => l.id === m.layer),
+            m.layer,
           ),
-        );
+          ...m,
+        }));
         const wrong: string[] = [];
         for (let U = 140.5; U < 215; U += 1)
           for (let V = 105.5; V < 175; V += 1) {
@@ -461,7 +462,7 @@ describe("localized appearance", () => {
   test("a turned region maps U along its own signed axis", async () => {
     const a = await built({
       regions: [
-        surface("side", [10, 0, 100], [100, 50], 10, [0, 1, 0], ["post"]),
+        surface("side", [10, 0, 100], [100, 50], 10, [0, 90, 0], ["post"]),
       ],
       children: [block("post", [10, 50, 100])],
       effects: [fill("side", "#603020", [0, 0, 20, 10])],
@@ -534,7 +535,12 @@ describe("localized appearance", () => {
     const layers = [layer("a", 3), layer("b", 2)];
     const packed = packLayers(
       layers,
-      [[listEntry(layers, 0, [6, 0, 0]), listEntry(layers, 1, [9, 0, 0])]],
+      [
+        [
+          listEntry(0, layers[0] as MappedLayer, [6, 0, 0]),
+          listEntry(1, layers[1] as MappedLayer, [9, 0, 0]),
+        ],
+      ],
       64,
     );
     if (!packed.ok) throw new Error(packed.error);
@@ -543,10 +549,10 @@ describe("localized appearance", () => {
       ...new Array(12).fill(3),
       ...new Array(8).fill(2),
     ]);
-    expect(packed.value.lists).toEqual([{ pool: 0, start: 6, count: 2 }]);
-    // entries: layer, then the face anchor in the layer's U and V
-    expect([...pool.table.slice(24, 32)]).toEqual([0, -1, 0, 0, 1, 2, 0, 0]);
-    expect([...pool.table.slice(0, 4)]).toEqual([1, 0, 0, 3]);
+    expect(packed.value.lists).toEqual([{ pool: 0, start: 4, count: 2 }]);
+    // entries: layer, the face anchor in the layer's U and V, then the axis codes (+x, +y)
+    expect([...pool.table.slice(16, 24)]).toEqual([0, -1, 0, 12, 1, 2, 0, 12]);
+    expect([...pool.table.slice(0, 4)]).toEqual([3, 1, 1, 0]);
   });
 });
 
@@ -561,21 +567,21 @@ function samplePool(
   const pool = must(packed.pools[ref.pool], "pool");
   const texel = (i: number) => [...pool.table.slice(i * 4, i * 4 + 4)];
   const at = local.map(Math.fround);
-  const along = (a: number[]) =>
-    (a[0] as number) * (at[0] as number) +
-    (a[1] as number) * (at[1] as number) +
-    (a[2] as number) * (at[2] as number);
+  const along = (code: number) =>
+    (code % 2 === 0 ? 1 : -1) * (at[Math.floor(code / 2)] as number);
   let color = base;
   for (let n = 0; n < ref.count; n++) {
-    const [layer, su, sv] = texel(ref.start + n) as [number, number, number];
-    const u = texel(layer * 3);
-    const v = texel(layer * 3 + 1);
-    const [x, y, size] = texel(layer * 3 + 2) as [number, number, number];
-    const iu = su + Math.floor(along(u));
-    const iv = sv + Math.floor(along(v));
-    const w = u[3] as number;
-    if (iu < 0 || iv < 0 || iu >= w * size || iv >= (v[3] as number) * size)
-      continue;
+    const [layer, su, sv, axes] = texel(ref.start + n) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    const [w, h, size] = texel(layer * 2) as [number, number, number];
+    const [x, y] = texel(layer * 2 + 1) as [number, number];
+    const iu = su + Math.floor(along(axes % 6));
+    const iv = sv + Math.floor(along(Math.floor(axes / 6)));
+    if (iu < 0 || iv < 0 || iu >= w * size || iv >= h * size) continue;
     const index = x + Math.floor(iv / size) * w + Math.floor(iu / size);
     const o =
       ((y + Math.floor(index / pool.cellsWidth)) * pool.cellsWidth +
@@ -594,7 +600,7 @@ describe("face-local addressing", () => {
   const two = (
     origin: [number, number, number],
     u: [number, number, number],
-  ): RegionalLayer => ({
+  ): MappedLayer => ({
     id: "l",
     region: "r",
     origin,
@@ -614,11 +620,7 @@ describe("face-local addressing", () => {
     ["along a reversed axis", FAR, -1],
   ])("samples %s like the reference fold", (_n, x, sign) => {
     const layer = two([sign > 0 ? x : x + 2, 0, 0], [sign, 0, 0]);
-    const packed = packLayers(
-      [layer],
-      [[listEntry([layer], 0, [x, 0, 0])]],
-      64,
-    );
+    const packed = packLayers([layer], [[listEntry(0, layer, [x, 0, 0])]], 64);
     if (!packed.ok) throw new Error(packed.error);
     for (const at of [0.5, 1.5]) {
       const want = at < 1 === sign > 0 ? RED : GREEN;
@@ -632,7 +634,12 @@ describe("face-local addressing", () => {
     const layers = [two([0, 0, 0], [1, 0, 0]), two([0, 0, 0], [1, 0, 0])];
     const packed = packLayers(
       layers,
-      [[listEntry(layers, 0, [0, 0, 0]), listEntry(layers, 1, [-2, 0, 0])]],
+      [
+        [
+          listEntry(0, layers[0] as MappedLayer, [0, 0, 0]),
+          listEntry(1, layers[1] as MappedLayer, [-2, 0, 0]),
+        ],
+      ],
       5,
     );
     if (!packed.ok) throw new Error(packed.error);
@@ -648,8 +655,8 @@ describe("face-local addressing", () => {
       MAX_EXACT_TABLE_INTEGER + 1,
     );
     const layer = two([0, 0, 0], [1, 0, 0]);
-    const pack = (l: RegionalLayer, anchorX: number) =>
-      packLayers([l], [[listEntry([l], 0, [anchorX, 0, 0])]], 64);
+    const pack = (l: MappedLayer, anchorX: number) =>
+      packLayers([l], [[listEntry(0, l, [anchorX, 0, 0])]], 64);
     expect(pack(layer, MAX_EXACT_TABLE_INTEGER).ok).toBe(true);
     const off = pack(layer, MAX_EXACT_TABLE_INTEGER + 1);
     expect(off.ok ? "" : off.error).toMatch(/addresses exactly/);
@@ -710,7 +717,7 @@ describe("face-local addressing", () => {
       if (!prepared.ok) throw new Error(prepared.error);
       const { state } = prepared;
       const [face] = [...state.cubes.values()].flat();
-      expect(face?.anchor).toEqual([x, 0, 2]);
+      expect(face?.anchor).toEqual([0, 0, 2]);
       const sample = (at: number) =>
         samplePool(state.packed, face?.list ?? -1, [at, 0.5, 0], BASE);
       expect([sample(0.5), sample(1.5)]).toEqual([BASE, GREEN]);
@@ -720,14 +727,11 @@ describe("face-local addressing", () => {
 
 describe("wire contract", () => {
   const good = () => ({
-    version: 2,
+    version: 3,
     layers: [
       {
         id: "l0",
         region: "r",
-        origin: [0, 0, 0],
-        u: [1, 0, 0],
-        v: [0, 1, 0],
         width: 2,
         height: 2,
         stepCm: 1,
@@ -735,9 +739,23 @@ describe("wire contract", () => {
       },
     ],
     bindings: [
-      { asset: "a", part: "p0", box: 0, face: "south", layers: ["l0"] },
+      {
+        asset: "a",
+        part: "p0",
+        box: 0,
+        face: "south",
+        layers: [mapping()],
+      },
     ],
   });
+  const mapping = () => ({
+    layer: "l0",
+    origin: [0, 0, 0],
+    u: [1, 0, 0],
+    v: [0, 1, 0],
+  });
+  const mappedWith = (w: Good, change: object) =>
+    bindingWith(w, { layers: [{ ...mapping(), ...change }] });
   type Good = ReturnType<typeof good>;
   const layerWith = (w: Good, change: object) => ({
     ...w,
@@ -778,12 +796,12 @@ describe("wire contract", () => {
     ],
     [
       "bad axis",
-      (w: Good) => layerWith(w, { u: [1, 1, 0] }),
+      (w: Good) => mappedWith(w, { u: [1, 1, 0] }),
       /orthogonal signed axes/,
     ],
     [
       "parallel axes",
-      (w: Good) => layerWith(w, { v: [1, 0, 0] }),
+      (w: Good) => mappedWith(w, { v: [1, 0, 0] }),
       /orthogonal/,
     ],
     [
@@ -793,13 +811,28 @@ describe("wire contract", () => {
     ],
     [
       "unknown layer",
-      (w: Good) => bindingWith(w, { layers: ["zz"] }),
+      (w: Good) => mappedWith(w, { layer: "zz" }),
       /unknown layer/,
     ],
     [
       "repeated layer",
-      (w: Good) => bindingWith(w, { layers: ["l0", "l0"] }),
+      (w: Good) => bindingWith(w, { layers: [mapping(), mapping()] }),
       /layer order/,
+    ],
+    [
+      "fractional origin",
+      (w: Good) => mappedWith(w, { origin: [0.5, 0, 0] }),
+      /integer triples/,
+    ],
+    [
+      "unsafe origin",
+      (w: Good) => mappedWith(w, { origin: [2 ** 60, 0, 0] }),
+      /integer triples/,
+    ],
+    [
+      "extra mapping field",
+      (w: Good) => mappedWith(w, { scale: 2 }),
+      /unknown field/,
     ],
     [
       "bad face",

@@ -87,9 +87,10 @@ Native (needs the editor bridge: AI_SPRITE_BRIDGE_PORT / AI_SPRITE_BRIDGE_TOKEN)
   realize  <same model or source options> --key k [--replace] [--time s] [--static-inspection]
   evaluate --key k --times t,... [--instances a,b] [--joints all|a,b] [--events from,to] [--out file.json]
   preview  --key k --out file.png [--mode orientation|profile --profile id] [--views a,b] [--ppu n]
-           [--time s | --times t,...]
-  preview  --key k --out name.apng --animate --profile id [--views a,b] [--from s] [--to s] [--fps n]
+           [--orientations a,b] [--time s | --times t,...]
+  preview  --key k --out name.apng --animate --profile id [--views a,b] [--orientations a,b] [--from s] [--to s] [--fps n]
            [--loop true|false] [--overwrite]   one registered APNG per view: name.<view>.apng
+           (name.<orientation>.<view>.apng when the profile has several orientations)
   produce  --key k --out <new directory> [--profile id]
   release  --key k
 Common: --library <dir> (default ./library)  --help
@@ -886,6 +887,11 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             ...(one(p, "views")
               ? { views: (one(p, "views") as string).split(",") }
               : {}),
+            ...(one(p, "orientations")
+              ? {
+                  orientations: (one(p, "orientations") as string).split(","),
+                }
+              : {}),
             ...(one(p, "ppu") ? { pixelsPerUnit: Number(one(p, "ppu")) } : {}),
             ...(animated
               ? { animate: range }
@@ -898,8 +904,10 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             failure?: { message?: string };
             preview?: {
               sheet?: { png: string; width: number; height: number };
+              profile?: { orientations: unknown[] };
               views: {
                 name: string;
+                orientation: string;
                 timeIndex: number;
                 time: number | null;
                 width: number;
@@ -910,6 +918,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
               }[];
               animations?: {
                 name: string;
+                orientation: string;
                 width: number;
                 height: number;
                 offset: readonly number[];
@@ -928,11 +937,15 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           const abs = resolve(io.cwd, out);
           mkdirSync(dirname(abs), { recursive: true });
           const pv = r.preview;
+          // file names carry the orientation only when the profile has more than one
+          const many = (pv.profile?.orientations.length ?? 1) > 1;
+          const named = (x: { name: string; orientation: string }) =>
+            many ? `${x.orientation}.${x.name}` : x.name;
           if (pv.animations) {
             const ext = /\.a?png$/i.exec(abs)?.[0] ?? ".apng";
             const stem = abs.replace(/\.a?png$/i, "");
             const files = pv.animations.map((a) => ({
-              file: `${stem}.${a.name}${ext}`,
+              file: `${stem}.${named(a)}${ext}`,
               a,
             }));
             const flag = has(p, "overwrite") ? "w" : "wx";
@@ -949,6 +962,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
               animations: files.map(({ file, a }) => ({
                 file,
                 view: a.name,
+                orientation: a.orientation,
                 width: a.width,
                 height: a.height,
                 offset: a.offset,
@@ -968,7 +982,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
               const stamp = timed ? `.t${v.timeIndex}` : "";
               const f =
                 pv.sheet || pv.views.length > 1
-                  ? `${base}${stamp}.${v.name}.png`
+                  ? `${base}${stamp}.${named(v)}.png`
                   : abs;
               writeFileSync(f, Buffer.from(v.png, "base64"));
               if (!written.includes(f)) written.push(f);
@@ -977,6 +991,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             files: written,
             views: pv.views.map((v) => ({
               name: v.name,
+              orientation: v.orientation,
               time: v.time,
               width: v.width,
               height: v.height,

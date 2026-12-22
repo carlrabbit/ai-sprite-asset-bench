@@ -43,9 +43,10 @@ export interface RegionInput {
   readonly role: string;
   readonly positionCm?: Vec3;
   readonly minCm?: Vec3;
-  readonly quarterTurns?: Vec3;
+  /** Euler degrees: fixed-axis X, then Y, then Z (R = Rz Ry Rx). Omitted: identity. */
+  readonly rotation?: Vec3;
   /**
-   * Named alternative to `quarterTurns`, in parent directions: +W = `up`, +V = opposite of `front`,
+   * Named alternative to `rotation`, in parent directions: +W = `up`, +V = opposite of `front`,
    * +U = up x front. A floor is `{ up: "+y", front: "+z" }`.
    */
   readonly frame?: Facing;
@@ -89,8 +90,9 @@ export interface PlaceInput {
     readonly options?: Readonly<Record<string, unknown>>;
   };
   /**
-   * Permitted candidate orientations in preference order, in region directions (or raw quarter
-   * turns). Omitted on a support region: standing, `{ up: "+w", front: "-v" }`; elsewhere unturned.
+   * Permitted candidate orientations in preference order, in region directions (or Euler degrees
+   * in region axes). Omitted on a support region: standing, `{ up: "+w", front: "-v" }`; elsewhere
+   * unrotated.
    */
   readonly orientations?: readonly (
     | { readonly up: RegionDirection; readonly front: RegionDirection }
@@ -114,8 +116,9 @@ export interface ChildInput {
   readonly inline?: ModelSpec;
   readonly place?: PlaceInput;
   readonly positionCm?: Vec3;
-  readonly quarterTurns?: Vec3;
-  /** Named alternative to `quarterTurns`: where the child's +Y (up) and +Z (front) point. */
+  /** Euler degrees: fixed-axis X, then Y, then Z (R = Rz Ry Rx). Omitted: identity. */
+  readonly rotation?: Vec3;
+  /** Named alternative to `rotation`: where the child's +Y (up) and +Z (front) point. */
   readonly orientation?: Facing;
   readonly attach?: {
     readonly frame: string;

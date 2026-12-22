@@ -2,6 +2,7 @@
 // point through the selected production profile (the same camera used by previews and production).
 
 import type { ResolvedModel } from "../domain";
+import { mulVec } from "../domain/math";
 import { cameraBasis, dot, project } from "../preview/camera";
 import { resolveDeclarationId } from "../realize/plan";
 import type { FlatAsset } from "./model";
@@ -131,6 +132,8 @@ export function selectFrames(flat: FlatAsset, sel: Selection) {
 }
 
 export interface ProfileView {
+  /** The profile's orientation sample the point is rotated by before projection. */
+  readonly orientation: string;
   readonly view: string;
   readonly azimuth: number;
   /** Origin-relative pixels (x right, y down) and camera-axis depth in meters (toward the camera positive). */
@@ -155,23 +158,34 @@ function productionOf(model: ResolvedModel, profile: string) {
 
 type Pixel = Pick<ProfileView, "x" | "y" | "depth_m">;
 
-/** A point projector per view of the selected production (the camera used by previews and production). */
+/**
+ * A point projector per orientation sample and view of the selected production (the cameras and
+ * whole-target rotations used by previews and production), in declaration order.
+ */
 function projector(model: ResolvedModel, profile: string) {
   const prod = productionOf(model, profile);
-  const views = prod.views.map((v) => ({
-    view: v.name,
-    azimuth: v.azimuth,
-    basis: cameraBasis(v.azimuth, prod.elevation),
-  }));
-  const at = (basis: (typeof views)[number]["basis"], pointCm: V3): Pixel => {
-    const m: V3 = [pointCm[0] / 100, pointCm[1] / 100, pointCm[2] / 100];
-    const q = project(m, [0, 0, 0], basis, prod.pixelsPerUnit);
-    return { x: q.x, y: q.y, depth_m: dot(m, basis.C) };
+  const views = prod.orientations.flatMap((o) =>
+    prod.views.map((v) => ({
+      orientation: o.name,
+      matrix: o.matrix,
+      view: v.name,
+      azimuth: v.azimuth,
+      basis: cameraBasis(v.azimuth, prod.elevation),
+    })),
+  );
+  const at = (sample: (typeof views)[number], pointCm: V3): Pixel => {
+    const m = mulVec(sample.matrix, [
+      pointCm[0] / 100,
+      pointCm[1] / 100,
+      pointCm[2] / 100,
+    ]);
+    const q = project(m, [0, 0, 0], sample.basis, prod.pixelsPerUnit);
+    return { x: q.x, y: q.y, depth_m: dot(m, sample.basis.C) };
   };
   return { prod, views, at };
 }
 
-/** Project an asset-frame point (cm) through every view of the production with this name or id. */
+/** Project an asset-frame point (cm) through every orientation and view of the production with this name or id. */
 export function projectPoint(
   model: ResolvedModel,
   profile: string,
@@ -182,9 +196,10 @@ export function projectPoint(
     profile: p.prod.id,
     pixels_per_unit: p.prod.pixelsPerUnit,
     views: p.views.map((v) => ({
+      orientation: v.orientation,
       view: v.view,
       azimuth: v.azimuth,
-      ...p.at(v.basis, pointCm),
+      ...p.at(v, pointCm),
     })),
   };
 }
@@ -205,13 +220,14 @@ export function projectSelection(
   const p = projector(model, profile);
   const frames = (f: FrameReport, corners?: readonly V3[]) =>
     p.views.map((v) => ({
+      orientation: v.orientation,
       view: v.view,
-      origin: p.at(v.basis, f.origin_cm),
-      ...(corners ? { corners: corners.map((c) => p.at(v.basis, c)) } : {}),
+      origin: p.at(v, f.origin_cm),
+      ...(corners ? { corners: corners.map((c) => p.at(v, c)) } : {}),
       axes: {
-        u: p.at(v.basis, add(f.origin_cm, mul(f.axes.u, AXIS_TIP_CM))),
-        v: p.at(v.basis, add(f.origin_cm, mul(f.axes.v, AXIS_TIP_CM))),
-        n: p.at(v.basis, add(f.origin_cm, mul(f.axes.n, AXIS_TIP_CM))),
+        u: p.at(v, add(f.origin_cm, mul(f.axes.u, AXIS_TIP_CM))),
+        v: p.at(v, add(f.origin_cm, mul(f.axes.v, AXIS_TIP_CM))),
+        n: p.at(v, add(f.origin_cm, mul(f.axes.n, AXIS_TIP_CM))),
       },
     }));
   return {

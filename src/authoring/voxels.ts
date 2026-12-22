@@ -6,6 +6,7 @@ import { Bundler } from "../author/bundle";
 import type { Materials } from "../author/physical";
 import type { GeometryDef } from "../author/values";
 import { BUNDLE_VERSION, compileBundle } from "../domain";
+import { decomposeCuboids } from "../realize/cuboids";
 import { declaredMaterial, materialKey } from "./materials";
 import type { Box, V3 } from "./spatial";
 import {
@@ -86,6 +87,12 @@ export function evaluateGeometry(
     declarations,
     cellCm: cellCm as CellCm,
     bounds,
+    solids: decomposeCuboids(v).map(
+      (c): Box => ({
+        min: c.lo.map((x, a) => x * cellCm - (o[a] as number)) as unknown as V3,
+        max: c.hi.map((x, a) => x * cellCm - (o[a] as number)) as unknown as V3,
+      }),
+    ),
     occupiedCells: cells.length,
     allocatedCm3: v.size[0] * v.size[1] * v.size[2] * cellCm ** 3,
     occupiedCm3: cells.length * cellCm ** 3,

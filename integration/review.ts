@@ -16,3 +16,12 @@ export const ORIENTED_REVIEW_DIR = join(
   ".tmp",
   "m0019-review",
 );
+
+/** Tracked reference contact sheet, APNG and numerical evidence of general rotation (M0021). */
+export const ROTATION_REVIEW_DIR = join(
+  resolve(import.meta.dir, ".."),
+  "docs",
+  "research",
+  "references",
+  "M0021-rotation-review",
+);

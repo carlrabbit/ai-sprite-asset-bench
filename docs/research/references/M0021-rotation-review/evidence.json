@@ -1,0 +1,57 @@
+{
+  "source": "integration/fixtures/rotation_reference.ts",
+  "units": "meters unless named otherwise; depth steps are 16 bit quanta",
+  "geometry_max_error": {
+    "static": 2.3858615828050544e-8,
+    "t1": 2.3858615828050544e-8,
+    "t0": 2.3858615793861816e-8,
+    "t1_again": 2.3858615828050544e-8
+  },
+  "anchor_max_error": {
+    "static": 4.6035553147305563e-10,
+    "animated_t0": 0,
+    "animated_t1": 4.6035553147305563e-10
+  },
+  "sample_points_checked": 42,
+  "static_vs_evaluated": {
+    "max_channel_difference": 0,
+    "max_depth_step_difference": 0
+  },
+  "directional_light": [
+    {
+      "what": "door base",
+      "factor": 0.7424038765061041,
+      "got": [
+        159,
+        124,
+        77
+      ],
+      "want": [
+        159,
+        124,
+        77
+      ]
+    },
+    {
+      "what": "sign base",
+      "factor": 0.4957250271859035,
+      "got": [
+        89,
+        112,
+        97
+      ],
+      "want": [
+        89,
+        112,
+        97
+      ]
+    }
+  ],
+  "orientation_samples": {
+    "records": 24,
+    "files": 48,
+    "anchor_max_error": 4.6035553147305563e-10,
+    "sample_points_checked": 25,
+    "preview_equals_production_views": 4
+  }
+}
