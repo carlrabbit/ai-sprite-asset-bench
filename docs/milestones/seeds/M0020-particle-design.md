@@ -23,7 +23,25 @@ Recommended authoring shape (units explicit, defaults captured in resolved data,
 
 Definitions may be plain static TS or configured factories using existing registration and schema conventions (no implicit caller provenance). Resolved form has explicit defaults, qualified visual/emitter/effect identities and concrete finite numbers, arrays and reference IDs, no functions. One effect owns named emitter instances, references reusable emitter definitions, overrides through explicit parameterization; identical definitions used twice remain independent instances. Effect may reference one existing physical asset/pose/animation or composition as optional preview context; attachment identifies concrete scene instance plus anchor name (or root with explicit choice); standalone emitter transform is relative to scene origin. A context binding references actual resolved identity & anchor; unresolved or ambiguous targets fail before publication, not silently fallback to origin. No physical asset dependency for independent standalone effects. Effect context is a reference, never a request to merge or republish physical sprites.
 
+### A1. Definition, configuration and instance identity (normative distinction)
+
+Existing Bundler.add/put and mergeBundles use the source-qualified definition id as the declaration map key, and reject different content at the same id. This is correct for distinct raw definitions; it is not sufficient for configured reusable particle families. Do not weaken conflicting-key detection or assign provenance to the consuming module.
+
+- Definition id identifies the actual defining source plus local key. Unconfigured definitions have exactly one effective variant. A configured family retains this definition id for provenance/discovery and selects a **variant id** based on validated, default-filled, canonically encoded configuration (including referenced definition variants where applicable). Same family and equivalent resolved configuration produce the same variant id, including omitted versus explicitly supplied defaults; unrelated source modules with the same local key remain distinct. Preserve ordered array meaning, normalize object key ordering, validate finite numbers, and do not use insertion order, random UUID, or runtime object identity as the variant identifier. A content digest or an explicitly qualified variant key is an acceptable compact encoding; if using a digest check the canonical value on equality and reject collisions rather than alias. Keep source identity as separate metadata instead of pretending generated content came from the importing file. Equivalent encoding that supports existing identifier grammar is welcome. Mutating a raw definition under the same id, or different output for the same declared config/variant, remains a conflict; do not silently mint a new variant for an invalid duplicate.
+- An effect occurrence id and its named emitter instance identify an occurrence of reusable definitions, independently of the resolved variant. Birth IDs use the occurrence tuple in B and do not become random resource IDs. Two different occurrences or named instances using the same emitter variant remain distinct, even when transforms and seeds coincide. Dependency refs point unambiguously to selected variants; source/definition plus configuration is retained for inspection. Variant identity participates in resource selection/dedup, not the reference RNG stream for unchanged occurrence/birth IDs.
+- The package stores one sprite resource per actual selected visual variant and production orientation/view sample. Same variant from two emitters is shared; different configurations of one family do not alias, even if they happen to have similar sprite dimensions. No need for cross-family content dedup. The same applies to emitter variants referencing different visual variants. Reuse existing validation and registry mechanisms where possible, not a second unrelated versioning system.
+
+Suggested configuration example, with API spelling left to implementation: define a reusable `voxel` family in `workspace/effects/voxel.ts` with defaults sizeCm=10, color=#B8B8B2, opacity=.65, with static aspect=[1,1,1]. Instantiate default, explicit sizeCm=10/default values in another property order, then sizeCm=6, color=#DCE9EA, opacity=.65. The first two share one variant, the third has another; all have definition id `workspace/effects/voxel.ts#voxel`. A separate `workspace/other/voxel.ts#voxel` is never the same definition. Two emitters using the default variant share PNGs but not particle IDs. For debugging, describe should expose the family id, selected configuration and variant id, not an unexplained hash. The existing physical geometry content-key and provenance code is useful precedent, not a requirement to change physical identity.
+
 Emitter supports finite nonnegative duration, continuous rate, burst lists, optional repetition with period >= active duration and positive integer count or explicitly unbounded; finite default one cycle. Rate/activation and direction may be animated on emitter cycle time using explicit step/linear nonnegative rate keys, step gating and rotation keys (existing quaternion interpretation recommended). Emitters offset start in composition seconds >=0; constant gate true/identity direction by default. Keep activation separate from rate if useful; split at all keys so rate times gate remains piecewise linear or constant. Stop emission, never kill existing particles. Bursts at explicit times in [0,duration) and gate at that time. A duration-zero burst-only emitter may use instantaneous bursts at 0 (no continuous rate); reject other keys/bursts. Period >0 even for that case. No collision/interaction/environmental forces.
+
+### A2. Timing domain, endpoints and activation (normative)
+
+For positive active duration d, every explicitly authored nonconstant rate, activation and direction track has ordered unique finite local-time keys including 0 and d, all within [0,d]. Scalar/static value means constant over the entire interval (defaults: rate 0, activation true, direction identity). Missing boundary keys in a nonconstant track are rejected with field/key diagnostics: no guessed extrapolation before first or after last. A single key at 0 may be normalized to a constant; no competing key at the same instant. Step tracks select the most recent key at t (right-continuous, including exact key and d); linear rate uses endpoint values on each segment and direction uses existing quaternion interpolation of angle/rotation inputs. Activation is step-only. Effective rate is rate(t) times gate(t) on each segment with no interpolation through a closed gate. Direction is sampled at birth, including a continuous crossing at d; it does not retroactively steer alive particles.
+
+Active burst eligibility is [0,d) and gate evaluated at the exact burst instant; bursts at d are invalid for positive duration. Continuous births are earned integral crossings on (0,d], including an earned crossing at d even if the gate turns false there. A gate switch to false at an internal key cannot erase a continuous crossing previously earned exactly at that key. Gate false at the same time as a burst suppresses it, but preserves deterministic identity numbering for all declared burst slots. For d=0 accept only constant rate=0, static activation/direction and bursts at t=0; reject positive rate, other times or animated tracks. Repetition (including d=0) requires positive period at least d; default one cycle. Clock is local to each cycle from its start, not global preview time. Endpoints of one cycle and start of next remain distinct birth identities.
+
+Let start be scene offset, period P, finite repeat count N, duration d, max lifetime Lmax. Conservative review horizon is start+(N-1)*P+d+Lmax, or start+d+Lmax for one nonrepeating emission. It is not a forced death: each particle expires exactly at its own birth+lifetime, included at birth and excluded at death. The horizon is empty for a finite effect (except unrelated physical context), including terminal frame; a finite effect combines the max horizon of emitters; an empty particle effect is valid. An infinite repeat needs explicit finite query/review bounds. No emission or draw before start; no new births in gaps or after final cycle. Surviving particles evolve using sampled birth parameters until death, regardless of activation, cycle gaps or ended emission, and may coexist with a later repetition. A physical context may hold its final pose for the tail; it does not truncate or reset the effect clock.
 
 Point, line, area and volume distributions: point position, line segment endpoints, planar rectangle defined by origin and two independent edge vectors, axis-aligned local box min/max. Independent uniform draws per dimension, explicit zero extent for degeneracy only where intentional (use point/line instead of invalid area); no physical placement semantics. Uniform fixed/range component draws for lifetime (>0), initial velocity, Euler orientation in existing Rz Ry Rx convention, spin, scale (>0) and opacity [0,1]. Weighted visual choice with finite positive weights, normalized by total; ordered stable IDs, no empty pool. Direction track rotates sampled velocity only at birth in emitter frame, not existing velocities or the distribution. Defaults: zero velocity/acceleration/spin/orientation/position, scale 1, opacity multiplier 1, local direction identity, no curves = constant. All units meters/seconds in resolved data, angles degrees, angular velocity degrees/s. Static side/aspect must produce positive finite representable lengths. Scale curve values nonnegative (zero = invisible no intersections), resulting scale must be finite. Opacity keys in [0,1] and multiply visual opacity and birth opacity; the static sprite resource encodes visual base opacity, so the consuming sprite path multiplies its alpha only by birth opacity and curve (not visual base opacity again). Color curve is absolute sRGB hex/byte keys, interpolate in linear light (explicit color path); if present replaces visual/base initial color, otherwise emitter optional fixed initial color override or visual default. Conversion once at output, not byte-round per step. Normalized age a/lifetime; explicit ordered unique knots with endpoints 0 and 1, linear interpolation default, step optional left-closed, right-open. Single constant value shorthand supported; outside age is not alive. No extrapolation or implicit fixed-rate playback. Scale multiplies visual dimensions uniformly, initial scale times curve; uniform scale is intentional M0020 initial runtime behavior, aspect is static. No new arbitrary scale/shear on physical models.
 
@@ -51,6 +69,146 @@ Manifest separate discriminant and version for visual/effect (e.g. kind:"particl
 
 ## D. Source, CLI and integrated lifecycle
 
-Owner decision: proceed on M0021 now. M0022 removes MCP and is changing CLI/managed-host/transport entrypoints. Implement core and product-native API work first; exercise it using existing actual owned-host integration groups and direct plugin operations. Do not modify obsolete CLI/bridge-transport/MCP or managed host infrastructure to temporarily expose particles; do not couple product particle APIs to a specific transport. Small actual plugin operation/API changes are expected. Defer final managed CLI wiring/verification until the planner incorporates accepted M0022. Do not implement MCP adapters, resurrect dependency or distribution. Maintain source-based direct CLI through existing managed host, use same selector/qualified identity/source roots, return one JSON document and existing error/exit behavior. Suggested selectors alongside --source: --particle <key> and --effect <key>; exactly one target, --profile for named particle production profile reachable from source; all pure resolve/describe/inspect/discover and catalog/reference help remain no-launch, no unnecessary native realization. Standalone particle/effect without context must not allocate a native cube/project per particle (an owned disposable empty context or direct managed operation allowed), visual-only production and preview use same common core and output writer. Effect with context resolves and realizes real physical asset or composition only once then invokes effect preview/evaluate/produce through scoped host operations; never mix effects into physical partition capture. Expose sampled effect evaluation for numerical inspection; choose --time or --times and animate/from/to/fps controls consistently with existing preview; unbounded requires finite review interval. Produce standalone resource/effect bundle via managed CLI, batch supports these ordinary production args; no new host management. Existing key-based physical semantics remain if present after M0022; effects target may be source-only unless existing selection abstraction makes managed keys natural. After PRE-03 update affected actual transport contracts (if any), executable CLI help/reference metadata and integration tests; source loading/catalog/core changes can proceed now. Do not require a TCP bridge if M0022 chooses another transport. Planner reconciles prose after implementation.
+Owner decision: proceed on M0021 now. M0022 removes MCP and is changing CLI/managed-host/transport entrypoints. Implement core and product-native API work first; exercise it using existing actual owned-host integration groups and direct plugin operations. Do not modify obsolete CLI/bridge-transport/MCP or managed host infrastructure to temporarily expose particles; do not couple product particle APIs to a specific transport. Small actual plugin operation/API changes are expected. Defer final managed CLI wiring/verification until the planner incorporates accepted M0022. Do not implement MCP adapters, resurrect dependency or distribution. Maintain source-based direct CLI through existing managed host, use same selector/qualified identity/source roots, return one JSON document and existing error/exit behavior. Suggested selectors alongside --source: --particle <key> and --effect <key>; exactly one target, --profile for named particle production profile reachable from source; all pure resolve/describe/inspect/discover and catalog/reference help remain no-launch, no unnecessary native realization. Standalone particle/effect without context uses a transport-independent direct product operation and shared renderer/writer, with no physical realization key or dummy physical project. The editor process itself remains the established owned host; internal renderer-owned temporary resources are not physical models. Effect with context resolves and realizes real physical asset or composition only once then invokes effect preview/evaluate/produce through scoped host operations; never mix effects into physical partition capture. Expose sampled effect evaluation for numerical inspection; choose --time or --times and animate/from/to/fps controls consistently with existing preview; unbounded requires finite review interval. Produce standalone resource/effect bundle via managed CLI, batch supports these ordinary production args; no new host management. Existing key-based physical semantics remain if present after M0022; effects target may be source-only unless existing selection abstraction makes managed keys natural. After PRE-03 update affected actual transport contracts (if any), executable CLI help/reference metadata and integration tests; source loading/catalog/core changes can proceed now. Do not require a TCP bridge if M0022 chooses another transport. Planner reconciles prose after implementation.
 
 Prior source paths reviewed: src/author/index.ts, values.ts, bundle.ts, origin.ts, physical.ts; src/domain/declarations.ts and model.ts; src/authoring/scene.ts; src/cli/main.ts (old Selection model/scene discriminant); src/plugin/operations.ts (exclusive, evaluateAt/sampleSection/readInstance, preview request), motion.ts, preview.ts, production.ts; src/preview/camera.ts, lighting.ts, production.ts, apng.ts; bridge/protocol.ts; integration/selection.ts, groups/index.ts, groups/production.ts, review.ts and package.json. M0022 changed cli/main.ts, bridge client/build and old integration group paths; planner must inspect actual integrated selection/managed-job adapter, help and host APIs and update this section for final integration after PRE-03, not delegate the baseline reconciliation to the M0020 implementer.
+
+### D1. Concrete authoring, resolved data, native requests and consumer contract examples
+
+The following complete small source selections and data examples fix the information flow and defaults. They are **technical seeds**, not a requirement to preserve the proposed function/field spelling, add a second wire protocol or implement extra fixtures independent of the four existing references. Use the actual project public authoring conventions and validation; examples should be reproduced as executable maintained sources where helpful. The particle profile is a separate or narrowed shared typed declaration with no depth range or channel; resolve it from selected sources and include explicit camera/lighting values. Scope source authority as before, not dynamic TS inside plugin.
+
+**1. Standalone particle resource — no context.** Example source module `workspace/effects/voxel.ts`:
+
+```ts
+import { particleVisual, particleProfile, defineParticleVisual, number, string } from "ai-sprite-asset-bench/author";
+
+// Illustrative typed config factory; reuse actual schema/default binding helpers.
+export const voxel = defineParticleVisual("voxel", {
+  sizeCm: number({ default: 10 }),
+  color: string({ default: "#B8B8B2" }),
+  opacity: number({ default: .65, min: 0, max: 1 }),
+}, p => ({ sizeCm: p.sizeCm, aspect: [1, 1, 1], color: p.color, opacity: p.opacity }));
+
+export const smoke = particleVisual({
+  key: "smoke", sizeCm: 10, aspect: [1, 1, 1],
+  color: "#B8B8B2", opacity: .65,
+});
+export const flat = particleProfile({
+  key: "flat", projection: "orthographic",
+  views: [{ name: "front", azimuth: 0 }],
+  orientations: [{ name: "identity", rotation: [0, 0, 0] }],
+  elevation: 0, pixelsPerUnit: 100, fps: 12,
+  ambient: 1, lightingSpace: "world", lights: [],
+});
+```
+
+Source selection for this visual and profile resolves without a host. Proposed native production request carries their resolved data plus caller-authorized new output directory; no key, no realize call. At center the neutral PNG RGB is white, alpha 166 (0.65×255 rounded); transparent outside coverage. The front resource is 10×10 pixels at offset [-5,-5] in the shared lattice, not a physical bound. Standalone preview applies base tint to show smoke color and the same base opacity.
+
+**2. Multiple emitter instances with two configured visuals — no context.** Example module `workspace/effects/plume.ts`. Import the visual factory from A1 (illustrative `configure` call), and flat profile above.
+
+```ts
+import { particleEmitter, particleEffect, configure } from "ai-sprite-asset-bench/author";
+import { voxel, flat } from "./voxel.ts";
+export { flat };
+
+const gray = configure(voxel, {}); // default 10 cm, #B8B8B2, .65
+const white = configure(voxel, { sizeCm: 6, color: "#DCE9EA" });
+export const rise = particleEmitter({
+  key: "rise", visuals: [{ visual: gray, weight: 1 }],
+  duration: 1, rate: 4, spawn: { kind: "point", position: [0, 0, 0] },
+  lifetime: 1, velocity: [0, .5, 0], space: "independent",
+});
+export const puff = particleEmitter({
+  key: "puff", visuals: [{ visual: white, weight: 1 }],
+  duration: 0, bursts: [{ t: 0, count: 2 }],
+  spawn: { kind: "point", position: [0, 0, 0] },
+  lifetime: .5, velocity: [0, .2, 0], space: "independent",
+});
+export const pair = particleEffect({
+  key: "pair", seed: 20,
+  emitters: [
+    { name: "left", emitter: rise, position: [-.2, 0, 0] },
+    { name: "right", emitter: rise, position: [.2, 0, 0] },
+    { name: "puff", emitter: puff, position: [0, 0, 0], start: .25 },
+  ],
+});
+```
+
+For this example the imported `voxel` is the separately declared configurable family from A1 (declared alongside the standalone smoke declaration in voxel.ts; their raw keys differ). At t=.25 four particles alive (one per rise instance, two puff); at t=.75 six live rise particles and zero puff; t=2 none. Two assets (not three or four) in package, one PNG per variant for this profile. Both rise instances have distinct birth IDs. No native physical data is needed.
+
+**3. Real animated attachment.** Example module `workspace/effects/steam.ts` reuses `rise` and the existing valve reference composition seeded in E. `valveScene` is the typed composition with instance `valve`, selected swivel animation and concrete rig anchor `nozzle`; it is not a string guessed from a file name or a native UUID.
+
+```ts
+import { particleEffect } from "ai-sprite-asset-bench/author";
+import { rise, flat } from "./plume.ts";
+import { valveScene } from "./valve-context.ts";
+export { flat };
+export const steam = particleEffect({
+  key: "steam", seed: 53, context: valveScene,
+  emitters: [{
+    name: "nozzle_stream", emitter: rise,
+    attachment: { instance: "valve", anchor: "nozzle" },
+    position: [0, 0, 0], rotation: [0, 0, 0], start: 0,
+  }],
+});
+```
+
+This small API example uses a fixed local +Y velocity (not the +Z-oriented artistic steam reference in E, which has its own seeded emitter). Its independent space freezes the native anchor transform at birth. A second query with an explicitly configured attached-space emitter uses the current anchor. Resolve context/anchor reference from actual authoritative sources, realize that context once for native evaluation/preview, use its owned key for the call, restore the original time. The effect isn't part of the context's physical model or manifest. Missing/mismatched context identity, unknown instance or anchor => explicit failure before output and no fallback to current selection. The effect metadata contains logical context target and attachment identities, never transient native key.
+
+**Illustrative fully resolved records for the examples.** Use a versioned data-only envelope, e.g. `{ version: 1, target: { kind, variantId }, profile, visuals, emitters, effects }` (select only reachable closure). Source roots are logical IDs. For compact examples below, `V10`, `V6`, `R`, `P`, `S`, `E`, and `A` stand for actual deterministic qualified variant IDs, not literal project-global aliases. Default profile as defined above, stored with definitionId and variantId. These are resolved data records, with no executing source, implicit defaults or runtime object references:
+
+```json
+{
+  "visuals": [
+    {"definitionId":"workspace/effects/voxel.ts#voxel","variantId":"V10","config":{"sizeCm":10,"color":"#B8B8B2","opacity":0.65},"sizeMeters":[0.1,0.1,0.1],"baseColor":"#B8B8B2","baseOpacity":0.65},
+    {"definitionId":"workspace/effects/voxel.ts#voxel","variantId":"V6","config":{"sizeCm":6,"color":"#DCE9EA","opacity":0.65},"sizeMeters":[0.06,0.06,0.06],"baseColor":"#DCE9EA","baseOpacity":0.65},
+    {"definitionId":"workspace/effects/voxel.ts#smoke","variantId":"S","config":{},"sizeMeters":[0.1,0.1,0.1],"baseColor":"#B8B8B2","baseOpacity":0.65}
+  ],
+  "emitters": [
+    {"definitionId":"workspace/effects/plume.ts#rise","variantId":"R","config":{},"visuals":[{"variantId":"V10","weight":1}],"duration":1,"rate":4,"activation":true,"direction":[0,0,0,1],"bursts":[],"repeat":{"count":1,"period":null},"spawn":{"kind":"point","position":[0,0,0]},"lifetime":{"min":1,"max":1},"velocity":{"min":[0,0.5,0],"max":[0,0.5,0]},"acceleration":[0,0,0],"rotation":{"min":[0,0,0],"max":[0,0,0]},"angularVelocity":{"min":[0,0,0],"max":[0,0,0]},"scale":{"min":1,"max":1},"opacity":{"min":1,"max":1},"colorOverride":null,"curves":{"scale":1,"opacity":1,"color":null},"space":"independent"},
+    {"definitionId":"workspace/effects/plume.ts#puff","variantId":"P","config":{},"visuals":[{"variantId":"V6","weight":1}],"duration":0,"rate":0,"activation":true,"direction":[0,0,0,1],"bursts":[{"t":0,"count":2}],"repeat":{"count":1,"period":null},"spawn":{"kind":"point","position":[0,0,0]},"lifetime":{"min":0.5,"max":0.5},"velocity":{"min":[0,0.2,0],"max":[0,0.2,0]},"acceleration":[0,0,0],"rotation":{"min":[0,0,0],"max":[0,0,0]},"angularVelocity":{"min":[0,0,0],"max":[0,0,0]},"scale":{"min":1,"max":1},"opacity":{"min":1,"max":1},"colorOverride":null,"curves":{"scale":1,"opacity":1,"color":null},"space":"independent"}
+  ],
+  "effects":[
+    {"definitionId":"workspace/effects/plume.ts#pair","variantId":"E","config":{},"seed":20,"context":null,"emitters":[{"name":"left","variantId":"R","start":0,"position":[-0.2,0,0],"rotation":[0,0,0],"attachment":null},{"name":"right","variantId":"R","start":0,"position":[0.2,0,0],"rotation":[0,0,0],"attachment":null},{"name":"puff","variantId":"P","start":0.25,"position":[0,0,0],"rotation":[0,0,0],"attachment":null}]},
+    {"definitionId":"workspace/effects/steam.ts#steam","variantId":"A","config":{},"seed":53,"context":{"kind":"composition","id":"workspace/effects/valve-context.ts#valveScene"},"emitters":[{"name":"nozzle_stream","variantId":"R","start":0,"position":[0,0,0],"rotation":[0,0,0],"attachment":{"instance":"valve","anchor":"nozzle"}}]}
+  ]
+}
+```
+
+Do not include all records for every selection: S includes only S+profile; E includes E,R,P,V10,V6+profile; A includes A,R,V10+profile and context reference. Use source-qualified concrete instance/selected clip information when context requires it (valveScene composition already contains selected motion). The physical context bundle is resolved with existing pipeline and realized separately; it is never included as fake particle geometry. Repeat count 1 with null period represents no repetition (not an invalid absent required period); multiple cycles require explicit period.
+
+**Native API boundary (recommended shapes, required semantics).** Pure operations validate/resolve/describe effect/source data in Bun. Add explicit product-native entrypoints on the existing plugin API (or equivalent discriminated target in existing operations) callable by integration/context.ts op<T> on globalThis.AiSpriteAssetBench. No TCP assumption, no MCP, no new process orchestration.
+
+```ts
+type ParticleTarget = { kind: "particle_visual" | "particle_effect"; variantId: string };
+type ParticleRequest = {
+  bundle: ResolvedParticleBundle; // validated data-only target closure and profile; no TS or paths to evaluate
+  target: ParticleTarget;
+  contextKey?: string; // live owned key only for effect with referenced physical context
+};
+produceParticles({ ...request, outputDir }); // actual plugin-scoped atomic output, existing permissions
+previewParticles({ ...request, time: .25, views: ["front"], orientations: ["identity"] });
+previewParticles({ ...request, animate: { from: 0, to: 2, fps: 12, loop: false } });
+evaluateParticles({ ...request, times: [.25, .75, 0], occurrenceId: "review" });
+```
+
+For visual S or effect E, contextKey is absent and no physical project is created/selected by the particle operation; return ordinary structured outcome with target, profile and actual capture/evaluation/manifest summary. For A with physical context use only actual matching owned context key, check identity and selected motion/attachment before mutation or publication. Keep the key ephemeral in request/diagnostics; no key in metadata. Acquire the existing exclusive native lane once per operation, capture/restore once even on failure; avoid nested exclusive calls/deadlock, draw/evaluate using existing direct internals. Production of A only emits particle resources+resolved effect metadata, never native physical frames; use context only to validate attachment and identity. Pure effect queries without actual physical context use a supplied known frame provider in tests, not in published consumer metadata. In a native attached request missing/incorrect key or unknown anchor fails explicitly. Do not change existing physical realize/produce semantics. Provide the same native request contract for the later managed CLI adapter; integration must not call a test-only rasterizer or bypass source/permission validation.
+
+**Manifest example for E.** Actual producer writes PNGs atomically and manifest last. The conceptual fields below show complete resource mapping; the resolved emitter/effect records above are included in the manifest (or referenced by an explicitly versioned JSON metadata sidecar in the same package, included in closed package verification), not placeholders in produced files. Profile and visual metadata may live together; preserve these data rather than force exact field layout.
+
+```json
+{
+  "schemaVersion": 1,
+  "kind": "particle_effect",
+  "target": "E",
+  "profile": {"id":"workspace/effects/voxel.ts#flat","projection":"orthographic","elevation":0,"pixelsPerUnit":100,"fps":12,"views":[{"name":"front","azimuth":0}],"orientations":[{"name":"identity","rotation":[0,0,0]}],"ambient":1,"lightingSpace":"world","lights":[]},
+  "conventions": {"distance":"m","time":"s","angles":"degrees","color":"sRGB","blend":"linear-source-over","alpha":"straight","spriteAlpha":"base-opacity-baked"},
+  "resources": [
+    {"visualVariantId":"V10","orientationIndex":0,"directionIndex":0,"colorPath":"color/0000-0000-0000.png","width":10,"height":10,"offset":[-5,-5]},
+    {"visualVariantId":"V6","orientationIndex":0,"directionIndex":0,"colorPath":"color/0001-0000-0000.png","width":6,"height":6,"offset":[-3,-3]}
+  ],
+  "effectDataPath":"effect.json"
+}
+```
+
+In this illustrative sidecar form effect.json includes schema version/target plus resolved reachable effects, emitters and visual records, with explicit defaults. For static S analogous manifest kind particle_visual, target S, resource S only (same 10x10 dimensions), complete visual/profile metadata, no effect sidecar needed. For A package effectData includes A context reference and exact selected attachment; no context sprites or depth. PNG alpha is already baseOpacity; renderer/runtime applies only birth multiplier and normalized-age curve to alpha, color is linear tint of shaded neutral PNG. Actual output has unambiguous resolved variant IDs; no physical schema fields, source code, native UUID/key, or external runtime dependency. APNG review is separate from these consumer resources.
