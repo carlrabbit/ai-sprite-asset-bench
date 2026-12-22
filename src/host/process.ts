@@ -193,6 +193,9 @@ export async function runBounded(
     stdout: "pipe",
     stderr: "pipe",
     stdin: "ignore",
+    // Its own console: an interrupt aimed at the CLI must cancel the run, not break into the
+    // inspection that verifies its cleanup.
+    windowsHide: true,
   });
   const finished = Promise.all([
     new Response(proc.stdout).text(),

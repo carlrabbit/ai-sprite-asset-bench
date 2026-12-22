@@ -1,40 +1,53 @@
-// Managed invocations: source-based produce/preview jobs, validated before anything starts, run one
-// at a time against one editor this invocation owns. The jobs go through the ordinary selection
-// code and the ordinary bridge operations; this module only orders, guards and reports them.
+// Managed invocations: source-based produce/preview/evaluate jobs, validated before anything
+// starts, run one at a time against one editor this invocation owns. The jobs go through the
+// ordinary selection code and the ordinary product operations; this module only orders, guards and
+// reports them.
 
 import { randomUUID } from "node:crypto";
 import { lstatSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
 import { dirname, join, parse, resolve, sep } from "node:path";
 import { AuthoringError } from "../authoring/types";
-import { BridgeUnavailable } from "../bridge-client/client";
 import {
   attachEditor,
-  connectOwnedBridge,
+  editorLost,
   grantPluginPermissions,
   HOST_ARGS,
   isWithin,
   loadProductPlugin,
-  stopOwnedBridge,
   verifyOwnedEditor,
 } from "../host/editor";
 import { findBlockbenchExecutable, withHost } from "../host/host";
 import { buildProductPlugin } from "../host/plugin-build";
 import { has, many, one, type Parsed, UsageError } from "./args";
-import { flagsOf } from "./commands";
 import {
   type Caller,
+  HandoffError,
+  localChannel,
   OperationError,
+} from "./channel";
+import { flagsOf } from "./commands";
+import {
+  evaluateOperation,
   previewOperation,
   previewRequest,
   produceOperation,
   realizeOperation,
   releaseOperation,
 } from "./operations";
-import { number } from "./select";
+import { writeNewFile } from "./outputs";
+import { number, numbers } from "./select";
 import { evaluateSelection } from "./worker";
 import type { Evaluation } from "./worker-entry";
 
-export type ManagedCommand = "produce" | "preview";
+export type ManagedCommand = "produce" | "preview" | "evaluate";
+
+/** Options of the former session workflow. */
+export const REMOVED_FLAGS: Readonly<Record<string, string>> = {
+  key: "--key was removed: there are no editor sessions; give a source selection (the command runs its own editor)",
+  replace:
+    "--replace was removed: every invocation realizes into its own new editor",
+};
 
 export interface ManagedJob {
   readonly id: string;
@@ -79,7 +92,7 @@ export interface HostPlan {
 }
 
 /**
- * Run `body` against the bridge of one owned editor and shut that editor down. Never throws:
+ * Run `body` against the plugin of one owned editor and shut that editor down. Never throws:
  * failures to start and failures to verify the shutdown are reported separately.
  */
 export type HostedRun = (
@@ -90,31 +103,20 @@ export type HostedRun = (
 
 // ---- static validation ------------------------------------------------------------------------
 
-export const SOURCE_FLAGS = [
-  "use",
-  "spec",
-  "source",
-  "asset",
-  "composition",
-] as const;
-
-/** Whether the command line selects sources (the managed mode) rather than a bridged key. */
-export const selectsSources = (p: Parsed): boolean =>
-  SOURCE_FLAGS.some((f) => has(p, f));
+export function checkRemovedFlags(p: Parsed): void {
+  for (const [flag, why] of Object.entries(REMOVED_FLAGS))
+    if (has(p, flag)) throw new UsageError(why);
+}
 
 /** Everything that can be refused about a source-based command without evaluating any source. */
 export function checkManagedArgs(command: ManagedCommand, p: Parsed): void {
+  checkRemovedFlags(p);
   const allowed = flagsOf(command);
-  for (const flag of p.flags.keys()) {
-    if (flag === "key")
-      throw new UsageError(
-        "--key names a project of your bridged editor; it cannot be combined with a source selection",
-      );
+  for (const flag of p.flags.keys())
     if (flag !== "help" && !allowed.has(flag))
       throw new UsageError(
-        `'--${flag}' is not an option of a source-based ${command}; see '${command} --help'`,
+        `'--${flag}' is not an option of ${command}; see '${command} --help'`,
       );
-  }
   const use = one(p, "use");
   const spec = one(p, "spec");
   const sources = many(p, "source");
@@ -143,6 +145,11 @@ export function checkManagedArgs(command: ManagedCommand, p: Parsed): void {
   number(p, "ppu");
   one(p, "animation");
   one(p, "pose");
+  if (command === "evaluate") {
+    one(p, "out");
+    evaluateRequest(p);
+    return;
+  }
   if (!one(p, "out"))
     throw new UsageError(
       command === "produce"
@@ -180,6 +187,50 @@ export function checkManagedArgs(command: ManagedCommand, p: Parsed): void {
   );
   if (previewRequest(p).args.mode === "orientation")
     conflict(["profile"], "needs profile mode (--mode profile)");
+}
+
+/** The `evaluate` operation's arguments of the command line (everything but the key). */
+export function evaluateRequest(p: Parsed): Record<string, unknown> {
+  const times = one(p, "times");
+  if (times === undefined) throw new UsageError("evaluate needs --times t,...");
+  const nonNegative = (values: number[], flag: string): number[] => {
+    if (values.some((t) => t < 0))
+      throw new UsageError(`--${flag}: times must not be negative`);
+    return values;
+  };
+  const names = (flag: string): string[] | undefined => {
+    const text = one(p, flag);
+    const list = text?.split(",");
+    if (list?.some((n) => n === ""))
+      throw new UsageError(`--${flag} expects a comma separated list of names`);
+    return list;
+  };
+  const events = one(p, "events");
+  const range =
+    events === undefined
+      ? undefined
+      : nonNegative(numbers(events, "events"), "events");
+  if (
+    range &&
+    (range.length !== 2 || (range[0] as number) > (range[1] as number))
+  )
+    throw new UsageError("--events expects from,to with from <= to");
+  const instances = names("instances");
+  const joints = names("joints");
+  return {
+    times: nonNegative(numbers(times, "times"), "times"),
+    ...(range ? { events: { from: range[0], to: range[1] } } : {}),
+    ...(instances || joints
+      ? {
+          inspect: {
+            ...(instances ? { instances } : {}),
+            ...(joints
+              ? { joints: one(p, "joints") === "all" ? "all" : joints }
+              : {}),
+          },
+        }
+      : {}),
+  };
 }
 
 // ---- destinations -----------------------------------------------------------------------------
@@ -223,8 +274,8 @@ function checkParent(parent: string): void {
 }
 
 /**
- * Check every production destination before anything starts and return the folders the plugin
- * needs. Read-only; the plugin's exclusive creation remains the actual guarantee.
+ * Check every destination that must be new before anything starts and return the folders the
+ * plugin needs. Read-only; exclusive creation remains the actual guarantee.
  */
 export function checkDestinations(
   cwd: string,
@@ -233,6 +284,14 @@ export function checkDestinations(
   const taken: { id: string; dir: string }[] = [];
   const parents = new Map<string, string>();
   for (const job of jobs) {
+    if (job.command === "evaluate") {
+      const out = one(job.parsed, "out");
+      if (out !== undefined && lstatOrNull(resolve(cwd, out)))
+        throw new OperationError(
+          "evaluate.output-exists",
+          `'${resolve(cwd, out)}' already exists; evaluate writes only a new file`,
+        );
+    }
     if (job.command !== "produce") continue;
     const dir = resolve(cwd, one(job.parsed, "out") as string);
     const clash = taken.find(
@@ -271,8 +330,6 @@ export function errorInfo(e: unknown, signal?: AbortSignal): ErrorInfo {
       ...(e.path ? { path: e.path } : {}),
       ...(e.details === undefined ? {} : { details: e.details }),
     };
-  if (e instanceof BridgeUnavailable)
-    return { code: e.code, message: e.message };
   if (signal?.aborted)
     return { code: "cancelled", message: "the invocation was cancelled" };
   return {
@@ -287,15 +344,15 @@ export type Resolve = (
   signal: AbortSignal,
 ) => Promise<Evaluation>;
 
-/** Why an operation reply that never arrived leaves the destination in doubt. */
+/** A production whose outcome never arrived leaves its destination in doubt. */
 const uncertain = (e: unknown, output: string): unknown =>
-  e instanceof BridgeUnavailable
+  e instanceof HandoffError && e.dispatched
     ? new OperationError(e.code, e.message, { uncertain: true, output })
     : e;
 
 /**
- * One job against the owned editor. `outcome.result` is set as soon as the files are confirmed
- * written, so a later failure never hides what was published.
+ * One job against the owned editor. `outcome.result` is set as soon as the output is confirmed,
+ * so a later failure never hides what was published.
  */
 async function execute(
   client: Caller,
@@ -307,7 +364,7 @@ async function execute(
 ): Promise<void> {
   const p = job.parsed;
   const profile = one(p, "profile") ?? resolved.defaultProfile;
-  const out = one(p, "out") as string;
+  const out = one(p, "out");
   if (job.command === "produce" && !profile)
     throw new OperationError(
       "produce.profile-required",
@@ -330,12 +387,10 @@ async function execute(
   signal.throwIfAborted();
   const diagnostics = (resolved.authored as { diagnostics?: unknown[] })
     ?.diagnostics;
-  const described = {
-    target,
-    ...(diagnostics?.length ? { diagnostics } : {}),
-  };
+  const notes = diagnostics?.length ? { diagnostics } : {};
+  const described = { target, ...notes };
   if (job.command === "produce") {
-    const dir = resolve(io.cwd, out);
+    const dir = resolve(io.cwd, out as string);
     const produced = await produceOperation(
       client,
       key,
@@ -346,6 +401,20 @@ async function execute(
       throw uncertain(e, dir);
     });
     outcome.result = { ...described, ...produced };
+  } else if (job.command === "evaluate") {
+    const evaluation = await evaluateOperation(
+      client,
+      { key, ...evaluateRequest(p) },
+      signal,
+    );
+    signal.throwIfAborted();
+    if (out === undefined) outcome.result = { evaluation, ...notes };
+    else {
+      const file = resolve(io.cwd, out);
+      const w = await writeNewFile(file, `${JSON.stringify(evaluation)}\n`);
+      if (!w.ok) throw new OperationError(w.code, w.message);
+      outcome.result = { file, ...notes };
+    }
   } else {
     const request = previewRequest(p);
     const args = { ...request.args };
@@ -358,12 +427,7 @@ async function execute(
       client,
       key,
       { ...request, args },
-      {
-        cwd: io.cwd,
-        out,
-        overwrite: has(p, "overwrite"),
-        replaceStills: false,
-      },
+      { cwd: io.cwd, out: out as string, overwrite: has(p, "overwrite") },
       signal,
     );
     outcome.result = { ...described, ...written };
@@ -493,7 +557,8 @@ function unlessAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 
 /**
  * Build this checkout's plugin into the new disposable profile, start the editor on it with only
- * the planned permissions, run `body` over its bridge and verify the shutdown.
+ * the planned permissions, run `body` over its file handoff and verify the shutdown. The handoff
+ * directory lives in the profile, so it is removed only after the editor is confirmed gone.
  */
 export const ownedHost: HostedRun = async (plan, signal, body) => {
   let entered = false;
@@ -503,6 +568,7 @@ export const ownedHost: HostedRun = async (plan, signal, body) => {
     signal.throwIfAborted();
     const exe = findBlockbenchExecutable(plan.env);
     let bundle = "";
+    let exchange = "";
     await withHost(
       {
         exe,
@@ -512,31 +578,32 @@ export const ownedHost: HostedRun = async (plan, signal, body) => {
           bundle = await buildProductPlugin(
             join(profile, "asset-bench-plugin"),
           );
-          await grantPluginPermissions(profile, plan.grants);
+          exchange = join(profile, "asset-bench-data");
+          await mkdir(exchange);
+          await grantPluginPermissions(profile, [exchange, ...plan.grants]);
         },
       },
       async (host) => {
         entered = true;
         const start = async () => {
-          const { page } = await attachEditor(host);
-          await verifyOwnedEditor(page, host.profile);
-          await loadProductPlugin(page, bundle);
-          return { page, client: await connectOwnedBridge(host, page) };
+          const attached = await attachEditor(host);
+          await verifyOwnedEditor(attached.page, host.profile);
+          await loadProductPlugin(attached.page, bundle);
+          return localChannel(
+            attached.page,
+            exchange,
+            editorLost(host, attached),
+          );
         };
-        let session: Awaited<ReturnType<typeof start>>;
+        let client: Caller;
         try {
           signal.throwIfAborted();
-          session = await unlessAborted(start(), signal);
+          client = await unlessAborted(start(), signal);
         } catch (e) {
           startError = e;
           return;
         }
-        try {
-          await body(session.client);
-        } finally {
-          session.client.close();
-          await stopOwnedBridge(session.page);
-        }
+        await body(client);
       },
     );
   } catch (e) {

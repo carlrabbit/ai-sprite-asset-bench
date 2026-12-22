@@ -1,24 +1,19 @@
 /**
  * Bootstrap of one owned editor over its verified loopback debug endpoint: attach, check that the
- * renderer belongs to the disposable profile, load a plugin and start the product bridge. CDP is
- * used only for this bootstrap, identity checks and shutdown; asset operations go through the
- * authenticated native bridge.
+ * renderer belongs to the disposable profile and load a plugin. CDP is also the control route of
+ * the product's operations; their data is exchanged in files.
  */
-import { randomBytes } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join, win32 } from "node:path";
 import type { Browser, Page } from "playwright-core";
-import { PRODUCT_VERSION } from "../bridge/version";
-import { BridgeClient } from "../bridge-client/client";
+import { PRODUCT_VERSION } from "../product";
 import {
   awaitDebugEndpoint,
   type Host,
-  ownedNow,
   STARTUP_TIMEOUT_MS,
   supervise,
   waitFor,
 } from "./host";
-import { snapshotListeners, withDeadline } from "./process";
 
 export const PRODUCT_ID = "ai_sprite_asset_bench";
 export const HOST_ARGS = [
@@ -28,8 +23,8 @@ export const HOST_ARGS = [
 const PLUGIN_TIMEOUT_MS = 10_000;
 
 /**
- * Pre-grant the product plugin's scoped permissions in a disposable profile (read once at editor
- * startup): loopback `net` for the bridge and `fs` for exactly the listed directories.
+ * Pre-grant the product plugin's scoped permission in a disposable profile (read once at editor
+ * startup): `fs` for exactly the listed directories.
  */
 export async function grantPluginPermissions(
   profile: string,
@@ -39,10 +34,7 @@ export async function grantPluginPermissions(
     join(profile, "plugin_permissions.json"),
     JSON.stringify({
       [PRODUCT_ID]: {
-        allowed: {
-          net: true,
-          ...(directories.length ? { fs: { directories } } : {}),
-        },
+        allowed: directories.length ? { fs: { directories } } : {},
       },
     }),
   );
@@ -170,69 +162,28 @@ export async function loadProductPlugin(
       ),
     PLUGIN_TIMEOUT_MS,
   );
-}
-
-type PageBridge = {
-  bridge: {
-    start(o: { port: number; token: string }): Promise<{ port: number }>;
-    stop(): Promise<void>;
-  };
-};
-
-/**
- * Start the plugin's bridge on an ephemeral loopback port with a fresh secret, verify that the
- * listener belongs to the owned tree and connect to it. The secret never leaves this process
- * except into that editor.
- */
-export async function connectOwnedBridge(
-  host: Host,
-  page: Page,
-): Promise<BridgeClient> {
-  const token = randomBytes(32).toString("hex");
-  const { port } = await supervise("bridge start", STARTUP_TIMEOUT_MS, () =>
-    page.evaluate(
-      async (t) =>
-        await (
-          globalThis as unknown as { AiSpriteAssetBench: PageBridge }
-        ).AiSpriteAssetBench.bridge.start({ port: 0, token: t }),
-      token,
-    ),
-  );
-  host.ports = [...(host.ports ?? []), port];
-  const owned = new Set((await ownedNow(host)).map((p) => p.pid));
-  const listeners = (await snapshotListeners()).filter((l) => l.port === port);
-  if (
-    listeners.length === 0 ||
-    listeners.some((l) => l.address !== "127.0.0.1" || !owned.has(l.pid))
-  )
-    throw new Error(
-      `the bridge listener on port ${port} is not a loopback listener of the owned host`,
-    );
-  const client = new BridgeClient(
-    { host: "127.0.0.1", port, token },
-    { clientName: "asset-cli-owned", connectTimeoutMs: 10_000 },
-  );
-  const hello = await client.open();
-  if (hello.plugin.version !== PRODUCT_VERSION) {
-    client.close();
-    throw new Error(
-      `the loaded plugin is version ${hello.plugin.version}, not ${PRODUCT_VERSION} of this checkout`,
-    );
-  }
-  return client;
-}
-
-/** Best-effort bounded stop of the bridge before the host is shut down. */
-export async function stopOwnedBridge(page: Page): Promise<void> {
-  await withDeadline(
+  const version = await page.evaluate(
     () =>
-      page.evaluate(
-        async () =>
-          await (
-            globalThis as unknown as { AiSpriteAssetBench: PageBridge }
-          ).AiSpriteAssetBench.bridge.stop(),
-      ),
-    5_000,
-    "bridge stop",
-  ).catch(() => {});
+      (globalThis as unknown as { AiSpriteAssetBench: { version: string } })
+        .AiSpriteAssetBench.version,
+  );
+  if (version !== PRODUCT_VERSION)
+    throw new Error(
+      `the loaded plugin is version ${version}, not ${PRODUCT_VERSION} of this checkout`,
+    );
+}
+
+/** Settles with a reason if the editor's page, connection or process goes away. */
+export function editorLost(
+  host: Host,
+  { browser, page }: Attached,
+): Promise<string> {
+  return new Promise((resolve) => {
+    page.once("crash", () => resolve("the editor page crashed"));
+    page.once("close", () => resolve("the editor page closed"));
+    browser.once("disconnected", () =>
+      resolve("the connection to the editor was lost"),
+    );
+    void host.child.exited.then(() => resolve("the editor process exited"));
+  });
 }

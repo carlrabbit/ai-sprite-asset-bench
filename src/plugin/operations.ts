@@ -1,15 +1,8 @@
-// Reusable realization operations. Transport independent: plain data in, plain data out, no CDP,
-// no UI, no transport. The plugin exposes them through `AiSpriteAssetBench` and the editor action.
+// Reusable realization operations. Caller independent: plain data in, plain data out, no CDP,
+// no UI, no files of the caller. The plugin exposes them through `AiSpriteAssetBench` and the editor action.
 
 import { restFrames } from "../authoring/faces";
 import { toBase64 } from "../authoring/wire";
-import {
-  BudgetError,
-  fitCount,
-  imageFits,
-  LengthBudget,
-  RESPONSE_BUDGET,
-} from "../bridge/budget";
 import {
   type CompileResult,
   compileBundle,
@@ -17,6 +10,13 @@ import {
   formatDiagnostic,
   type ResolvedModel,
 } from "../domain";
+import {
+  BudgetError,
+  fitCount,
+  imageFits,
+  LengthBudget,
+  RESPONSE_BUDGET,
+} from "../domain/budget";
 import { matQuat } from "../domain/math";
 import {
   EDITOR_MAX_STRING_LENGTH,
@@ -73,6 +73,7 @@ import {
   liveDetailCount,
   prepareDetail,
 } from "./detail";
+import type { EmitFile } from "./local-operations";
 import {
   type Evaluation,
   evaluateAt,
@@ -88,6 +89,7 @@ import {
   captureViewports,
   composeSheet,
   encodePng,
+  encodePngFile,
   FLAT_LIGHTING,
   gatherScene,
   type Lighting,
@@ -827,7 +829,7 @@ function overBudget(
   const fits = fitCount(used, done, budgets.response);
   return new BudgetError(
     code,
-    `the response for ${total} ${what} is larger than one bridge response can carry (${budgets.response} characters; about ${used} after ${done} ${what}); split the request into calls of about ${fits} or fewer ${what}`,
+    `the result for ${total} ${what} is larger than one result document can carry (${budgets.response} characters; about ${used} after ${done} ${what}); split the request into calls of about ${fits} or fewer ${what}`,
   );
 }
 
@@ -1152,7 +1154,7 @@ function evaluateNow(req: EvaluateRequest): EvaluateResult {
         return fail(
           "motion",
           "motion.events-too-many",
-          `the ${events.length} event occurrences alone serialize to more than one response can carry (${budget.limit} characters); request a narrower interval`,
+          `the ${events.length} event occurrences alone serialize to more than one result document can carry (${budget.limit} characters); request a narrower interval`,
           { key: req.key },
         );
     } catch (e) {
@@ -1196,7 +1198,7 @@ function evaluateNow(req: EvaluateRequest): EvaluateResult {
       return fail(
         "motion",
         "motion.response-too-large",
-        "the rig description alone exceeds one response; select fewer instances",
+        "the rig description alone exceeds one result document; select fewer instances",
         { key: req.key },
       );
   }
@@ -1224,7 +1226,7 @@ function evaluateNow(req: EvaluateRequest): EvaluateResult {
     return fail(
       "motion",
       "motion.response-too-large",
-      `the serialized response is ${total} characters, more than one bridge response can carry (${EDITOR_MAX_STRING_LENGTH}); split the request`,
+      `the serialized result is ${total} characters, more than one result document can carry (${EDITOR_MAX_STRING_LENGTH}); split the request`,
       { key: req.key },
     );
   return result;
@@ -1738,6 +1740,8 @@ export interface PreviewView {
   readonly coveredPixels: number;
   /** Base64 PNG (RGBA8, straight alpha); absent when views were not requested. */
   readonly png?: string;
+  /** The same PNG as a file of the caller's operation directory, instead of `png`. */
+  readonly pngFile?: string;
 }
 
 export interface PreviewData {
@@ -1777,7 +1781,8 @@ export interface PreviewData {
   readonly hostScale: number;
   readonly views: readonly PreviewView[];
   readonly sheet?: {
-    readonly png: string;
+    readonly png?: string;
+    readonly pngFile?: string;
     readonly width: number;
     readonly height: number;
     readonly sheetScale: number;
@@ -1805,7 +1810,9 @@ export interface PreviewData {
     readonly offset: readonly [number, number];
     readonly timing: AnimationTiming;
     /** Base64 APNG (RGBA8, straight alpha). */
-    readonly apng: string;
+    readonly apng?: string;
+    /** The same APNG as a file of the caller's operation directory, instead of `apng`. */
+    readonly apngFile?: string;
   }[];
 }
 
@@ -1818,11 +1825,15 @@ export type PreviewResult = Outcome<{ readonly preview: PreviewData }>;
  * are not touched; an orientation preview of a posed asset re-lays the project out at rest and
  * always puts the previous pose back (even on failure).
  */
-export function preview(req: PreviewRequest): Promise<PreviewResult> {
-  return exclusive(() => previewNow(req));
+export function preview(
+  req: PreviewRequest,
+  /** Deliver encoded images as binary files instead of base64 strings in the result. */
+  emit?: EmitFile,
+): Promise<PreviewResult> {
+  return exclusive(() => previewNow(req, emit));
 }
 
-function previewNow(req: PreviewRequest): PreviewResult {
+function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
   const r = record(req.key);
   if (!r)
     return fail(
@@ -1979,7 +1990,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
       if (count * MIN_FRAME_CHARS > budgets.response)
         return bad(
           "preview.response-too-large",
-          `${count} animation frames cannot be described in one bridge response (${budgets.response} characters); animate a shorter interval or lower fps`,
+          `${count} animation frames cannot be described in one result document (${budgets.response} characters); animate a shorter interval or lower fps`,
         );
       timing = animationTiming(from, to, fps, loop);
     } catch (e) {
@@ -2175,8 +2186,12 @@ function previewNow(req: PreviewRequest): PreviewResult {
     const refuse = (what: string): PreviewResult =>
       bad(
         "preview.response-too-large",
-        `the encoded response (${what}) would be larger than one bridge response can carry (${budgets.response} characters; ${respBudget.used} so far); request fewer views or times per call, a smaller pixels_per_unit, or no per-view images`,
+        `the encoded result (${what}) would be larger than one result document can carry (${budgets.response} characters; ${respBudget.used} so far); request fewer views or times per call, a smaller pixels_per_unit, or no per-view images`,
       );
+    const still = (image: Parameters<typeof encodePng>[0]) =>
+      emit
+        ? { pngFile: emit("png", encodePngFile(image)) }
+        : { png: encodePng(image) };
     const views: PreviewView[] = [];
     let animations: PreviewData["animations"];
     if (timing) {
@@ -2214,7 +2229,9 @@ function previewNow(req: PreviewRequest): PreviewResult {
           height: canvas.height,
           offset: canvas.offset,
           timing: played,
-          apng: toBase64(bytes),
+          ...(emit
+            ? { apngFile: emit("apng", bytes) }
+            : { apng: toBase64(bytes) }),
         };
         if (!respBudget.addJson(item)) return refuse("the animations");
         out.push(item);
@@ -2235,13 +2252,11 @@ function previewNow(req: PreviewRequest): PreviewResult {
         offset: view.offset,
         coveredPixels: view.covered,
         ...(includeViews
-          ? {
-              png: encodePng({
-                width: view.width,
-                height: view.height,
-                data: view.rgba,
-              }),
-            }
+          ? still({
+              width: view.width,
+              height: view.height,
+              data: view.rgba,
+            })
           : {}),
       };
       // Account the view's real bytes (image text + metadata) before encoding the next one.
@@ -2273,7 +2288,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
         );
       const composed = composeSheet(sheetViews, sheetOptions);
       sheet = {
-        png: encodePng(composed.image),
+        ...still(composed.image),
         width: composed.image.width,
         height: composed.image.height,
         sheetScale: composed.layout.sheetScale,
@@ -2288,7 +2303,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
         })),
       };
     }
-    if (sheet && !respBudget.add(sheet.png.length + 2048))
+    if (sheet && !respBudget.add((sheet.png?.length ?? 0) + 2048))
       return refuse("the contact sheet");
     const motion = plan0.motion;
     const staticInspection = Boolean(r.options.staticInspection);
@@ -2350,7 +2365,7 @@ function previewNow(req: PreviewRequest): PreviewResult {
     if (total > EDITOR_MAX_STRING_LENGTH)
       return bad(
         "preview.response-too-large",
-        `the serialized response is ${total} characters, more than one bridge response can carry (${EDITOR_MAX_STRING_LENGTH}); request fewer views or times per call`,
+        `the serialized result is ${total} characters, more than one result document can carry (${EDITOR_MAX_STRING_LENGTH}); request fewer views or times per call`,
       );
     return result;
   } catch (e) {
@@ -2371,8 +2386,8 @@ export interface ProduceRequest {
   /** Absolute path of the NEW package directory; its parent must exist and be writable by the plugin. */
   readonly outputDir: string;
   /**
-   * Explicit editor action only: may show the native folder-permission prompt. The bridge and its clients
-   * never set it (a noninteractive call is refused with setup instructions instead).
+   * Explicit editor action only: may show the native folder-permission prompt. Command-line
+   * invocations never set it (a noninteractive call is refused with setup instructions instead).
    */
   readonly interactive?: boolean;
 }

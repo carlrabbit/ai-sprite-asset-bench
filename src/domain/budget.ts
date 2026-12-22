@@ -8,7 +8,7 @@
  * - **Raw images.** Each image is one buffer; its size is checked from its dimensions before it
  *   is allocated. There is no total over a request.
  */
-import { EDITOR_MAX_STRING_LENGTH } from "../domain/representation";
+import { EDITOR_MAX_STRING_LENGTH } from "./representation";
 
 /** Allowance for the response envelope (result wrapper and ids) around accumulated parts. */
 export const ENVELOPE_CHARS = 1024 * 1024;

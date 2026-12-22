@@ -1,5 +1,5 @@
-// Command definitions: the one source of help text and of the options `produce` and `preview`
-// accept.
+// Command definitions: the one source of help text and of the options `produce`, `preview` and
+// `evaluate` accept.
 
 export interface OptionDef {
   /** Flag name without `--`. */
@@ -71,10 +71,8 @@ const SOURCE_OPTIONS: readonly OptionDef[] = [
 
 const SELECTION = [...MODEL_OPTIONS, ...SOURCE_OPTIONS];
 
-const BRIDGE_NOTE =
-  "Uses an editor bridge you started (AI_SPRITE_BRIDGE_PORT / AI_SPRITE_BRIDGE_TOKEN, loopback only). Never starts an editor.";
 const MANAGED_NOTE =
-  "With a source selection the command builds this checkout's plugin, starts its own isolated Blockbench (BLOCKBENCH_EXE or the per-user install), and verifies its shutdown before reporting success. AI_SPRITE_BRIDGE_* is ignored. Sources are trusted code evaluated by Bun.";
+  "The command builds this checkout's plugin, starts its own isolated Blockbench (BLOCKBENCH_EXE or the per-user install), and verifies its shutdown before reporting success. It never attaches to an editor you started. Sources are trusted code evaluated by Bun.";
 
 const PREVIEW_OPTIONS: readonly OptionDef[] = [
   opt("out", "output file (.png, or .apng with --animate)", "<file>"),
@@ -225,20 +223,12 @@ export const COMMANDS: readonly CommandDef[] = [
   {
     name: "produce",
     group: "Production and preview",
-    summary: "write the sprite package of a selection (or of a bridged key)",
-    usage: [
-      "produce <model or source selection> --out <new directory>",
-      "produce --key <k> --profile <id> --out <new directory>",
-    ],
-    options: [
-      ...PRODUCE_OPTIONS,
-      ...SELECTION,
-      opt("key", "project of an explicitly bridged editor", "<k>"),
-    ],
+    summary: "write the sprite package of a selection",
+    usage: ["produce <model or source selection> --out <new directory>"],
+    options: [...PRODUCE_OPTIONS, ...SELECTION],
     notes: [
       "Existing destinations are never replaced or merged; manifest.json is written last.",
       MANAGED_NOTE,
-      `With --key: ${BRIDGE_NOTE}`,
     ],
     examples: [
       "produce --use model.window.frame --param width_cm=240 --out .tmp/window",
@@ -251,7 +241,6 @@ export const COMMANDS: readonly CommandDef[] = [
     usage: [
       "preview <model or source selection> --out <file.png>",
       "preview <selection> --animate --profile <id> --out <name.apng>",
-      "preview --key <k> --out <file.png>",
     ],
     options: [
       ...PREVIEW_OPTIONS,
@@ -260,16 +249,38 @@ export const COMMANDS: readonly CommandDef[] = [
         "static-inspection",
         "realize a composition without evaluating motion",
       ),
-      opt("key", "project of an explicitly bridged editor", "<k>"),
     ],
     notes: [
-      "With a source selection existing files are refused unless --overwrite is given.",
+      "Existing files are refused unless --overwrite is given.",
       MANAGED_NOTE,
-      `With --key: ${BRIDGE_NOTE} Still PNGs replace existing files; APNGs need --overwrite.`,
     ],
     examples: [
       "preview --use model.container.drink_can --mode profile --out .tmp/can.png",
       "preview --source productions/motion_reference/humanoid.ts --asset worker --animation humanoid_walk --profile motion_review --animate --views side --out .tmp/walk.apng",
+    ],
+  },
+  {
+    name: "evaluate",
+    group: "Production and preview",
+    summary: "exact-time scene samples of an animated target",
+    usage: [
+      "evaluate <model or source selection> --times t,... [--out <file.json>]",
+    ],
+    options: [
+      opt("times", "exact times in seconds, in the order to report", "t,..."),
+      opt("instances", "instances to inspect", "a,b"),
+      opt("joints", "joints to inspect", "all|a,b"),
+      opt("events", "event occurrences in a closed interval", "from,to"),
+      opt("out", "write the result to a NEW file", "<file.json>"),
+      ...SELECTION,
+    ],
+    notes: [
+      "The target must be animated: an asset with --animation, or a composition with motion.",
+      "Without --out the result is {ok, evaluation}; with it, the file holds the evaluation and stdout names the file.",
+      MANAGED_NOTE,
+    ],
+    examples: [
+      "evaluate --source productions/motion_reference/humanoid.ts --asset worker --animation humanoid_walk --times 0,0.5,0 --joints all",
     ],
   },
   {
@@ -285,46 +296,6 @@ export const COMMANDS: readonly CommandDef[] = [
       MANAGED_NOTE,
     ],
     examples: ["batch --file .tmp/jobs.json"],
-  },
-  {
-    name: "realize",
-    group: "Bridged editor session (needs AI_SPRITE_BRIDGE_PORT / _TOKEN)",
-    summary: "create a generated project in your editor",
-    usage: ["realize <model or source selection> --key <k>"],
-    options: [
-      ...SELECTION,
-      opt("key", "ownership key", "<k>"),
-      opt("replace", "replace the project this key already owns"),
-      opt("time", "time of an animated target, in seconds", "<s>"),
-      opt("static-inspection", "structure only, no motion evaluation"),
-    ],
-    notes: [BRIDGE_NOTE],
-    examples: ["realize --use model.window.frame --key window"],
-  },
-  {
-    name: "evaluate",
-    group: "Bridged editor session (needs AI_SPRITE_BRIDGE_PORT / _TOKEN)",
-    summary: "exact-time scene samples of an animated project",
-    usage: ["evaluate --key <k> --times t,..."],
-    options: [
-      opt("key", "ownership key", "<k>"),
-      opt("times", "exact times in seconds", "t,..."),
-      opt("instances", "instances to inspect", "a,b"),
-      opt("joints", "joints to inspect", "all|a,b"),
-      opt("events", "event occurrences in an interval", "from,to"),
-      opt("out", "write the result to a new file", "<file.json>"),
-    ],
-    notes: [BRIDGE_NOTE],
-    examples: ["evaluate --key scene --times 0,0.5"],
-  },
-  {
-    name: "release",
-    group: "Bridged editor session (needs AI_SPRITE_BRIDGE_PORT / _TOKEN)",
-    summary: "close a generated project",
-    usage: ["release --key <k>"],
-    options: [opt("key", "ownership key", "<k>")],
-    notes: [BRIDGE_NOTE],
-    examples: ["release --key window"],
   },
   {
     name: "reference",

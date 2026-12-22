@@ -34,6 +34,8 @@ export interface GroupContext {
   readonly page: Page;
   /** Owned, disposable directory for generated .bbmodel files (inside the run's ignored profile). */
   readonly artifactDir: string;
+  /** Owned directory of the product's file handoff (granted to the plugin). */
+  readonly exchangeDir: string;
   readonly records: ScenarioRecord[];
   /** Establish the product plugin if it is not loaded (idempotent), probe helpers included. */
   ensureProduct(): Promise<void>;
@@ -53,10 +55,13 @@ export async function makeContext(
 ): Promise<GroupContext> {
   const artifactDir = join(profile, "m0003-artifacts");
   await mkdir(artifactDir, { recursive: true });
+  const exchangeDir = join(profile, "asset-bench-data");
+  await mkdir(exchangeDir, { recursive: true });
   const records: ScenarioRecord[] = [];
   const ctx: GroupContext = {
     page,
     artifactDir,
+    exchangeDir,
     records,
     async ensureProduct() {
       const loaded = await page.evaluate(() =>

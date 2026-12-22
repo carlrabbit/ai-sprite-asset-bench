@@ -499,11 +499,11 @@ export async function motion(ctx: GroupContext): Promise<void> {
       const art = join(ROOT, ".tmp", "m0005");
       await mkdir(art, { recursive: true });
       if (p.sheet) {
-        const img = decodePng(fromBase64(p.sheet.png));
+        const img = decodePng(fromBase64(p.sheet.png as string));
         expect(img.width).toBeGreaterThan(8);
         await writeFile(
           join(art, "temporal-sheet.png"),
-          fromBase64(p.sheet.png),
+          fromBase64(p.sheet.png as string),
         );
       }
     },

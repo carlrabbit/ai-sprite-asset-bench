@@ -1,10 +1,10 @@
 // `bun run asset -- <command>`: the repository's offline interface. Operation results are one JSON
 // document on stdout; failures exit non-zero with { ok:false, error:{ code, message } }. Help and
-// `--format markdown` reference output are text. Source-based produce/preview and batch own their
-// editor; --key commands talk to an explicitly configured bridge and never print the token.
+// `--format markdown` reference output are text. produce, preview, evaluate and batch own their
+// editor; every other command is pure.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { type Authored, author } from "../authoring/asset";
 import {
   CATALOG_PATH,
@@ -30,30 +30,18 @@ import { formatJson } from "../authoring/json";
 import type { LoadedRegistry } from "../authoring/registry";
 import { sizeOf } from "../authoring/spatial";
 import { AuthoringError, type Scalar } from "../authoring/types";
-import {
-  BridgeClient,
-  BridgeUnavailable,
-  endpointFromEnv,
-} from "../bridge-client/client";
 import { has, many, one, type Parsed, parseArgs, UsageError } from "./args";
+import { OperationError } from "./channel";
 import { commandByName, commandHelp, overview } from "./commands";
 import {
   checkDestinations,
   checkManagedArgs,
+  checkRemovedFlags,
   type ManagedCommand,
   type ManagedJob,
   type RunDependencies,
   runJobs,
-  SOURCE_FLAGS,
-  selectsSources,
 } from "./managed";
-import {
-  OperationError,
-  previewOperation,
-  previewRequest,
-  produceOperation,
-  releaseOperation,
-} from "./operations";
 import {
   ReferenceTopicError,
   TOPICS,
@@ -61,12 +49,9 @@ import {
   topicText,
 } from "./reference-topics";
 import {
-  authoredSummary,
   loadReg,
-  numbers,
   paramsOf,
   parseValue,
-  realizeRequest,
   sceneSummary,
   select,
   summarize,
@@ -137,46 +122,7 @@ function propPredicate(text: string): {
   };
 }
 
-async function bridge(io: Io): Promise<BridgeClient> {
-  const e = endpointFromEnv(io.env);
-  if (!e.ok) throw new BridgeUnavailable(e.code, e.message);
-  const c = new BridgeClient(e.endpoint, { clientName: "asset-cli" });
-  await c.open();
-  return c;
-}
-
-async function withBridge<T>(
-  io: Io,
-  body: (client: BridgeClient) => Promise<T>,
-): Promise<T> {
-  const client = await bridge(io);
-  try {
-    return await body(client);
-  } finally {
-    client.close();
-  }
-}
-
-/** Flags that select or configure sources; they have no meaning for a bridged key. */
-const SOURCE_ONLY = [
-  ...SOURCE_FLAGS,
-  "param",
-  "variant",
-  "name",
-  "profile-source",
-  "animation",
-  "pose",
-];
-
-function checkBridged(command: ManagedCommand, p: Parsed): void {
-  const given = SOURCE_ONLY.filter((f) => has(p, f));
-  if (given.length)
-    throw new UsageError(
-      `${command} takes either --key (a project of your bridged editor) or a source selection, not both (--${given.join(", --")})`,
-    );
-}
-
-/** Run one source-based produce/preview against an editor owned by this invocation. */
+/** Run one source-based command against an editor owned by this invocation. */
 async function oneShot(
   io: Io,
   command: ManagedCommand,
@@ -263,6 +209,7 @@ function parseBatch(text: string): ManagedJob[] {
 }
 
 async function batch(io: Io, p: Parsed): Promise<number> {
+  checkRemovedFlags(p);
   const extra = [...p.flags.keys()].filter((f) => f !== "file");
   if (extra.length || p.positional.length > 1)
     throw new UsageError("batch takes only --file <jobs.json>");
@@ -657,134 +604,19 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           2,
         );
       }
-      case "realize": {
-        const key = one(p, "key");
-        if (!key) throw new UsageError("realize needs --key");
-        const reg = await loadReg(io, p);
-        const chosen = select(io, p, reg);
-        const request = realizeRequest(chosen, p);
-        return await withBridge(io, async (c) => {
-          const r = (await c.call("realize", {
-            ...request,
-            key,
-            ...(has(p, "static-inspection")
-              ? { options: { staticInspection: true } }
-              : {}),
-            ...(has(p, "replace") ? { replace: true } : {}),
-          })) as { ok: boolean; failure?: { message?: string } };
-          const authored = authoredSummary(chosen);
-          const body = { ...(authored ? { authored } : {}), result: r };
-          if (!r.ok)
-            return fail(
-              io,
-              "realize.failed",
-              JSON.stringify(r.failure?.message ?? r),
-              body,
-            );
-          return ok(io, body);
-        });
-      }
-      case "evaluate": {
-        const key = one(p, "key");
-        const times = one(p, "times");
-        if (!key || times === undefined)
-          throw new UsageError("evaluate needs --key and --times t,...");
-        const events = one(p, "events");
-        const range = events ? numbers(events, "events") : null;
-        if (range && range.length !== 2)
-          throw new UsageError("--events expects from,to");
-        const instances = one(p, "instances")?.split(",");
-        const joints = one(p, "joints");
-        const inspect =
-          instances || joints
-            ? {
-                ...(instances ? { instances } : {}),
-                ...(joints
-                  ? { joints: joints === "all" ? "all" : joints.split(",") }
-                  : {}),
-              }
-            : undefined;
-        const c = await bridge(io);
-        try {
-          const r = (await c.call("evaluate", {
-            key,
-            times: numbers(times, "times"),
-            ...(range ? { events: { from: range[0], to: range[1] } } : {}),
-            ...(inspect ? { inspect } : {}),
-          })) as { ok: boolean; failure?: { message?: string } };
-          if (!r.ok)
-            return fail(
-              io,
-              "evaluate.failed",
-              String(r.failure?.message ?? "evaluation failed"),
-              { result: r },
-            );
-          const out = one(p, "out");
-          if (out) {
-            const abs = resolve(io.cwd, out);
-            mkdirSync(dirname(abs), { recursive: true });
-            writeFileSync(abs, `${JSON.stringify(r)}\n`, { flag: "wx" });
-            return ok(io, { file: abs });
-          }
-          return ok(io, { evaluation: r });
-        } finally {
-          c.close();
-        }
-      }
-      case "preview": {
-        if (selectsSources(p)) return await oneShot(io, "preview", argv, p);
-        const key = one(p, "key");
-        const out = one(p, "out");
-        if (!key || !out)
-          throw new UsageError(
-            "preview needs --out <file.png> and a source selection or --key",
-          );
-        checkBridged("preview", p);
-        const request = previewRequest(p);
-        return await withBridge(io, async (c) =>
-          ok(
-            io,
-            await previewOperation(c, key, request, {
-              cwd: io.cwd,
-              out,
-              overwrite: has(p, "overwrite"),
-              replaceStills: true,
-            }),
-          ),
+      case "produce":
+      case "preview":
+      case "evaluate":
+        return await oneShot(io, cmd, argv, p);
+      case "realize":
+      case "release":
+        return fail(
+          io,
+          "usage",
+          `'${cmd}' was removed: there are no editor sessions; produce, preview and evaluate each run their own editor from a source selection (see 'bun run asset -- help')`,
+          {},
+          2,
         );
-      }
-      case "produce": {
-        if (selectsSources(p)) return await oneShot(io, "produce", argv, p);
-        const key = one(p, "key");
-        const out = one(p, "out");
-        if (!key || !out)
-          throw new UsageError(
-            "produce needs --out <new directory> and a source selection or --key",
-          );
-        checkBridged("produce", p);
-        const profile = one(p, "profile");
-        if (!profile)
-          throw new UsageError(
-            "produce --key needs --profile <production id> (an authored asset's default is '<asset name>_production')",
-          );
-        return await withBridge(io, async (c) => {
-          const produced = await produceOperation(
-            c,
-            key,
-            profile,
-            isAbsolute(out) ? out : resolve(io.cwd, out),
-          );
-          return ok(io, produced);
-        });
-      }
-      case "release": {
-        const key = one(p, "key");
-        if (!key) throw new UsageError("release needs --key");
-        return await withBridge(io, async (c) => {
-          await releaseOperation(c, key);
-          return ok(io, { released: key });
-        });
-      }
       case "batch":
         return await batch(io, p);
       case "reference":
@@ -805,7 +637,6 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         ...(e.path ? { path: e.path } : {}),
         ...(e.details === undefined ? {} : { details: e.details }),
       });
-    if (e instanceof BridgeUnavailable) return fail(io, e.code, e.message);
     if (e instanceof OperationError)
       return fail(io, e.code, e.message, e.extra);
     if (e instanceof ReferenceTopicError) return fail(io, e.code, e.message);

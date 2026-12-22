@@ -40,15 +40,15 @@ test(
       {
         exe: findBlockbenchExecutable(),
         label: "cdp",
-        // Test-owned disposable profile only: pre-grant the plugin's scoped loopback `net`
-        // permission (read once at editor startup) so the bridge can start non-interactively,
-        // and its `fs` permission for the run's own artifact directory (sprite production output).
-        // Nothing outside the run's profile is granted.
+        // Test-owned disposable profile only: pre-grant the plugin's scoped `fs` permission (read
+        // once at editor startup) for the run's own artifact and file handoff directories and the
+        // two ignored review folders of the checkout. Nothing else is granted.
         prepare: async (profile) => {
           await mkdir(MOTION_REVIEW_DIR, { recursive: true });
           await mkdir(ORIENTED_REVIEW_DIR, { recursive: true });
           await grantPluginPermissions(profile, [
             join(profile, "m0003-artifacts"),
+            join(profile, "asset-bench-data"),
             MOTION_REVIEW_DIR,
             ORIENTED_REVIEW_DIR,
           ]);

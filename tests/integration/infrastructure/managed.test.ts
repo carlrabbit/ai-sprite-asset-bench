@@ -1,4 +1,4 @@
-// Managed produce/preview/batch without an editor: real argument handling, real source evaluation
+// Managed produce/preview/evaluate/batch without an editor: real argument handling, real source evaluation
 // and real destination checks around a recording stand-in for the owned host; plus the real owned
 // host against executables that cannot become an editor.
 import { afterAll, describe, expect, test } from "bun:test";
@@ -14,10 +14,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { BridgeUnavailable } from "../../../src/bridge-client/client";
+import { type Caller, HandoffError } from "../../../src/cli/channel";
 import { type Io, run } from "../../../src/cli/main";
 import type { HostedRun, HostPlan } from "../../../src/cli/managed";
-import type { Caller } from "../../../src/cli/operations";
 import { isWithin } from "../../../src/host/editor";
 import { TMP_ROOT } from "../../../src/host/host";
 import { buildProductPlugin } from "../../../src/host/plugin-build";
@@ -43,34 +42,55 @@ type Behavior = (call: Call, index: number) => unknown;
 function standIn(behavior: Behavior = () => undefined, cleanup: string[] = []) {
   const calls: Call[] = [];
   const plans: HostPlan[] = [];
+  /** Stand-in artifacts the preview reply names, as the plugin would have staged them. */
+  const staged = (name: string): string => {
+    const path = join(scratch(), name);
+    writeFileSync(path, name);
+    return path;
+  };
+  const reply = (value: unknown) => ({
+    value,
+    file: staged,
+    dispose: async () => {},
+  });
+  const view = (name: string, timeIndex: number) => ({
+    name,
+    timeIndex,
+    time: timeIndex,
+    width: 1,
+    height: 1,
+    pngFile: `${name}-${timeIndex}`,
+    coveredPixels: 1,
+    offset: [0, 0],
+  });
   const client: Caller = {
     async call(op, args) {
       const call = { op, args: args as Record<string, unknown> };
       calls.push(call);
       const answer = behavior(call, calls.length - 1);
       if (answer instanceof Error) throw answer;
-      if (answer !== undefined) return answer;
+      if (answer !== undefined) return reply(answer);
       if (op === "produce")
-        return { ok: true, production: { outputDir: call.args.outputDir } };
-      if (op === "preview")
-        return {
+        return reply({
+          ok: true,
+          production: { outputDir: call.args.outputDir },
+        });
+      if (op === "evaluate")
+        return reply({ ok: true, key: call.args.key, samples: [{ time: 0 }] });
+      if (op === "preview") {
+        const times = (call.args.times as number[] | undefined) ?? [0];
+        const views = (call.args.views as string[] | undefined) ?? ["front"];
+        return reply({
           ok: true,
           preview: {
-            views: [
-              {
-                name: "front",
-                timeIndex: 0,
-                time: null,
-                width: 1,
-                height: 1,
-                png: Buffer.from("png").toString("base64"),
-                coveredPixels: 1,
-                offset: [0, 0],
-              },
-            ],
+            views: times.flatMap((_, t) => views.map((v) => view(v, t))),
+            ...(call.args.sheet
+              ? { sheet: { pngFile: "sheet", width: 1, height: 1 } }
+              : {}),
           },
-        };
-      return { ok: true };
+        });
+      }
+      return reply({ ok: true });
     },
   };
   const hosted: HostedRun = async (plan, _signal, body) => {
@@ -129,6 +149,7 @@ describe("one-shot", () => {
     const r = await cli(dir, ["produce", ...window240("pkg")], host.hosted, {
       env: { AI_SPRITE_BRIDGE_PORT: "1", AI_SPRITE_BRIDGE_TOKEN: "stale" },
     });
+    // stale settings of the removed session workflow change nothing
     expect(r.code).toBe(0);
     expect(host.ops()).toEqual(["realize", "produce", "release"]);
     expect(host.plans.map((p) => p.grants)).toEqual([[dir]]);
@@ -161,7 +182,7 @@ describe("one-shot", () => {
     const preview = host.calls[1] as Call;
     expect(preview.args.profile).toEndWith("_production");
     expect(preview.args.pixelsPerUnit).toBeUndefined();
-    expect(readFileSync(join(dir, "can.png"), "utf8")).toBe("png");
+    expect(readFileSync(join(dir, "can.png"), "utf8")).toBe("front-0");
 
     writeFileSync(join(dir, "can.png"), "sentinel");
     const again = await cli(dir, args);
@@ -169,6 +190,32 @@ describe("one-shot", () => {
     expect(again.json.error.code).toBe("preview.output-exists");
     expect(readFileSync(join(dir, "can.png"), "utf8")).toBe("sentinel");
     expect((await cli(dir, [...args, "--overwrite"])).code).toBe(0);
+  });
+
+  test("several times and views are published under their own names", async () => {
+    const dir = scratch();
+    const r = await cli(dir, [
+      "preview",
+      "--use",
+      "model.window.frame",
+      "--times",
+      "0,1",
+      "--views",
+      "front,left",
+      "--sheet",
+      "--out",
+      "s.png",
+    ]);
+    expect(r.code).toBe(0);
+    expect(r.json.files.map((f: string) => f.slice(dir.length + 1))).toEqual([
+      "s.png",
+      "s.t0.front.png",
+      "s.t0.left.png",
+      "s.t1.front.png",
+      "s.t1.left.png",
+    ]);
+    expect(readFileSync(join(dir, "s.t1.left.png"), "utf8")).toBe("left-1");
+    expect(readFileSync(join(dir, "s.png"), "utf8")).toBe("sheet");
   });
 
   test("a source error needs no editor", async () => {
@@ -188,6 +235,21 @@ describe("one-shot", () => {
     for (const args of [
       ["produce", "--use", "model.block", "--key", "k", "--out", "x"],
       ["preview", "--key", "k", "--use", "model.block", "--out", "x.png"],
+      ["preview", "--key", "k", "--out", "x.png"],
+      ["produce", "--key", "k", "--profile", "p", "--out", "x"],
+      ["evaluate", "--key", "k", "--times", "0"],
+      ["produce", "--use", "model.block", "--replace", "--out", "x"],
+      ["batch", "--file", "j.json", "--key", "k"],
+      ["realize", "--use", "model.block", "--key", "k"],
+      ["release", "--key", "k"],
+      ["evaluate", "--use", "model.block"],
+      ["evaluate", "--times", "0"],
+      ["evaluate", "--use", "model.block", "--times", "0,x"],
+      ["evaluate", "--use", "model.block", "--times", "-1"],
+      ["evaluate", "--use", "model.block", "--times", "0", "--events", "1"],
+      ["evaluate", "--use", "model.block", "--times", "0", "--events", "2,1"],
+      ["evaluate", "--use", "model.block", "--times", "0", "--joints", "a,"],
+      ["evaluate", "--use", "model.block", "--times", "0", "--profile", "p"],
       ["produce", "--use", "model.block"],
       ["produce", "--out", "x"],
       ["produce", "--use", "a", "--spec", "b.ts", "--out", "x"],
@@ -212,16 +274,92 @@ describe("one-shot", () => {
     expect(host.plans).toHaveLength(0);
   });
 
-  test("a bridged key without a configured token fails rather than launching", async () => {
+  test("removed session commands and flags say what replaced them", async () => {
+    for (const args of [
+      ["realize", "--use", "model.block"],
+      ["produce", "--key", "k", "--out", "x"],
+    ]) {
+      const r = await cli(scratch(), args);
+      expect(r.json.error.message).toContain("removed");
+      expect(r.json.error.message).toContain("source selection");
+    }
+  });
+});
+
+describe("evaluate", () => {
+  const args = [
+    "evaluate",
+    "--use",
+    "model.window.frame",
+    "--times",
+    "0,0.5,0",
+    "--instances",
+    "a,b",
+    "--joints",
+    "all",
+    "--events",
+    "0,1",
+  ];
+
+  test("forwards the request in order and prints or exclusively writes the result", async () => {
+    const dir = scratch();
     const host = standIn();
-    const r = await cli(
-      scratch(),
-      ["produce", "--key", "k", "--profile", "p", "--out", "x"],
-      host.hosted,
+    const printed = await cli(dir, args, host.hosted);
+    expect(printed.code).toBe(0);
+    expect(host.ops()).toEqual(["realize", "evaluate", "release"]);
+    expect(host.plans[0]?.grants).toEqual([]);
+    expect(host.calls[1]?.args).toMatchObject({
+      times: [0, 0.5, 0],
+      events: { from: 0, to: 1 },
+      inspect: { instances: ["a", "b"], joints: "all" },
+    });
+    // the invocation's project identity is not part of the result
+    expect(printed.json).toEqual({
+      ok: true,
+      evaluation: { ok: true, samples: [{ time: 0 }] },
+    });
+    const file = join(dir, "deep", "e.json");
+    const saved = await cli(dir, [...args, "--out", "deep/e.json"]);
+    expect(saved.json).toEqual({ ok: true, file });
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(
+      printed.json.evaluation,
     );
-    expect(r.code).toBe(1);
-    expect(r.json.error.code).toBe("bridge.no-token");
-    expect(host.plans).toHaveLength(0);
+    const again = standIn();
+    const refused = await cli(
+      dir,
+      [...args, "--out", "deep/e.json"],
+      again.hosted,
+    );
+    expect(refused.json.error.code).toBe("evaluate.output-exists");
+    expect(again.plans).toHaveLength(0);
+  });
+
+  test("a refused or unconfirmed evaluation publishes nothing", async () => {
+    for (const answer of [
+      { ok: false, failure: { message: "not animated" } },
+      new HandoffError("operation.host-lost", "gone", true),
+    ]) {
+      const dir = scratch();
+      const host = standIn((c) => (c.op === "evaluate" ? answer : undefined));
+      const r = await cli(dir, [...args, "--out", "e.json"], host.hosted);
+      expect(r.code).toBe(1);
+      expect(existsSync(join(dir, "e.json"))).toBe(false);
+      expect(host.ops()).toEqual(["realize", "evaluate"]);
+    }
+  });
+
+  test("cancellation before publication writes nothing", async () => {
+    const dir = scratch();
+    const cancel = new AbortController();
+    const host = standIn((c) => {
+      if (c.op === "evaluate") cancel.abort();
+      return undefined;
+    });
+    const r = await cli(dir, [...args, "--out", "e.json"], host.hosted, {
+      interrupt: () => cancel.signal,
+    });
+    expect(r.json.error.code).toBe("cancelled");
+    expect(existsSync(join(dir, "e.json"))).toBe(false);
   });
 });
 
@@ -355,11 +493,23 @@ describe("batch", () => {
     expect(host.ops()).toEqual(["realize"]);
   });
 
+  test("a production refused before dispatch is certain", async () => {
+    const dir = scratch();
+    const host = standIn((c) =>
+      c.op === "produce"
+        ? new HandoffError("operation.request-failed", "disk", false)
+        : undefined,
+    );
+    const r = await cli(dir, ["batch", "--file", three(dir)], host.hosted);
+    expect(r.json.jobs[0].error.uncertain).toBeUndefined();
+    expect(host.ops()).toEqual(["realize", "produce"]);
+  });
+
   test("a lost production reply is reported as uncertain and nothing follows", async () => {
     const dir = scratch();
     const host = standIn((c) =>
       c.op === "produce"
-        ? new BridgeUnavailable("bridge.disconnected", "gone")
+        ? new HandoffError("operation.host-lost", "gone", true)
         : undefined,
     );
     const r = await cli(dir, ["batch", "--file", three(dir)], host.hosted);

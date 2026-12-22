@@ -37,11 +37,9 @@ export async function evaluateSelection(
     fail("cancelled", "the invocation was cancelled during source evaluation");
   if (signal?.aborted) return cancelled();
   const nonce = randomUUID();
-  const env = { ...process.env };
-  delete env.AI_SPRITE_BRIDGE_TOKEN;
   const child = Bun.spawn([process.execPath, ENTRY], {
     cwd: request.cwd,
-    env,
+
     stdin: new TextEncoder().encode(JSON.stringify({ request, nonce })),
     stdout: "pipe",
     stderr: "pipe",

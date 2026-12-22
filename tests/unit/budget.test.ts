@@ -5,7 +5,7 @@ import {
   LengthBudget,
   RESPONSE_BUDGET,
   rgbaBytes,
-} from "../../src/bridge/budget";
+} from "../../src/domain/budget";
 import type { ResolvedAnimation } from "../../src/domain/model";
 import {
   EDITOR_MAX_STRING_LENGTH,

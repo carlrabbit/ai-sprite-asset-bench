@@ -1,14 +1,15 @@
-// Output files of previews: preflight for a clear early answer, exclusive creation as the actual
+// Published output files: preflight for a clear early answer, exclusive creation as the actual
 // safety boundary. Nothing another caller created is replaced unless overwrite is explicitly
 // authorized, and nothing is ever rolled back or deleted.
 
-import { mkdir, stat, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 export interface OutputTarget {
   readonly path: string;
-  /** Base64 PNG bytes. */
-  readonly data: string;
+  /** Staged file holding the bytes to publish. */
+  readonly source: string;
 }
 
 export type OutputResult =
@@ -49,11 +50,8 @@ export async function writeOutputs(
   for (const t of targets) {
     try {
       await mkdir(dirname(t.path), { recursive: true });
-      // "wx" creates exclusively: a destination another caller created after the preflight is
-      // never replaced.
-      await writeFile(t.path, Buffer.from(t.data, "base64"), {
-        flag: overwrite ? "w" : "wx",
-      });
+      // exclusive: a destination another caller created after the preflight is never replaced
+      await copyFile(t.source, t.path, overwrite ? 0 : constants.COPYFILE_EXCL);
       written.push(t.path);
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
@@ -72,4 +70,42 @@ export async function writeOutputs(
     }
   }
   return { ok: true, files: written };
+}
+
+export type NewFileResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly code: "evaluate.output-exists" | "evaluate.output-failed";
+      readonly message: string;
+    };
+
+/** Create a new file (and its folders); an existing one is never touched. */
+export async function writeNewFile(
+  path: string,
+  text: string,
+): Promise<NewFileResult> {
+  const failed = (e: unknown): NewFileResult => ({
+    ok: false,
+    code: "evaluate.output-failed",
+    message: `could not write '${path}': ${(e as Error).message}`,
+  });
+  try {
+    // a file in the way of a folder is a failure, not an existing result
+    await mkdir(dirname(path), { recursive: true });
+  } catch (e) {
+    return failed(e);
+  }
+  try {
+    await writeFile(path, text, { flag: "wx" });
+    return { ok: true };
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EEXIST"
+      ? {
+          ok: false,
+          code: "evaluate.output-exists",
+          message: `'${path}' already exists; it was left untouched`,
+        }
+      : failed(e);
+  }
 }

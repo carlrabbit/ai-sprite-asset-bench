@@ -1,4 +1,4 @@
-// A scratch authoring workspace for bridge scenarios: one selected source module that re-exports a
+// A scratch authoring workspace for host scenarios: one selected source module that re-exports a
 // fixture's typed definitions, so real trusted source is evaluated.
 
 import { mkdir, writeFile } from "node:fs/promises";

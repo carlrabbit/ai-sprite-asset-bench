@@ -3,7 +3,7 @@
  * delivered resolver (Bun side), realized with the appearance extension, and checked against
  * independent analytic oracles: decoded pixels of the actual offscreen renders and production
  * packages, the untouched native project (memory and saved file), the real command through
- * the authenticated bridge, and injected binding and renderer failures.
+ * the file handoff, and injected binding and renderer failures.
  */
 import { expect } from "bun:test";
 import { mkdir, readFile, rm } from "node:fs/promises";
@@ -22,7 +22,6 @@ import {
   toBase64,
 } from "../../src/authoring/wire";
 import type { Bundle } from "../../src/domain/declarations";
-import { ROOT } from "../../src/host/host";
 import type {
   PreviewData,
   PreviewResult,
@@ -33,8 +32,8 @@ import { coordinated } from "../../tests/fixtures/realization/motion";
 import { type Decoded, decodePng, pixelAt } from "../../tests/support/png";
 import { FIXTURE_G, repoRegistry } from "../../tests/unit/authoring/helpers";
 import { planOf } from "../../tests/unit/realization/helpers";
-import { startBridge, stopBridge } from "../bridge";
 import { type GroupContext, op } from "../context";
+import { openSession } from "../session";
 
 type Json = Record<string, unknown>;
 type Extra = Omit<AuthorRequest, "use"> & { readonly name: string };
@@ -856,38 +855,14 @@ export async function authoring(ctx: GroupContext): Promise<void> {
   // -------------------------------------------------------------------------------------------------
   await ctx.scenario(
     "authoring",
-    "real command through the authenticated bridge: resolve, realize, preview, produce, release",
+    "command route over the file handoff: resolve, realize, preview, produce, release",
     async () => {
-      const token = "authoring-test-token-0123456789abcdef";
-      const port = await startBridge(ctx, token, 0);
+      const session = openSession(ctx);
       const out = join(art, "cli");
       await mkdir(out, { recursive: true });
-      const run = async (
-        ...args: string[]
-      ): Promise<{ code: number; json: Json; raw: string }> => {
-        const p = Bun.spawn(
-          [process.execPath, join(ROOT, "scripts", "asset.ts"), ...args],
-          {
-            cwd: ROOT,
-            env: {
-              ...process.env,
-              AI_SPRITE_BRIDGE_PORT: String(port),
-              AI_SPRITE_BRIDGE_TOKEN: token,
-            },
-            stdout: "pipe",
-            stderr: "pipe",
-          },
-        );
-        const [raw, err] = await Promise.all([
-          new Response(p.stdout).text(),
-          new Response(p.stderr).text(),
-        ]);
-        const code = await p.exited;
-        if (!raw.trim())
-          throw new Error(
-            `no output from '${args.join(" ")}' (exit ${code}): ${err}`,
-          );
-        return { code, json: JSON.parse(raw) as Json, raw };
+      const run = async (...args: string[]) => {
+        const r = await session.command(args);
+        return { code: r.code, json: r.json as Json };
       };
       try {
         const resolved = await run(
@@ -920,7 +895,6 @@ export async function authoring(ctx: GroupContext): Promise<void> {
           "shop-cli",
         );
         expect(realized.code).toBe(0);
-        expect(realized.raw).not.toContain(token);
         expect(await countOpen(ctx)).toBe(1);
 
         const png = join(out, "shop.png");
@@ -1001,7 +975,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
         const gone = await run("release", "--key", "shop-cli");
         expect(gone.code).toBe(1);
       } finally {
-        await stopBridge(ctx);
+        await ctx.resetProjects();
       }
     },
   );
@@ -1321,8 +1295,7 @@ export async function authoring(ctx: GroupContext): Promise<void> {
     "authoring",
     "A3 production-local voxel model and source-authored profiles through the CLI source flow (qualified selection; color-only profile)",
     async () => {
-      const token = "authoring-test-token-0123456789abcdef";
-      const port = await startBridge(ctx, token, 0);
+      const session = openSession(ctx);
       const dir = join(art, "profile");
       await mkdir(dir, { recursive: true });
       const profile = (name: string, withDepth: boolean) =>
@@ -1417,26 +1390,8 @@ export default model({
 `,
       );
       const run = async (...args: string[]) => {
-        const p = Bun.spawn(
-          [process.execPath, join(ROOT, "scripts", "asset.ts"), ...args],
-          {
-            cwd: ROOT,
-            env: {
-              ...process.env,
-              AI_SPRITE_BRIDGE_PORT: String(port),
-              AI_SPRITE_BRIDGE_TOKEN: token,
-            },
-            stdout: "pipe",
-            stderr: "pipe",
-          },
-        );
-        const [raw, err] = await Promise.all([
-          new Response(p.stdout).text(),
-          new Response(p.stderr).text(),
-        ]);
-        const code = await p.exited;
-        if (!raw.trim()) throw new Error(`no output: ${err}`);
-        return { code, json: JSON.parse(raw) as Json };
+        const r = await session.command(args);
+        return { code: r.code, json: r.json as Json };
       };
       try {
         const common = [
@@ -1523,7 +1478,7 @@ export default model({
         expect([same[0], same[1], same[2]]).toEqual([mid[0], mid[1], mid[2]]);
         await run("release", "--key", "prof");
       } finally {
-        await stopBridge(ctx);
+        await ctx.resetProjects();
       }
     },
   );

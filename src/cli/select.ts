@@ -1,5 +1,5 @@
 // What a command line selects: the reusable library, a model or source target and its summaries.
-// Shared by the pure commands, the bridge commands and the evaluation worker of managed runs.
+// Shared by the pure commands and the evaluation worker of managed runs.
 
 import { dirname, join, resolve } from "node:path";
 import { physicalAssetId } from "../author/bundle";

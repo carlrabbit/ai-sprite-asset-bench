@@ -2,12 +2,16 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { writeOutputs } from "../../../src/cli/outputs";
-
-const b64 = (s: string) => Buffer.from(s).toString("base64");
+import { writeNewFile, writeOutputs } from "../../../src/cli/outputs";
 
 describe("preview output files", () => {
   let dir = "";
+  /** A staged artifact holding `text`, as the plugin leaves one. */
+  const staged = async (text: string): Promise<string> => {
+    const p = join(dir, `staged-${text}`);
+    await writeFile(p, text);
+    return p;
+  };
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), "preview-output-"));
   });
@@ -16,11 +20,17 @@ describe("preview output files", () => {
   test("an existing destination is refused untouched; overwrite replaces it", async () => {
     const p = join(dir, "a.png");
     await writeFile(p, "original");
-    const r = await writeOutputs([{ path: p, data: b64("new") }], false);
+    const r = await writeOutputs(
+      [{ path: p, source: await staged("new") }],
+      false,
+    );
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.code).toBe("preview.output-exists");
     expect(await readFile(p, "utf8")).toBe("original");
-    const o = await writeOutputs([{ path: p, data: b64("new") }], true);
+    const o = await writeOutputs(
+      [{ path: p, source: await staged("new") }],
+      true,
+    );
     expect(o.ok).toBe(true);
     expect(await readFile(p, "utf8")).toBe("new");
   });
@@ -29,8 +39,8 @@ describe("preview output files", () => {
     // Two callers target the same absent file at the same time: exactly one creates it.
     const p = join(dir, "race.png");
     const results = await Promise.all([
-      writeOutputs([{ path: p, data: b64("first-caller") }], false),
-      writeOutputs([{ path: p, data: b64("second-caller") }], false),
+      writeOutputs([{ path: p, source: await staged("first-caller") }], false),
+      writeOutputs([{ path: p, source: await staged("second-caller") }], false),
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     const loser = results.find((r) => !r.ok);
@@ -44,7 +54,7 @@ describe("preview output files", () => {
     const file = join(dir, "plain-file");
     await writeFile(file, "x");
     const r = await writeOutputs(
-      [{ path: join(file, "sub", "x.png"), data: b64("x") }],
+      [{ path: join(file, "sub", "x.png"), source: await staged("x") }],
       false,
     );
     expect(r.ok).toBe(false);
@@ -52,5 +62,15 @@ describe("preview output files", () => {
       expect(r.code).toBe("preview.output-failed");
       expect(r.written).toEqual([]);
     }
+  });
+
+  test("a result file is created only as a new file, folders included", async () => {
+    const p = join(dir, "new", "evaluation.json");
+    expect(await writeNewFile(p, "first")).toEqual({ ok: true });
+    const again = await writeNewFile(p, "second");
+    expect(again.ok === false && again.code).toBe("evaluate.output-exists");
+    expect(await readFile(p, "utf8")).toBe("first");
+    const blocked = await writeNewFile(join(p, "child.json"), "x");
+    expect(blocked.ok === false && blocked.code).toBe("evaluate.output-failed");
   });
 });

@@ -167,8 +167,6 @@ export interface Host {
   known: Map<string, Identity>;
   /** Debug port, once discovered. */
   port?: number;
-  /** Further loopback ports the owned tree was told to listen on (the product bridge). */
-  ports?: number[];
   /** Optional request for a graceful quit (set by the body once it can make one). */
   graceful?: () => Promise<void>;
   /** Optional release of client resources, run after the host has stopped. */
@@ -463,20 +461,6 @@ export async function stopHost(
       failures.push(
         `could not verify the debug listener is gone: ${String(e)}`,
       );
-    }
-  }
-  if (host.ports?.length) {
-    try {
-      const owned = new Set([...host.known.values()].map((i) => i.pid));
-      const left = (
-        await snapshotListeners(slice(hardEnd, "the owned listener check"))
-      ).filter((l) => host.ports?.includes(l.port) && owned.has(l.pid));
-      if (left.length > 0)
-        failures.push(
-          `owned port(s) still listening: ${left.map((l) => `${l.port} (pid ${l.pid})`).join(", ")}`,
-        );
-    } catch (e) {
-      failures.push(`could not verify owned listeners are gone: ${String(e)}`);
     }
   }
   if (!gone) {

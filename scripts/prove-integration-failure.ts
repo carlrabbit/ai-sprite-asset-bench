@@ -26,7 +26,8 @@ async function probe(
   cmd: string[],
   env: Record<string, string>,
   expectOutput: RegExp,
-  maxSeconds: number,
+  /** A promptness bound, only where failing fast is the property under test. */
+  maxSeconds?: number,
 ) {
   const profilesBefore = new Set(profiles());
   const pidsBefore = new Set(await blockbenchPids());
@@ -49,7 +50,7 @@ async function probe(
   if (code === 0) problems.push("exit code was 0");
   if (!expectOutput.test(out + err))
     problems.push(`output lacks ${expectOutput}`);
-  if (seconds > maxSeconds)
+  if (maxSeconds !== undefined && seconds > maxSeconds)
     problems.push(`took ${seconds.toFixed(1)}s (> ${maxSeconds}s)`);
   if (newProfiles.length)
     problems.push(`left profiles: ${newProfiles.join(", ")}`);
@@ -66,7 +67,6 @@ await probe(
   ["bun", "run", "check"],
   { M0001_INJECT_FAILURE: "1" },
   /injected failure/,
-  240,
 );
 await probe(
   "early child exit fails promptly with a diagnostic",

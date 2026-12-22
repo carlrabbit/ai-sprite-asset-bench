@@ -5,7 +5,7 @@
  * test-only recomposition by decoded depth proves what a consumer may do, no product compositor.
  *
  * Three shared scenarios: depth/partitions/registration on a tiny authored asset, the synchronized
- * worked-example package (two variants), and the real bridged production route with
+ * worked-example package (two variants), and the real file-handoff production route with
  * lifecycle and output-safety checks.
  */
 import { expect } from "bun:test";
@@ -56,13 +56,8 @@ import {
   fromBase64,
   pixelAt,
 } from "../../tests/support/png";
-import {
-  connectClient,
-  sourceBundle,
-  startBridge,
-  stopBridge,
-} from "../bridge";
 import { type GroupContext, op, realizeOk } from "../context";
+import { openSession, sourceBundle } from "../session";
 import { seedWorkspace } from "../workspace";
 
 const STACK = { kind: "asset", id: "stack.ts#stack" } as const;
@@ -818,13 +813,12 @@ export async function production(ctx: GroupContext): Promise<void> {
   // ---------------------------------------------------------------------------------------------
   await ctx.scenario(
     "production",
-    "real bridged production route: compact result, looping package, refusal, late failure and restoration",
+    "real file-handoff production route: compact result, looping package, refusal, late failure and restoration",
     async () => {
-      const port = await startBridge(ctx);
-      const c = connectClient(port);
+      const c = openSession(ctx);
       try {
         const workspace = await seedWorkspace(
-          join(root, "bridge ws"),
+          join(root, "handoff ws"),
           "stack.ts",
           "production",
         );
@@ -843,10 +837,10 @@ export async function production(ctx: GroupContext): Promise<void> {
           return key;
         };
 
-        // Looping clip through the real bridge; the destination name contains spaces.
+        // Looping clip through the real handoff; the destination name contains spaces.
         const loopKey = await realizeVia("drift", "loop");
-        const dir = join(root, "bridge out", "loop package");
-        await mkdir(join(root, "bridge out"), { recursive: true });
+        const dir = join(root, "handoff out", "loop package");
+        await mkdir(join(root, "handoff out"), { recursive: true });
         const res = await c.ok("produce", {
           key: loopKey,
           profile: "sprites",
@@ -887,7 +881,7 @@ export async function production(ctx: GroupContext): Promise<void> {
         );
 
         // Existing destination with sentinel content: refused, unchanged.
-        const taken = join(root, "bridge out", "taken dir");
+        const taken = join(root, "handoff out", "taken dir");
         await mkdir(taken);
         await writeFile(join(taken, "sentinel.txt"), "keep");
         const exist = await c.call("produce", {
@@ -901,7 +895,7 @@ export async function production(ctx: GroupContext): Promise<void> {
         // Unavailable permission: one contrast, no dialog, no file.
         const ungranted = join(
           dirname(ctx.artifactDir),
-          "m0006-ungranted-bridge",
+          "m0006-ungranted-handoff",
         );
         await mkdir(ungranted, { recursive: true });
         try {
@@ -933,7 +927,7 @@ export async function production(ctx: GroupContext): Promise<void> {
             ).AiSpriteAssetBench.describe(k),
           lateKey,
         );
-        const lateDir = join(root, "bridge out", "late failure");
+        const lateDir = join(root, "handoff out", "late failure");
         const late = await c.call("produce", {
           key: lateKey,
           profile: "sprites",
@@ -1047,7 +1041,7 @@ export async function production(ctx: GroupContext): Promise<void> {
           const unselectable = await op<ProduceResult>(page, "produce", {
             key: lateKey,
             profile: "sprites",
-            outputDir: join(root, "bridge out", "no selection"),
+            outputDir: join(root, "handoff out", "no selection"),
           });
           expect(unselectable.ok).toBe(false);
           if (!unselectable.ok)
@@ -1065,7 +1059,7 @@ export async function production(ctx: GroupContext): Promise<void> {
         const recovering = await op<ProduceResult>(page, "produce", {
           key: lateKey,
           profile: "sprites",
-          outputDir: join(root, "bridge out", "recovering"),
+          outputDir: join(root, "handoff out", "recovering"),
         });
         expect(recovering.ok).toBe(false); // the approach leaves the range at frame 1 ...
         expect((await lateMotion()).valid).toBe(true); // ... but the restoration healed the state
@@ -1074,15 +1068,14 @@ export async function production(ctx: GroupContext): Promise<void> {
         const again = await c.ok("produce", {
           key: loopKey,
           profile: "sprites_color",
-          outputDir: join(root, "bridge out", "after failure"),
+          outputDir: join(root, "handoff out", "after failure"),
         });
         expect(again.production.counts.depthFiles).toBe(0);
         await expectClosedPackage(
-          await readPackage(join(root, "bridge out", "after failure")),
+          await readPackage(join(root, "handoff out", "after failure")),
         );
       } finally {
-        c.close();
-        await stopBridge(ctx);
+        await c.call("release", { key: "loop" });
       }
     },
   );

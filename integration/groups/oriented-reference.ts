@@ -8,14 +8,13 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { decodeApng } from "../../tests/support/apng";
 import { decodePng } from "../../tests/support/png";
-import { cli, cliOk, startBridge, stopBridge } from "../bridge";
 import type { GroupContext } from "../context";
 import { ORIENTED_REVIEW_DIR } from "../review";
+import { openSession } from "../session";
 import { expectClosedPackage, readPackage } from "./production";
 
 const P = "productions/m0019";
 const PROFILE = "motion_review";
-const TOKEN = "t0ken-for-tests-only-0123456789abcdef";
 const VIEWS = ["side", "front", "oblique"] as const;
 
 interface Reference {
@@ -84,8 +83,8 @@ async function produceReference(
   ctx: GroupContext,
   r: Reference,
 ): Promise<void> {
-  const port = await startBridge(ctx, TOKEN);
-  try {
+  const session = openSession(ctx);
+  {
     const source = `${P}/${r.source}.ts`;
     const key = `m0019-${r.name}`;
     const profile = ["--profile", PROFILE];
@@ -93,16 +92,9 @@ async function produceReference(
     const sheet = join(ORIENTED_REVIEW_DIR, "sheets", `${r.name}.png`);
     const out = join(ORIENTED_REVIEW_DIR, "packages", r.name);
     await mkdir(join(ORIENTED_REVIEW_DIR, "packages"), { recursive: true });
-    await cliOk(port, ["resolve", "--source", source, ...r.target.slice(0, 2)]);
-    await cliOk(port, [
-      "realize",
-      "--source",
-      source,
-      ...r.target,
-      "--key",
-      key,
-    ]);
-    const animated = (await cliOk(port, [
+    await session.run("resolve", "--source", source, ...r.target.slice(0, 2));
+    await session.run("realize", "--source", source, ...r.target, "--key", key);
+    const animated = (await session.run(
       "preview",
       "--key",
       key,
@@ -112,7 +104,7 @@ async function produceReference(
       ...profile,
       "--views",
       VIEWS.join(","),
-    ])) as {
+    )) as {
       animations: {
         file: string;
         view: string;
@@ -138,7 +130,7 @@ async function produceReference(
         ).size,
       ).toBeGreaterThan(1);
     }
-    await cliOk(port, [
+    await session.run(
       "preview",
       "--key",
       key,
@@ -151,14 +143,14 @@ async function produceReference(
       r.sheet.join(","),
       "--sheet",
       "--no-views",
-    ]);
+    );
     expect(
       decodePng(new Uint8Array(await readFile(sheet))).width,
     ).toBeGreaterThan(8);
-    await cliOk(port, ["produce", "--key", key, ...profile, "--out", out]);
+    await session.run("produce", "--key", key, ...profile, "--out", out);
     const pkg = await readPackage(out);
     await expectClosedPackage(pkg);
-    await cliOk(port, ["release", "--key", key]);
+    await session.run("release", "--key", key);
 
     const rel = (f: string) =>
       f.slice(ORIENTED_REVIEW_DIR.length + 1).replaceAll("\\", "/");
@@ -197,14 +189,12 @@ async function produceReference(
         2,
       )}\n`,
     );
-  } finally {
-    await stopBridge(ctx);
   }
 }
 
 async function cliRoute(ctx: GroupContext): Promise<void> {
-  const port = await startBridge(ctx, TOKEN);
-  const run = (...args: string[]) => cliOk(port, args, TOKEN);
+  const session = openSession(ctx);
+  const run = session.run;
   const evaluated = async (key: string, time: string): Promise<string> =>
     JSON.stringify(
       await run(
@@ -246,23 +236,19 @@ async function cliRoute(ctx: GroupContext): Promise<void> {
     );
     expect(await evaluated("far", "1")).toContain('"unsatisfied"');
     await run("release", "--key", "far");
-    const cycle = await cli(
-      port,
-      [
-        "realize",
-        "--source",
-        "integration/fixtures/oriented_cycle.ts",
-        "--composition",
-        "oriented_cycle",
-        "--key",
-        "cycle",
-      ],
-      TOKEN,
-    );
+    const cycle = await session.command([
+      "realize",
+      "--source",
+      "integration/fixtures/oriented_cycle.ts",
+      "--composition",
+      "oriented_cycle",
+      "--key",
+      "cycle",
+    ]);
     expect(cycle.code).toBe(1);
     expect(JSON.stringify(cycle.json)).toContain("cycle");
   } finally {
-    await stopBridge(ctx);
+    await ctx.resetProjects();
   }
 }
 

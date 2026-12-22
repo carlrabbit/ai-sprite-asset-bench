@@ -5,7 +5,7 @@ import type { GroupName } from "../selection";
 import { appearance } from "./appearance";
 import { articulation } from "./articulation";
 import { authoring } from "./authoring";
-import { bridge } from "./bridge";
+import { cli } from "./cli";
 import { composition } from "./composition";
 import { example } from "./example";
 import { geometry } from "./geometry";
@@ -30,7 +30,7 @@ export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   lifecycle,
   example,
   preview,
-  bridge,
+  cli,
   motion,
   production,
   authoring,

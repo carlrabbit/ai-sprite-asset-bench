@@ -147,16 +147,13 @@ export default model({
     const r = await cli(["catalog", "check"]);
     expect(at(r.json, "ok")).toBe(true);
   });
-  test("usage errors exit 2 and name the problem; the bridge is never needed for pure commands", async () => {
+  test("usage errors exit 2 and name the problem, removed commands included", async () => {
     expect((await cli(["resolve"])).code).toBe(2);
     expect((await cli(["bogus"])).code).toBe(2);
     expect((await cli(["vocabulary"])).code).toBe(2);
-    const noBridge = await cli(["release", "--key", "k"], {});
-    expect(noBridge.code).toBe(1);
-    expect(at(noBridge.json, "error", "code")).toBe("bridge.no-token");
-    expect(JSON.stringify(noBridge.json)).not.toMatch(
-      /AI_SPRITE_BRIDGE_TOKEN=/,
-    );
+    const removed = await cli(["release", "--key", "k"], {});
+    expect(removed.code).toBe(2);
+    expect(at(removed.json, "error", "message")).toContain("removed");
   });
   test("scratch libraries: an invalid manifest or unknown operation is a diagnostic, not a crash", async () => {
     const dir = mkdtempSync(join(tmpdir(), "assetlib-"));
