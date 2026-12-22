@@ -1,7 +1,7 @@
 # Milestone — General model orientation and sprite production
 
 **ID:** M0021  
-**State:** ready  
+**State:** complete  
 **Type:** feature  
 **Date:** 2026-12-22  
 **Product baseline:** main 25ede3bbd0aa7dbfcacd9b1ef774ac4d4d406f74  
@@ -69,4 +69,4 @@ AGENTS.md, docs/PROJECT-GUIDANCE.md, docs/ENGINEERING.md and current specs (phys
 
 ## Completion note
 
-Pending implementation, technical review, owner review and authorized closure.
+Completed 2026-12-22. Technical delivery `fe38fef360e9ebc3a97fe5915e1d766296c723d9`; planner accepted after targeted source review and owner accepted the visual artifacts, noting their simplicity limits visual discrimination. 507 unit and 82 infrastructure tests passed; combined rotation/authoring/production/preview/articulation and additional oriented native groups passed. Static/animated color and depth differences were zero. Existing MCP distribution failure is tracked separately in [#29](https://github.com/carlrabbit/ai-sprite-asset-bench/issues/29), based on executor-reported baseline reproduction; later MCP scenarios remain unverified. Planner did not rerun native tests. Current prose synchronized; embedded references regenerate on build (not rerun by planner). No implementation amendment required. Numerical tolerance consolidation is a nonblocking maintainability observation.
