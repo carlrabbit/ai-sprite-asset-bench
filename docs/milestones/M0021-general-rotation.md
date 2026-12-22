@@ -21,4 +21,6 @@ Generalize rotation across physical and future visual assets while preserving vo
 
 Owner decision: no backwards compatibility requirement; evolve affected active contracts coherently, update maintained sources/tests, do not introduce legacy adapters or migrate historical experiment evidence.
 
+Owner decision: detailing stays grid-aligned relative to its owning component/assembly and target faces, not to the global asset frame. Resolve and bind before subsequent rigid transforms; shared aligned surfaces remain supported. Exclude arbitrary-angle relative surface mapping and dynamic redistribution after movement. Preserve existing lighting without expanding it.
+
 Initial source investigation recorded in research; obligations remain provisional until detailed design and fixture planning. Preserve existing animation semantics, no runtime 3D engine, no particle implementation, no arbitrary quotas. Numerical-first verification and focused actual native tests. No implementation authorization.
