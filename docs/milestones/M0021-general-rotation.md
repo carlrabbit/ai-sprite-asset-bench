@@ -15,7 +15,7 @@ Generalize rotation across physical and future visual assets while preserving vo
 - AC-02: Correct spatial queries, bounds, footprints and placement semantics for rotated geometry.
 - AC-03: Native realization, appearance and color/depth production correctness.
 - AC-04: Configurable production orientation sampling and consumer metadata.
-- AC-05: Reference models and numerical/native verification, CLI/MCP integration as required.
+- AC-05: Reference models and numerical/native verification, including multiple independently transformed objects authored statically versus animated to matching evaluated transforms (shared local detailing, geometry, registration, color/depth and anchor equivalence); CLI/MCP integration as required. See the research fixture seed.
 - REV-01: Planner technical and owner visual review.
 - DOC-01: Planner documentation reconciliation and authorized closure.
 
