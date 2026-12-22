@@ -1,7 +1,7 @@
 # Execution Obligation Ledger — M0022
 
 **Milestone:** docs/milestones/M0022-cli-consolidation.md  
-**Updated:** 2026-12-22 — planner seed  
+**Updated:** 2026-12-22 — planner seed and readiness correction  
 **Product baseline:** 25ede3bbd0aa7dbfcacd9b1ef774ac4d4d406f74
 
 The milestone and seed are authoritative. No implementation/tests executed by planner.
@@ -12,7 +12,11 @@ The milestone and seed are authoritative. No implementation/tests executed by pl
 | PRE-02 | Detailed CLI/lifecycle/verification design and credible authorized route prepared and self-reviewed. | done | Planner; seeds/M0022-cli-design.md; local host availability routine preflight. |
 | AC-01 | MCP removed; bridge, relevant source and host tests preserved. | pending | |
 | AC-02 | Product-owned isolated host management shared with real-host tests. | pending | |
-| AC-03 | Direct source-to-package and source-to-preview, existing pure/key commands preserved. | pending | |
+| AC-03 | Direct source-to-package. | pending | |
+| AC-07 | Direct static PNG preview. | pending | |
+| AC-08 | Direct animated APNG preview. | pending | |
+| AC-09 | Existing pure/key commands preserved. | pending | |
+| AC-10 | Command-specific help and authoritative CLI reference topics. | pending | |
 | AC-04 | Single-host ordered batch with structured failure/retained success. | pending | |
 | AC-05 | Discriminating infrastructure and real-native equivalence, reuse, isolation and cleanup evidence. | pending | |
 | AC-06 | Accepted M0021 integration and focused revalidation. | pending | Dependent on owner acceptance/merge of PR #27; independent work may proceed. |
