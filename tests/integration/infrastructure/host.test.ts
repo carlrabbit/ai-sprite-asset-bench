@@ -16,12 +16,8 @@ import {
   supervise,
   TMP_ROOT,
   withHost,
-} from "../../../integration/host";
-import {
-  identify,
-  shell,
-  snapshotProcesses,
-} from "../../../integration/process";
+} from "../../../src/host/host";
+import { identify, shell, snapshotProcesses } from "../../../src/host/process";
 
 // Lifecycle checks against harmless stand-ins for the editor, so the real spawn, inspection,
 // forced-termination, verification and profile-removal paths run without any Blockbench

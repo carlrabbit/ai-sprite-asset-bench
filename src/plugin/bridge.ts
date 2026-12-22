@@ -1,6 +1,6 @@
 // Plugin side of the local bridge: an owned loopback TCP listener, created through the plugin's
 // permission-controlled `requireNativeModule("net")`, that serves the allowlisted product
-// operations to external MCP server processes. It is optional (nothing listens until started),
+// operations to external local client processes. It is optional (nothing listens until started),
 // never closes user projects, and clears every socket and listener on stop/unload.
 //
 // The protocol (framing, hello/token handshake, correlation ids) lives in ../bridge/protocol.
@@ -104,7 +104,7 @@ function acquireNet(interactive: boolean): NetModule {
     net = interactive
       ? requireNativeModule("net", {
           message:
-            "AI Sprite Asset Bench opens a local MCP bridge on 127.0.0.1 (loopback only) so a local coding agent can validate, realize and preview assets. No remote access.",
+            "AI Sprite Asset Bench opens a local bridge on 127.0.0.1 (loopback only) so a local coding agent can validate, realize and preview assets. No remote access.",
           optional: true,
         })
       : requireNativeModule("net", { show_permission_dialog: false });

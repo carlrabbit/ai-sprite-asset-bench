@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { Server, Socket } from "node:net";
-import { BridgeClient } from "../../../src/mcp/client";
+import { BridgeClient } from "../../../src/bridge-client/client";
 import { fakeBridge } from "./fake-bridge";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

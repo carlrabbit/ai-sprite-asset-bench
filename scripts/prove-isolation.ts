@@ -13,7 +13,7 @@ import {
   ROOT,
   stopHost,
   waitFor,
-} from "../integration/host";
+} from "../src/host/host";
 
 const standIn = await launchHost(findBlockbenchExecutable(), "standin");
 const ownedPids = async () =>

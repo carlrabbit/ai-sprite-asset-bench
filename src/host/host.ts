@@ -1,6 +1,7 @@
 /**
  * Launch, supervise and clean up one owned Blockbench instance with a disposable profile.
- * Local to the real-host suite; deliberately not a general process framework.
+ * Shared by the CLI's managed invocations and the real-host suite; deliberately not a general
+ * process framework.
  *
  * Lifecycle: `withHost` spawns the process and from that moment owns it. Every later failure
  * (identity lookup, debug endpoint, scenarios, deadline) goes through `stopHost`, which stops the
@@ -21,26 +22,21 @@ import {
   withDeadline,
 } from "./process";
 
-export const FIXTURE_ID = "m0001_fixture";
-export const ROOT = resolve(import.meta.dir, "..");
+export const ROOT = resolve(import.meta.dir, "../..");
 export const TMP_ROOT = join(ROOT, ".tmp");
-export const FIXTURE_BUNDLE = join(ROOT, "dist", `${FIXTURE_ID}.js`);
 
 /**
  * Hang supervision, not performance budgets. There is no deadline over a whole run: the number of
- * scenarios and the speed of the machine are not correctness. Instead the identity lookup and each
- * startup/attach step is bounded by STARTUP_TIMEOUT_MS and each scenario by SCENARIO_TIMEOUT_MS
- * (`supervise`), so anything that stops making progress fails and reaches `stopHost`. Cleanup (`stopHost`) works to
+ * operations and the speed of the machine are not correctness. The identity lookup and each
+ * startup/attach step is bounded by STARTUP_TIMEOUT_MS (`supervise`; the test suite also bounds
+ * each scenario), so startup that stops making progress fails and reaches `stopHost`. Cleanup (`stopHost`) works to
  * absolute deadlines laid out from its start: initial inspection, graceful phase, forced phase,
  * then a reserve for final verification; inspection/termination commands receive the remaining
  * phase time. Client release (2 s) and profile-removal allowance (2 s) follow. CLEANUP_BUDGET_MS
  * is a nominal operational budget, not a hard wall-clock bound: subprocess reaping and filesystem
- * removal can overrun their allowances. The test runner sets no timeout of its own, so it cannot
- * end the run before cleanup has finished.
+ * removal can overrun their allowances. Product operations have no deadline of their own.
  */
 export const STARTUP_TIMEOUT_MS = 30_000;
-/** Watchdog for one scenario; the slowest observed one takes a few seconds. */
-export const SCENARIO_TIMEOUT_MS = 60_000;
 /** Supervised work that stopped making progress: the run ends and the host is stopped. */
 export class HangError extends Error {
   override readonly name = "HangError";
@@ -156,7 +152,7 @@ export function combineFailures(
   if (!primary.failed) return cleanup;
   return new AggregateError(
     [primary.error, cleanup],
-    `test failed and cleanup failed: ${cleanupFailures.join("; ")}`,
+    `run failed and cleanup failed: ${cleanupFailures.join("; ")}`,
   );
 }
 
@@ -171,6 +167,8 @@ export interface Host {
   known: Map<string, Identity>;
   /** Debug port, once discovered. */
   port?: number;
+  /** Further loopback ports the owned tree was told to listen on (the product bridge). */
+  ports?: number[];
   /** Optional request for a graceful quit (set by the body once it can make one). */
   graceful?: () => Promise<void>;
   /** Optional release of client resources, run after the host has stopped. */
@@ -323,7 +321,7 @@ function isDisposableProfile(profile: string): boolean {
   const abs = resolve(profile);
   return (
     dirname(abs).toLowerCase() === resolve(TMP_ROOT).toLowerCase() &&
-    /^(cdp|standin)-[A-Za-z0-9]+$/.test(basename(abs))
+    /^(cdp|run|standin)-[A-Za-z0-9]+$/.test(basename(abs))
   );
 }
 
@@ -467,13 +465,27 @@ export async function stopHost(
       );
     }
   }
+  if (host.ports?.length) {
+    try {
+      const owned = new Set([...host.known.values()].map((i) => i.pid));
+      const left = (
+        await snapshotListeners(slice(hardEnd, "the owned listener check"))
+      ).filter((l) => host.ports?.includes(l.port) && owned.has(l.pid));
+      if (left.length > 0)
+        failures.push(
+          `owned port(s) still listening: ${left.map((l) => `${l.port} (pid ${l.pid})`).join(", ")}`,
+        );
+    } catch (e) {
+      failures.push(`could not verify owned listeners are gone: ${String(e)}`);
+    }
+  }
   if (!gone) {
     failures.push(
       `profile retained (owned tree not confirmed exited): ${host.profile}`,
     );
   } else if (!isDisposableProfile(host.profile)) {
     failures.push(
-      `refusing to remove a directory that is not a disposable test profile: ${host.profile}`,
+      `refusing to remove a directory that is not a disposable owned profile: ${host.profile}`,
     );
   } else {
     try {

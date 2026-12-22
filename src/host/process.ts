@@ -1,5 +1,5 @@
 /**
- * Windows process/listener inspection and owned-process termination for the real-host suite.
+ * Windows process/listener inspection and owned-process termination for owned editor hosts.
  *
  * Ownership is proven, not guessed: a process is ours only if it is the spawned root (same pid
  * AND same creation time, so a reused pid never matches), carries the run's exact disposable

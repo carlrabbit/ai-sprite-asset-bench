@@ -2,7 +2,7 @@
  * authoring: physical asset authoring end to end in the real editor. Models are authored through the
  * delivered resolver (Bun side), realized with the appearance extension, and checked against
  * independent analytic oracles: decoded pixels of the actual offscreen renders and production
- * packages, the untouched native project (memory and saved file), the real non-MCP command through
+ * packages, the untouched native project (memory and saved file), the real command through
  * the authenticated bridge, and injected binding and renderer failures.
  */
 import { expect } from "bun:test";
@@ -22,6 +22,7 @@ import {
   toBase64,
 } from "../../src/authoring/wire";
 import type { Bundle } from "../../src/domain/declarations";
+import { ROOT } from "../../src/host/host";
 import type {
   PreviewData,
   PreviewResult,
@@ -32,9 +33,8 @@ import { coordinated } from "../../tests/fixtures/realization/motion";
 import { type Decoded, decodePng, pixelAt } from "../../tests/support/png";
 import { FIXTURE_G, repoRegistry } from "../../tests/unit/authoring/helpers";
 import { planOf } from "../../tests/unit/realization/helpers";
+import { startBridge, stopBridge } from "../bridge";
 import { type GroupContext, op } from "../context";
-import { ROOT } from "../host";
-import { startBridge, stopBridge } from "./mcp";
 
 type Json = Record<string, unknown>;
 type Extra = Omit<AuthorRequest, "use"> & { readonly name: string };

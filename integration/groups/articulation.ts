@@ -23,15 +23,15 @@ import { loadRegistry } from "../../src/authoring/registry";
 import { assembleScene } from "../../src/authoring/scene";
 import { wireForTarget } from "../../src/authoring/wire";
 import { DiskSource, diskImporter } from "../../src/cli/disk";
+import { ROOT } from "../../src/host/host";
 import type { PreviewResult } from "../../src/plugin/operations";
 import { cameraBasis, project } from "../../src/preview/camera";
 import { decodeApng } from "../../tests/support/apng";
 import { decodePng, fromBase64, pixelAt } from "../../tests/support/png";
+import { startBridge, stopBridge } from "../bridge";
 import { type GroupContext, op, realizeOk } from "../context";
-import { ROOT } from "../host";
 import { MOTION_REVIEW_DIR } from "../review";
 import { sceneOf } from "../scene";
-import { call, callOk, connectServer, startBridge, stopBridge } from "./mcp";
 import {
   expectClosedPackage,
   produceOk,
@@ -1784,25 +1784,10 @@ export async function articulation(ctx: GroupContext): Promise<void> {
 
   await ctx.scenario(
     "articulation",
-    "MCP: source selection, inspection, animated preview to files",
+    "CLI: source selection, inspection, animated preview to files",
     async () => {
       const port = await startBridge(ctx, CLI_TOKEN);
-      const c = await connectServer({
-        AI_SPRITE_BRIDGE_PORT: String(port),
-        AI_SPRITE_BRIDGE_TOKEN: CLI_TOKEN,
-      });
       try {
-        const src = { workspace: ROOT, sources: [`${P}/interaction.ts`] };
-        const target = { kind: "composition", id: "cupboard_interaction" };
-        await callOk(c, "validate", src);
-        // the same unknown clip is refused by both routes
-        const wrong = await call(c, "realize", {
-          workspace: ROOT,
-          sources: [`${P}/humanoid.ts`],
-          target: { kind: "asset", id: "worker", animation: "no_such_clip" },
-        });
-        expect(wrong.isError).toBe(true);
-        const code: string = wrong.structuredContent?.failure.code;
         await expect(
           cli(port, [
             "realize",
@@ -1816,35 +1801,52 @@ export async function articulation(ctx: GroupContext): Promise<void> {
             "wrong",
           ]),
         ).rejects.toThrow(/no_such_clip/);
-        expect(code.length).toBeGreaterThan(0);
-        const r = await callOk(c, "realize", { ...src, target });
-        const key: string = r.structuredContent?.summary.key;
-        const ev = await callOk(c, "evaluate", {
-          key,
-          times: [1.15],
-          inspect: { instances: ["actor"], joints: ["left_hand"] },
-        });
-        expect(ev.structuredContent?.rigs?.length).toBe(1);
-        const dir = join(MOTION_REVIEW_DIR, "mcp");
-        const p = await callOk(c, "preview", {
-          key,
-          mode: "profile",
-          profile: PROFILE,
-          views: ["side"],
-          animate: { from: 0.5, to: 1.5, fps: 8 },
-          outputDir: dir,
-        });
-        const images = p.content.filter((x) => x.type === "image");
-        // APNG is a valid PNG; image/png is the type MCP clients accept
-        expect(images.map((x) => x.mimeType)).toEqual(["image/png"]);
-        const bytes = Buffer.from(images[0]?.data as string, "base64");
+        await cli(port, [
+          "realize",
+          "--source",
+          `${P}/interaction.ts`,
+          "--composition",
+          "cupboard_interaction",
+          "--key",
+          "inspected",
+        ]);
+        const ev = (await cli(port, [
+          "evaluate",
+          "--key",
+          "inspected",
+          "--times",
+          "1.15",
+          "--instances",
+          "actor",
+          "--joints",
+          "left_hand",
+        ])) as { evaluation: { rigs?: unknown[] } };
+        expect(ev.evaluation.rigs?.length).toBe(1);
+        const dir = join(MOTION_REVIEW_DIR, "cli-inspection");
+        await rm(dir, { recursive: true, force: true });
+        const p = (await cli(port, [
+          "preview",
+          "--key",
+          "inspected",
+          "--profile",
+          PROFILE,
+          "--views",
+          "side",
+          "--animate",
+          "--from",
+          "0.5",
+          "--to",
+          "1.5",
+          "--fps",
+          "8",
+          "--out",
+          join(dir, "cupboard.apng"),
+        ])) as { animations: { file: string }[] };
+        expect(p.animations).toHaveLength(1);
+        const bytes = await readFile(p.animations[0]?.file as string);
         expect(decodeApng(bytes).frames.length).toBe(9);
-        const files = p.structuredContent?.files as string[];
-        expect((await readFile(files[0] as string)).equals(bytes)).toBe(true);
-        expect(JSON.stringify(p.structuredContent)).not.toContain(CLI_TOKEN);
-        await callOk(c, "release", { key });
+        await cli(port, ["release", "--key", "inspected"]);
       } finally {
-        await c.close();
         await stopBridge(ctx);
       }
     },

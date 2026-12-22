@@ -106,7 +106,7 @@ export interface ProductApi {
   realizeFromForm(form: FormInput): Promise<RealizeResult>;
   /** The dialog the editor action shows once a bundle was picked. */
   showDialog(bundle: unknown): void;
-  /** Optional local MCP bridge (nothing listens until started). */
+  /** Optional local bridge (nothing listens until started). */
   readonly bridge: {
     start(options: BridgeOptions): Promise<{ port: number }>;
     stop(): Promise<void>;
@@ -296,11 +296,11 @@ function showBridgeDialog(): void {
   const saved = readConfig();
   const dialog = new Dialog({
     id: `${BRIDGE_START_ACTION_ID}_dialog`,
-    title: "Start local MCP bridge",
+    title: "Start local bridge",
     form: {
       info: {
         type: "info",
-        text: "Listens on 127.0.0.1 (loopback only) so a local coding agent's MCP server can use this editor. Copy the port and token into the agent's MCP configuration (see the documentation).",
+        text: "Listens on 127.0.0.1 (loopback only) so a local client such as the asset CLI can use this editor. Give the client the port and token (AI_SPRITE_BRIDGE_PORT / AI_SPRITE_BRIDGE_TOKEN).",
       },
       port: {
         label: "Port",
@@ -335,13 +335,13 @@ function showBridgeDialog(): void {
           interactive: true,
         });
         Blockbench.showQuickMessage(
-          `MCP bridge listening on 127.0.0.1:${port}`,
+          `Bridge listening on 127.0.0.1:${port}`,
           3000,
         );
       } catch (e) {
         const err = e as BridgeStartError;
         Blockbench.showMessageBox({
-          title: "MCP bridge not started",
+          title: "Bridge not started",
           message: `${err.code ?? "bridge.error"}\n\n${err.message}`,
           icon: "error",
         });
@@ -464,13 +464,13 @@ BBPlugin.register(PLUGIN_ID, {
     state.activeActions += 1;
     MenuBar.addAction(action, "file");
     startAction = new Action(BRIDGE_START_ACTION_ID, {
-      name: "Start local MCP bridge...",
-      description: "Listen on 127.0.0.1 for a local coding agent's MCP server",
+      name: "Start local bridge...",
+      description: "Listen on 127.0.0.1 for a local bridge client",
       icon: "cable",
       click: showBridgeDialog,
     });
     stopAction = new Action(BRIDGE_STOP_ACTION_ID, {
-      name: "Stop local MCP bridge",
+      name: "Stop local bridge",
       description: "Close the local bridge listener and its connections",
       icon: "cancel_presentation",
       click: () => {
@@ -512,7 +512,7 @@ BBPlugin.register(PLUGIN_ID, {
         .start({ port: config.port, token: config.token, interactive: false })
         .catch((e: BridgeStartError) =>
           console.warn(
-            `MCP bridge autostart skipped: ${e.code ?? ""} ${e.message}`,
+            `Bridge autostart skipped: ${e.code ?? ""} ${e.message}`,
           ),
         );
   },

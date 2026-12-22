@@ -1,4 +1,4 @@
-// Bridge client used by the MCP server process: one lazily opened, authenticated loopback
+// Bridge client used by the CLI and owned-host orchestration: one lazily opened, authenticated loopback
 // connection to the editor plugin, request/reply correlation by id, per-request deadlines and
 // clean failure when the editor goes away. Reconnects on the next call (no reinstall needed).
 
@@ -59,7 +59,7 @@ export function endpointFromEnv(
       ok: false,
       code: "bridge.no-token",
       message:
-        "AI_SPRITE_BRIDGE_TOKEN is not set. Set it (in the MCP server's environment) to the token shown by the editor's 'Start local MCP bridge...' action",
+        "AI_SPRITE_BRIDGE_TOKEN is not set. Set it to the token shown by the editor's 'Start local bridge...' action",
     };
   return { ok: true, endpoint: { host, port, token } };
 }
@@ -182,7 +182,7 @@ export class BridgeClient {
                 ? "bridge.unreachable"
                 : "bridge.connect-failed",
               e.code === "ECONNREFUSED"
-                ? `no editor bridge is listening on ${host}:${port}. Start Blockbench with the AI Sprite Asset Bench plugin and run 'Start local MCP bridge...' (or enable autostart), and check AI_SPRITE_BRIDGE_PORT`
+                ? `no editor bridge is listening on ${host}:${port}. Start Blockbench with the AI Sprite Asset Bench plugin and run 'Start local bridge...' (or enable autostart), and check AI_SPRITE_BRIDGE_PORT`
                 : `could not connect to ${host}:${port}: ${e.message}`,
             ),
           );
@@ -275,7 +275,7 @@ export class BridgeClient {
             args: {
               token,
               protocol: BRIDGE_PROTOCOL,
-              client: this.options.clientName ?? "ai-sprite-asset-bench-mcp",
+              client: this.options.clientName ?? "ai-sprite-asset-bench",
             },
           }),
         );

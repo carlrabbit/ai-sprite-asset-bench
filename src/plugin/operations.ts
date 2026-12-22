@@ -1,5 +1,5 @@
 // Reusable realization operations. Transport independent: plain data in, plain data out, no CDP,
-// no UI, no MCP. The plugin exposes them through `AiSpriteAssetBench` and the editor action.
+// no UI, no transport. The plugin exposes them through `AiSpriteAssetBench` and the editor action.
 
 import { restFrames } from "../authoring/faces";
 import { toBase64 } from "../authoring/wire";
@@ -2371,7 +2371,7 @@ export interface ProduceRequest {
   /** Absolute path of the NEW package directory; its parent must exist and be writable by the plugin. */
   readonly outputDir: string;
   /**
-   * Explicit editor action only: may show the native folder-permission prompt. The bridge and MCP
+   * Explicit editor action only: may show the native folder-permission prompt. The bridge and its clients
    * never set it (a noninteractive call is refused with setup instructions instead).
    */
   readonly interactive?: boolean;

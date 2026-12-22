@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "AI-first voxel asset bench hosted in Blockbench Desktop (technical foundation only).",
+  "description": "AI-first voxel asset bench hosted in Blockbench Desktop.",
   "exports": {
     "./author": "./src/author/index.ts",
     "./author/operations": "./src/author/operations.ts",
@@ -14,7 +14,6 @@
     "@biomejs/biome": "^2.6.11",
     "@types/bun": "^1.4.5",
     "blockbench-types": "^5.2.1",
-    "playwright-core": "^1.66.0",
     "typescript": "^7.0.2"
   },
   "scripts": {
@@ -25,7 +24,6 @@
     "test:unit": "bun test tests/unit",
     "prove:unit-failure": "bun run scripts/prove-unit-failure.ts",
     "prove:isolation": "bun run scripts/prove-isolation.ts",
-    "build:dist": "bun run scripts/build-dist.ts",
     "check:git-eol": "bun run scripts/check-git-eol.ts",
     "asset": "bun run scripts/asset.ts",
     "check:catalog": "bun run scripts/asset.ts catalog check",
@@ -39,8 +37,7 @@
     "test:integration:blockbench": "bun run scripts/test-blockbench.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/client": "2.5.0",
-    "@modelcontextprotocol/server": "2.5.0",
+    "playwright-core": "^1.66.0",
     "zod": "^4"
   }
 }

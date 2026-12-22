@@ -8,8 +8,8 @@ import { join } from "node:path";
 import type { Segment } from "../../library/model/humanoid/parts";
 import type { HUMANOID_JOINTS } from "../../library/model/humanoid/rig";
 import { loadModule } from "../../src/author/load";
+import { ROOT } from "../../src/host/host";
 import type { GroupContext } from "../context";
-import { ROOT } from "../host";
 import { sceneOf } from "../scene";
 import {
   anchorOf,

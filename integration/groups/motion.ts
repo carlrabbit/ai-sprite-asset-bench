@@ -8,6 +8,7 @@
 import { expect } from "bun:test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { ROOT } from "../../src/host/host";
 import type {
   EvaluateResult,
   PreviewResult,
@@ -21,7 +22,6 @@ import {
 } from "../../tests/fixtures/realization/motion";
 import { decodePng, fromBase64 } from "../../tests/support/png";
 import { type GroupContext, op, realize, realizeOk } from "../context";
-import { ROOT } from "../host";
 import { bb } from "../probe";
 import { motionChains } from "./motion-chains";
 

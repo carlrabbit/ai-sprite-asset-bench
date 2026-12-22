@@ -1,5 +1,5 @@
-// Local bridge protocol between the external MCP server and the editor plugin: a small typed,
-// allowlisted product-operation RPC. Not MCP (the SDK owns that in the server process).
+// Local bridge protocol between an external local client and the editor plugin: a small typed,
+// allowlisted product-operation RPC.
 //
 // Framing: a 4-byte big-endian unsigned length followed by that many bytes of UTF-8 JSON.
 // Request: { id, op, args? }. Reply: { id, ok: true, result } or { id, ok: false, error }.
@@ -94,7 +94,7 @@ const tooLarge = (message: string): ProtocolError =>
 
 /**
  * One frame. `receiverMaxChars` is the longest string the receiver can hold, when the sender knows
- * it is shorter than its own (the MCP server sending to the editor).
+ * it is shorter than its own (a client sending to the editor).
  */
 export function encodeFrame(
   message: unknown,

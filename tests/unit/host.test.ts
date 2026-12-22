@@ -6,7 +6,7 @@ import {
   parseDevToolsActivePort,
   STOP_BUDGETS,
   waitFor,
-} from "../../integration/host";
+} from "../../src/host/host";
 
 describe("parseDevToolsActivePort", () => {
   test("reads the port from the first line", () => {

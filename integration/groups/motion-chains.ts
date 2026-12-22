@@ -7,6 +7,7 @@
  */
 import { expect } from "bun:test";
 import type { Page } from "playwright-core";
+import { waitFor } from "../../src/host/host";
 import { apply, frameOf } from "../../src/realize/frames";
 import { exampleBundle } from "../../tests/fixtures/realization/example";
 import {
@@ -24,7 +25,6 @@ import {
   realize,
   realizeOk,
 } from "../context";
-import { waitFor } from "../host";
 import { bb, type FrameJson } from "../probe";
 
 type Vec = readonly [number, number, number];

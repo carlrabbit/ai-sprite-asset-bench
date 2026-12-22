@@ -1,6 +1,6 @@
-// Optional preview PNG artifacts: preflight for a clear early answer, exclusive creation as the
-// actual safety boundary. Nothing another caller created is replaced unless overwrite is
-// explicitly authorized, and nothing is ever rolled back or deleted.
+// Output files of previews: preflight for a clear early answer, exclusive creation as the actual
+// safety boundary. Nothing another caller created is replaced unless overwrite is explicitly
+// authorized, and nothing is ever rolled back or deleted.
 
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -22,7 +22,6 @@ export type OutputResult =
     };
 
 export async function writeOutputs(
-  dir: string,
   targets: readonly OutputTarget[],
   overwrite: boolean,
 ): Promise<OutputResult> {
@@ -37,7 +36,7 @@ export async function writeOutputs(
         await stat(t.path);
         return failed(
           "preview.output-exists",
-          `'${t.path}' exists; pass overwrite:true to replace it (nothing was written)`,
+          `'${t.path}' already exists; pass --overwrite to replace it (nothing was written)`,
         );
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== "ENOENT")
@@ -47,14 +46,6 @@ export async function writeOutputs(
           );
       }
     }
-  try {
-    await mkdir(dir, { recursive: true });
-  } catch (e) {
-    return failed(
-      "preview.output-failed",
-      `could not create '${dir}': ${(e as Error).message}`,
-    );
-  }
   for (const t of targets) {
     try {
       await mkdir(dirname(t.path), { recursive: true });
@@ -72,7 +63,7 @@ export async function writeOutputs(
       return code === "EEXIST"
         ? failed(
             "preview.output-exists",
-            `'${t.path}' already exists (created by another caller or process); it was left untouched. Pass overwrite:true to replace it.${partial}`,
+            `'${t.path}' already exists (created by another caller or process); it was left untouched. Pass --overwrite to replace it.${partial}`,
           )
         : failed(
             "preview.output-failed",

@@ -7,12 +7,12 @@
  * Usage: bun run prove:integration-failure
  */
 import { existsSync, readdirSync } from "node:fs";
-import { ROOT, TMP_ROOT } from "../integration/host";
-import { snapshotProcesses } from "../integration/process";
+import { ROOT, TMP_ROOT } from "../src/host/host";
+import { snapshotProcesses } from "../src/host/process";
 
 const profiles = () =>
   existsSync(TMP_ROOT)
-    ? readdirSync(TMP_ROOT).filter((n) => /^(cdp|standin)-/.test(n))
+    ? readdirSync(TMP_ROOT).filter((n) => /^(cdp|run|standin)-/.test(n))
     : [];
 const blockbenchPids = async () =>
   (await snapshotProcesses())
