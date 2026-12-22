@@ -123,6 +123,24 @@ export function selectModel(
   return s.model;
 }
 
+/** Where a definition was written, independent of which export selected it and of the machine. */
+export function sourceLocator(
+  workspace: string,
+  cwd: string,
+  prefix = "workspace/",
+  library?: string,
+): (file: string) => string {
+  const root = resolve(cwd, workspace);
+  const libraryRoot = resolve(cwd, library ?? join(root, "library"));
+  return (file) => {
+    const own = inside(root, file);
+    if (own !== null) return `${prefix}${own}`;
+    const shared = inside(libraryRoot, file);
+    if (shared !== null) return `library/${shared}`;
+    return `external/${relative(root, file).split(sep).join("/")}`;
+  };
+}
+
 export interface SelectedDefinitions {
   /** Declarations of each selected source, qualified as `<prefix><workspace-relative path>#key`. */
   readonly bundles: Bundle[];
@@ -143,16 +161,7 @@ export function selectDefinitions(
   prefix = "workspace/",
   library?: string,
 ): SelectedDefinitions {
-  const root = resolve(cwd, workspace);
-  const libraryRoot = resolve(cwd, library ?? join(root, "library"));
-  // Where a definition was written, independent of which export selected it and of the machine.
-  const locate = (file: string): string => {
-    const own = inside(root, file);
-    if (own !== null) return `${prefix}${own}`;
-    const shared = inside(libraryRoot, file);
-    if (shared !== null) return `library/${shared}`;
-    return `external/${relative(root, file).split(sep).join("/")}`;
-  };
+  const locate = sourceLocator(workspace, cwd, prefix, library);
   const bySource = new Map<string, unknown[]>();
   for (const ref of refs) {
     const s = selectSource(workspace, ref, cwd, "source");

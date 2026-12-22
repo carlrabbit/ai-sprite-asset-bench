@@ -58,7 +58,7 @@ describe("active vocabulary", () => {
       v.roles.size,
       v.effects.size,
       v.kinds.size,
-    ]).toEqual([6, 54, 8, 9]);
+    ]).toEqual([6, 54, 8, 12]);
   });
   test("traversal is delimiter aware", () => {
     const d = descendants(v.categories, "furniture.shelving", "parent");

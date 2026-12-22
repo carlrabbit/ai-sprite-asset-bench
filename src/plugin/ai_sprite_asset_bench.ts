@@ -38,6 +38,11 @@ import {
   setTime,
   validate,
 } from "./operations";
+import {
+  evaluateParticles,
+  previewParticles,
+  produceParticles,
+} from "./particles";
 import * as playback from "./playback";
 import {
   createPlaybackPanel,
@@ -77,6 +82,9 @@ export interface ProductApi {
   preview: typeof preview;
   /** Engine-independent sprite package production of a realized target (direct filesystem output). */
   produce: typeof produce;
+  evaluateParticles: typeof evaluateParticles;
+  previewParticles: typeof previewParticles;
+  produceParticles: typeof produceParticles;
   /** Check (or, interactively, request) the plugin's permission to write packages under a folder. */
   allowProductionOutput(
     folder: string,
@@ -230,6 +238,9 @@ const api: ProductApi = {
   listProjects,
   preview,
   produce,
+  evaluateParticles,
+  previewParticles,
+  produceParticles,
   allowProductionOutput: (folder, interactive = false) =>
     requestOutputAccess(folder, interactive),
   evaluate,

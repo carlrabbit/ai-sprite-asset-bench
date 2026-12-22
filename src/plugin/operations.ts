@@ -126,6 +126,7 @@ import {
 import { MotionError } from "./solve";
 
 export type FailurePhase =
+  | "particles"
   | "source"
   | "target"
   | "realize"
@@ -772,6 +773,29 @@ export function setPose(
 /** Run a unit of native work in the exclusive operation lane (used by interactive playback). */
 export const runExclusive = <T>(fn: () => Promise<T> | T): Promise<T> =>
   exclusive(fn);
+
+/**
+ * What particle operations may read of an owned project used as their physical context, and how
+ * they report that it no longer represents its recorded state. Call inside `runExclusive`.
+ */
+export function contextRecord(key: string) {
+  const r = record(key);
+  if (!r) return undefined;
+  return {
+    owned: r.owned,
+    session: r.session,
+    staticInspection: Boolean(r.options.staticInspection),
+    unreliable: unreliable.get(r.owned),
+    setUnreliable(reason: string | undefined): void {
+      if (reason === undefined) unreliable.delete(r.owned);
+      else {
+        playbackHooks.stop(key, "the native state is unreliable");
+        unreliable.set(r.owned, reason);
+      }
+    },
+  };
+}
+export const imageBudget = (): number => budgets.image;
 
 /** Identity and time axis of an owned animated project, or undefined (not open / not animated). */
 export function motionInfo(key: string):

@@ -18,6 +18,9 @@ export const REUSABLE_KINDS = [
   "selection",
   "material",
   "palette",
+  "particle_visual",
+  "particle_emitter",
+  "particle_effect",
 ] as const;
 export type ReusableKind = (typeof REUSABLE_KINDS)[number];
 export const MODEL_KINDS: readonly string[] = [
