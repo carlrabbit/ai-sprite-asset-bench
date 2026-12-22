@@ -374,7 +374,7 @@ describe("component resolution rules", () => {
             key: "r",
             use: "assembly.bar",
             positionCm: [100, 0, 0],
-            quarterTurns: [0, 1, 0],
+            rotation: [0, 90, 0],
           },
         ],
       },

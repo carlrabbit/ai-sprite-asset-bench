@@ -10,12 +10,14 @@ import { selectModel } from "../../../src/author/select";
 import { author } from "../../../src/authoring/asset";
 import { generateCatalog } from "../../../src/authoring/catalog";
 import { catalogDerive } from "../../../src/authoring/derive";
+import type { RGB } from "../../../src/authoring/effects";
 import type { FaceName } from "../../../src/authoring/faces";
 import { formatJson } from "../../../src/authoring/json";
+import { sampleLayers } from "../../../src/authoring/regional";
 import { loadRegistry } from "../../../src/authoring/registry";
 import { MemorySource } from "../../../src/authoring/source";
 import { DiskSource } from "../../../src/cli/disk";
-import { boundFaces, detailAt, repoRegistry } from "./helpers";
+import { boundFaces, repoRegistry } from "./helpers";
 
 const root = resolve(import.meta.dir, "../../..");
 const CAN = "model.container.drink_can";
@@ -43,6 +45,7 @@ function cells(a: Built) {
 }
 
 /** Colors the appearance writes on the faces of one side of a part (1 cm samples). */
+const UNSET: RGB = [1, 2, 3];
 function faceColors(a: Built, partSuffix: string, face: FaceName): Set<string> {
   const part = a.appearance.bindings.find(
     (b) => b.part.includes(partSuffix) && b.face === face,
@@ -61,8 +64,12 @@ function faceColors(a: Built, partSuffix: string, face: FaceName): Set<string> {
     for (const x of span(0))
       for (const y of span(1))
         for (const z of span(2)) {
-          const c = detailAt(a, part, face, [x, y, z]);
-          if (c) out.add(`#${c.toUpperCase()}`);
+          // face rectangles are part-local, so sample in that space
+          const c = sampleLayers(f.layers, [x, y, z], UNSET);
+          if (c !== UNSET && c.some((v, i) => v !== UNSET[i]))
+            out.add(
+              `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`.toUpperCase(),
+            );
         }
   }
   return out;

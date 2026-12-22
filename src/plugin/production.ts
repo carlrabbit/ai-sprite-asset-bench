@@ -7,7 +7,9 @@
 // selected-project mutation with a capture section, and failure cleanup is straightforward.
 
 import type { ResolvedModel, ResolvedProduction } from "../domain";
+import { type Mat3, mulVec } from "../domain/math";
 import { type CameraBasis, cameraBasis } from "../preview/camera";
+import { orientTransform } from "../preview/orientation";
 import {
   depthSpan,
   encodePngBytes,
@@ -386,9 +388,10 @@ function checkMeshes(owned: Owned, scene: readonly SceneCube[]): void {
 }
 
 /**
- * Capture every partition of the current native state in every view: one color PNG and, when the
- * profile requests depth, one depth PNG per nonempty sprite, written as soon as it exists.
- * Returns the frame's sprite entries in layer order within each direction.
+ * Capture every partition of the current native state in every orientation and view: one color PNG
+ * and, when the profile requests depth, one depth PNG per nonempty sprite, written as soon as it
+ * exists. The native state is evaluated and gathered once; orientations only rotate copies.
+ * Returns the frame's sprite entries in layer order within each direction of each orientation.
  */
 export function captureFrame(
   c: CaptureContext,
@@ -409,11 +412,16 @@ export function captureFrame(
     ? { min: profile.depthRange.min, max: profile.depthRange.max }
     : undefined;
   const sprites: ManifestSprite[] = [];
-  profile.views.forEach((view, dirIndex) => {
+  const samples = profile.orientations.flatMap((orientation) =>
+    profile.views.map((view, dirIndex) => ({ orientation, view, dirIndex })),
+  );
+  samples.forEach(({ orientation, view, dirIndex }) => {
+    const turn = orientation.index;
     c.layers.forEach((layer, layerIndex) => {
       const empty = (): ManifestSprite => ({
         layerId: layer.id,
         frameIndex: frame.index,
+        orientationIndex: turn,
         directionIndex: dirIndex,
         colorPath: null,
         depthPath: null,
@@ -437,12 +445,13 @@ export function captureFrame(
           0,
           c.maxImageBytes,
           depth,
+          orientation.matrix,
         );
       } catch (e) {
         if (e instanceof PreviewError)
           throw new ProductionError(
             e.code.replace("preview.", "production."),
-            `${layer.id} frame ${frame.index} view '${view.name}': ${e.message}`,
+            `${layer.id} frame ${frame.index} orientation '${orientation.name}' view '${view.name}': ${e.message}`,
           );
         throw e;
       }
@@ -453,24 +462,27 @@ export function captureFrame(
       if (depth) {
         if ((r.depthOutOfRange ?? 0) > 0) {
           const span = depthSpan(
-            cubes.flatMap((q) => q.corners),
+            cubes.flatMap((q) =>
+              q.corners.map((p) => mulVec(orientation.matrix, p)),
+            ),
             [0, 0, 0],
             c.bases[dirIndex] as CameraBasis,
           );
           throw new ProductionError(
             "production.depth-out-of-range",
-            `${layer.id} at frame ${frame.index} (t=${frame.timeSeconds}) view '${view.name}': ${r.depthOutOfRange} covered pixel(s) have a nearest visible depth outside the profile's depth_range [${depth.min}, ${depth.max}]${span ? `; this partition spans depths ${tidy(span.min)}..${tidy(span.max)} along that view` : ""}. Widen depth_range in the production profile (no value is clamped or normalized)`,
+            `${layer.id} at frame ${frame.index} (t=${frame.timeSeconds}) orientation '${orientation.name}' view '${view.name}': ${r.depthOutOfRange} covered pixel(s) have a nearest visible depth outside the profile's depth_range [${depth.min}, ${depth.max}]${span ? `; this partition spans depths ${tidy(span.min)}..${tidy(span.max)} along that view` : ""}. Widen depth_range in the production profile (no value is clamped or normalized)`,
           );
         }
         if (r.depthCovered !== r.covered)
           throw new ProductionError(
             "production.coverage-mismatch",
-            `${layer.id} frame ${frame.index} view '${view.name}': color covers ${r.covered} pixels but depth ${r.depthCovered}; refusing an inconsistent sprite`,
+            `${layer.id} frame ${frame.index} orientation '${orientation.name}' view '${view.name}': color covers ${r.covered} pixels but depth ${r.depthCovered}; refusing an inconsistent sprite`,
           );
       }
       const colorPath = spritePath(
         "color",
         frame.index,
+        turn,
         dirIndex,
         layerIndex,
         c.widths,
@@ -484,6 +496,7 @@ export function captureFrame(
         depthPath = spritePath(
           "depth",
           frame.index,
+          turn,
           dirIndex,
           layerIndex,
           c.widths,
@@ -496,6 +509,7 @@ export function captureFrame(
       sprites.push({
         layerId: layer.id,
         frameIndex: frame.index,
+        orientationIndex: turn,
         directionIndex: dirIndex,
         colorPath,
         depthPath,
@@ -545,6 +559,11 @@ export function addSamples(
   frameIndex: number,
   bases: readonly CameraBasis[],
   pixelsPerUnit: number,
+  orientations: readonly {
+    readonly index: number;
+    readonly matrix: Mat3;
+    readonly quaternion: readonly [number, number, number, number];
+  }[],
 ): void {
   for (const s of sampled) {
     const target = instances.find((i) => i.id === s.name);
@@ -553,20 +572,27 @@ export function addSamples(
       projectedPerDirection(p, bases, pixelsPerUnit);
     const q = (r: readonly number[]) =>
       r.map(tidy) as [number, number, number, number];
-    const sample: ManifestInstanceSample = {
-      frameIndex,
-      root: {
-        position: tidyVec(s.root.position),
-        orientation: q(s.root.rotation),
-        projected: proj(s.root.position),
-      },
-      anchors: s.anchors.map((a) => ({
-        name: a.name,
-        position: tidyVec(a.position),
-        orientation: q(a.rotation),
-        projected: proj(a.position),
-      })),
-    };
-    (target.samples as ManifestInstanceSample[]).push(sample);
+    for (const o of orientations) {
+      const root = orientTransform(o, s.root.position, s.root.rotation);
+      const sample: ManifestInstanceSample = {
+        frameIndex,
+        orientationIndex: o.index,
+        root: {
+          position: tidyVec(root.position),
+          orientation: q(root.rotation),
+          projected: proj(root.position),
+        },
+        anchors: s.anchors.map((a) => {
+          const at = orientTransform(o, a.position, a.rotation);
+          return {
+            name: a.name,
+            position: tidyVec(at.position),
+            orientation: q(at.rotation),
+            projected: proj(at.position),
+          };
+        }),
+      };
+      (target.samples as ManifestInstanceSample[]).push(sample);
+    }
   }
 }

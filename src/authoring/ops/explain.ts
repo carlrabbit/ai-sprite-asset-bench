@@ -4,6 +4,7 @@
 import {
   type Box,
   ceilLattice,
+  eulerOf,
   type FitCandidate,
   type FitRegion,
   facingOf,
@@ -11,6 +12,8 @@ import {
   orientedSize,
   type Rot,
   sizeOf,
+  snapCm,
+  tolerance,
   type V3,
 } from "../spatial";
 
@@ -30,6 +33,9 @@ export interface CandidateExplanation {
   readonly use?: string;
   readonly orientation: {
     readonly index: number;
+    /** Euler degrees (fixed X, Y, Z) of the orientation in region axes. */
+    readonly rotation_deg: V3;
+    /** Where the item's +Y and +Z point: a region axis, or a direction vector off the axes. */
     readonly up: string;
     readonly front: string;
   };
@@ -171,25 +177,30 @@ export class Trace {
       input.orientations.forEach((r, oi) => {
         const required = orientedSize(c, r);
         const deficit = required.map((x, a) =>
-          Math.max(0, x - (available[a] as number)),
+          Math.max(0, snapCm(x - (available[a] as number))),
         ) as unknown as V3;
         const excluded = (["u", "v"] as const).filter((_, a) => {
           if (deficit[a] !== 0) return false;
           const origin = region.origin[a] as number;
           const step = region.step[a] as number;
-          return (
-            ceilLattice(domain.min[a] as number, origin, step) >
-            floorLattice(
-              (domain.max[a] as number) - (required[a] as number),
-              origin,
-              step,
-            )
+          const first = ceilLattice(domain.min[a] as number, origin, step);
+          const last = floorLattice(
+            (domain.max[a] as number) - (required[a] as number),
+            origin,
+            step,
           );
+          return first > last + tolerance(first, last);
         });
         const t = this.tallies.get(`${ci}|${oi}`);
         candidates.push({
           candidate: ci,
-          orientation: { index: oi, ...facingOf(r, "uvw") },
+          orientation: {
+            index: oi,
+            rotation_deg: eulerOf(r).map(
+              (x) => Math.round(x * 1e6) / 1e6 || 0,
+            ) as unknown as V3,
+            ...facingOf(r, "uvw"),
+          },
           required_cm: required,
           available_cm: available,
           deficit_cm: deficit,
@@ -264,7 +275,7 @@ export function describePlacement(
     .map((s) => {
       const where = s.edge ? `${s.edge} edge: ` : "";
       const who = (c: CandidateExplanation): string =>
-        `${c.use ?? `candidate ${c.candidate}`} (up ${c.orientation.up}, front ${c.orientation.front})`;
+        `${c.use ?? `candidate ${c.candidate}`} (up ${c.orientation.up}, front ${c.orientation.front}, rotation [${c.orientation.rotation_deg.join(", ")}] deg)`;
       const each = (text: (c: CandidateExplanation) => string | null): string =>
         s.candidates
           .map(text)

@@ -29,7 +29,7 @@ import {
 } from "./articulate";
 import { declaredMaterial, mangle } from "./materials";
 import type { AssetPiece, FlatAsset } from "./model";
-import { eulerDegrees, rotToQuarterTurns, sizeOf, type V3 } from "./spatial";
+import { eulerOf, sizeOf, type V3 } from "./spatial";
 import { AuthoringError, type CellCm } from "./types";
 import { AUTHORED_SOURCE } from "./voxels";
 
@@ -246,8 +246,11 @@ function lowerGenerated(
     });
   const placeOf = (p: AssetPiece) => {
     if (bound) return bound.place(p);
-    const e = eulerDegrees(rotToQuarterTurns(p.frame.r));
-    return { bone: "root", position: vec(p.frame.t), rotation: e };
+    return {
+      bone: "root",
+      position: vec(p.frame.t),
+      rotation: eulerOf(p.frame.r),
+    };
   };
   const appearanceLayers: Layer[] = layers.map((l) =>
     layer(

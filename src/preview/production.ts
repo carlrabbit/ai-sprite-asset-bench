@@ -6,7 +6,7 @@
 import { EDITOR_MAX_STRING_LENGTH } from "../domain/representation";
 import { type CameraBasis, project, type Vec3 } from "./camera";
 
-export const MANIFEST_SCHEMA_VERSION = 1;
+export const MANIFEST_SCHEMA_VERSION = 2;
 /** Manifest file name inside the package directory (written last). */
 export const MANIFEST_FILE = "manifest.json";
 
@@ -309,6 +309,7 @@ export function encodePngBytes(
 
 export interface PathWidths {
   readonly frame: number;
+  readonly orientation: number;
   readonly direction: number;
   readonly layer: number;
 }
@@ -316,30 +317,33 @@ const digits = (n: number): number => String(Math.max(0, n)).length;
 /** Zero-pad widths wide enough for the largest index of each axis (at least 4). */
 export function pathWidths(
   frames: number,
+  orientations: number,
   directions: number,
   layers: number,
 ): PathWidths {
   return {
     frame: Math.max(4, digits(frames - 1)),
+    orientation: Math.max(4, digits(orientations - 1)),
     direction: Math.max(4, digits(directions - 1)),
     layer: Math.max(4, digits(layers - 1)),
   };
 }
 /**
- * `<channel>/<frame>-<direction>-<layer>.png` from indices only: never derived from source names,
+ * `<channel>/<frame>-<orientation>-<direction>-<layer>.png` from indices only: never derived from source names,
  * so punctuation, case and path syntax in identifiers cannot collide or traverse; unique per
- * (channel, frame, direction, layer).
+ * (channel, frame, orientation, direction, layer).
  */
 export function spritePath(
   channel: "color" | "depth",
   frame: number,
+  orientation: number,
   direction: number,
   layer: number,
   w: PathWidths,
 ): string {
   const pad = (n: number, width: number): string =>
     String(n).padStart(width, "0");
-  return `${channel}/${pad(frame, w.frame)}-${pad(direction, w.direction)}-${pad(layer, w.layer)}.png`;
+  return `${channel}/${pad(frame, w.frame)}-${pad(orientation, w.orientation)}-${pad(direction, w.direction)}-${pad(layer, w.layer)}.png`;
 }
 
 // ---- events ----------------------------------------------------------------------------------------------
@@ -366,6 +370,7 @@ export const oneCycle = <T extends { readonly iteration: number }>(
 export interface ManifestSprite {
   readonly layerId: string;
   readonly frameIndex: number;
+  readonly orientationIndex: number;
   readonly directionIndex: number;
   readonly colorPath: string | null;
   readonly depthPath: string | null;
@@ -386,6 +391,8 @@ export interface ManifestAnchor extends ManifestTransform {
 }
 export interface ManifestInstanceSample {
   readonly frameIndex: number;
+  /** Transforms are under this orientation (rest bounds and footprint are not). */
+  readonly orientationIndex: number;
   readonly root: ManifestTransform & {
     readonly projected: readonly (readonly [number, number])[];
   };
@@ -433,6 +440,13 @@ export interface Manifest {
     readonly index: number;
     readonly name: string;
     readonly azimuthDegrees: number;
+  }[];
+  readonly orientations: readonly {
+    readonly index: number;
+    readonly name: string;
+    readonly rotationDegrees: Vec3;
+    /** Unit quaternion x y z w of the whole-target rotation. */
+    readonly orientation: readonly [number, number, number, number];
   }[];
   readonly frames: readonly FramePlan[];
   readonly layers: readonly {
@@ -495,6 +509,7 @@ export class ManifestBudget {
 /** Early refusal estimate before any image exists; the running ManifestBudget is the real bound. */
 export function estimateManifestBytes(shape: {
   frames: number;
+  orientations: number;
   directions: number;
   layers: number;
   instances: number;
@@ -509,6 +524,7 @@ export function estimateManifestBytes(shape: {
   const perInstance = 260 + shape.directions * 36;
   return (
     shape.frames *
+    shape.orientations *
     (90 +
       shape.directions * (shape.layers * perSprite + shape.layerIdChars) +
       shape.instances * perInstance +

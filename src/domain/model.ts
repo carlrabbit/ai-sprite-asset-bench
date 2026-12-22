@@ -1,7 +1,7 @@
 // Resolved, host-neutral domain model. Declarations refer to each other by qualified id
 // (`<document>#<name>`), never by object pointer, so the model contains no hidden aliasing.
 
-import type { Quat, Vec3 } from "./math";
+import type { Mat3, Quat, Vec3 } from "./math";
 import type { VoxelVolume } from "./volume";
 
 export type { Quat, Vec3 } from "./math";
@@ -292,6 +292,17 @@ export interface ResolvedView {
   /** Name is one of the eight canonical names. */
   readonly canonical: boolean;
 }
+/** One whole-target orientation sample: a rotation about the shared scene origin. */
+export interface ResolvedOrientation {
+  /** Zero-based declaration index. */
+  readonly index: number;
+  readonly name: string;
+  /** Degrees about fixed X, then Y, then Z. */
+  readonly rotationDegrees: Vec3;
+  readonly matrix: Mat3;
+  /** Unit x y z w, canonical sign. */
+  readonly quaternion: Quat;
+}
 export interface ResolvedLight {
   readonly direction: Vec3;
   readonly unitDirection: Vec3;
@@ -303,6 +314,8 @@ export interface ResolvedProduction extends Declared {
   readonly elevation: number;
   readonly viewSource: "directions" | "views";
   readonly views: readonly ResolvedView[];
+  /** Never empty; a profile without orientations has the single identity sample. */
+  readonly orientations: readonly ResolvedOrientation[];
   readonly pixelsPerUnit: number;
   readonly fps: number;
   readonly depthRange: { readonly min: number; readonly max: number };

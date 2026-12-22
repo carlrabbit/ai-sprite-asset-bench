@@ -344,12 +344,14 @@ export function createMcpServer(deps: ServerDeps): McpServer {
             format: "image/png (RGBA8, binary alpha, straight color)",
             colorOnly: true,
             orientationViews: ["front", "left", "back", "right"],
+            orientationSamples:
+              "profile mode renders every declared orientation sample; 'orientations' selects by name",
             animation:
               "profile mode with 'animate': one registered image/apng per view; preview output only",
           },
           production: {
             output:
-              "individual color PNG (RGBA8 sRGB, binary alpha) and optional linear depth PNG (R high byte, G low byte) per authored partition, view and frame, plus manifest.json (schemaVersion 1)",
+              "individual color PNG (RGBA8 sRGB, binary alpha) and optional linear depth PNG (R high byte, G low byte) per authored partition, orientation sample, view and frame, plus manifest.json (schemaVersion 2)",
             destination:
               "a new directory under a plugin-permitted parent folder",
           },
@@ -382,8 +384,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
     "get_reference",
     {
       title: "Authoring reference and knowledge",
-      description:
-        `Without \`topic\`: the topic index. With \`topic\`: that reference text (${TOPICS.map((t) => t.name).join(", ")}). Version-matched to this server; available without the editor.`,
+      description: `Without \`topic\`: the topic index. With \`topic\`: that reference text (${TOPICS.map((t) => t.name).join(", ")}). Version-matched to this server; available without the editor.`,
       inputSchema: z.object({
         topic: z
           .string()
@@ -885,7 +886,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
     {
       title: "Visual preview (color PNG views and contact sheet)",
       description:
-        "Deterministic offscreen color render of a generated project, returned as real PNG images plus metadata. mode 'orientation': standard front/left/back/right rest-pose sheet (pixelsPerUnit default 64, independent of profiles). mode 'profile' (default): the resolved production profile's views (all, or a `views` subset in declaration order) at the profile's scale, elevation and lighting; shows the project's current pose. All views share origin, scale and pixel lattice; `offset` is the image's top-left relative to the projected origin. Depth is never rendered. Optional outputDir writes PNGs (no overwrite unless overwrite:true).",
+        "Deterministic offscreen color render of a generated project, returned as real PNG images plus metadata. mode 'orientation': standard front/left/back/right rest-pose sheet (pixelsPerUnit default 64, independent of profiles). mode 'profile' (default): every orientation sample of the resolved production profile times its views (all, or `orientations`/`views` subsets in declaration order) at the profile's scale, elevation and lighting; shows the project's current pose. All views share origin, scale and pixel lattice; `offset` is the image's top-left relative to the projected origin. Depth is never rendered. Optional outputDir writes PNGs (no overwrite unless overwrite:true).",
       inputSchema: z.object({
         key: z.string().describe("Ownership key from realize"),
         mode: z.enum(["profile", "orientation"]).optional(),
@@ -899,6 +900,12 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           .array(z.string())
           .optional()
           .describe("View names; result keeps declaration order"),
+        orientations: z
+          .array(z.string())
+          .optional()
+          .describe(
+            "Profile mode: orientation sample names (default all); result keeps declaration order",
+          ),
         pixelsPerUnit: z
           .number()
           .positive()
@@ -922,7 +929,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           .min(1)
           .optional()
           .describe(
-            "Animated projects: render these exact distinct times; the sheet has one row per time and one column per view",
+            "Animated projects: render these exact distinct times; the sheet has one row per time and orientation and one column per view",
           ),
         sheet: z
           .boolean()
@@ -951,7 +958,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           })
           .optional()
           .describe(
-            "Animated projects, profile mode: one registered animated PNG (APNG) per view of this interval instead of stills; a standalone looping clip loops by default",
+            "Animated projects, profile mode: one registered animated PNG (APNG) per orientation sample and view of this interval instead of stills; a standalone looping clip loops by default",
           ),
         outputDir: z
           .string()
@@ -1001,10 +1008,28 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           index: number;
           timeIndex: number;
           time: number | null;
+          orientation: string;
+          orientationIndex: number;
         })[];
         sheet?: Json & { png: string };
-        animations?: (Json & { apng: string; name: string; index: number })[];
+        animations?: (Json & {
+          apng: string;
+          name: string;
+          index: number;
+          orientation: string;
+          orientationIndex: number;
+        })[];
+        profile?: { orientations: unknown[] };
       };
+      // names and labels carry the orientation only when the profile has more than one
+      const many = (data.profile?.orientations.length ?? 1) > 1;
+      const turn = (x: { orientation: string; orientationIndex: number }) =>
+        many
+          ? {
+              orientationIndex: x.orientationIndex,
+              orientation: x.orientation,
+            }
+          : {};
       const timed = (data.times as number[] | undefined) !== undefined;
       const images: {
         role: string;
@@ -1012,12 +1037,15 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         name?: string;
         timeIndex?: number;
         time?: number | null;
+        orientationIndex?: number;
+        orientation?: string;
         data: string;
       }[] = [];
       if (data.sheet?.png) images.push({ role: "sheet", data: data.sheet.png });
       for (const a of data.animations ?? [])
         images.push({
           role: "animation",
+          ...turn(a),
           index: a.index,
           name: a.name,
           data: a.apng,
@@ -1026,6 +1054,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         if (v.png)
           images.push({
             role: "view",
+            ...turn(v),
             index: v.index,
             name: v.name,
             timeIndex: v.timeIndex,
@@ -1063,13 +1092,17 @@ export function createMcpServer(deps: ServerDeps): McpServer {
           (im) =>
             im.role === "view" &&
             im.index === v.index &&
-            im.timeIndex === v.timeIndex,
+            im.timeIndex === v.timeIndex &&
+            (!many || im.orientationIndex === v.orientationIndex),
         );
       }
       for (const a of (meta.animations as Json[]) ?? []) {
         delete a.apng;
         a.image = images.findIndex(
-          (im) => im.role === "animation" && im.index === a.index,
+          (im) =>
+            im.role === "animation" &&
+            im.index === a.index &&
+            (!many || im.orientationIndex === a.orientationIndex),
         );
       }
       if (meta.sheet) {
@@ -1083,11 +1116,11 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         `${String(data.mode)} preview of '${String(data.key)}'; color preview only.`,
         ...images.map(
           (im, i) =>
-            `image ${i}: ${im.role === "sheet" ? "contact sheet" : `${im.role === "animation" ? "animation of " : ""}view ${im.index} '${im.name}'${im.time !== undefined && im.time !== null ? ` at time ${im.time}` : ""}`}`,
+            `image ${i}: ${im.role === "sheet" ? "contact sheet" : `${im.role === "animation" ? "animation of " : ""}view ${im.index} '${im.name}'${im.orientation !== undefined ? ` orientation '${im.orientation}'` : ""}${im.time !== undefined && im.time !== null ? ` at time ${im.time}` : ""}`}`,
         ),
         ...(data.views as Json[]).map(
           (v) =>
-            `view ${String(v.index)} ${String(v.name)}${v.time !== null && v.time !== undefined ? ` t=${String(v.time)}` : ""}: ${String(v.width)}x${String(v.height)} px, offset (${((v.offset as number[]) ?? []).join(", ")})`,
+            `view ${String(v.index)} ${String(v.name)}${many ? ` orientation ${String(v.orientation)}` : ""}${v.time !== null && v.time !== undefined ? ` t=${String(v.time)}` : ""}: ${String(v.width)}x${String(v.height)} px, offset (${((v.offset as number[]) ?? []).join(", ")})`,
         ),
         ...warnings.map(
           (w) => `warning ${String(w.code)}: ${String(w.message)}`,
@@ -1112,6 +1145,12 @@ export function createMcpServer(deps: ServerDeps): McpServer {
               ? {
                   index: im.index,
                   name: im.name,
+                  ...(im.orientation !== undefined
+                    ? {
+                        orientationIndex: im.orientationIndex,
+                        orientation: im.orientation,
+                      }
+                    : {}),
                   ...(im.timeIndex !== undefined && timed
                     ? { timeIndex: im.timeIndex, time: im.time }
                     : {}),
@@ -1130,7 +1169,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
     {
       title: "Produce the engine-independent sprite package",
       description:
-        "Publish the sprite package of a realized asset/pose/clip or composition under a production profile: every authored render partition (appearance layer direct parts and each named sublayer, per composition instance) in every profile view and frame as an individual lossless color PNG and, when the profile requests depth, a matching linear 16-bit-in-RGBA8 depth PNG (R high byte, G low byte; d = depthMin + q*(depthMax-depthMin)/65535, higher is nearer), plus a versioned manifest.json written last. outputDir must be a NEW directory (absolute, or relative to the server's working directory) under an existing parent folder the editor plugin is permitted to write in; existing paths are never replaced or merged. Animated targets are sampled from the authoritative evaluation at profile fps (loops omit the endpoint, nonloop adds the exact end as a zero-duration hold). The result is compact (manifest path and counts); no image data travels through MCP. A failure leaves no manifest and removes what the call created.",
+        "Publish the sprite package of a realized asset/pose/clip or composition under a production profile: every authored render partition (appearance layer direct parts and each named sublayer, per composition instance) in every profile orientation sample, view and frame as an individual lossless color PNG and, when the profile requests depth, a matching linear 16-bit-in-RGBA8 depth PNG (R high byte, G low byte; d = depthMin + q*(depthMax-depthMin)/65535, higher is nearer), plus a versioned manifest.json written last. outputDir must be a NEW directory (absolute, or relative to the server's working directory) under an existing parent folder the editor plugin is permitted to write in; existing paths are never replaced or merged. Animated targets are sampled from the authoritative evaluation at profile fps (loops omit the endpoint, nonloop adds the exact end as a zero-duration hold). The result is compact (manifest path and counts); no image data travels through MCP. A failure leaves no manifest and removes what the call created.",
       inputSchema: z.object({
         key: z.string().describe("Ownership key from realize"),
         profile: z
@@ -1163,7 +1202,7 @@ export function createMcpServer(deps: ServerDeps): McpServer {
         (r) => {
           const p = r.production as Json;
           const c = p.counts as Json;
-          return `produced '${key}' with ${String(p.profileId)}: ${String(c.sprites)} sprites (${String(c.colorFiles)} color, ${String(c.depthFiles)} depth, ${String(c.emptySprites)} empty) over ${String(c.frames)} frame(s) x ${String(c.directions)} direction(s) x ${String(c.layers)} layer(s); manifest ${String(p.manifestPath)}`;
+          return `produced '${key}' with ${String(p.profileId)}: ${String(c.sprites)} sprites (${String(c.colorFiles)} color, ${String(c.depthFiles)} depth, ${String(c.emptySprites)} empty) over ${String(c.frames)} frame(s) x ${String(c.orientations)} orientation(s) x ${String(c.directions)} direction(s) x ${String(c.layers)} layer(s); manifest ${String(p.manifestPath)}`;
         },
         ctx.mcpReq.signal,
       ),
@@ -1174,7 +1213,8 @@ export function createMcpServer(deps: ServerDeps): McpServer {
 
 /**
  * Deterministic file stem of one preview image: the sheet, or a view; animated previews carry
- * the time index (and the view index) so two times of one view never collide.
+ * the time index (and the view index) so two times of one view never collide, and a profile with
+ * several orientation samples adds the sample's index and name.
  */
 export function imageFileStem(
   im: {
@@ -1182,14 +1222,21 @@ export function imageFileStem(
     index?: number;
     name?: string;
     timeIndex?: number;
+    orientationIndex?: number;
+    orientation?: string;
   },
   timed: boolean,
 ): string {
   if (im.role === "sheet") return "sheet";
-  if (im.role === "animation") return `animation-view-${im.index}-${im.name}`;
+  const turn =
+    im.orientation === undefined
+      ? ""
+      : `orientation-${im.orientationIndex}-${im.orientation}-`;
+  if (im.role === "animation")
+    return `animation-${turn}view-${im.index}-${im.name}`;
   return timed
-    ? `time-${im.timeIndex}-view-${im.index}-${im.name}`
-    : `view-${im.index}-${im.name}`;
+    ? `time-${im.timeIndex}-${turn}view-${im.index}-${im.name}`
+    : `${turn}view-${im.index}-${im.name}`;
 }
 
 /** Build dependencies from the process environment (the stdio entry point). */

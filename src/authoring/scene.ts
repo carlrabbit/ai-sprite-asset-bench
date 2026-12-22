@@ -103,7 +103,7 @@ export function mergeWires(
     bindings: present.flatMap((w, n) =>
       w.bindings.map((b) => ({
         ...b,
-        layers: b.layers.map((id) => `a${n}_${id}`),
+        layers: b.layers.map((m) => ({ ...m, layer: `a${n}_${m.layer}` })),
       })),
     ),
   };

@@ -40,6 +40,8 @@ export interface VoxelGeo {
   readonly cellCm: CellCm;
   /** Occupied bounds in the component-local frame (integer cm, half-open). */
   readonly bounds: Box;
+  /** Exact cover of the occupied cells (component-local integer cm, half-open boxes). */
+  readonly solids: readonly Box[];
   readonly occupiedCells: number;
   /** Allocated (declared) volume in cubic cm: size x cell^3. */
   readonly allocatedCm3: number;

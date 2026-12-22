@@ -52,7 +52,7 @@ export const loaf = model({
       stepCm: 1,
       frame: { up: "+y", front: "+z" },
     },
-    { ...panel("cut_face", [22, 2, 10], [10, 6]), quarterTurns: [0, 1, 0] },
+    { ...panel("cut_face", [22, 2, 10], [10, 6]), rotation: [0, 90, 0] },
   ],
   effects: [
     {

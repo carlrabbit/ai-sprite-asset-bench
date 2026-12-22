@@ -65,7 +65,7 @@ export const carton = defineModel(
     geometry: [cartonShape],
     regions: [
       panel("front", [0, 0, 8], [8, 17]),
-      { ...panel("side", [8, 0, 8], [8, 17]), quarterTurns: [0, 1, 0] },
+      { ...panel("side", [8, 0, 8], [8, 17]), rotation: [0, 90, 0] },
     ],
     effects: [
       paint("front", p.accent, [0, 0, 8, 5]),
