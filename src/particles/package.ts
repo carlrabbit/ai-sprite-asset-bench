@@ -2,6 +2,7 @@
 // orientation and view, declarative metadata, and the manifest (written last). No depth, no
 // physical fields, no code. Pure: the host only writes the bytes.
 
+import { MANIFEST_CHAR_LIMIT } from "../preview/production";
 import { RANDOM_ALGORITHM } from "./random";
 import {
   type ParticleBundle,
@@ -13,6 +14,8 @@ import {
 
 export const PARTICLE_SCHEMA_VERSION = 1;
 export const EFFECT_DATA_FILE = "effect.json";
+/** Fewer characters than any resource entry of the manifest serializes to. */
+const MIN_RESOURCE_CHARS = 128;
 
 export const CONVENTIONS = {
   distance: "m",
@@ -81,7 +84,7 @@ export function resourceSlots(bundle: ParticleBundle): ResourceSlot[] {
   const { visuals } = closureOf(bundle);
   const p = bundle.profile;
   const total = visuals.length * p.orientations.length * p.views.length;
-  if (!(total <= 100_000))
+  if (!(total * MIN_RESOURCE_CHARS <= MANIFEST_CHAR_LIMIT))
     throw new ParticleError(
       "particle.too-large",
       `${total} resource images cannot be listed in one package; use fewer visual variants, orientations or views`,

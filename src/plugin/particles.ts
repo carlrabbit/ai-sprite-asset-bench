@@ -4,7 +4,7 @@
 // project is created, selected or read.
 
 import { toBase64 } from "../authoring/wire";
-import { RESPONSE_BUDGET } from "../bridge/budget";
+import { LengthBudget, RESPONSE_BUDGET } from "../bridge/budget";
 import { IDENTITY, type Mat3, matQuat, mulVec } from "../domain/math";
 import { composite, type OpaqueLayer } from "../particles/composite";
 import {
@@ -40,7 +40,11 @@ import {
   parseParticleBundle,
   type ResolvedAttachment,
 } from "../particles/types";
-import { animationTiming, encodeApngBytes } from "../preview/apng";
+import {
+  animationFrameCount,
+  animationTiming,
+  encodeApngBytes,
+} from "../preview/apng";
 import { type Crop, cameraBasis } from "../preview/camera";
 import { encodePngBytes } from "../preview/production";
 import { quatMatrix, timeProblem } from "../realize/motion";
@@ -168,7 +172,15 @@ export type ProduceParticlesResult = Outcome<{
   };
 }>;
 
-const MAX_PREVIEW_FRAMES = 600;
+/** Fewer characters than any sample or frame entry of a response serializes to. */
+const MIN_SAMPLE_CHARS = 32;
+const MAX_SAMPLES = RESPONSE_BUDGET / MIN_SAMPLE_CHARS;
+
+const tooLong = (): never =>
+  bad(
+    "particle.response-too-large",
+    "the result exceeds one response; ask for fewer times, views, orientations or frames",
+  );
 
 const failure = (e: unknown) => {
   const code =
@@ -392,11 +404,8 @@ const providerOf =
 function checkTimes(times: readonly unknown[]): number[] {
   if (!Array.isArray(times) || times.length === 0)
     bad("particle.bad-request", "times must be a non-empty list of seconds");
-  if (times.length > MAX_PREVIEW_FRAMES)
-    bad(
-      "particle.too-large",
-      `${times.length} samples are more than one call evaluates (${MAX_PREVIEW_FRAMES})`,
-    );
+  // every sample travels in the response: refuse before evaluating them
+  if (times.length > MAX_SAMPLES) tooLong();
   for (const t of times)
     if (typeof t !== "number" || !(Number.isFinite(t) && t >= 0))
       bad("particle.time-invalid", `invalid time ${String(t)}`);
@@ -435,16 +444,22 @@ function evaluateNow(req: EvaluateParticlesRequest): EvaluateParticlesResult {
     );
   }
   const provider = providerOf(l, frames);
+  const budget = new LengthBudget(RESPONSE_BUDGET);
+  const samples = times.map((time) => {
+    const sample = {
+      time,
+      particles: evaluator.at(time, l.occurrence, provider),
+    };
+    if (!budget.addJson(sample)) tooLong();
+    return sample;
+  });
   return {
     ok: true,
     evaluation: {
       target: l.bundle.target.variantId,
       occurrenceId: l.occurrence,
       horizon: evaluator.horizon,
-      samples: times.map((time) => ({
-        time,
-        particles: evaluator.at(time, l.occurrence, provider),
-      })),
+      samples,
       frames: sampled,
     },
   };
@@ -473,15 +488,10 @@ function previewNow(req: PreviewParticlesRequest): PreviewParticlesResult {
   const views = pick(profile.views, req.views, "view");
   const turns = pick(profile.orientations, req.orientations, "orientation");
   const deflate = deflater();
-  let chars = 0;
+  const response = new LengthBudget(RESPONSE_BUDGET);
   const encoded = (bytes: Uint8Array): string => {
     const text = toBase64(bytes);
-    chars += text.length;
-    if (chars > RESPONSE_BUDGET)
-      bad(
-        "particle.response-too-large",
-        "the preview images exceed one response; select fewer views, orientations or frames",
-      );
+    if (!response.add(text.length)) tooLong();
     return text;
   };
   const done = (
@@ -539,14 +549,12 @@ function previewNow(req: PreviewParticlesRequest): PreviewParticlesResult {
   let timing: ReturnType<typeof animationTiming> | null = null;
   if (req.animate) {
     const { from, to } = req.animate;
-    if (!((to - from) * fps <= MAX_PREVIEW_FRAMES))
-      bad(
-        "particle.too-large",
-        `the animation needs more than ${MAX_PREVIEW_FRAMES} frames`,
-      );
     try {
+      // decided from the count, before any frame entry exists
+      if (animationFrameCount(from, to, fps, loop) > MAX_SAMPLES) tooLong();
       timing = animationTiming(from, to, fps, loop);
     } catch (e) {
+      if (e instanceof ParticleError) throw e;
       bad("particle.bad-request", e instanceof Error ? e.message : String(e));
     }
   }

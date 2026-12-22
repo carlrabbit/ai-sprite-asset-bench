@@ -2,6 +2,10 @@
 // CLI and the MCP server use.
 
 import { join } from "node:path";
+import {
+  type ResolvedParticles,
+  resolveParticles,
+} from "../src/author/particle-resolve";
 import { selectDefinitions } from "../src/author/select";
 import { loadRegistry } from "../src/authoring/registry";
 import { assembleScene, type Scene } from "../src/authoring/scene";
@@ -24,4 +28,29 @@ export function sceneOf(sources: readonly string[]): Scene {
     physical: selected.physical,
     locate: selected.locate,
   });
+}
+
+/** A tracked particle source resolved as the CLI would, with the scene of its physical context. */
+export function particlesOf(
+  source: string,
+  profile: string,
+): ResolvedParticles & { readonly scene: Scene | null } {
+  const resolved = resolveParticles({
+    workspace: ROOT,
+    source,
+    profile,
+    cwd: ROOT,
+    library: LIBRARY,
+  });
+  const context = resolved.context;
+  if (!context) return { ...resolved, scene: null };
+  const registry = loadRegistry(new DiskSource(LIBRARY), diskImporter(LIBRARY));
+  return {
+    ...resolved,
+    scene: assembleScene(registry, {
+      bundles: [...context.bundles],
+      physical: [...context.physical],
+      locate: context.locate,
+    }),
+  };
 }
