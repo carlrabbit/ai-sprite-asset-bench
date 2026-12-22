@@ -1,6 +1,6 @@
 # M0020 execution ledger
 
-State: independent implementation delivered on M0021, awaiting review; managed CLI/transport integration outstanding until PRE-03. Owner authorized independent implementation now on M0021. PRE-03 is a later integration dependency, not a start gate.
+State: independent implementation delivered on M0021, review findings F1-F3 corrected, awaiting planner review; the owner has approved the four reference effects visually; managed CLI/transport integration outstanding until PRE-03. Owner authorized independent implementation now on M0021. PRE-03 is a later integration dependency, not a start gate.
 Baseline: 6103d520169783c6e9f14bbb0537bb42f5fd5f67 (main after accepted M0021, PR #27); advance after accepted M0022 (PR #28).
 
 | ID | Owner | State |
@@ -13,9 +13,9 @@ Baseline: 6103d520169783c6e9f14bbb0537bb42f5fd5f67 (main after accepted M0021, P
 | AC-03 | Implementer | implemented and verified: resolved declarative metadata, point/line/area/box distributions, weighted visuals, lifetime curves |
 | AC-04 | Implementer | implemented and verified: absolute-time evaluation, repetition, gates, bursts, independent/attached frames from actual native anchors |
 | AC-05 | Implementer | partly done, NOT complete: native evaluate/preview/produce APIs done; managed CLI/transport integration pending PRE-03 |
-| AC-06 | Implementer | produced, awaiting owner/planner review: four APNGs, contact sheet, evidence.json |
+| AC-06 | Implementer | produced; owner approved the visual quality of all four effects; planner review of the evidence pending |
 | AC-07 | Implementer | implemented and verified: analytic per-particle nearest hit, linear source-over, exact opaque occlusion in the native scene preview |
-| REV-01 | Planner / owner | pending — technical review and visual acceptance |
+| REV-01 | Planner / owner | owner visual acceptance given; planner technical review of the F1-F3 corrections pending |
 | DOC-01 | Planner | pending — prose reconciliation and closure |
 
 The planner executed no implementation or tests. PRE-03 is not an implementer obligation. M0022's accepted merge is required before final managed CLI integration and completion, not before independent work. Retain all acceptance obligations and both seeds.
@@ -52,3 +52,19 @@ Outstanding obligations:
 - PRE-03 and the managed CLI/transport part of AC-05: selection/resolve/describe/inspect of particle sources, production and preview/evaluation commands, batch jobs, bridge schema, help, and real managed CLI effect preview and production tests.
 - REV-01 and DOC-01. Prose synchronization hints: particle authoring, the three catalog kinds, the three native operations and their package format (`manifest.json` schema 1 plus `effect.json`), and the particle-only lighting and compositing convention.
 
+## Review corrections (2026-12-22)
+
+- F1: the 16-ulp snap is gone. The emission integral is summed exactly over the authored doubles (`src/particles/exact.ts`) and rounded once to the nearest double (ties to even). Counts below a threshold stay below it, terminal and gate-closure crossings are still earned (10/s over 0.3 s gives 3), and cutting a track does not change births. Birth identities are unchanged.
+- F2: a burst outside the queried birth interval or gated off is skipped whole and still counted in the ordinals. A cycle whose declared burst counts exceed the safe integers is refused (`particle.unrepresentable`). A burst that is alive is still enumerated particle by particle: there is no quota.
+- F3: the 1e12 limit is removed. Non-finite results (size, position, rotation, death, horizon, weights, projection, crossing instant) are refused as `particle.unrepresentable`. Voxel side, aspect, direction vectors, track keys, list entries and attachments are validated as authored; `root` is only `true`; a written `null` is rejected; non-finite resolved values are checked before the JSON copy could turn them into `null`. Also fixed while testing: a malformed array where a track was expected was read as a keyed track object.
+
+Validation:
+
+- `bun test tests/unit/particles`: passed, including the new `corrections.test.ts`.
+- `bun run check:static`: passed (573 unit tests, 2 pre-existing lint warnings).
+- `bun run test:integration:blockbench particles`: passed. The regenerated APNGs and contact sheet were byte-identical to the approved files and `evidence.json` differed only in timings, so the committed artifacts were kept. Other host groups were not repeated: the corrections are confined to particle code.
+- The pre-existing `mcp` group failure recorded above is unchanged.
+
+Note: the `particles` group replaces the review folder, which removes the `.png` copies of the APNGs; restore them from Git after a run.
+
+Remaining: PRE-03 and the managed CLI/transport part of AC-05, planner review (REV-01) and DOC-01.

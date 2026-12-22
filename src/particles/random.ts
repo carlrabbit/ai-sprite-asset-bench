@@ -71,5 +71,10 @@ export const draw = (
   murmur3(utf8(JSON.stringify([seed, id, tag, component]))) / 4294967296;
 
 /** Uniform between min and max; a fixed value needs no draw. */
-export const between = (min: number, max: number, u: () => number): number =>
-  min === max ? min : min + (max - min) * u();
+export const between = (min: number, max: number, u: () => number): number => {
+  if (min === max) return min;
+  const span = max - min;
+  const x = u();
+  // a span beyond the double range is interpolated from both ends instead
+  return Number.isFinite(span) ? min + span * x : min * (1 - x) + max * x;
+};

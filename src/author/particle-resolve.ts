@@ -106,14 +106,51 @@ function fields(
 ): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new AuthoringError("particle.bad-field", "expected an object", at);
-  for (const k of Object.keys(value))
+  for (const [k, v] of Object.entries(value)) {
     if (!allowed.includes(k))
       throw new AuthoringError(
         "particle.unknown-field",
         `unknown field '${k}' (allowed: ${allowed.join(", ")})`,
         at,
       );
+    // a default must not stand in for a value that was written: omit the field instead
+    if (v === null) invalid(`field '${k}' is null`, at);
+  }
   return value as Record<string, unknown>;
+}
+
+function invalid(message: string, at: string): never {
+  throw new AuthoringError("particle.bad-field", message, at);
+}
+
+const positiveNumber = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v > 0;
+
+/** Exactly three finite numbers: checked before any arithmetic could coerce or drop parts. */
+function vector(v: unknown, at: string): Vec3 {
+  if (
+    !Array.isArray(v) ||
+    v.length !== 3 ||
+    !v.every((x) => typeof x === "number" && Number.isFinite(x))
+  )
+    invalid(`expected three finite numbers, got ${describeValue(v)}`, at);
+  return v as unknown as Vec3;
+}
+
+const describeValue = (v: unknown): string =>
+  Array.isArray(v) ? `[${v.map(String).join(", ")}]` : String(v);
+
+function list<T>(v: unknown, at: string): readonly T[] {
+  if (!Array.isArray(v)) invalid("expected a list", at);
+  return v as readonly T[];
+}
+
+function pairs<T>(v: unknown, at: string): [number, T][] {
+  return list<unknown>(v, at).map((key) => {
+    if (!Array.isArray(key) || key.length !== 2)
+      invalid("a track key is [time, value]", at);
+    return [key[0] as number, key[1] as T];
+  });
 }
 
 const upper = (c: unknown): unknown =>
@@ -132,19 +169,17 @@ function track<T>(
 ): Track<T> {
   if (input === undefined) return { interpolation, keys: [[0, fallback]] };
   if (Array.isArray(input) && Array.isArray(input[0]))
-    return {
-      interpolation,
-      keys: (input as readonly (readonly [number, T])[]).map(([t, v]) => [
-        t,
-        v,
-      ]),
-    };
-  if (typeof input === "object" && input !== null && "keys" in input) {
+    return { interpolation, keys: pairs<T>(input, at) };
+  if (
+    typeof input === "object" &&
+    input !== null &&
+    !Array.isArray(input) &&
+    "keys" in input
+  ) {
     const o = fields(input, ["interpolation", "keys"], at);
-    const keys = o.keys as readonly (readonly [number, T])[];
     return {
       interpolation: o.interpolation as "linear" | "step",
-      keys: keys.map(([t, v]) => [t, v]),
+      keys: pairs<T>(o.keys, at),
     };
   }
   return { interpolation, keys: [[0, input as T]] };
@@ -169,7 +204,7 @@ function directionTrack(
     interpolation: t.interpolation,
     keys: t.keys.map(([time, euler]) => [
       time,
-      [...canonicalQuat(matQuat(eulerMatrix(euler)))] as [
+      [...canonicalQuat(matQuat(eulerMatrix(vector(euler, at))))] as [
         number,
         number,
         number,
@@ -307,12 +342,29 @@ class Resolver {
     const at = o.variantId;
     const s = fields(o.spec, ["sizeCm", "aspect", "color", "opacity"], at);
     const sizeCm = s.sizeCm as number;
-    const aspect = (s.aspect ?? [1, 1, 1]) as V;
+    if (!positiveNumber(sizeCm))
+      invalid(`sizeCm must be a positive number, got ${String(sizeCm)}`, at);
+    const aspect = vector(
+      s.aspect === undefined ? [1, 1, 1] : s.aspect,
+      `${at}.aspect`,
+    );
+    if (!aspect.every(positiveNumber))
+      invalid(
+        `aspect components must be positive, got ${describeValue(aspect)}`,
+        `${at}.aspect`,
+      );
+    const size = aspect.map((a) => (sizeCm * a) / 100) as V;
+    if (!size.every(positiveNumber))
+      throw new AuthoringError(
+        "particle.unrepresentable",
+        `the voxel sides ${describeValue(size)} m are outside the range of a number`,
+        at,
+      );
     return this.put(this.visuals, {
       definitionId: o.definitionId,
       variantId: o.variantId,
       config: o.config,
-      size: aspect.map((a) => (sizeCm * a) / 100) as V,
+      size,
       color: upper(s.color) as string,
       opacity: (s.opacity ?? 1) as number,
     });
@@ -349,14 +401,13 @@ class Resolver {
       at,
     ) as unknown as ParticleEmitterSpec;
     const curves = fields(
-      s.curves ?? {},
+      s.curves === undefined ? {} : s.curves,
       ["scale", "opacity", "color"],
       `${at}.curves`,
     ) as NonNullable<ParticleEmitterSpec["curves"]>;
-    const spawn = (s.spawn ?? {
-      kind: "point",
-      position: [0, 0, 0],
-    }) as ResolvedSpawn;
+    const spawn = (
+      s.spawn === undefined ? { kind: "point", position: [0, 0, 0] } : s.spawn
+    ) as ResolvedSpawn;
     fields(spawn, SPAWN_FIELDS[spawn.kind] ?? ["kind"], `${at}.spawn`);
     const rate = track<number>(s.rate, 0, "linear", `${at}.rate`);
     const activation = track<boolean>(
@@ -380,25 +431,35 @@ class Resolver {
             "linear",
             `${at}.curves.color`,
           );
-    const repeat = s.repeat
-      ? (fields(s.repeat, ["count", "period"], `${at}.repeat`) as {
-          count: number | "infinite";
-          period: number;
-        })
-      : { count: 1, period: null };
+    const repeat =
+      s.repeat !== undefined
+        ? (fields(s.repeat, ["count", "period"], `${at}.repeat`) as {
+            count: number | "infinite";
+            period: number;
+          })
+        : { count: 1, period: null };
     return this.put(this.emitters, {
       definitionId: o.definitionId,
       variantId: o.variantId,
       config: o.config,
-      visuals: (s.visuals ?? []).map((v) => ({
-        variantId: this.visual(v.visual),
-        weight: v.weight,
-      })),
+      visuals: list<ParticleEmitterSpec["visuals"][number]>(
+        s.visuals,
+        `${at}.visuals`,
+      ).map((v) => {
+        fields(v, ["visual", "weight"], `${at}.visuals`);
+        return { variantId: this.visual(v.visual), weight: v.weight };
+      }),
       duration: s.duration,
       rate,
       activation: activation.keys,
       direction: directionTrack(s.direction, `${at}.direction`),
-      bursts: (s.bursts ?? []).map((b) => ({ t: b.t, count: b.count })),
+      bursts: list<{ t: number; count: number }>(
+        s.bursts === undefined ? [] : s.bursts,
+        `${at}.bursts`,
+      ).map((b) => {
+        fields(b, ["t", "count"], `${at}.bursts`);
+        return { t: b.t, count: b.count };
+      }),
       repeat: { count: repeat.count, period: repeat.period ?? null },
       spawn,
       lifetime: numberRange(s.lifetime, undefined, `${at}.lifetime`),
@@ -492,20 +553,29 @@ class Resolver {
       ["seed", "context", "emitters"],
       at,
     ) as unknown as ParticleEffectSpec;
-    const context = s.context ? this.contextOf(s.context) : null;
-    const emitters = (s.emitters ?? []).map((raw) => {
+    const context = s.context === undefined ? null : this.contextOf(s.context);
+    const emitters = list<ParticleEffectSpec["emitters"][number]>(
+      s.emitters,
+      `${at}.emitters`,
+    ).map((raw) => {
       const i = fields(
         raw,
         ["name", "emitter", "position", "rotation", "start", "attachment"],
         `${at}.emitters`,
       ) as unknown as typeof raw;
       let attachment: ResolvedAttachment | null = null;
-      if (i.attachment) {
+      if (i.attachment !== undefined) {
         const a = fields(
           i.attachment,
           ["instance", "anchor", "root"],
           `${at}.${i.name}.attachment`,
-        ) as { instance: string; anchor?: string; root?: true };
+        ) as { instance: string; anchor?: string; root?: unknown };
+        if (a.root !== undefined && a.root !== true)
+          throw new AuthoringError(
+            "particle.bad-attachment",
+            `'root' is only ever true, got ${String(a.root)}; name an 'anchor' instead`,
+            `${at}.${i.name}`,
+          );
         if ((a.anchor === undefined) === (a.root === undefined))
           throw new AuthoringError(
             "particle.bad-attachment",
@@ -629,8 +699,11 @@ export function resolveParticleDefinitions(
     effects: [...r.effects.values()],
   };
   try {
-    // validated, then detached from every authored object
-    const bundle = parseParticleBundle(JSON.parse(JSON.stringify(data)));
+    // validated as authored (JSON would turn a non-finite number into null), then detached
+    // from every authored object
+    const bundle = JSON.parse(
+      JSON.stringify(parseParticleBundle(data)),
+    ) as ParticleBundle;
     return { bundle, context: r.context };
   } catch (e) {
     if (e instanceof ParticleError)

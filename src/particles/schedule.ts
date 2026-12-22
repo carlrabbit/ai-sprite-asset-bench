@@ -5,6 +5,7 @@
 // continuously are the crossings of the integers by its integral N(u), at their earliest instant,
 // on (0, duration]. Bursts are exact authored instants in [0, duration).
 
+import { add, div, type Exact, exact, mul, sub, toNumber } from "./exact";
 import { type NumberTrack, ParticleError, type ResolvedEmitter } from "./types";
 
 /** Value of a number track at `u` (constant outside its keys; keys are validated to cover it). */
@@ -38,13 +39,17 @@ interface Segment {
   readonly n1: number;
 }
 
-/** A count that is an integer except for summation rounding is that integer. */
-const snapCount = (n: number): number => {
-  const whole = Math.round(n);
-  return Math.abs(n - whole) <= 16 * Number.EPSILON * Math.max(1, Math.abs(n))
-    ? whole
-    : n;
-};
+/** The exact rate at `u`; `left` is the limit from below, for the end of a segment. */
+function exactRate(track: NumberTrack, u: number): Exact {
+  const keys = track.keys;
+  let i = keys.length - 1;
+  while (i > 0 && (keys[i]?.[0] as number) > u) i--;
+  const [t0, v0] = keys[i] as [number, number];
+  const next = keys[i + 1];
+  if (!next || track.interpolation === "step" || u <= t0) return exact(v0);
+  const share = div(sub(exact(u), exact(t0)), sub(exact(next[0]), exact(t0)));
+  return add(exact(v0), mul(sub(exact(next[1]), exact(v0)), share));
+}
 
 export interface Cycle {
   readonly segments: readonly Segment[];
@@ -64,16 +69,20 @@ export function cycleOf(e: ResolvedEmitter): Cycle {
     .filter((u) => u >= 0 && u <= e.duration)
     .sort((a, b) => a - b);
   const segments: Segment[] = [];
+  const zero = exact(0);
+  const half = exact(0.5);
+  let sum = zero;
   let n = 0;
   for (let i = 0; i + 1 < cuts.length; i++) {
     const u0 = cuts[i] as number;
     const u1 = cuts[i + 1] as number;
     const open = gateAt(e, u0);
-    const r0 = open ? sampleTrack(e.rate, u0) : 0;
+    const a = open ? exactRate(e.rate, u0) : zero;
     const step = e.rate.interpolation === "step";
-    const r1 = !open ? 0 : step ? r0 : sampleTrack(e.rate, u1);
-    const n1 = snapCount(n + ((r0 + r1) / 2) * (u1 - u0));
-    segments.push({ u0, u1, r0, r1, n0: n, n1 });
+    const b = !open || step ? a : exactRate(e.rate, u1);
+    sum = add(sum, mul(mul(add(a, b), half), sub(exact(u1), exact(u0))));
+    const n1 = toNumber(sum);
+    segments.push({ u0, u1, r0: toNumber(a), r1: toNumber(b), n0: n, n1 });
     n = n1;
   }
   const total = Math.floor(n);
@@ -82,6 +91,16 @@ export function cycleOf(e: ResolvedEmitter): Cycle {
       "particle.unrepresentable",
       `emitter '${e.variantId}' would emit more particles per cycle than can be counted exactly`,
     );
+  // every burst ordinal of a cycle must be exact, whether or not it is ever enumerated
+  let slots = 0;
+  for (const burst of e.bursts) {
+    if (burst.count > Number.MAX_SAFE_INTEGER - slots)
+      throw new ParticleError(
+        "particle.unrepresentable",
+        `the bursts of emitter '${e.variantId}' declare more particles than can be numbered exactly`,
+      );
+    slots += burst.count;
+  }
   return { segments, total };
 }
 
@@ -102,7 +121,14 @@ export function crossing(cycle: Cycle, n: number): number {
   const slope = (g.r1 - g.r0) / length;
   // Root of r0*x + slope*x^2/2 = m in the stable form (valid for either sign of the slope).
   const x =
-    (2 * m) / (g.r0 + Math.sqrt(Math.max(0, g.r0 ** 2 + 2 * slope * m)));
+    slope === 0
+      ? m / g.r0
+      : (2 * m) / (g.r0 + Math.sqrt(Math.max(0, g.r0 ** 2 + 2 * slope * m)));
+  if (!(Number.isFinite(x) && Number.isFinite(slope)))
+    throw new ParticleError(
+      "particle.unrepresentable",
+      `a birth instant cannot be computed from rates ${g.r0} to ${g.r1} over ${length} s`,
+    );
   return Math.min(g.u1, g.u0 + Math.max(0, x));
 }
 
@@ -116,7 +142,9 @@ function countAt(cycle: Cycle, u: number): number {
       continue;
     }
     const x = u - g.u0;
-    n = g.n0 + g.r0 * x + ((g.r1 - g.r0) / (g.u1 - g.u0)) * (x * x) * 0.5;
+    // the mean of the rates at both ends: no intermediate can exceed the count itself
+    const at = g.r0 + (g.r1 - g.r0) * (x / (g.u1 - g.u0));
+    n = g.n0 + x * (g.r0 / 2 + at / 2);
     break;
   }
   return n;
@@ -171,18 +199,22 @@ export function birthsIn(
         "particle.time-unresolvable",
         `the period of emitter '${e.variantId}' is below the precision of time ${base}`,
       );
+    // a burst shares one instant and gate: it is taken or skipped as a whole, and its ordinals
+    // are counted either way
     let slot = 0;
     for (const burst of e.bursts) {
-      const open = gateAt(e, burst.t);
-      for (let i = 0; i < burst.count; i++, slot++)
-        if (open)
-          push({
-            cycle: k,
-            stream: "burst",
-            ordinal: slot,
-            time: base + burst.t,
-            local: burst.t,
-          });
+      const first = slot;
+      slot += burst.count;
+      const time = base + burst.t;
+      if (!(time > after && time <= upTo) || !gateAt(e, burst.t)) continue;
+      for (let i = 0; i < burst.count; i++)
+        out.push({
+          cycle: k,
+          stream: "burst",
+          ordinal: first + i,
+          time,
+          local: burst.t,
+        });
     }
     if (cycle.total === 0) continue;
     const lo = Math.max(
@@ -219,10 +251,15 @@ export function emitterHorizon(
   const emits = cycle.total > 0 || e.bursts.some((b) => b.count > 0);
   if (!emits) return 0;
   if (e.repeat.count === "infinite") return null;
-  return (
+  const end =
     start +
     (e.repeat.count - 1) * (e.repeat.period ?? 0) +
     e.duration +
-    e.lifetime.max
-  );
+    e.lifetime.max;
+  if (!Number.isFinite(end))
+    throw new ParticleError(
+      "particle.unrepresentable",
+      `the end of emitter '${e.variantId}' is beyond the range of a time value`,
+    );
+  return end;
 }

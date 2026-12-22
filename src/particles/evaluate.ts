@@ -192,12 +192,18 @@ export function createEvaluator(
   );
   const prepared: Prepared[] = effect.emitters.map((instance) => {
     const emitter = emitters.get(instance.variantId) as ResolvedEmitter;
+    const weights = emitter.visuals.reduce((n, v) => n + v.weight, 0);
+    if (!Number.isFinite(weights))
+      throw new ParticleError(
+        "particle.unrepresentable",
+        `the visual weights of emitter '${emitter.variantId}' add up beyond the range of a number`,
+      );
     return {
       instance,
       emitter,
       cycle: cycleOf(emitter),
       local: { r: eulerMatrix(instance.rotation), t: instance.position },
-      weights: emitter.visuals.reduce((n, v) => n + v.weight, 0),
+      weights,
     };
   });
   let horizon: number | null = 0;
@@ -255,6 +261,11 @@ export function createEvaluator(
     candidates(time).flatMap(({ at, birth }) => {
       const id = idOf(at, birth, occurrence);
       const death = birth.time + lifetimeOf(at, id);
+      if (!Number.isFinite(death))
+        throw new ParticleError(
+          "particle.unrepresentable",
+          `a particle of emitter '${at.emitter.variantId}' would end beyond the range of a time value`,
+        );
       // half open: alive at birth, gone at death
       return birth.time <= time && time < death
         ? [{ at, birth, id, death }]
@@ -327,11 +338,18 @@ export function createEvaluator(
       between(e.scale.min, e.scale.max, u("scale")) *
       sampleTrack(e.curves.scale, life);
     const size = visual.size.map((s) => s * scale) as unknown as Vec3;
-    if (!size.every(Number.isFinite))
-      throw new ParticleError(
-        "particle.unrepresentable",
-        `emitter '${e.variantId}' produces a particle size that is not finite`,
-      );
+    const center = apply(base, local);
+    const rotation = mulMat(base.r, orientation);
+    for (const [what, values] of [
+      ["size", size],
+      ["position", center],
+      ["rotation", rotation],
+    ] as const)
+      if (!values.every(Number.isFinite))
+        throw new ParticleError(
+          "particle.unrepresentable",
+          `emitter '${e.variantId}' produces a particle ${what} that is not finite`,
+        );
     const color = e.curves.color
       ? colorAt(e.curves.color, life)
       : linearColor(e.colorOverride ?? visual.color);
@@ -345,8 +363,8 @@ export function createEvaluator(
       birth: birth.time,
       death,
       age,
-      center: apply(base, local),
-      rotation: mulMat(base.r, orientation),
+      center,
+      rotation,
       size,
       scale,
       color,

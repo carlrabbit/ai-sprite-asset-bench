@@ -13,6 +13,7 @@ import {
   type Crop,
   cameraBasis,
   cropBounds,
+  project,
   type Vec3,
 } from "../preview/camera";
 import { lightInWorld, type WorldLight } from "../preview/lighting";
@@ -76,13 +77,24 @@ export function particleCrop(
 ): Crop | null {
   const corners = boxes.filter(particleVisible).flatMap(boxCorners);
   if (corners.length === 0) return null;
-  const crop = cropBounds(corners, [0, 0, 0], basis, ppu);
-  if (!crop && corners.some((c) => !c.every(Number.isFinite)))
-    throw new ParticleError(
-      "particle.unrepresentable",
-      "particle positions are not finite",
-    );
-  return crop;
+  assertProjectable(corners, basis, ppu);
+  return cropBounds(corners, [0, 0, 0], basis, ppu);
+}
+
+/** `cropBounds` answers null for points it cannot place; that must not read as invisible. */
+function assertProjectable(
+  corners: readonly Vec3[],
+  basis: CameraBasis,
+  ppu: number,
+): void {
+  for (const c of corners) {
+    const q = project(c, [0, 0, 0], basis, ppu);
+    if (!Number.isFinite(q.x) || !Number.isFinite(q.y))
+      throw new ParticleError(
+        "particle.unrepresentable",
+        "the particles cannot be projected to finite pixel positions",
+      );
+  }
 }
 
 export const unionCrop = (a: Crop | null, b: Crop | null): Crop | null => {
@@ -155,9 +167,10 @@ export function renderVisual(
     orientationMatrix(orientation.rotation),
     tint,
   );
+  const corners = boxCorners(box);
+  assertProjectable(corners, basis, profile.pixelsPerUnit);
   const crop =
-    cropBounds(boxCorners(box), [0, 0, 0], basis, profile.pixelsPerUnit) ??
-    EMPTY_CROP;
+    cropBounds(corners, [0, 0, 0], basis, profile.pixelsPerUnit) ?? EMPTY_CROP;
   assertLattice(crop);
   return {
     width: crop.width,

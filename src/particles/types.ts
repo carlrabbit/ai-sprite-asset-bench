@@ -7,9 +7,8 @@ import { z } from "zod";
 
 export const PARTICLE_BUNDLE_VERSION = 1;
 
-/** Largest magnitude accepted for any particle number; keeps products and sums finite. */
-const LIMIT = 1e12;
-const num = z.number().min(-LIMIT).max(LIMIT);
+/** Any finite number; a calculation that leaves the double range is refused where it happens. */
+const num = z.number();
 const nonNegative = num.min(0);
 const positive = num.gt(0);
 const unit = num.min(0).max(1);
@@ -279,12 +278,20 @@ function consistency(b: ParticleBundle): string[] {
       problems.push(`${at}.spawn: a line needs distinct ends (use a point)`);
     if (s.kind === "rect") {
       const [a, c] = [s.edgeU, s.edgeV];
+      // of unit edges, so that very long or short edges neither overflow nor vanish
+      const unitOf = (v: readonly [number, number, number]) => {
+        const largest = Math.max(...v.map(Math.abs));
+        const w = v.map((x) => x / (largest || 1));
+        const length = Math.hypot(...w) || 1;
+        return w.map((x) => x / length) as [number, number, number];
+      };
+      const [p, q] = [unitOf(a), unitOf(c)];
       const cross = Math.hypot(
-        a[1] * c[2] - a[2] * c[1],
-        a[2] * c[0] - a[0] * c[2],
-        a[0] * c[1] - a[1] * c[0],
+        p[1] * q[2] - p[2] * q[1],
+        p[2] * q[0] - p[0] * q[2],
+        p[0] * q[1] - p[1] * q[0],
       );
-      if (!(cross > 1e-12 * Math.hypot(...a) * Math.hypot(...c)))
+      if (!(cross > 1e-12))
         problems.push(
           `${at}.spawn: rectangle edges must be independent (not zero or parallel)`,
         );
