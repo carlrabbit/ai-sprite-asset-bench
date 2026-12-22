@@ -21,4 +21,4 @@ Voxel visuals are baked at authored 3D orientations. Arbitrary 3D particle rotat
 ## Remaining
 Inspect actual catalog/CLI/MCP and host production entrypoints; verify the decided single-voxel and alpha semantics against the current renderer, resolve visual sampling and rotation contract, attachment batching, publication metadata and exact emission boundaries. Seed concrete references and tests. No implementation authorization.
 
-M0021 general orientation is the required updated baseline; the source observations above predate its implementation and must be revalidated after integration.
+M0021 general orientation is integrated in main at 6103d520169783c6e9f14bbb0537bb42f5fd5f67 (PR #27) and merged into M0020 via PR #30. The source observations above predate its implementation; revalidate them against this baseline before readiness.
