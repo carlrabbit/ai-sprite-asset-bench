@@ -51,6 +51,29 @@ These are proposed independent oracles, not tests run or final API syntax.
 - A patterned local planar region and cube face rotated together by non-cardinal rotations should retain the same local sample colors, occupied geometry, coverage and face binding count; shared aligned surfaces in a commonly rotated assembly should preserve cross-component pattern continuity. Compare selected interior cells numerically (not per-frame image reading), reject non-coplanar or edge-only binding, and verify genuinely non-grid-aligned relative mappings are not silently accepted. A subsequent animated separation carries each bound portion with its target, rather than remapping the pattern. Add a native color/depth check with a rotated decorated component and an animated carrier; check anchor and cube world corners, depth/coverage alignment and registration.
 - Production: fixed view azimuth/elevation 0, target point (1,0,0) m, +90 degree Y sample gives (0,0,-1), so projected x/y=0 and depth=-1 m under the existing camera convention. Compare identity and arbitrary pitch/roll samples at the same time and fixed camera; known Lambert normal changes under world lights, same intrinsic factor under asset lights. Verify reported transforms, paths/index cardinality, selected preview vs produced crop and depth byte oracle, failure cleanup, and a compact APNG visual reference for owner review.
 
+
+## Owner-approved verification approach: static transforms versus animation
+
+Use existing evaluated motion as an independent route to the same rigid scene configuration. A statically authored orientation and a matching evaluated pose should produce equivalent physical geometry and sprites. Implementations should share existing transform/realization/rendering machinery rather than invent a second rotation engine. Static placement and rest bounds are resolved in authored coordinates; animation does not rerun placement or change rest bounds.
+
+Concrete proposed test fixture (planner seed for refinement, not final source syntax):
+
+| Carrier | Local geometry and detail | Final parent-space transform (cm, degrees) |
+| --- | --- | --- |
+| A, door | Box [0,0,0]–[60,100,4]; pivot at left edge; asymmetric contrasting stripe/detail on local +Z face, separate partition | position [-80,0,0], rotation [0,35,0] |
+| B, sign assembly | Two adjacent boards [0,0,0]–[30,30,4] and [30,0,0]–[60,30,4], shared assembly-local planar detail spanning their seam (e.g. asymmetric stripe and contrasting marker); separate partition | position [50,70,20], rotation [-30,0,20] |
+
+Create two cases with identical local geometry, detail parameters and partition grouping:
+
+1. Static: A and B have those authored child transforms; the shared sign detailing resolves in B's frame, not the scene frame.
+2. Animated: both carriers have local geometry and details authored at rest with the same pivots; animate two independently bound carrier bones to those same final scene transforms at a selected sample. Include B translation (e.g. rest [50,60,20] to final [50,70,20]) and both non-cardinal rotations. Rest bone rotations identity; use existing absolute/delta track semantics correctly, verify evaluated final transforms rather than assuming matching Euler input means matching world transform. A third identity common scene root keeps registration stable. Do not animate individual sign boards relative to their shared rest surface for this equivalence test.
+
+Independent numerical oracle: for each local corner and selected anchor, compute p_scene = t + Rz*Ry*Rx*p_local using explicit degree values above; compare both native paths to this oracle (world coordinates in meters after division by 100). Check cube count, materials, local dimensions/cell counts, partition membership, native world corners and final occupied extrema, unit normals and selected face-local detail addresses/colors (including across the sign seam). Do not compare the two cases' authored rest bounds as though they described the same rest configuration. Ensure no hidden re-solving of placement in animation.
+
+Render matched samples with shared camera, profile, origin, scale, light space, evaluated lighting frames and channel settings. Compare color/depth coverage, crop registration and unambiguous interior depth/color samples; allow only explained floating/raster-boundary differences, not broad image-similarity acceptance or wholesale changes to existing tolerances. If using asset-space lighting, confirm evaluated root orientations match; world-space fixed lighting is a straightforward default for this equivalence fixture. One compact visual comparison for owner review; numerical tests are primary. Also retain a separately authored whole-target production orientation test, since this verifies packaging and metadata as well as native transformation equivalence. No per-frame visual-analysis requirement for the implementer.
+
+This seed is intentionally small: two carriers, three boxes, one shared detail and one independent detail, two partitions, one matching animation sample. The later detailed contract must specify exact pattern cells, face frames, sample times and tolerances after checking current authoring APIs and test helpers.
+
 ## Remaining planning questions
 
 Owner clarification removes backward compatibility as a design constraint. The above analysis supports keeping conservative placement rather than expanding into collision/packing. Finalize public schema, numeric tolerance policy and local-frame binding/wire feasibility (preserving existing integer GPU sampling), and exact whole-target production sampling contract; review representative active source/tests, prepare concrete reference fixtures and an economical real-host verification plan before declaring M0021 ready. No executor prompt yet. M0020 stays separate and consumes general rotation only when accepted.
