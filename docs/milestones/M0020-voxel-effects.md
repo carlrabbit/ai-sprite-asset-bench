@@ -2,7 +2,7 @@
 
 State: planning — research captured; detailed design pending
 Date: 2026-12-22
-Baseline: 25ede3bbd0aa7dbfcacd9b1ef774ac4d4d406f74
+Baseline: 6103d520169783c6e9f14bbb0537bb42f5fd5f67 (main after accepted M0021, PR #27)
 Branch: planning/M0020-voxel-effects
 
 ## Goal
@@ -28,6 +28,6 @@ Owner-agreed transparent path: each particle is one independently transformed so
 Recommended pure emitter evaluator: integrate piecewise linear/step nonnegative rate over active intervals; births at integer cumulative-count crossings with explicit start convention; bursts have separate stable IDs. Enumerate only births within maximum lifetime lookback, including preceding repetition cycles. Half-open lifetime [birth,death); no reset/kill at emitter stop. Random values keyed by seed, qualified emitter instance, cycle, birth ordinal and property. Position p=p0+v*a+0.5*g*a². Independent particle uses attachment frame at birth; attached uses current frame. No arbitrary quotas. Resolve exact boundary policy, zero-rate plateaus, simultaneous births and representability before readiness. Batch unique native attachment sample times where feasible; preserve existing native ownership.
 
 ## Planning gate
-Not ready. Detailed source review of publication, authoring, host and CLI/MCP, renderer feasibility and detailed sampling/rotation contracts and concrete reference seeds pending. Update the baseline to integrated M0021 before implementation authorization. Model-independent planning; no persistent host changes, arbitrary quotas, routine implementer visual analysis or runtime engine implementation. Planner owns prose. Focused numerical checks and actual native integration; no release qualification. Follow pinned guide and project authority.
+Not ready. Detailed source review of publication, authoring, host and CLI/MCP, renderer feasibility and detailed sampling/rotation contracts and concrete reference seeds pending. M0021 is integrated; revalidate the earlier source investigation against this baseline before implementation authorization. Model-independent planning; no persistent host changes, arbitrary quotas, routine implementer visual analysis or runtime engine implementation. Planner owns prose. Focused numerical checks and actual native integration; no release qualification. Follow pinned guide and project authority.
 
 [Ledger](../../.execution/M0020-voxel-effects.md)
