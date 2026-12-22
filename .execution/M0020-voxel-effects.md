@@ -6,7 +6,7 @@ Baseline: 6103d520169783c6e9f14bbb0537bb42f5fd5f67 (main after accepted M0021, P
 | ID | Owner | State |
 |---|---|---|
 | PRE-01 | Planner | done — owner research and source investigation |
-| PRE-02 | Planner | done — detailed design and reference/validation seeds reviewed against M0021 and inspected M0022 target |
+| PRE-02 | Planner | done — detailed design and reference/validation seeds reviewed against M0021 and inspected M0022 target; amended after review with variant identity, timing endpoints and native API/metadata examples |
 | PRE-03 | Planner | pending — integrate accepted M0022, verify final CLI/host/bridge/source/test entrypoints and baseline; final integration reconciliation (not start gate) |
 | AC-01 | Implementer | pending — static particle visual authoring, declaration validation, discovery |
 | AC-02 | Implementer | pending — static RGBA resources and effect publication |
