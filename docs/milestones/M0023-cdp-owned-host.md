@@ -1,0 +1,74 @@
+# Milestone — CDP-owned native execution and file handoff
+
+**ID:** M0023  
+**State:** draft — design complete; PRE-03 pending  
+**Type:** engineering migration  
+**Date:** 2026-12-22  
+**Planning source baseline:** M0022 PR #28 at ce09e92abe6b9571715ea0f0b0ebb04ea1f620b6; accepted M0021 in main at 6103d520169783c6e9f14bbb0537bb42f5fd5f67  
+**Branch:** planning/M0023-cdp-owned-host (stacked on PR #28 for planning review)  
+**Execution order:** accept and merge M0022 with M0021 first; planner reconciles this branch with accepted main, checks affected contracts, seeds any changed obligations and records the exact ready revision. Prefer this migration before implementing pending M0020 (#26), so effects use the final native invocation path; coordinate that sequencing explicitly, do not modify PR #26 here.
+
+## Implementation responsibility
+
+Own delivery of this milestone as a whole. Use the condensed product intent, project knowledge, design rationale, findings, assumptions and expected outcomes to investigate, experiment and adapt independently. Planning is informed guidance, not an infallible implementation script. Choose the technical approach that achieves the intended outcomes within actual constraints; explain consequential choices/deviations. Continue useful work through difficulties; seek owner clarification only for genuine missing information, authorization or product decisions. No live planner dependency or ordinary-implementer requirement to read the pinned guide.
+
+## Goal and target capability
+
+Make every native CLI operation an autonomous invocation of the local workbench, with no MCP, custom TCP server, tokens, externally attached editor sessions or manual bridge startup. Reuse the existing owned Blockbench/CDP host; CDP is the control plane, local files carry large data. Source-based produce, PNG/APNG preview and exact-time numerical evaluate are available from the same existing authoring-selection pipeline. Ordered batch remains one owned editor and one independent production job at a time. Users and coding agents need not manage editor projects or persistent keys. The local interactive plugin and native animation/rendering capabilities remain.
+
+M0022 deliberately retained TCP and explicit session CLI as an intermediate design. This milestone supersedes that decision, not its new host, CLI, source isolation, artifact and batch guarantees. The current repository already uses Playwright CDP for native bootstrap/identity/direct integration calls; the plugin already exposes operations on globalThis.AiSpriteAssetBench. A second network transport, custom authentication and session management are unnecessary for a trusted same-user local process. No separate feasibility spike: implement/review the actual deliverable and verify the same path.
+
+## Architecture and invariants
+
+The [design/verification seed](seeds/M0023-cdp-design.md) gives the concrete API, data handoff, resource implications, migration inventory and test contrasts.
+
+- **Control versus data:** use the verified CDP page of the invocation-owned host to call the matching plugin, passing small operation identity/path arguments and returning only completion/failure control information. Exchange declaration bundles, native result metadata (including diagnostics/large evaluation sample sets) and preview binaries via disposable per-job files. Production keeps its existing direct package writer. No whole bundle, evaluation, PNG/APNG base64 or giant diagnostic serialized through CDP, no CDP payload threshold/chunk negotiation, new server, polling mailbox, generic RPC protocol or custom authentication. Files are transient internal data, not a public source or compatibility contract. Existing V8/JSON, image, memory and disk representation/runtime limits still apply; give actual actionable failures rather than inventing quotas.
+- **CLI:** retain pure discovery/describe/compatible/resolve/inspect/catalog/help/reference without starting or attaching to an editor. Source-based produce/preview keep their accepted flags, selection, registration, profile orientations and artifact semantics. Add source-based evaluate, using the existing exact-time evaluation and inspection options; optional file output, existing no-clobber semantics, numerical JSON. Remove CLI realize/release and all external --key/endpoint modes, not native operations or internal owned project identities. Preserve selection and domain diagnostics, no silent fallback to a user editor; no legacy compatibility modes. Batch remains production-only.
+- **Local process boundary:** preserve M0022 isolated profile, matching immutable invocation-local plugin build, source worker, verified loopback CDP identity, bounded startup and verified shutdown, cancellation and ownership accounting. Grant native plugin filesystem access only to the invocation-owned data workspace and existing explicitly selected production parents. No TCP/net grant, port/token environment, bridge UI or token/handshake config. Do not remove plugin-scoped filesystem permissions or process verification in the name of removing unneeded security. Do not use unrestricted Node FS injection into the renderer as a workaround. Keep normal editor and persistent user settings untouched; live custom remote attachment explicitly not supported.
+- **Native contract:** reuse existing product operations, validation, native realization/ownership, playback and production writer; keep the operation layer usable by real-host tests and interactive plugin. Shared direct operation semantics must not diverge into a second CLI-specific evaluator/renderer. Narrow byte-output adapters, neutral validation/resource error moves and internal API changes are allowed; no changes to domain math, render/animation behavior or package schema. Do not preserve bridge-only naming/types as an obligation, but track semantic tests when deleting transport-only code.
+- **Failure:** observe cancellation before dispatch and while waiting; no re-execution after uncertain invocation. Stop owned host before deleting staging resources; preserve confirmed output and report uncertain production effects if completion is unknown. A failed operation, missing/malformed result, unexpected host exit, output refusal or cleanup failure cannot be reported as success. Earlier completed batch items stay complete and output stays; later items not started. Preserve manifest-last and exclusive package creation, preview's explicit overwrite and partial-output behavior, evaluate's exclusive new file. No aggregate runtime deadline.
+
+## Scope and exclusions
+
+In: required replacement of TCP/native session infrastructure and CLI adapters; autonomous evaluate; private file data channel; narrowly scoped resource/permission updates; current help/reference and test migration; real Windows end-to-end equivalence. Deprecated/removed: TCP protocol/framing/hello/listener, client, token and autostart settings, bridge-only actions/env/CLI flags, obsolete transport tests and TCP-specific staging/build references. Conditional: move useful version identity/type checks and meaningful domain validation out of removed modules; replace preview base64 transport-only representation with encoded binary files (one shared renderer/encoder). No-op: pure authoring APIs, library, catalog, geometry, animation/IK, renderer semantics, manifests and interactive editor operations. Manual review: technical parity and actual cleanup evidence, not visual asset quality.
+
+Excluded: remote API/server, editor-session CLI, compatibility shims, daemon, general workflow/batch feature extensions, new native editor UI, particles, alternate solver/renderer, new game assets, global installers/settings, cross-platform expansion, formal security subsystem, unlimited-memory promise or speculative streaming domain redesign. No persistent host or external service changes; verify only disposable test outputs.
+
+## Acceptance and material obligations
+
+- **PRE-01:** Owner intent and change-impact/CDP vs TCP/file-handoff investigation recorded. (Planner completed.)
+- **PRE-02:** Detailed design, discriminating tests and credible executor verification route prepared and self-reviewed. (Planner completed.)
+- **PRE-03:** M0022 accepted/merged with M0021, M0023 planning reconciled against actual accepted source/tests/docs and exact ready revision recorded. (Planner pending; no implementation authorization while pending.)
+- **AC-01:** Remove the entire custom TCP product transport, dependencies/config/UI/net permissions and external session interface, preserving useful native operations and neutral identity/validation code. No hidden alternate connection path.
+- **AC-02:** Owned native host uses the established verified CDP lifecycle as the sole CLI control route, with isolated matching plugin build and scoped filesystem grants. No user-owned editor attachment or mutation.
+- **AC-03:** File-based declaration and result handoff (including binary preview artifacts), independent per job, bounded by real representation/resource limits only; no bulk CDP data. Clean up after native quiescence even on failures, and discriminate stale/missing/incomplete results.
+- **AC-04:** Source-based single and batch produce preserve accepted M0021/M0022 package, profile/orientation, target and isolation semantics; one host per invocation and one per batch, correct fail-fast and retained previous outputs.
+- **AC-05:** Source-based static PNG and animated APNG previews preserve bytes, naming, timing, crop/registration and profile/orientation/sheet options, with explicit overwrite and accurate output reporting.
+- **AC-06:** Source-based evaluate supports asset clip/composition, exact sample order, selected instances/joints and event interval, structured stdout or exclusive JSON file with identical numerical contents; no persistent project key.
+- **AC-07:** Pure CLI remains host-free, retained commands and reference topics discoverable; removed session commands/flags are rejected before startup with useful diagnosis.
+- **AC-08:** Operational semantics: cancellation, lost completion, source/native/output failures, no-clobber, cleanup verification, independent overlapping invocations and truthful exit/report state retained across the new route.
+- **AC-09:** Useful test coverage migrated to the real product caller and native operation boundaries, current commands pass on the local Windows native environment; large valid handoff and numerical/artifact parity evidence, no protocol-only dead scaffolding or fixed aggregate failure-proof timeout.
+- **REV-01:** Planner technical review against the agreed design, ledger and evidence; owner authorization before milestone closure/merge. No new visual acceptance gate.
+- **DOC-01:** Planner synchronizes active project truth, CLI guides/reference topics, migration rationale and completion status; implementation supplies factual hints.
+
+## Execution obligation ledger
+
+[Tracked ledger](../../.execution/M0023-cdp-owned-host.md). Each material outcome remains independently tracked. Use it for resume/technical handoff; report real blockers, actual evidence and deviations. No proof matrix/receipts. REV/DOC are planner-owned, not reasons to halt technical delivery.
+
+## Validation and feasibility
+
+See seed sections C–E for acceptance inputs and contrast/oracles. Use targeted pure/infrastructure cases during implementation, then check:static, affected infrastructure (including actual file behavior, failure and ownership), one consolidated current all-groups real Blockbench run (the shared caller changes all groups), plus focused separate CLI processes for one-shot/batch/evaluate and cancellation/isolation. Use the accepted baseline's output or independent native numerical/image oracle. Record actual results, group counts, duration, host launches, data sizes and cleanup, not images inspected by an agent. Retain the failure proof's exit/failure/cleanup contract without arbitrary suite duration; use affected checks on subsequent corrections, not repeated whole-suite runs.
+
+**Checked:** planner inspected PR #28's actual host/editor, managed runner, CLI commands/operations, plugin operation/production/bridge interfaces, integration bridge group, limits and package scripts; M0021 accepted orientation contract and pending PR dependencies. **Documented:** M0022 technical results on Windows 11, Bun 1.4.5, Blockbench Desktop 5.2.4, Playwright Core CDP and PowerShell process/listener inspection; existing CDP and native filesystem operations are proven building blocks, not proof of the new end-to-end handoff. **Assumed:** owner-selected coding executor with access to that local Windows shell/filesystem/desktop and installed tooling; record actual model and environment, do not rely on model-specific benchmark assumptions. Preflight checkout/revision, Bun locked dependencies, Blockbench discovery, verified isolated CDP/plugin load, scoped disposable FS access. Missing required environment blocks native evidence, not all pure work. No separate feasibility milestone or external provisioning, no mock substituted for native acceptance. No native execution by planner. Authorized verification: local checkout and ignored .tmp directories, disposable owned profiles, repo-local dependency restore/build, scoped loopback CDP and exact disposable output parents only. No ordinary profile edits, installations or production data.
+
+**Deferred to release:** distribution/installed consumers, wider platforms, real game integration and hardware/memory-scale qualification. No artificial application quotas.
+
+## Authority and documentation
+
+AGENTS.md, docs/PROJECT-GUIDANCE.md, docs/ENGINEERING.md, docs/specs/typescript-authoring.md, docs/specs/sprite-production.md, accepted M0021 and M0022 contracts/closure and this seed. Base + artifact-first-runtime; no registered planning extensions. This milestone overrides former bridge/MCP/external CLI clauses where affected; preserve authored data and native operation semantics. Deferred planner sync tracked separately in .guide-sync/pending/M0023-cdp-owned-host.md. Implementation owns code/tests/executable examples and factual ledger, not project prose or pinned guide.
+
+## Planning review and completion
+
+2026-12-22 design review: inspect the actual parent branch rather than infer the post-M0022 interface; retain runtime plugin scope and process safeguards; separate control from bulk data including error payloads; cover preview binary and numeric report output as distinct contracts; preserve batch and M0021 orientation, meaningful host lifecycle/native tests, and exact independent checks. No unresolved product-design decision identified. PRE-03 intentionally remains a readiness dependency because PR #28 is not accepted and merged; no implementation or merge authorized here.
+
+Completion pending.
