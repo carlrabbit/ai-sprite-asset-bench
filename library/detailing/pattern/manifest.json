@@ -1,7 +1,7 @@
 {
   "id": "detailing.pattern",
   "kind": "detailing",
-  "summary": "Periodic and explicit patterns over a region: fill, checker, stripes, brick, rows. Only the options of the chosen kind are used.",
+  "summary": "Periodic and explicit patterns over a region: fill, checker, stripes, brick, rows. Only the options of the chosen kind are used. checker, stripes and brick continue across independently authored regions through sample_offset_cm.",
   "context": [
     {
       "name": "grid",
