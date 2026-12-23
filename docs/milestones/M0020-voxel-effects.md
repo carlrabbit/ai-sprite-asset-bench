@@ -1,7 +1,7 @@
 # Milestone — Voxel-based visual effects and particle authoring
 
 **ID:** M0020
-**State:** ready — accepted independent implementation; final baseline consolidation and CLI integration
+**State:** done — accepted and documentation synchronized
 **Type:** feature
 **Date:** 2026-12-22
 **Product baseline:** main 6103d520169783c6e9f14bbb0537bb42f5fd5f67 (accepted M0021, PR #27)
@@ -65,6 +65,6 @@ See seed F for independent expected values, contrasting invalid data and actual 
 
 AGENTS.md, README.md, docs/PROJECT-GUIDANCE.md, docs/ENGINEERING.md, docs/specs/typescript-authoring.md, physical-authoring.md, sprite-production.md, dsl-semantics.md, relevant animation/API/authoring/CLI/architecture and both seeds. Base/artifact-first-runtime guide profiles applied; no registered extensions. Milestone/seeds supersede older speculative visual/alpha proposals now; no new MCP capability or bridge-transport assumption while M0022 is in flight. Planner owns prose after execution; implementer owns product code, executable sources, tests, machine-readable metadata, generated artifacts and factual sync hints/ledger. Planner documents current particle contracts, reference guide/CLI help topics and publication metadata, updates docs/specs and architecture, modeling/review and milestone/research indexes as applicable; no pinned guide edits.
 
-## Readiness disposition
+## Closure — 2026-12-23
 
-Ready for final consolidation and integration under seed G. No remaining external milestone dependency. Planner has inspected the accepted source entrypoints but has not merged conflicted branches, compiled or run native tests. Final technical review and documentation closure remain pending.
+All acceptance obligations delivered. Final implementation 83fa6ced94373ab1f79b7d88d35a5b7186c769c5 reviewed and accepted; owner approved all four effects. Documentation synchronized in PARTICLES.md, API, specifications, architecture, authoring, library and CLI reference topics. Owner authorized closure and merge. Executor evidence: 555 unit, 130 infrastructure tests, all named native groups passed (CLI rerun after float tolerance correction), approved images byte-identical. Planner did not rerun tests; reference topic registration inspected but not executed. Minor preflight gap for from beyond implicit horizon retained; native validation handles interval. No further correction round.
