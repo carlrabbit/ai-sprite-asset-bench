@@ -1,7 +1,7 @@
 # Milestone — CDP-owned native execution and file handoff
 
 **ID:** M0023  
-**State:** ready — owner-authorized parallel implementation  
+**State:** technical integration pending — consolidated PR #31  
 **Type:** engineering migration  
 **Date:** 2026-12-22  
 **Planning source baseline:** M0022 PR #28 at ce09e92abe6b9571715ea0f0b0ebb04ea1f620b6; accepted M0021 in main at 6103d520169783c6e9f14bbb0537bb42f5fd5f67  
@@ -73,3 +73,7 @@ AGENTS.md, docs/PROJECT-GUIDANCE.md, docs/ENGINEERING.md, docs/specs/typescript-
 2026-12-22 design review: inspect the actual parent branch rather than infer the post-M0022 interface; retain runtime plugin scope and process safeguards; separate control from bulk data including error payloads; cover preview binary and numeric report output as distinct contracts; preserve batch and M0021 orientation, meaningful host lifecycle/native tests, and exact independent checks. No unresolved product-design decision identified. Owner amendment: parallel implementation is authorized immediately. PRE-03 is now complete; formerly pending accepted-baseline reconciliation is preserved as AC-10, required before closure/merge, not before independent implementation. Do not merge any PR or modify other milestone branches.
 
 Completion pending.
+
+## Owner-authorized consolidated integration — 2026-12-23
+
+PR #31 is the sole delivery PR targeting main; #28 is closed as superseded, its history retained. Integrate main at 6103d520169783c6e9f14bbb0537bb42f5fd5f67 (or verify and record a newer accepted main). This supersedes separate-PR ordering and intermediate TCP/session requirements: M0022 AC-01 and AC-09 retain MCP removal, useful native capabilities and pure CLI, with TCP and external sessions intentionally removed by M0023. M0022 AC-06 and M0023 AC-10 are one combined technical reconciliation, not dependent on a separate M0022 merge. Preserve M0021 orientation, registration, schema and inspection semantics. Correct preview completeness per requested time/view pair, including missing/duplicate records and wrong time indices; add focused regressions. Run static checks, affected infrastructure and one consolidated real native run covering affected groups (including orientation, production, preview/APNG and evaluate), plus actual managed CLI orientation and batch cases. Reuse unaffected evidence; no separate intermediate TCP verification, arbitrary aggregate deadline or visual review. Record both ledgers, actual revision, evidence and limitations. Planner owns final prose sync and closure. Do not merge main during technical handoff. M0020 remains separate.
