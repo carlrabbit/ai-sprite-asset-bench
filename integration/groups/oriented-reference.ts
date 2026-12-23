@@ -1,6 +1,6 @@
 /**
  * Review artifacts of the oriented and retargeted references, produced through the ordinary CLI
- * source route (registered color/depth package, APNG per view, contact sheet), and one MCP
+ * source route (registered color/depth package, APNG per view, contact sheet), and one CLI
  * session over the same sources.
  */
 import { expect } from "bun:test";
@@ -9,14 +9,12 @@ import { join } from "node:path";
 import { decodeApng } from "../../tests/support/apng";
 import { decodePng } from "../../tests/support/png";
 import type { GroupContext } from "../context";
-import { ROOT } from "../host";
 import { ORIENTED_REVIEW_DIR } from "../review";
-import { call, callOk, connectServer, startBridge, stopBridge } from "./mcp";
+import { openSession } from "../session";
 import { expectClosedPackage, readPackage } from "./production";
 
 const P = "productions/m0019";
 const PROFILE = "motion_review";
-const TOKEN = "t0ken-for-tests-only-0123456789abcdef";
 const VIEWS = ["side", "front", "oblique"] as const;
 
 interface Reference {
@@ -81,38 +79,12 @@ const REFERENCES: readonly Reference[] = [
   carried("spine-breathe", "spine_worker", "spine_breathe", 3),
 ];
 
-async function cli(
-  port: number,
-  args: readonly string[],
-): Promise<Record<string, unknown>> {
-  const p = Bun.spawn([process.execPath, "run", "scripts/asset.ts", ...args], {
-    cwd: ROOT,
-    env: {
-      ...process.env,
-      AI_SPRITE_BRIDGE_PORT: String(port),
-      AI_SPRITE_BRIDGE_TOKEN: TOKEN,
-    },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr] = await Promise.all([
-    new Response(p.stdout).text(),
-    new Response(p.stderr).text(),
-  ]);
-  if ((await p.exited) !== 0)
-    throw new Error(
-      `asset ${args.join(" ")}: ${stdout.slice(0, 2000)}${stderr}`,
-    );
-  expect(stdout).not.toContain(TOKEN);
-  return JSON.parse(stdout) as Record<string, unknown>;
-}
-
 async function produceReference(
   ctx: GroupContext,
   r: Reference,
 ): Promise<void> {
-  const port = await startBridge(ctx, TOKEN);
-  try {
+  const session = openSession(ctx);
+  {
     const source = `${P}/${r.source}.ts`;
     const key = `m0019-${r.name}`;
     const profile = ["--profile", PROFILE];
@@ -120,9 +92,9 @@ async function produceReference(
     const sheet = join(ORIENTED_REVIEW_DIR, "sheets", `${r.name}.png`);
     const out = join(ORIENTED_REVIEW_DIR, "packages", r.name);
     await mkdir(join(ORIENTED_REVIEW_DIR, "packages"), { recursive: true });
-    await cli(port, ["resolve", "--source", source, ...r.target.slice(0, 2)]);
-    await cli(port, ["realize", "--source", source, ...r.target, "--key", key]);
-    const animated = (await cli(port, [
+    await session.run("resolve", "--source", source, ...r.target.slice(0, 2));
+    await session.run("realize", "--source", source, ...r.target, "--key", key);
+    const animated = (await session.run(
       "preview",
       "--key",
       key,
@@ -132,7 +104,7 @@ async function produceReference(
       ...profile,
       "--views",
       VIEWS.join(","),
-    ])) as {
+    )) as {
       animations: {
         file: string;
         view: string;
@@ -158,7 +130,7 @@ async function produceReference(
         ).size,
       ).toBeGreaterThan(1);
     }
-    await cli(port, [
+    await session.run(
       "preview",
       "--key",
       key,
@@ -171,14 +143,14 @@ async function produceReference(
       r.sheet.join(","),
       "--sheet",
       "--no-views",
-    ]);
+    );
     expect(
       decodePng(new Uint8Array(await readFile(sheet))).width,
     ).toBeGreaterThan(8);
-    await cli(port, ["produce", "--key", key, ...profile, "--out", out]);
+    await session.run("produce", "--key", key, ...profile, "--out", out);
     const pkg = await readPackage(out);
     await expectClosedPackage(pkg);
-    await cli(port, ["release", "--key", key]);
+    await session.run("release", "--key", key);
 
     const rel = (f: string) =>
       f.slice(ORIENTED_REVIEW_DIR.length + 1).replaceAll("\\", "/");
@@ -217,59 +189,66 @@ async function produceReference(
         2,
       )}\n`,
     );
-  } finally {
-    await stopBridge(ctx);
   }
 }
 
-async function mcpRoute(ctx: GroupContext): Promise<void> {
-  const port = await startBridge(ctx, TOKEN);
-  const c = await connectServer({
-    AI_SPRITE_BRIDGE_PORT: String(port),
-    AI_SPRITE_BRIDGE_TOKEN: TOKEN,
-  });
+async function cliRoute(ctx: GroupContext): Promise<void> {
+  const session = openSession(ctx);
+  const run = session.run;
+  const evaluated = async (key: string, time: string): Promise<string> =>
+    JSON.stringify(
+      await run(
+        "evaluate",
+        "--key",
+        key,
+        "--times",
+        time,
+        "--instances",
+        "actor",
+        "--joints",
+        "left_hand",
+      ),
+    );
   try {
-    const src = { workspace: ROOT, sources: [`${P}/cupboard.ts`] };
-    await callOk(c, "validate", src);
-    const r = await callOk(c, "realize", {
-      ...src,
-      target: { kind: "composition", id: "cupboard_interaction_oriented" },
-    });
-    const key: string = r.structuredContent?.summary.key;
-    const ev = await callOk(c, "evaluate", {
-      key,
-      times: [1.15],
-      inspect: { instances: ["actor"], joints: ["left_hand"] },
-    });
-    const text = JSON.stringify(ev.structuredContent);
+    await run(
+      "realize",
+      "--source",
+      `${P}/cupboard.ts`,
+      "--composition",
+      "cupboard_interaction_oriented",
+      "--key",
+      "follow",
+    );
+    const text = await evaluated("follow", "1.15");
     expect(text).toContain('"orientationError"');
     expect(text).toContain('"left_grip"');
-    await callOk(c, "release", { key });
+    await run("release", "--key", "follow");
 
-    // the same diagnostics through MCP: an unmet goal is reported, a cycle is refused
-    const far = await callOk(c, "realize", {
-      workspace: ROOT,
-      sources: [`${P}/grip.ts`],
-      target: { kind: "composition", id: "stationary_grip_unreachable" },
-    });
-    const farKey: string = far.structuredContent?.summary.key;
-    const unmet = await callOk(c, "evaluate", {
-      key: farKey,
-      times: [1],
-      inspect: { instances: ["actor"], joints: ["left_hand"] },
-    });
-    expect(JSON.stringify(unmet.structuredContent)).toContain('"unsatisfied"');
-    await callOk(c, "release", { key: farKey });
-    const cycle = await call(c, "realize", {
-      workspace: ROOT,
-      sources: ["integration/fixtures/oriented_cycle.ts"],
-      target: { kind: "composition", id: "oriented_cycle" },
-    });
-    expect(cycle.isError).toBe(true);
-    expect(JSON.stringify(cycle.structuredContent)).toContain("cycle");
+    // the same route's diagnostics: an unmet goal is reported, a cycle is refused
+    await run(
+      "realize",
+      "--source",
+      `${P}/grip.ts`,
+      "--composition",
+      "stationary_grip_unreachable",
+      "--key",
+      "far",
+    );
+    expect(await evaluated("far", "1")).toContain('"unsatisfied"');
+    await run("release", "--key", "far");
+    const cycle = await session.command([
+      "realize",
+      "--source",
+      "integration/fixtures/oriented_cycle.ts",
+      "--composition",
+      "oriented_cycle",
+      "--key",
+      "cycle",
+    ]);
+    expect(cycle.code).toBe(1);
+    expect(JSON.stringify(cycle.json)).toContain("cycle");
   } finally {
-    await c.close();
-    await stopBridge(ctx);
+    await ctx.resetProjects();
   }
 }
 
@@ -282,7 +261,7 @@ export async function orientedReference(ctx: GroupContext): Promise<void> {
     );
   await ctx.scenario(
     "oriented",
-    "MCP: oriented follow evaluated from selected sources",
-    () => mcpRoute(ctx),
+    "CLI: oriented follow evaluated from selected sources",
+    () => cliRoute(ctx),
   );
 }

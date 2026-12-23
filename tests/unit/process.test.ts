@@ -6,7 +6,7 @@ import {
   selectOwned,
   splitWindowsCommandLine,
   withDeadline,
-} from "../../integration/process";
+} from "../../src/host/process";
 
 const PROFILE = "C:\\repo\\.tmp\\cdp-abc123";
 

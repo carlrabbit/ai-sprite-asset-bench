@@ -1,7 +1,7 @@
 # M0020 execution ledger
 
-State: ready for final consolidation and CLI integration; independent implementation and owner visuals accepted; final integrated review pending.
-Baseline: independent M0021 6103d520169783c6e9f14bbb0537bb42f5fd5f67; final integration target main 2aa6cc63648d475131c84a5f370968417a199e2e (PR #31, M0022/M0023). Local merge pending.
+State: final integration implemented and verified; awaiting final planner review (REV-01) and documentation (DOC-01). Owner has approved the four reference effects visually.
+Baseline: independent M0021 6103d520169783c6e9f14bbb0537bb42f5fd5f67; main 2aa6cc63648d475131c84a5f370968417a199e2e (PR #31, M0022/M0023) merged locally into the branch from planning revision 7a0688467bbafa97977aa9c47be2421d766a23b5.
 
 | ID | Owner | State |
 |---|---|---|
@@ -12,10 +12,10 @@ Baseline: independent M0021 6103d520169783c6e9f14bbb0537bb42f5fd5f67; final inte
 | AC-02 | Implementer | implemented and verified through the native API: neutral static RGBA resources, manifest last, effect.json, rollback and no-clobber |
 | AC-03 | Implementer | implemented and verified: resolved declarative metadata, point/line/area/box distributions, weighted visuals, lifetime curves |
 | AC-04 | Implementer | implemented and verified: absolute-time evaluation, repetition, gates, bursts, independent/attached frames from actual native anchors |
-| AC-05 | Implementer | native APIs accepted; pending local baseline merge, managed CLI/file handoff and integrated verification per seed G |
+| AC-05 | Implementer | implemented and verified: baseline merged, managed CLI, file handoff, source selection, help, native dispatch, real preview/evaluation/mixed batch (see final integration evidence) |
 | AC-06 | Implementer | accepted — four effects and numerical evidence reviewed, owner visual approval; corrected artifacts byte-identical per executor |
 | AC-07 | Implementer | implemented and verified: analytic per-particle nearest hit, linear source-over, exact opaque occlusion in the native scene preview |
-| REV-01 | Planner / owner | independent implementation accepted; final integrated review pending |
+| REV-01 | Planner / owner | independent implementation accepted; review of the final integration pending |
 | DOC-01 | Planner | pending — prose reconciliation and closure |
 
 The planner executed no implementation or tests. PRE-03 is not an implementer obligation. M0022's accepted merge is required before final managed CLI integration and completion, not before independent work. Retain all acceptance obligations and both seeds.
@@ -72,3 +72,35 @@ Remaining: PRE-03 and the managed CLI/transport part of AC-05, planner review (R
 ## Final integration amendment (2026-12-23)
 
 Seed G supersedes historical pending PRE-03 and deferred CLI notes above. PR #31 merged; PR #32 main-to-M0020 is conflicted. Owner authorizes local merge and AC-05 in one round. Planner reviewed F1–F3, accepted nearest-double integral semantics with residual subthreshold rounding qualification, and accepted independent implementation. No further visual work unless integration changes approved artifacts. Planner inspected actual CLI/worker/managed/channel/native dispatch and harness entrypoints; no local merge or native tests performed. Remaining: AC-05, final REV-01, DOC-01.
+
+## Final integration evidence (2026-12-23, Blockbench 5.2.4, Windows 11)
+
+Merge and conflicts:
+
+- The only textual conflict was `package.json`: main's `typecheck` without `src/bridge`, plus `src/particles`.
+- Semantic reconciliation: `src/plugin/particles.ts` takes its budgets from `src/domain/budget`. The auto-merged plugin files differ from main only by the particle additions. The `mcp` group and MCP/TCP code are gone with main, so the earlier `mcp` failure no longer exists.
+
+Integration:
+
+- `--particle <export>` or `--effect <export>` with one `--source` module, resolved by `resolveParticles`, on resolve, inspect, produce, preview, evaluate and batch (`src/cli/particles.ts`). The worker returns a particle selection; a context is compiled there, realized once and released. Context-free jobs realize nothing.
+- Native operations `evaluateParticles`, `previewParticles`, `produceParticles` are local operations of the existing handoff. Preview images cross it as binary files; the direct API still returns base64.
+
+Decisions and deviations:
+
+- Particle previews refuse `--times`, `--sheet`, `--no-views`, `--ppu` and `--mode orientation`. Animation defaults to 0 through the effect horizon; an endless effect needs `--to`.
+- One still image takes the requested name; several are `<name>.[<orientation>.]<view>.png`; animations always carry the view.
+- Domain failures are reported like physical ones: `produce.failed` (and so on) with `error.result.failure.code`.
+- `compatible` refuses particle kinds. `evaluate --profile` is refused for physical targets instead of being ignored.
+- The CLI has no occurrence option (`default`), so its images are not those of the review artifacts, which use `review`.
+- The editor's engine and Bun can differ in the last bit of trigonometric results: particle IDs and counts match exactly, numbers to 1e-12. Repeated samples within one editor are identical.
+- No particle `reference` topic was added: there are no particle documents to slice yet (DOC-01).
+
+Validation:
+
+- `bun run check:static`: passed (build, typecheck, lint, catalog, 555 unit tests).
+- `bun test tests/integration/infrastructure`: 130 passed, including the new `particle-cli.test.ts` (stand-in host).
+- `bun run test:integration:blockbench particles preview production articulation rotation cli authoring` (357 s): six groups passed; `cli` failed on one new assertion that required bit-identical floats from both engines. The assertion was corrected (tolerance above) and `cli` rerun alone: passed (160 s), covering the particle scenarios, including the two that had not run. No product code changed between the runs. Shutdowns graceful, no cleanup failures.
+- Regenerated APNGs and contact sheet were byte-identical to the approved files and particle `evidence.json` differed only in timings; committed artifacts kept, as was the M0021 rotation evidence.
+
+Outstanding: REV-01; DOC-01 (particle authoring, CLI selection and limits above, the three native operations and package format, a reference topic).
+

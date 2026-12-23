@@ -1,5 +1,5 @@
 // End-to-end pure authoring: reusable or typed root model -> resolved tree -> flat asset -> typed
-// declaration bundle -> prepared appearance -> wire extension. No process, host or bridge involved.
+// declaration bundle -> prepared appearance -> wire extension. No process or host involved.
 
 import type { ModelRef } from "../author/physical";
 import { planRealization, type RealizationPlan } from "../realize/plan";

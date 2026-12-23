@@ -6,7 +6,7 @@
  * Longest string the editor can hold, in UTF-16 code units: V8's `String::kMaxLength` on 64-bit,
  * checked against the installed Blockbench by a native scenario. A request or reply is decoded
  * into one string there, a package manifest is built as one, and an appearance patch arrives as
- * one base64 string. Bun, which runs the CLI and the MCP server, holds longer strings, so this
+ * one base64 string. Bun, which runs the CLI, holds longer strings, so this
  * applies only to data the editor receives or builds.
  */
 export const EDITOR_MAX_STRING_LENGTH = 2 ** 29 - 24;

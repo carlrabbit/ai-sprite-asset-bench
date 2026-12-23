@@ -8,8 +8,8 @@
 // Pure math (camera basis, lattice framing, lighting convention, sheet layout) lives in
 // ../preview and is unit tested without the editor.
 
-import { imageFits } from "../bridge/budget";
 import type { ResolvedProduction } from "../domain";
+import { imageFits } from "../domain/budget";
 import {
   IDENTITY,
   isIdentity,
@@ -1024,6 +1024,14 @@ export function encodePng(image: Rgba): string {
   if (!url.startsWith(prefix))
     throw new PreviewError("preview.encode-failed", "PNG encoding failed");
   return url.slice(prefix.length);
+}
+
+/** The same PNG as bytes. One image is still bounded by the canvas encoder's one string. */
+export function encodePngFile(image: Rgba): Uint8Array {
+  const text = atob(encodePng(image));
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  return bytes;
 }
 
 export type { SheetLayout };

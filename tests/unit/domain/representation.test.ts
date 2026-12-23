@@ -1,10 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { constants } from "node:buffer";
-import {
-  encodeFrame,
-  FrameDecoder,
-  MAX_FRAME_BYTES,
-} from "../../../src/bridge/protocol";
 import { compileBundle } from "../../../src/domain";
 import {
   fitsBuffer,
@@ -86,30 +81,5 @@ describe("representation limits, not product quotas", () => {
     expect(fitsBuffer(MAX_BUFFER_BYTES)).toBe(true);
     expect(fitsBuffer(MAX_BUFFER_BYTES + 1)).toBe(false);
     expect(fitsBuffer(Number.POSITIVE_INFINITY)).toBe(false);
-  });
-
-  test("a frame carries UTF-8 bytes; the receiver's limit counts characters", () => {
-    const message = { text: "\u65e5\u{1F600}".repeat(100) };
-    const chars = JSON.stringify(message).length;
-    const frame = encodeFrame(message, chars);
-    expect(frame.length - 4).toBeGreaterThan(chars);
-    expect(new FrameDecoder().push(frame)).toEqual([message]);
-    expect(() => encodeFrame(message, chars - 1)).toThrow(/characters long/);
-    expect(MAX_FRAME_BYTES).toBe(
-      new DataView(Uint8Array.of(255, 255, 255, 255).buffer).getUint32(0),
-    );
-  });
-
-  test("a frame that arrives byte by byte, then two in one chunk, decodes once each", () => {
-    const d = new FrameDecoder();
-    const frame = encodeFrame({ a: "x".repeat(100) });
-    const got: unknown[] = [];
-    for (let i = 0; i < frame.length; i++)
-      got.push(...d.push(frame.subarray(i, i + 1)));
-    const two = new Uint8Array(frame.length * 2);
-    two.set(frame);
-    two.set(frame, frame.length);
-    got.push(...d.push(two));
-    expect(got).toHaveLength(3);
   });
 });

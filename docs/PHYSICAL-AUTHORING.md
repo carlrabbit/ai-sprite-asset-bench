@@ -1,6 +1,6 @@
 # Physical asset authoring
 
-Practical guide for authoring metric, componentized physical assets from the in-house library and previewing/producing them **without MCP, screenshots or GUI automation**. The binding contract is the [physical authoring specification](specs/physical-authoring.md); this page is the working reference. ([AUTHORING.md](AUTHORING.md) is the MCP agent guide.)
+Practical guide for authoring metric, componentized physical assets from the in-house library and previewing/producing them **without MCP, screenshots or GUI automation**. The binding contract is the [physical authoring specification](specs/physical-authoring.md); this page is the working reference. ([AUTHORING.md](AUTHORING.md) is the CLI agent guide.)
 
 For production tasks, select a [modeling/review prompt](prompts/README.md), read [modeling guidance](MODELING.md) and [review guidance](REVIEW.md). This page describes mechanisms, not a separate design methodology.
 
@@ -27,21 +27,23 @@ bun run asset -- catalog generate        # regenerate library/catalog.jsonl from
 bun run asset -- catalog check           # stale/hand-edited catalog => exit 1 (part of check:static)
 ```
 
-Pure commands need no editor. Native commands need an authorized editor with the bridge started (prefer the [owned host route](#native-execution-without-gui) for automated production; [interactive setup](MCP.md) is optional) and the endpoint in the environment: `AI_SPRITE_BRIDGE_PORT`, `AI_SPRITE_BRIDGE_TOKEN` (and optional `AI_SPRITE_BRIDGE_HOST`, loopback only). The token is never printed.
+Pure commands need no editor.
 
 ```powershell
-$env:AI_SPRITE_BRIDGE_PORT = "48731"; $env:AI_SPRITE_BRIDGE_TOKEN = "<your token>"
-bun run asset -- realize --use assembly.shop.miniature --name shop --ppu 32 --key shop
-bun run asset -- preview --key shop --out .tmp/shop.png --mode profile --profile shop_production --views front,left
-bun run asset -- produce --key shop --profile shop_production --out C:\allowed\folder\shop-pkg
-bun run asset -- release --key shop
+bun run asset -- help produce
+bun run asset -- reference animation --format markdown
+bun run asset -- produce --use model.window.frame --param width_cm=240 --out .tmp/window
+bun run asset -- preview --use model.container.drink_can --mode profile --out .tmp/can.png
+bun run asset -- evaluate --source productions/motion_reference/humanoid.ts --asset worker --animation humanoid_walk --times 0,0.5,0 --joints all
+bun run asset -- preview --source productions/motion_reference/humanoid.ts --asset worker --animation humanoid_walk --profile motion_review --animate --views side --out .tmp/walk.apng
+bun run asset -- batch --file .tmp/jobs.json
 ```
 
 ### Native execution without GUI
 
-Use repository commands/API and the actual isolated Blockbench host. A pure resolve is not native verification. For a production milestone, first use the authorized existing bridge if it belongs to the intended isolated session; otherwise use the repository's owned-host infrastructure, not an ordinary user's project. On the tested Windows 11 setup, discover the installed executable with `findBlockbenchExecutable` (or session-local `BLOCKBENCH_EXE`), build the existing plugin if needed (`bun run build`), and reuse `withHost` in [integration/host.ts](../integration/host.ts) and the existing [authoring host scenarios](../integration/groups/authoring.ts) as the executable recipe for disposable profile, loopback CDP, loading the built plugin, scoped permissions, actual offscreen preview/production, release and verified cleanup. [Engineering](ENGINEERING.md) and [Windows setup](setup/blockbench-windows.md) describe the environment and ownership. Use the [copyable owned-host seed](seeds/owned-native-production.md) for a production-specific temporary runner, adapting only the authorized inputs; do not modify product code or add a new persistent launcher just to produce an asset. `bun run test:integration:blockbench authoring` is a focused framework-host check, not an asset publication command. Do not substitute framework fixture output for the assigned production.
+Native commands build the matching plugin in an invocation-owned disposable Blockbench profile, use verified loopback CDP for small control messages and local files for declarations, results and preview bytes, then verify shutdown. No MCP, custom TCP, tokens or external editor sessions. The CLI grants only its staging directory and selected existing production parents. Production writes packages directly; preview and evaluate publish from staged results. No retry after uncertain dispatch; earlier confirmed batch packages remain.
 
-If no bridge is available, check the existing owned-host route before declaring a blocker. If it still fails, report exact executable/permission/startup/cleanup evidence and continue host-free authoring. Never use screenshots, GUI/computer use, a normal user profile or unapproved persistent installs as a workaround. Keep actual production paths and permissions task-specific. MCP is optional, not a prerequisite.
+Use `BLOCKBENCH_EXE` if executable discovery fails. Report actual startup, permission or cleanup failures; continue host-free authoring where possible. No screenshots, GUI automation or temporary runner. Batch file shape: `{"jobs":[{"id":"window","args":["--use","model.window.frame","--out",".tmp/window"]}]}`. Paths resolve from the invocation working directory; jobs run sequentially, destinations must be new and nonoverlapping.
 
 ### Sources: workspace and library
 
@@ -53,7 +55,7 @@ Two bounded roots. The **library** (`--library`, default `library/`) holds reusa
 
 Production profiles are **source-owned**: besides the generated default `<name>_production`, any module exporting `production(...)` definitions can accompany the model (`--profile-source profiles/lit.ts`, repeatable, inside the workspace; programmatically `ProductionOptions.sources`, bundles built with `bundleOf`). Each is named `workspace/<workspace-relative path>#<key>`; two profiles with the same key in different modules both survive. A profile is selected, in `preview --profile`, `produce --profile` and `inspect --profile` alike (one resolver), by qualified id (`workspace/profiles/indoor/standard.ts#standard`) or by a unique key; a key shared by several modules is reported as ambiguous with the candidate ids, an unknown one lists what is available. Views, named whole-target orientations, lighting, depth range and channels (including color-only) come from the selected declaration.
 
-Output is JSON; exit 0 = ok, 1 = failure (JSON `error.code`), 2 = usage. `produce` needs an explicitly allowed folder: the owned-host seed pre-grants the disposable profile's artifact folder; interactive sessions may use the editor permission action (see MCP.md, production).
+Output is JSON; exit 0 = ok, 1 = failure, 2 = usage. Production parents must already exist. Preview supports `--orientations` in profile mode and orientation-qualified file names when the profile has several orientations.
 
 ## Library layout (`library/`)
 
@@ -112,6 +114,6 @@ See the completion notes of [M0008](milestones/M0008-physical-asset-authoring.md
 
 ## Articulated source production
 
-See [API](API.md) and [motion reference sources](../productions/motion_reference/) for physicalAsset, jointRig, bindings, anchors and reusable clips. Select trusted modules with `--source`, then `--asset` (optionally `--animation` or `--pose`) or `--composition`; use qualified asset ids when local keys are ambiguous. Existing owned-host permissions apply. After realization, use `bun run asset -- evaluate --key k --times 0,0.5,1 --joints all` for numerical inspection; optionally select instances/joints and write JSON with `--out`. Use `bun run asset -- preview --key k --out .tmp/motion.apng --animate --profile id --views front` for animated color inspection, with optional `--from`, `--to`, `--fps`. Production remains individual PNGs and manifests. Release the owned key afterward. MCP equivalents include `evaluate.inspect` and `preview.animate`. Standalone scripts importing source modules need the preload described in the API.
+See [API](API.md) and [motion reference sources](../productions/motion_reference/) for physicalAsset, jointRig, bindings, anchors and reusable clips. Select trusted modules with `--source`, then `--asset` (optionally `--animation` or `--pose`) or `--composition`; use qualified asset ids when local keys are ambiguous. Existing owned-host permissions apply. Use source-based `evaluate --times 0,0.5,1 --joints all` for numerical inspection and `preview --animate --profile id --views front --out .tmp/motion.apng` for animated color inspection, with optional `--from`, `--to`, `--fps` and `--orientations`. Production remains individual PNGs and manifests. Standalone scripts importing source modules need the preload described in the API.
 
 See [Animation authoring](ANIMATION.md) for motion design and executable examples, including oriented targets and retargeting.

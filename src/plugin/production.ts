@@ -82,7 +82,7 @@ type RequireNative = (
   },
 ) => unknown;
 
-// Plugin-scoped by the host's plugin loader (not a global), like the bridge's net access.
+// Plugin-scoped by the host's plugin loader (not a global).
 declare const requireNativeModule: RequireNative | undefined;
 const nativeRequire = (): RequireNative | undefined =>
   typeof requireNativeModule === "function" ? requireNativeModule : undefined;
@@ -166,7 +166,7 @@ export function prepareDestination(
     );
   let fs: ScopedFs | undefined;
   try {
-    // One request: interactive callers (an explicit editor action) may be asked; the bridge never.
+    // One request: interactive callers (an explicit editor action) may be asked; the CLI never.
     fs = req("fs", {
       scope: path.resolve(parent),
       optional: true,

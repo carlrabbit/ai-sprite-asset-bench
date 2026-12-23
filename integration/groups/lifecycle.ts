@@ -4,6 +4,7 @@
  */
 import { expect } from "bun:test";
 import { EDITOR_MAX_STRING_LENGTH } from "../../src/domain/representation";
+import { waitFor } from "../../src/host/host";
 import { ikSeed, transformSeed } from "../../tests/fixtures/realization/seeds";
 import {
   expectNear,
@@ -14,7 +15,6 @@ import {
   realize,
   realizeOk,
 } from "../context";
-import { waitFor } from "../host";
 import { bb } from "../probe";
 import { fixtureLifecycle } from "../scenarios";
 

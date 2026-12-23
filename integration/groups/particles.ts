@@ -205,7 +205,7 @@ async function occlusion(ctx: GroupContext): Promise<void> {
 
   const shown = await preview(ctx, request(layered, { contextKey, time: 0 }));
   const view = shown.views[0] as NonNullable<(typeof shown.views)[number]>;
-  const image = png(view.png);
+  const image = png(view.png as string);
   // over the box only the near particle remains; beside it both
   near(pixelAt(image, ...at(view, 0, 0)), [188, 188, 0, 255]);
   near(pixelAt(image, ...at(view, 7, 0)), [213, 0, 156, 191]);
@@ -213,7 +213,7 @@ async function occlusion(ctx: GroupContext): Promise<void> {
   const bare = await preview(ctx, request(layered, { contextKey, time: 3 }));
   const behind = bare.views[0] as NonNullable<(typeof bare.views)[number]>;
   expect([behind.width, behind.height]).toEqual([10, 10]);
-  expect(pixelAt(png(behind.png), ...at(behind, 0, 0))).toEqual([
+  expect(pixelAt(png(behind.png as string), ...at(behind, 0, 0))).toEqual([
     0, 255, 0, 255,
   ]);
 }
@@ -376,7 +376,7 @@ async function reference(ctx: GroupContext, r: Reference): Promise<void> {
   const animation = moving.animations[0] as NonNullable<
     (typeof moving.animations)[number]
   >;
-  const bytes = fromBase64(animation.apng);
+  const bytes = fromBase64(animation.apng as string);
   const decoded = decodeApng(bytes);
   expect(decoded.frames.length).toBe(animation.frames);
   await writeFile(join(PARTICLE_REVIEW_DIR, `${r.name}.apng`), bytes);
@@ -389,7 +389,7 @@ async function reference(ctx: GroupContext, r: Reference): Promise<void> {
   for (const v of still.views)
     sheetViews.push({
       label: `${r.name} ${v.view} ${r.still}s`,
-      image: flatten(v.png),
+      image: flatten(v.png as string),
       offset: v.offset,
     });
 

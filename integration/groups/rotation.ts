@@ -5,7 +5,14 @@
  * from the code under test.
  */
 import { expect } from "bun:test";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { basename, join } from "node:path";
 import { deflateSync } from "node:zlib";
 import type { PreviewResult, ProduceResult } from "../../src/plugin/operations";
@@ -23,13 +30,11 @@ import {
   pixelAt,
 } from "../../tests/support/png";
 import { type GroupContext, op } from "../context";
-import { ROOT } from "../host";
 import { ROTATION_REVIEW_DIR } from "../review";
-import { callOk, connectServer, startBridge, stopBridge } from "./mcp";
+import { asset, openSession } from "../session";
 import { expectClosedPackage, readPackage } from "./production";
 
 const SOURCE = "integration/fixtures/rotation_reference.ts";
-const TOKEN = "t0ken-for-tests-only-0123456789abcdef";
 const PPU = 100;
 const ELEVATION = 20;
 const DEPTH = { min: -4, max: 4 };
@@ -152,42 +157,42 @@ function rayDepth(c: Camera, i: number, j: number, point: P, n: P): number {
 
 // ---- host access ------------------------------------------------------------------------------------
 
-async function cli(
-  port: number,
-  args: readonly string[],
-): Promise<Record<string, unknown>> {
-  const p = Bun.spawn([process.execPath, "run", "scripts/asset.ts", ...args], {
-    cwd: ROOT,
-    env: {
-      ...process.env,
-      AI_SPRITE_BRIDGE_PORT: String(port),
-      AI_SPRITE_BRIDGE_TOKEN: TOKEN,
-    },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr] = await Promise.all([
-    new Response(p.stdout).text(),
-    new Response(p.stderr).text(),
-  ]);
-  if ((await p.exited) !== 0)
-    throw new Error(
-      `asset ${args.join(" ")}: ${stdout.slice(0, 3000)}${stderr}`,
-    );
-  return JSON.parse(stdout) as Record<string, unknown>;
-}
-
 async function realizeSources(
   ctx: GroupContext,
   targets: Readonly<Record<string, readonly string[]>>,
 ): Promise<void> {
-  const port = await startBridge(ctx, TOKEN);
-  try {
-    for (const [key, target] of Object.entries(targets))
-      await cli(port, ["realize", "--source", SOURCE, ...target, "--key", key]);
-  } finally {
-    await stopBridge(ctx);
+  const session = openSession(ctx);
+  for (const [key, target] of Object.entries(targets))
+    await session.run("realize", "--source", SOURCE, ...target, "--key", key);
+}
+
+/** `bun run asset -- ...` as its own process, which must succeed. */
+async function managed(...argv: string[]) {
+  const r = await asset(argv);
+  if (r.code !== 0)
+    throw new Error(`asset ${argv.join(" ")}: ${JSON.stringify(r.json)}`);
+  return r.json;
+}
+
+/** Every file of a package directory, by relative name. */
+async function contents(dir: string): Promise<Map<string, Buffer>> {
+  const found = await readdir(dir, { recursive: true, withFileTypes: true });
+  const files = new Map<string, Buffer>();
+  for (const e of found.filter((f) => f.isFile())) {
+    const path = join(e.parentPath, e.name);
+    files.set(path.slice(dir.length + 1), await readFile(path));
   }
+  return files;
+}
+async function expectSamePackage(a: string, b: string): Promise<void> {
+  const [left, right] = [await contents(a), await contents(b)];
+  expect([...left.keys()].sort()).toEqual([...right.keys()].sort());
+  expect(left.size).toBeGreaterThan(1);
+  for (const [name, bytes] of left)
+    expect({ name, same: bytes.equals(right.get(name) as Buffer) }).toEqual({
+      name,
+      same: true,
+    });
 }
 
 interface NativeCube {
@@ -673,50 +678,27 @@ export async function rotation(ctx: GroupContext): Promise<void> {
         ["turned", "front", 2],
       ]);
 
-      // the CLI and the MCP server select the same samples and name files apart
-      const port = await startBridge(ctx, TOKEN);
-      const client = await connectServer({
-        AI_SPRITE_BRIDGE_PORT: String(port),
-        AI_SPRITE_BRIDGE_TOKEN: TOKEN,
-      });
-      try {
-        const written = (await cli(port, [
-          "preview",
-          "--key",
-          "moving",
-          "--profile",
-          "turns",
-          "--mode",
-          "profile",
-          "--orientations",
-          "identity,turned",
-          "--views",
-          "front",
-          "--out",
-          join(out, "cli", "sheet.png"),
-        ])) as { files: string[] };
-        expect(written.files.map((f) => basename(f)).sort()).toEqual([
-          "sheet.identity.front.png",
-          "sheet.png",
-          "sheet.turned.front.png",
-        ]);
-        const via = await callOk(client, "preview", {
-          key: "moving",
-          profile: "turns",
-          orientations: ["turned"],
-          views: ["front"],
-          includeViews: true,
-          outputDir: join(out, "mcp"),
-        });
-        expect(
-          ((via.structuredContent?.files ?? []) as string[]).map((f) =>
-            basename(f),
-          ),
-        ).toEqual(["time-0-orientation-1-turned-view-0-front.png"]);
-      } finally {
-        await client.close();
-        await stopBridge(ctx);
-      }
+      // the command line selects the same samples and names files apart
+      const written = (await openSession(ctx).run(
+        "preview",
+        "--key",
+        "moving",
+        "--profile",
+        "turns",
+        "--mode",
+        "profile",
+        "--orientations",
+        "identity,turned",
+        "--views",
+        "front",
+        "--out",
+        join(out, "cli", "sheet.png"),
+      )) as { files: string[] };
+      expect(written.files.map((f) => basename(f)).sort()).toEqual([
+        "sheet.identity.front.png",
+        "sheet.png",
+        "sheet.turned.front.png",
+      ]);
 
       // preview and production render the same pixels of a one-partition target
       const door = await produce(ctx, "door", "turns", join(out, "door"));
@@ -764,6 +746,131 @@ export async function rotation(ctx: GroupContext): Promise<void> {
       };
     },
   );
+
+  // separate processes: each builds the plugin and owns its editor, so one scenario each
+  const own = join(out, "managed");
+  await mkdir(join(own, "batch"), { recursive: true });
+  const DOOR = ["--source", SOURCE, "--asset", "door_only"];
+  const MOVING = [
+    "--source",
+    SOURCE,
+    "--asset",
+    "moving",
+    "--animation",
+    "move",
+  ];
+  const TURNS = ["--profile", "turns"];
+
+  await ctx.scenario(
+    "rotation",
+    "managed production with orientation samples equals the in-editor package",
+    async () => {
+      await managed(
+        "produce",
+        ...MOVING,
+        ...TURNS,
+        "--out",
+        join(own, "moving"),
+      );
+      await realizeSources(ctx, {
+        moving: ["--asset", "moving", "--animation", "move"],
+      });
+      await produce(ctx, "moving", "turns", join(own, "direct"));
+      await expectSamePackage(join(own, "moving"), join(own, "direct"));
+      const { manifest } = await readPackage(join(own, "moving"));
+      expect(manifest.orientations.map((o) => o.name)).toEqual([
+        "identity",
+        "turned",
+      ]);
+    },
+  );
+
+  await ctx.scenario("rotation", "managed static preview", async () => {
+    const r = await managed(
+      "preview",
+      ...DOOR,
+      ...TURNS,
+      "--mode",
+      "profile",
+      "--views",
+      "front",
+      "--out",
+      join(own, "door.png"),
+    );
+    expect(r.files.map((f: string) => basename(f)).sort()).toEqual([
+      "door.identity.front.png",
+      "door.png",
+      "door.turned.front.png",
+    ]);
+    expect(r.views.map((v: { orientation: string }) => v.orientation)).toEqual([
+      "identity",
+      "turned",
+    ]);
+    for (const file of r.files)
+      expect(decodePng(await readFile(file)).width).toBeGreaterThan(8);
+  });
+
+  await ctx.scenario("rotation", "managed animated preview", async () => {
+    const r = await managed(
+      "preview",
+      ...MOVING,
+      ...TURNS,
+      "--animate",
+      "--orientations",
+      "turned",
+      "--out",
+      join(own, "move.apng"),
+    );
+    // the profile has two orientations, so the name carries the one selected
+    expect(r.animations.map((a: { file: string }) => basename(a.file))).toEqual(
+      ["move.turned.front.apng", "move.turned.oblique.apng"],
+    );
+    for (const a of r.animations)
+      expect(decodeApng(await readFile(a.file)).frames).toHaveLength(3);
+  });
+
+  await ctx.scenario("rotation", "managed evaluation", async () => {
+    const r = await managed(
+      "evaluate",
+      ...MOVING,
+      "--times",
+      "1,0",
+      "--joints",
+      "all",
+    );
+    expect(r.evaluation.samples.map((s: { time: number }) => s.time)).toEqual([
+      1, 0,
+    ]);
+    expect(r.evaluation.rigs).toHaveLength(1);
+  });
+
+  await ctx.scenario("rotation", "managed batch production", async () => {
+    const jobs = join(own, "jobs.json");
+    await writeFile(
+      jobs,
+      JSON.stringify({
+        jobs: [
+          {
+            id: "door",
+            args: [...DOOR, ...TURNS, "--out", join(own, "batch", "door")],
+          },
+          {
+            id: "moving",
+            args: [...MOVING, ...TURNS, "--out", join(own, "batch", "moving")],
+          },
+        ],
+      }),
+    );
+    const r = await managed("batch", "--file", jobs);
+    expect(r.jobs.map((j: { status: string }) => j.status)).toEqual([
+      "done",
+      "done",
+    ]);
+    await expectSamePackage(join(own, "batch", "moving"), join(own, "moving"));
+    const door = await readPackage(join(own, "batch", "door"));
+    await expectClosedPackage(door);
+    expect(door.manifest.orientations).toHaveLength(2);
+  });
 
   if (sheet.length > 0) {
     const composed = composeSheet(sheet, { sheetScale: 1, columns: 4 });

@@ -2,45 +2,16 @@
  * Observable host scenarios run against a Playwright Page that is the real Blockbench
  * editor renderer. Technical lifecycle checks only; no product behavior.
  */
+
 import { expect } from "bun:test";
+import { join } from "node:path";
 import type { Page } from "playwright-core";
-import { FIXTURE_BUNDLE, FIXTURE_ID, waitFor } from "./host";
+import { awaitEditor, type HostIdentity, isWithin } from "../src/host/editor";
+import { ROOT, waitFor } from "../src/host/host";
 
-export interface HostIdentity {
-  version: string;
-  isApp: boolean;
-  pluginsPath: string;
-  userAgent: string;
-}
-
-/** Wait until the actual editor (not a blank Chromium page) is ready; return its identity. */
-export async function awaitEditor(
-  page: Page,
-  timeoutMs: number,
-): Promise<HostIdentity> {
-  await waitFor(
-    "Blockbench editor globals",
-    () =>
-      page.evaluate(
-        () =>
-          typeof Blockbench !== "undefined" &&
-          typeof Plugins !== "undefined" &&
-          typeof Formats !== "undefined" &&
-          Boolean(
-            document.querySelector(
-              "#start_screen, #main_toolbar, #work_screen, .tab",
-            ),
-          ),
-      ),
-    timeoutMs,
-  );
-  return await page.evaluate(() => ({
-    version: Blockbench.version,
-    isApp: isApp,
-    pluginsPath: Plugins.path,
-    userAgent: navigator.userAgent,
-  }));
-}
+export type { HostIdentity };
+export const FIXTURE_ID = "m0001_fixture";
+export const FIXTURE_BUNDLE = join(ROOT, "dist", `${FIXTURE_ID}.js`);
 
 const state = (page: Page) =>
   page.evaluate(() => {
@@ -65,11 +36,7 @@ export async function assertEditorIsolation(
 ): Promise<HostIdentity> {
   const host = await awaitEditor(page, 30_000);
   expect(host.isApp).toBe(true);
-  expect(
-    host.pluginsPath
-      .toLowerCase()
-      .startsWith(opts.expectedProfile.toLowerCase()),
-  ).toBe(true);
+  expect(isWithin(host.pluginsPath, opts.expectedProfile)).toBe(true);
   expect(await state(page)).toMatchObject({ registered: false, fixture: null });
   return host;
 }

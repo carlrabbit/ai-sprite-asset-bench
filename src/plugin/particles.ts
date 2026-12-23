@@ -4,7 +4,7 @@
 // project is created, selected or read.
 
 import { toBase64 } from "../authoring/wire";
-import { LengthBudget, RESPONSE_BUDGET } from "../bridge/budget";
+import { LengthBudget, RESPONSE_BUDGET } from "../domain/budget";
 import { IDENTITY, type Mat3, matQuat, mulVec } from "../domain/math";
 import { composite, type OpaqueLayer } from "../particles/composite";
 import {
@@ -48,6 +48,7 @@ import {
 import { type Crop, cameraBasis } from "../preview/camera";
 import { encodePngBytes } from "../preview/production";
 import { quatMatrix, timeProblem } from "../realize/motion";
+import type { EmitFile } from "./local-operations";
 import { evaluateAt, readInstances } from "./motion";
 import {
   contextRecord,
@@ -114,11 +115,14 @@ export interface ParticleImage {
 }
 
 export interface ParticleStill extends ParticleImage {
-  readonly png: string;
+  /** Base64 PNG, or `pngFile` when the caller takes binary files. */
+  readonly png?: string;
+  readonly pngFile?: string;
 }
 
 export interface ParticleAnimation extends ParticleImage {
-  readonly apng: string;
+  readonly apng?: string;
+  readonly apngFile?: string;
   readonly frames: number;
   readonly playSeconds: number;
 }
@@ -172,14 +176,14 @@ export type ProduceParticlesResult = Outcome<{
   };
 }>;
 
-/** Fewer characters than any sample or frame entry of a response serializes to. */
+/** Fewer characters than any sample or frame entry of a result document serializes to. */
 const MIN_SAMPLE_CHARS = 32;
 const MAX_SAMPLES = RESPONSE_BUDGET / MIN_SAMPLE_CHARS;
 
 const tooLong = (): never =>
   bad(
     "particle.response-too-large",
-    "the result exceeds one response; ask for fewer times, views, orientations or frames",
+    "the result exceeds one result document; ask for fewer times, views, orientations or frames",
   );
 
 const failure = (e: unknown) => {
@@ -481,7 +485,10 @@ function pick<T extends { name: string }>(
   return indexed.filter((x) => names.includes(x.item.name));
 }
 
-function previewNow(req: PreviewParticlesRequest): PreviewParticlesResult {
+function previewNow(
+  req: PreviewParticlesRequest,
+  emit: EmitFile | undefined,
+): PreviewParticlesResult {
   const t0 = performance.now();
   const l = load(req);
   const profile = l.bundle.profile;
@@ -489,11 +496,14 @@ function previewNow(req: PreviewParticlesRequest): PreviewParticlesResult {
   const turns = pick(profile.orientations, req.orientations, "orientation");
   const deflate = deflater();
   const response = new LengthBudget(RESPONSE_BUDGET);
-  const encoded = (bytes: Uint8Array): string => {
+  // binary files are bounded by the file system; only inline base64 counts against the result
+  const inline = (bytes: Uint8Array): string => {
     const text = toBase64(bytes);
     if (!response.add(text.length)) tooLong();
     return text;
   };
+  const png = (bytes: Uint8Array) =>
+    emit ? { pngFile: emit("png", bytes) } : { png: inline(bytes) };
   const done = (
     samples: { time: number; particles: number }[],
     stills: ParticleStill[],
@@ -532,7 +542,7 @@ function previewNow(req: PreviewParticlesRequest): PreviewParticlesResult {
           width: image.width,
           height: image.height,
           offset: image.offset,
-          png: encoded(
+          ...png(
             encodePngBytes(image.width, image.height, image.data, deflate),
           ),
         };
@@ -680,7 +690,7 @@ function previewNow(req: PreviewParticlesRequest): PreviewParticlesResult {
     if (!timing) {
       stills.push({
         ...image,
-        png: encoded(encodePngBytes(crop.width, crop.height, draw(0), deflate)),
+        ...png(encodePngBytes(crop.width, crop.height, draw(0), deflate)),
       });
       return;
     }
@@ -697,7 +707,7 @@ function previewNow(req: PreviewParticlesRequest): PreviewParticlesResult {
     );
     animations.push({
       ...image,
-      apng: encoded(apng),
+      ...(emit ? { apngFile: emit("apng", apng) } : { apng: inline(apng) }),
       frames: timing.frames.length,
       playSeconds: timing.playSeconds,
     });
@@ -795,7 +805,9 @@ export const evaluateParticles = (
 
 export const previewParticles = (
   req: PreviewParticlesRequest,
-): Promise<PreviewParticlesResult> => guarded(() => previewNow(req));
+  /** Deliver encoded images as binary files instead of base64 strings in the result. */
+  emit?: EmitFile,
+): Promise<PreviewParticlesResult> => guarded(() => previewNow(req, emit));
 
 export const produceParticles = (
   req: ProduceParticlesRequest,

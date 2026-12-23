@@ -24,7 +24,7 @@
 - **Depth:** linear camera-axis position relative to a shared origin, not separately normalized per image.
 - **Blockbench:** target desktop modeling, animation and rendering environment.
 - **BBModel:** native Blockbench document; derived rather than authoritative authoring source.
-- **MCP:** Model Context Protocol; agent-facing integration separate from asset operations.
+- **MCP:** Model Context Protocol; historical agent-facing integration removed in M0022/M0023.
 - **Production rendering:** in-editor generation of artifacts for game consumption.
 - **Sprite package:** individual PNG files and a versioned semantic manifest for a selected target/profile, independent of any engine atlas or runtime format.
 - **Material slot:** a named material position in geometry, assigned where the geometry is used; equal colors do not merge two slots.

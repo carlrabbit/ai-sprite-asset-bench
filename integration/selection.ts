@@ -12,7 +12,7 @@ export const GROUP_NAMES = [
   "lifecycle",
   "example",
   "preview",
-  "mcp",
+  "cli",
   "motion",
   "production",
   "authoring",

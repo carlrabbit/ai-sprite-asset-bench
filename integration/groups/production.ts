@@ -5,7 +5,7 @@
  * test-only recomposition by decoded depth proves what a consumer may do, no product compositor.
  *
  * Three shared scenarios: depth/partitions/registration on a tiny authored asset, the synchronized
- * worked-example package (two variants), and the real SDK stdio MCP production route with
+ * worked-example package (two variants), and the real file-handoff production route with
  * lifecycle and output-safety checks.
  */
 import { expect } from "bun:test";
@@ -32,6 +32,7 @@ import {
   rigContract,
 } from "../../src/author/index";
 import type { Bundle } from "../../src/domain";
+import { ROOT } from "../../src/host/host";
 import type {
   Description,
   PreviewResult,
@@ -56,9 +57,8 @@ import {
   pixelAt,
 } from "../../tests/support/png";
 import { type GroupContext, op, realizeOk } from "../context";
-import { ROOT } from "../host";
+import { openSession, sourceBundle } from "../session";
 import { seedWorkspace } from "../workspace";
-import { call, callOk, connectServer, startBridge, stopBridge } from "./mcp";
 
 const STACK = { kind: "asset", id: "stack.ts#stack" } as const;
 const stackReq = (extra: Record<string, unknown> = {}): never =>
@@ -817,53 +817,41 @@ export async function production(ctx: GroupContext): Promise<void> {
   // ---------------------------------------------------------------------------------------------
   await ctx.scenario(
     "production",
-    "real MCP production route: compact result, looping package, refusal, late failure and restoration",
+    "real file-handoff production route: compact result, looping package, refusal, late failure and restoration",
     async () => {
-      const port = await startBridge(ctx);
-      const c = await connectServer({
-        AI_SPRITE_BRIDGE_PORT: String(port),
-        AI_SPRITE_BRIDGE_TOKEN: "t0ken-for-tests-only-0123456789abcdef",
-      });
+      const c = openSession(ctx);
       try {
-        const tools = (await c.client.listTools()).tools.map((t) => t.name);
-        expect(tools).toContain("produce");
-        const st = await callOk(c, "status");
-        expect(st.structuredContent?.capabilities.bridgeOperations).toContain(
-          "produce",
-        );
-
         const workspace = await seedWorkspace(
-          join(root, "mcp ws"),
+          join(root, "handoff ws"),
           "stack.ts",
           "production",
         );
-        const realizeVia = async (anim: string, key: string, time?: number) =>
-          (
-            await callOk(c, "realize", {
-              workspace,
-              sources: ["stack.ts"],
-              key,
-              target: {
-                kind: STACK.kind,
-                id: "workspace/stack.ts#stack",
-                animation: anim,
-                ...(time !== undefined ? { time } : {}),
-              },
-            })
-          ).structuredContent?.summary.key as string;
+        const bundle = sourceBundle(workspace, ["stack.ts"]);
+        const realizeVia = async (anim: string, key: string, time?: number) => {
+          await c.ok("realize", {
+            bundle,
+            key,
+            target: {
+              kind: STACK.kind,
+              id: "workspace/stack.ts#stack",
+              animation: anim,
+              ...(time !== undefined ? { time } : {}),
+            },
+          });
+          return key;
+        };
 
-        // Looping clip through the real tool; the destination name contains spaces.
+        // Looping clip through the real handoff; the destination name contains spaces.
         const loopKey = await realizeVia("drift", "loop");
-        const dir = join(root, "mcp out", "loop package");
-        await mkdir(join(root, "mcp out"), { recursive: true });
-        const res = await callOk(c, "produce", {
+        const dir = join(root, "handoff out", "loop package");
+        await mkdir(join(root, "handoff out"), { recursive: true });
+        const res = await c.ok("produce", {
           key: loopKey,
           profile: "sprites",
           outputDir: dir,
         });
-        expect(res.content.every((x) => x.type === "text")).toBe(true); // no image payload
-        expect(JSON.stringify(res).length).toBeLessThan(6000);
-        const p = res.structuredContent?.production;
+        expect(JSON.stringify(res).length).toBeLessThan(6000); // no image payload
+        const p = res.production;
         expect(p.counts).toMatchObject({
           frames: 2,
           directions: 2,
@@ -897,33 +885,30 @@ export async function production(ctx: GroupContext): Promise<void> {
         );
 
         // Existing destination with sentinel content: refused, unchanged.
-        const taken = join(root, "mcp out", "taken dir");
+        const taken = join(root, "handoff out", "taken dir");
         await mkdir(taken);
         await writeFile(join(taken, "sentinel.txt"), "keep");
-        const exist = await call(c, "produce", {
+        const exist = await c.call("produce", {
           key: loopKey,
           profile: "sprites",
           outputDir: taken,
         });
-        expect(exist.isError).toBe(true);
-        expect(exist.structuredContent?.failure.code).toBe(
-          "production.output-exists",
-        );
+        expect(exist.failure.code).toBe("production.output-exists");
         expect(await readdir(taken)).toEqual(["sentinel.txt"]);
 
         // Unavailable permission: one contrast, no dialog, no file.
-        const ungranted = join(dirname(ctx.artifactDir), "m0006-ungranted-mcp");
+        const ungranted = join(
+          dirname(ctx.artifactDir),
+          "m0006-ungranted-handoff",
+        );
         await mkdir(ungranted, { recursive: true });
         try {
-          const denied = await call(c, "produce", {
+          const denied = await c.call("produce", {
             key: loopKey,
             profile: "sprites",
             outputDir: join(ungranted, "pkg"),
           });
-          expect(denied.isError).toBe(true);
-          expect(denied.structuredContent?.failure.code).toBe(
-            "production.permission-denied",
-          );
+          expect(denied.failure.code).toBe("production.permission-denied");
           expect(await readdir(ungranted)).toEqual([]);
         } finally {
           await rm(ungranted, { recursive: true, force: true });
@@ -946,17 +931,14 @@ export async function production(ctx: GroupContext): Promise<void> {
             ).AiSpriteAssetBench.describe(k),
           lateKey,
         );
-        const lateDir = join(root, "mcp out", "late failure");
-        const late = await call(c, "produce", {
+        const lateDir = join(root, "handoff out", "late failure");
+        const late = await c.call("produce", {
           key: lateKey,
           profile: "sprites",
           outputDir: lateDir,
         });
-        expect(late.isError).toBe(true);
-        expect(late.structuredContent?.failure.code).toBe(
-          "production.depth-out-of-range",
-        );
-        expect(late.structuredContent?.failure.message).toContain("frame 1");
+        expect(late.failure.code).toBe("production.depth-out-of-range");
+        expect(late.failure.message).toContain("frame 1");
         expect(await exists(lateDir)).toBe(false); // frame 0's images were created, then removed; no manifest
         const state = await page.evaluate(
           ([u, k]) => ({
@@ -1063,7 +1045,7 @@ export async function production(ctx: GroupContext): Promise<void> {
           const unselectable = await op<ProduceResult>(page, "produce", {
             key: lateKey,
             profile: "sprites",
-            outputDir: join(root, "mcp out", "no selection"),
+            outputDir: join(root, "handoff out", "no selection"),
           });
           expect(unselectable.ok).toBe(false);
           if (!unselectable.ok)
@@ -1081,24 +1063,23 @@ export async function production(ctx: GroupContext): Promise<void> {
         const recovering = await op<ProduceResult>(page, "produce", {
           key: lateKey,
           profile: "sprites",
-          outputDir: join(root, "mcp out", "recovering"),
+          outputDir: join(root, "handoff out", "recovering"),
         });
         expect(recovering.ok).toBe(false); // the approach leaves the range at frame 1 ...
         expect((await lateMotion()).valid).toBe(true); // ... but the restoration healed the state
 
         // The editor is healthy: a small production succeeds right after the failure.
-        const again = await callOk(c, "produce", {
+        const again = await c.ok("produce", {
           key: loopKey,
           profile: "sprites_color",
-          outputDir: join(root, "mcp out", "after failure"),
+          outputDir: join(root, "handoff out", "after failure"),
         });
-        expect(again.structuredContent?.production.counts.depthFiles).toBe(0);
+        expect(again.production.counts.depthFiles).toBe(0);
         await expectClosedPackage(
-          await readPackage(join(root, "mcp out", "after failure")),
+          await readPackage(join(root, "handoff out", "after failure")),
         );
       } finally {
-        await c.close();
-        await stopBridge(ctx);
+        await c.call("release", { key: "loop" });
       }
     },
   );

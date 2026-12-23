@@ -7,9 +7,9 @@ import { join, resolve } from "node:path";
 import { author } from "../../../src/authoring/asset";
 import { loadRegistry } from "../../../src/authoring/registry";
 import { DiskSource, diskImporter } from "../../../src/cli/disk";
+import { evaluateSelection } from "../../../src/cli/worker";
 import { compileBundle } from "../../../src/domain";
 import type { Bundle } from "../../../src/domain/declarations";
-import { evaluateSources } from "../../../src/mcp/sources";
 import { resolveDeclarationId } from "../../../src/realize/plan";
 
 const root = resolve(import.meta.dir, "../../..");
@@ -74,10 +74,25 @@ export const two = material("m", "#222222");
   return dir;
 }
 
+// a fresh evaluation process of the CLI's own selection code, as managed runs use it
+async function evaluate(dir: string, sources: string[]) {
+  return evaluateSelection({
+    args: [
+      "--workspace",
+      dir,
+      ...sources.flatMap((s) => ["--source", join(dir, s)]),
+      "--composition",
+      "scene",
+    ],
+    cwd: dir,
+    repoRoot: root,
+  });
+}
 async function select(dir: string, sources: string[]): Promise<Bundle> {
-  const r = await evaluateSources({ workspace: dir, sources }, dir);
+  const r = await evaluate(dir, sources);
   if (!r.ok) throw new Error(`${r.code}: ${r.message}`);
-  return r.bundle as Bundle;
+  if (!("realize" in r)) throw new Error("expected a physical selection");
+  return r.realize.bundle as Bundle;
 }
 const ids = (b: Bundle): string[] => b.declarations.map((d) => d.id).sort();
 
@@ -121,7 +136,7 @@ describe("imported definition identity (M0011 AC-13)", () => {
 
   test("two different definitions under one key in one module are still refused", async () => {
     const dir = workspace();
-    await expect(select(dir, ["conflict.ts"])).rejects.toThrow(
+    await expect(select(dir, ["scene.ts", "conflict.ts"])).rejects.toThrow(
       /source.conflicting-key/,
     );
   });
@@ -151,19 +166,30 @@ describe("asset transfer", () => {
 });
 
 describe("evaluation has no deadline; it ends by cancellation", () => {
-  test("a module that never finishes is stopped when the request is cancelled", async () => {
+  test("a module that never finishes is stopped when the run is cancelled", async () => {
     const dir = scratch("cancel");
     writeFileSync(join(dir, "spin.ts"), "for (;;) {}\n");
-    const selection = { workspace: dir, sources: ["spin.ts"] };
+    const request = {
+      args: ["--source", join(dir, "spin.ts"), "--composition", "x"],
+      cwd: dir,
+      repoRoot: root,
+    };
     const cancel = new AbortController();
-    const pending = evaluateSources(selection, dir, cancel.signal);
+    const pending = evaluateSelection(request, cancel.signal);
     setTimeout(() => cancel.abort(), 500);
-    expect(await pending).toMatchObject({
-      ok: false,
-      code: "source.cancelled",
-    });
-    expect(await evaluateSources(selection, dir, cancel.signal)).toMatchObject({
-      code: "source.cancelled",
+    expect(await pending).toMatchObject({ ok: false, code: "cancelled" });
+    expect(await evaluateSelection(request, cancel.signal)).toMatchObject({
+      code: "cancelled",
     });
   }, 30_000);
+
+  test("a module's own output cannot corrupt the answer", async () => {
+    const dir = workspace();
+    writeFileSync(
+      join(dir, "noisy.ts"),
+      `console.log("noise"); process.stdout.write("more noise");\nexport { scene } from "./scene";\n`,
+    );
+    const r = await evaluate(dir, ["noisy.ts"]);
+    expect(r.ok).toBe(true);
+  });
 });

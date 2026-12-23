@@ -4,7 +4,7 @@ import {
   shell,
   snapshotListeners,
   snapshotProcesses,
-} from "../../../integration/process";
+} from "../../../src/host/process";
 
 describe("inspection failures are errors, not empty results", () => {
   test("a failing PowerShell command rejects with its exit code and stderr", async () => {
