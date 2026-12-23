@@ -90,6 +90,12 @@ export const TOPICS: readonly TopicDef[] = [
     sources: whole("docs/ANIMATION.md"),
   },
   {
+    name: "particles",
+    title: "Voxel particles and effects",
+    summary: "Visual-only particle authoring, evaluation, preview and publication.",
+    sources: whole("docs/PARTICLES.md"),
+  },
+  {
     name: "composition",
     title: "Composition",
     summary: "Instances, alignment, follow and plant constraints.",
