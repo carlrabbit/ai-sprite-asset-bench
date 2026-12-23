@@ -19,7 +19,7 @@
 | AC-09 | Migrated discriminating tests and actual Windows end-to-end evidence | done | See Evidence. |
 | AC-10 | Accepted M0022/M0021 baseline reconciled and affected integration evidence recorded | done | `main` 6103d520 merged into PR #31, which now delivers M0022 too; see Consolidated integration. |
 | REV-01 | Planner technical review and owner closure/merge authorization | pending | Planner/owner. |
-| DOC-01 | Planner prose and completion reconciliation | pending | Planner; hints below. |
+| DOC-01 | Planner prose and completion reconciliation | pending | Active documentation synchronized in PR #31; formal closure pending. |
 
 ## Environment
 

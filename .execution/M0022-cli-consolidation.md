@@ -10,18 +10,18 @@ The milestone and seed are authoritative. Statuses below are the implementer's t
 |---|---|---|---|
 | PRE-01 | Owner intent and change-impact investigation incl. M0021 recorded. | done | Planner; main and PR #27 source/contract inspected. |
 | PRE-02 | Detailed CLI/lifecycle/verification design and credible authorized route prepared and self-reviewed. | done | Planner; seeds/M0022-cli-design.md; local host availability routine preflight. |
-| AC-01 | MCP removed; bridge, relevant source and host tests preserved. | done | MCP server, SDK dependencies, `.mcp.json`, `.codex/config.toml`, dist build removed; bridge client at `src/bridge-client`, its tests migrated. |
+| AC-01 | MCP removed; relevant native, source and host tests preserved (final transport M0023). | done | MCP server, SDK dependencies, `.mcp.json`, `.codex/config.toml`, dist build removed; bridge client at `src/bridge-client`, its tests migrated. |
 | AC-02 | Product-owned isolated host management shared with real-host tests. | done | `src/host/{host,process,editor,plugin-build}.ts`; the real-host runner uses the same code; no product import of `bun:test`. |
 | AC-03 | Direct source-to-package. | done | `produce` with a source selection; real process-level run, see Evidence. |
 | AC-07 | Direct static PNG preview. | done | `preview` with a source selection (static PNG). |
 | AC-08 | Direct animated APNG preview. | done | `preview --animate`; managed APNG byte-identical to the explicit-bridge request. |
-| AC-09 | Existing pure/key commands preserved. | done | Pure commands unchanged; `--key` mode keeps the configured bridge and never launches. |
+| AC-09 | Pure commands and native capabilities preserved; external keys removed by M0023. | done | Pure commands unchanged; `--key` mode keeps the configured bridge and never launches. |
 | AC-10 | Command-specific help and authoritative CLI reference topics. | done | `help`, `<command> --help`, `reference [topic]` with all 15 topics read from checkout Markdown. |
 | AC-04 | Single-host ordered batch with structured failure/retained success. | done | `batch --file`: one host, ordered, fail-fast, `done`/`failed`/`not_started`. |
 | AC-05 | Discriminating infrastructure and real-native equivalence, reuse, isolation and cleanup evidence. | done | Infrastructure, all native groups, separate process runs, see Evidence. |
 | AC-06 | Accepted M0021 integration and focused revalidation. | done | Integrated with M0023 AC-10 in PR #31; see Consolidated integration. |
 | REV-01 | Planner technical review and owner authorization for closure/merge. | pending | Planner/owner. |
-| DOC-01 | Planner project prose reconciliation and closure. | pending | Planner; implementer supplies factual sync hints. |
+| DOC-01 | Planner project prose reconciliation and closure. | pending | Active documentation synchronized in PR #31; formal closure pending. |
 
 ## Progress and handoff
 

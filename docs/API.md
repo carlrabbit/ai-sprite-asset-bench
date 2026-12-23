@@ -177,7 +177,7 @@ Use actual evaluated samples (request joints when needed) with `offsetOf`, `dist
 
 ## Production
 
-`production({ key, elevation, views | directions, orientations?, pixelsPerUnit, fps, depthRange, channels, ambient?, lightingSpace?, lights? })` describes orthographic cameras and output channels (`color`, `depth`). `rotation` and production orientation rotations are finite Euler degree triples (fixed X, Y, Z; Rz Ry Rx). Production `orientations: [{name, rotation}]` defaults to one identity sample and rotates the evaluated target about the scene origin. Scale, views and lighting belong to the profile, never to the asset: add another profile instead of editing geometry for another resolution. Add profiles to a physical model with `--profile-source` (CLI) or `sources` (MCP).
+`production({ key, elevation, views | directions, orientations?, pixelsPerUnit, fps, depthRange, channels, ambient?, lightingSpace?, lights? })` describes orthographic cameras and output channels (`color`, `depth`). `rotation` and production orientation rotations are finite Euler degree triples (fixed X, Y, Z; Rz Ry Rx). Production `orientations: [{name, rotation}]` defaults to one identity sample and rotates the evaluated target about the scene origin. Scale, views and lighting belong to the profile, never to the asset: add another profile instead of editing geometry for another resolution. Add profiles to a physical model with `--profile-source` (CLI).
 
 ## Diagnostics
 
