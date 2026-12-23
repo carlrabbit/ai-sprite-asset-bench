@@ -1,21 +1,21 @@
 # M0020 execution ledger
 
-State: independent implementation delivered on M0021, review findings F1-F3 corrected, awaiting planner review; the owner has approved the four reference effects visually; managed CLI/transport integration outstanding until PRE-03. Owner authorized independent implementation now on M0021. PRE-03 is a later integration dependency, not a start gate.
-Baseline: 6103d520169783c6e9f14bbb0537bb42f5fd5f67 (main after accepted M0021, PR #27); advance after accepted M0022 (PR #28).
+State: ready for final consolidation and CLI integration; independent implementation and owner visuals accepted; final integrated review pending.
+Baseline: independent M0021 6103d520169783c6e9f14bbb0537bb42f5fd5f67; final integration target main 2aa6cc63648d475131c84a5f370968417a199e2e (PR #31, M0022/M0023). Local merge pending.
 
 | ID | Owner | State |
 |---|---|---|
 | PRE-01 | Planner | done — owner research and source investigation |
 | PRE-02 | Planner | done — detailed design and reference/validation seeds reviewed against M0021 and inspected M0022 target; amended after review with variant identity, timing endpoints and native API/metadata examples |
-| PRE-03 | Planner | pending — integrate accepted M0022, verify final CLI/host/bridge/source/test entrypoints and baseline; final integration reconciliation (not start gate) |
+| PRE-03 | Planner | done — accepted main verified, actual entrypoints inspected, seed G integration amendment prepared; local merge under AC-05 |
 | AC-01 | Implementer | implemented and verified: typed visual/emitter/effect/profile authoring, strict validation, source-qualified variants, catalog kinds and discovery (CLI resolve/inspect of particle sources belongs to AC-05) |
 | AC-02 | Implementer | implemented and verified through the native API: neutral static RGBA resources, manifest last, effect.json, rollback and no-clobber |
 | AC-03 | Implementer | implemented and verified: resolved declarative metadata, point/line/area/box distributions, weighted visuals, lifetime curves |
 | AC-04 | Implementer | implemented and verified: absolute-time evaluation, repetition, gates, bursts, independent/attached frames from actual native anchors |
-| AC-05 | Implementer | partly done, NOT complete: native evaluate/preview/produce APIs done; managed CLI/transport integration pending PRE-03 |
-| AC-06 | Implementer | produced; owner approved the visual quality of all four effects; planner review of the evidence pending |
+| AC-05 | Implementer | native APIs accepted; pending local baseline merge, managed CLI/file handoff and integrated verification per seed G |
+| AC-06 | Implementer | accepted — four effects and numerical evidence reviewed, owner visual approval; corrected artifacts byte-identical per executor |
 | AC-07 | Implementer | implemented and verified: analytic per-particle nearest hit, linear source-over, exact opaque occlusion in the native scene preview |
-| REV-01 | Planner / owner | owner visual acceptance given; planner technical review of the F1-F3 corrections pending |
+| REV-01 | Planner / owner | independent implementation accepted; final integrated review pending |
 | DOC-01 | Planner | pending — prose reconciliation and closure |
 
 The planner executed no implementation or tests. PRE-03 is not an implementer obligation. M0022's accepted merge is required before final managed CLI integration and completion, not before independent work. Retain all acceptance obligations and both seeds.
@@ -68,3 +68,7 @@ Validation:
 Note: the `particles` group replaces the review folder, which removes the `.png` copies of the APNGs; restore them from Git after a run.
 
 Remaining: PRE-03 and the managed CLI/transport part of AC-05, planner review (REV-01) and DOC-01.
+
+## Final integration amendment (2026-12-23)
+
+Seed G supersedes historical pending PRE-03 and deferred CLI notes above. PR #31 merged; PR #32 main-to-M0020 is conflicted. Owner authorizes local merge and AC-05 in one round. Planner reviewed F1–F3, accepted nearest-double integral semantics with residual subthreshold rounding qualification, and accepted independent implementation. No further visual work unless integration changes approved artifacts. Planner inspected actual CLI/worker/managed/channel/native dispatch and harness entrypoints; no local merge or native tests performed. Remaining: AC-05, final REV-01, DOC-01.
