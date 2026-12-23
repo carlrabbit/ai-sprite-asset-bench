@@ -19,4 +19,6 @@
 | [M0023](milestones/M0023-cdp-owned-host.md) | CDP-owned native execution | done | File handoff, autonomous evaluate, removal of TCP and external sessions, integrated M0021; consolidated PR #31 |
 | [M0020](milestones/M0020-voxel-effects.md) | Voxel visual effects and particle authoring | done | Visual-only RGBA resources, declarative effects, deterministic native preview and managed CLI integration; owner-approved references |
 
+| [M0024](milestones/M0024-consumer-spatial-production.md) | Consumer spatial production and independent sprite composition | ready | Spatial metadata, conservative binary maps, visible component identity, unified sampling and independent composition verification |
+
 M0009 FRESH implementer-only (PR #12) and M0010 FRESH planner–implementer (PR #13) were produced independently from M0008 and remain unaccepted research evidence on their own branches. See [FRESH findings](research/fresh-production-authoring-retrospectives.md). Neither is a prerequisite or input library for M0011; no production closure or merge implied.
