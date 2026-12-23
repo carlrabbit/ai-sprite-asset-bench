@@ -49,3 +49,7 @@ The direct source-based CLI supports articulated assets/poses/clips/compositions
 Supersedes M0017's initial exclusion of orientation IK and advanced compatible-rig retargeting only to the following extent: optional full-transform terminal/anchor targets and oriented follow use native positional FABRIK plus terminal correction; plant remains positional. Explicit authoring-time clip/base-pose adaptation between compatible exact contracts supports proportion and semantic basis mapping and aligned serial rotation splits. No implicit retargeting, cross-anatomical transfer, coupled solving, joint limits or collision engine. See [domain semantics](dsl-semantics.md#5-poses-and-animation), [API](../API.md#motion) and [M0019](../milestones/M0019-oriented-ik-retargeting.md).
 
 **M0021 — General orientation.** Physical child and region `rotation` fields use finite Euler degrees; candidate orientations also accept degree triples. Local voxel geometry and detail grids remain integer; production profiles add named whole-target orientation samples, default identity. See the [physical](physical-authoring.md) and [production](sprite-production.md) contracts.
+
+## Particle declarations
+
+The separate [particle source contract](../PARTICLES.md) defines typed visual/emitter/effect families and profiles, resolved data-only closure and configured identity. Physical declarations remain unchanged.
