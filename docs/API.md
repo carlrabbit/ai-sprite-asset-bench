@@ -182,3 +182,7 @@ Use actual evaluated samples (request joints when needed) with `offsetOf`, `dist
 ## Diagnostics
 
 Failures carry `severity`, `phase`, `code`, `message` and, when known, the `declaration` id and `member` (operation, bone, track), with `expected`, `actual` and `related`. There are no source line numbers: the sources are ordinary TypeScript, so use declaration and member names to find the cause. Type errors are found by your TypeScript compiler; every value is checked again at run time.
+
+## Particles
+
+See [particle API and semantics](PARTICLES.md) for particleVisual, particleEmitter, particleEffect, configurable families, particle profiles and native operations. Particle definitions are not physical models.
