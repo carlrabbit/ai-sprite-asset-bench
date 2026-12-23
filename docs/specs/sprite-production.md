@@ -110,3 +110,7 @@ Check canonical front/side identity with an asymmetric reference asset, equivale
 ## Animated color inspection (M0017)
 
 APNG preview is per selected view, using actual evaluated temporal samples, profile lighting and origin-relative union crop with transparent padding. Looping previews omit the terminal duplicate and repeat; nonloop previews include the exact endpoint held for one interval. Delays use positive representable 16-bit fractions with quantization reported; rates above 65535 fps and delays above 65535 s are refused. Canvas representation is checked before padding, without arbitrary frame quotas; aggregate padded-frame memory is not preflighted. APNG does not replace individual color/depth PNGs or manifests. The CLI publishes binary APNG files.
+
+## Particle packages (M0020)
+
+[Particle publication contract](../PARTICLES.md#rendering-and-publication) defines separate discriminated schema 1 RGBA-only packages and effect metadata. Physical schema 2 is unchanged. Particle preview depth is transient, never published; no physical metadata or runtime simulation is supplied.
