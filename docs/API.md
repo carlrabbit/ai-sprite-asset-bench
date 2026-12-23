@@ -177,7 +177,7 @@ Use actual evaluated samples (request joints when needed) with `offsetOf`, `dist
 
 ## Production
 
-`production({ key, elevation, views | directions, orientations?, pixelsPerUnit, fps, depthRange, channels, ambient?, lightingSpace?, lights? })` describes orthographic cameras and output channels (`color`, `depth`). `rotation` and production orientation rotations are finite Euler degree triples (fixed X, Y, Z; Rz Ry Rx). Production `orientations: [{name, rotation}]` defaults to one identity sample and rotates the evaluated target about the scene origin. Scale, views and lighting belong to the profile, never to the asset: add another profile instead of editing geometry for another resolution. Add profiles to a physical model with `--profile-source` (CLI).
+`production({ key, elevation, views | directions, orientations?, pixelsPerUnit, fps, depthRange, channels, ambient?, lightingSpace?, lights? })` describes orthographic cameras and output channels (`color`, `depth`, `identity`). `rotation` and production orientation rotations are finite Euler degree triples (fixed X, Y, Z; Rz Ry Rx). Production `orientations: [{name, rotation}]` defaults to one identity sample and rotates the evaluated target about the scene origin. Scale, views and lighting belong to the profile, never to the asset: add another profile instead of editing geometry for another resolution. Add profiles to a physical model with `--profile-source` (CLI).
 
 ## Diagnostics
 
@@ -186,3 +186,7 @@ Failures carry `severity`, `phase`, `code`, `message` and, when known, the `decl
 ## Particles
 
 See [particle API and semantics](PARTICLES.md) for particleVisual, particleEmitter, particleEffect, configurable families, particle profiles and native operations. Particle definitions are not physical models.
+
+## Spatial production (M0024)
+
+Add `spatial: {times?, maps?}` to production profiles. Times are seconds, distinct and nonnegative. Map declarations use `{name, space: "ground", cellSize, select: [{component: "wall"}, {region: "interior"}]}` (cellSize in meters), or `space: "sprite"` without cellSize, with views. Each selector names exactly one component path (subtree) or region ref, optionally `instance`; root component path is the empty string. Nested region refs are `component/path:id`. Names are consumer-defined, not gameplay policy. For spatial-only output omit channels; omit views for ground-only output. Example: `production({key:"physical", spatial:{maps:[{name:"footprint",space:"ground",cellSize:0.1,select:[{component:""}]}]}})`. Static targets without native evaluation run host-free. See [schema 3 contract](specs/sprite-production.md#spatial-production-and-component-identity-m0024).
