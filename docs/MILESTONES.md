@@ -21,4 +21,6 @@
 
 | [M0024](milestones/M0024-consumer-spatial-production.md) | Consumer spatial production and independent sprite composition | done | Spatial metadata, conservative binary maps, visible component identity, unified sampling and independent composition verification |
 
+| [M0025](milestones/M0025-modular-continuity.md) | Modular model continuity and continuous detailing | ready | Continuous periodic and seeded detailing, independent wall/terrain/paving production, existing geometric alignment and subdivision verification |
+
 M0009 FRESH implementer-only (PR #12) and M0010 FRESH planner–implementer (PR #13) were produced independently from M0008 and remain unaccepted research evidence on their own branches. See [FRESH findings](research/fresh-production-authoring-retrospectives.md). Neither is a prerequisite or input library for M0011; no production closure or merge implied.
