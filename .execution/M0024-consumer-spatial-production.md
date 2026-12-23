@@ -13,8 +13,8 @@ Milestone: docs/milestones/M0024-consumer-spatial-production.md
 | AC-07 | Demonstrate furnished building reference with four walls in one partition, separate roof, articulated door, furniture and authored regions; actual published artifacts and numerical verification of spatial/identity/animation contracts. | delivered | `productions/spatial_reference/building.ts`; group `spatial`. |
 | AC-08 | Verify independent humanoid body/clothing/equipment productions with shared rig/motion/profile and registered depth composition against combined reference; investigate existing TS configuration/partition mapping for selective production, record findings and fix only demonstrated compatibility gaps within agreed scope. | delivered | `productions/spatial_reference/modular.ts`. Composite of three packages vs the one-partition combined figure: 29 014 pixels, 0 differences. Findings below. |
 | AC-09 | Deliver focused pure and actual native/managed CLI regression evidence per seed, with discriminating negative cases, resource and cleanup observations; executable fixtures and machine-readable references maintained. | delivered | See evidence. A1 regressions added; see Amendment A1 results. |
-| REV-01 | Planner reviews technical delivery and reference artifacts; owner authorizes closure/merge. | pending | Planner-owned. |
-| DOC-01 | Planner synchronizes specifications, terminology, API/CLI guides, architecture, research and milestone status; implementer supplies factual hints. | pending | Planner-owned; hints below. |
+| REV-01 | Planner reviews technical delivery and reference artifacts; owner authorizes closure/merge. | delivered | Planner review accepted A1; owner authorized merge 2026-12-23. |
+| DOC-01 | Planner synchronizes specifications, terminology, API/CLI guides, architecture, research and milestone status; implementer supplies factual hints. | delivered | Planner synchronized production contract, API, authoring, terminology, engineering, research and milestone index. |
 
 ## Environment
 
@@ -96,3 +96,6 @@ Remaining limitations:
 - The schedule check is a lower bound. A schedule just under it (about 11 million frames) is still listed in memory before the running manifest budget refuses it.
 
 Documentation hints: `docs/specs/sprite-production.md` and `docs/API.md` need `axes`, the coverage rule above and the schedule bound.
+
+## Closure
+All technical obligations accepted; REV-01 and DOC-01 complete. Owner authorized merge. A1 numerical precision, fallback and schedule memory limitations remain documented; no independent native rerun or visual inspection by planner.
