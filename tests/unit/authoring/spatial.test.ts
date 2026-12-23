@@ -5,12 +5,12 @@ import {
   boxOf,
   ceilLattice,
   compose,
+  eulerOf,
   floorLattice,
   frameOf,
   inset,
   invert,
   overlaps,
-  rotToQuarterTurns,
   rotVec,
   subdivide,
   transformBox,
@@ -18,12 +18,12 @@ import {
 import { cameraBasis, dot, project } from "../../../src/preview/camera";
 
 describe("P1 frames", () => {
-  const parent = frameOf([300, 0, 200], [0, 1, 0]);
-  const child = frameOf([50, 20, 10], [0, 1, 0]);
+  const parent = frameOf([300, 0, 200], [0, 90, 0]);
+  const child = frameOf([50, 20, 10], [0, 90, 0]);
   test("nested composition is exact: origin, rotation, point, occupied box", () => {
     const world = compose(parent, child);
     expect(world.t).toEqual([310, 20, 150]);
-    expect(rotToQuarterTurns(world.r)).toEqual([0, 2, 0]);
+    expect(eulerOf(world.r)).toEqual([0, 180, 0]);
     expect(applyFrame(world, [20, 10, 5])).toEqual([290, 30, 145]);
     const occ = transformBox(world, boxOf([0, 0, 0], [20, 10, 10]));
     expect([occ.min, occ.max]).toEqual([
@@ -33,16 +33,16 @@ describe("P1 frames", () => {
   });
   test("composition is matrix composition, not Euler addition", () => {
     const f = compose(
-      frameOf([0, 0, 0], [0, 1, 0]),
-      frameOf([0, 0, 0], [1, 0, 0]),
+      frameOf([0, 0, 0], [0, 90, 0]),
+      frameOf([0, 0, 0], [90, 0, 0]),
     );
     expect(rotVec(f.r, [0, 1, 0])).toEqual([1, 0, 0]);
     // parent +90 X with child +90 Y is a different rotation from Euler counts [1,1,0] (X then Y)
     const g = compose(
-      frameOf([0, 0, 0], [1, 0, 0]),
-      frameOf([0, 0, 0], [0, 1, 0]),
+      frameOf([0, 0, 0], [90, 0, 0]),
+      frameOf([0, 0, 0], [0, 90, 0]),
     );
-    expect(g.r).not.toEqual(frameOf([0, 0, 0], [1, 1, 0]).r);
+    expect(g.r).not.toEqual(frameOf([0, 0, 0], [90, 90, 0]).r);
   });
   test("envelope differs from occupied box and projects with the profile math", () => {
     const world = compose(parent, child);
@@ -61,10 +61,10 @@ describe("P1 frames", () => {
     ).toBeCloseTo(1.45, 9);
   });
   test("inverse and quarter-turn lookup round trip", () => {
-    const f = frameOf([7, -3, 11], [1, 3, 2]);
+    const f = frameOf([7, -3, 11], [90, -90, 180]);
     const id = compose(f, invert(f));
     expect(id.t).toEqual([0, 0, 0]);
-    expect(rotToQuarterTurns(id.r)).toEqual([0, 0, 0]);
+    expect(eulerOf(id.r)).toEqual([0, 0, 0]);
   });
 });
 

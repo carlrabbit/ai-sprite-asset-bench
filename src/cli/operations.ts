@@ -94,6 +94,9 @@ export function previewRequest(p: Parsed): PreviewRequest {
       ...(one(p, "views")
         ? { views: (one(p, "views") as string).split(",") }
         : {}),
+      ...(one(p, "orientations")
+        ? { orientations: (one(p, "orientations") as string).split(",") }
+        : {}),
       ...(one(p, "ppu") ? { pixelsPerUnit: Number(one(p, "ppu")) } : {}),
       ...(animated
         ? { animate: range }
@@ -146,11 +149,15 @@ async function publishPreview(
     if (!w.ok)
       throw new OperationError(w.code, w.message, { written: w.written });
   };
+  // file names carry the orientation only when the profile has more than one
+  const many = (pv.profile?.orientations.length ?? 1) > 1;
+  const named = (x: { name: string; orientation: string }) =>
+    many ? `${x.orientation}.${x.name}` : x.name;
   if (pv.animations) {
     const ext = /\.a?png$/i.exec(abs)?.[0] ?? ".apng";
     const stem = abs.replace(/\.a?png$/i, "");
     const files = pv.animations.map((a) => ({
-      file: `${stem}.${a.name}${ext}`,
+      file: `${stem}.${named(a)}${ext}`,
       a,
     }));
     await write(
@@ -160,6 +167,7 @@ async function publishPreview(
       animations: files.map(({ file, a }) => ({
         file,
         view: a.name,
+        orientation: a.orientation,
         width: a.width,
         height: a.height,
         offset: a.offset,
@@ -175,7 +183,9 @@ async function publishPreview(
     if (v.pngFile) {
       const stamp = timed ? `.t${v.timeIndex}` : "";
       const f =
-        pv.sheet || pv.views.length > 1 ? `${base}${stamp}.${v.name}.png` : abs;
+        pv.sheet || pv.views.length > 1
+          ? `${base}${stamp}.${named(v)}.png`
+          : abs;
       targets.set(f, v.pngFile);
     }
   await write(
@@ -185,6 +195,7 @@ async function publishPreview(
     files: [...targets.keys()],
     views: pv.views.map((v) => ({
       name: v.name,
+      orientation: v.orientation,
       time: v.time,
       width: v.width,
       height: v.height,

@@ -35,7 +35,7 @@ export const drinkCan = defineModel(
         kind: "planar_region",
         role: "exterior_surface",
         positionCm: [7, 1, 0],
-        quarterTurns: [0, 2, 0],
+        rotation: [0, 180, 0],
         sizeCm: [5, 10],
         stepCm: 1,
       },

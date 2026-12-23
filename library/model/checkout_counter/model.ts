@@ -52,7 +52,7 @@ export const checkout = model({
     surface("customer_panel", [0, 10, 65], [120, 78]),
     {
       ...surface("cashier_panel", [120, 10, 0], [120, 78]),
-      quarterTurns: [0, 2, 0],
+      rotation: [0, 180, 0],
     },
   ],
   effects: [

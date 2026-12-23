@@ -74,13 +74,17 @@ describe("assets with the same local key from different sources", () => {
     const wire = scene.wire as NonNullable<typeof scene.wire>;
     const colors = (asset: string): string => {
       const used = new Set(
-        wire.bindings.filter((b) => b.asset === asset).flatMap((b) => b.layers),
+        wire.bindings
+          .filter((b) => b.asset === asset)
+          .flatMap((b) => b.layers.map((m) => m.layer)),
       );
       expect(used.size).toBeGreaterThan(0);
       return JSON.stringify(wire.layers.filter((l) => used.has(l.id)));
     };
     const other = (s: string): string[] =>
-      wire.bindings.filter((b) => b.asset === s).flatMap((b) => b.layers);
+      wire.bindings
+        .filter((b) => b.asset === s)
+        .flatMap((b) => b.layers.map((m) => m.layer));
     expect(other(A).filter((id) => other(B).includes(id))).toEqual([]);
     expect(colors(A)).not.toBe(colors(B));
     expect(new Set(wire.layers.map((l) => l.id)).size).toBe(wire.layers.length);

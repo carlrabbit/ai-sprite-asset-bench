@@ -134,18 +134,22 @@ const sprite = (
 /** Structural closure every package must satisfy, whatever its content. */
 export async function expectClosedPackage(pkg: Package): Promise<void> {
   const m = pkg.manifest;
-  expect(m.schemaVersion).toBe(1);
+  expect(m.schemaVersion).toBe(2);
   const layerIds = new Set(m.layers.map((l) => l.id));
   const refs = new Set<string>(["manifest.json"]);
   expect(m.sprites.length).toBe(
-    m.frames.length * m.directions.length * m.layers.length,
+    m.frames.length *
+      m.orientations.length *
+      m.directions.length *
+      m.layers.length,
   );
   const seen = new Set<string>();
   for (const s of m.sprites) {
     expect(layerIds.has(s.layerId)).toBe(true);
     expect(s.frameIndex).toBeLessThan(m.frames.length);
     expect(s.directionIndex).toBeLessThan(m.directions.length);
-    const key = `${s.layerId}|${s.frameIndex}|${s.directionIndex}`;
+    expect(s.orientationIndex).toBeLessThan(m.orientations.length);
+    const key = `${s.layerId}|${s.frameIndex}|${s.orientationIndex}|${s.directionIndex}`;
     expect(seen.has(key), `duplicate sprite ${key}`).toBe(false);
     seen.add(key);
     if (s.colorPath === null) {

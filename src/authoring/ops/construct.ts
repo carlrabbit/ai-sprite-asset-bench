@@ -76,7 +76,7 @@ const piece = (
 });
 
 /** Planar frame whose local Z (outward normal) points +Y: U = +X, V = -Z. */
-export const UP_FACE_TURNS: V3 = [3, 0, 0];
+export const UP_FACE_ROTATION: V3 = [-90, 0, 0];
 const boxRegion = (
   id: string,
   role: string,
@@ -102,7 +102,7 @@ export function slab(p: Record<string, unknown>): ComponentGeometry {
       kind: "face",
       role:
         typeof p.support_role === "string" ? p.support_role : "support_face",
-      frame: frameOf([0, size[1], size[2]], UP_FACE_TURNS),
+      frame: frameOf([0, size[1], size[2]], UP_FACE_ROTATION),
       size: [size[0], size[2], 0],
       support: true,
     });
@@ -265,7 +265,7 @@ export function wall(p: Record<string, unknown>): ComponentGeometry {
       id: "back_surface",
       kind: "planar_region",
       role: "interior_surface",
-      frame: frameOf([W, 0, 0], [0, 2, 0]),
+      frame: frameOf([W, 0, 0], [0, 180, 0]),
       size: [W, H, 0],
       stepCm: 1,
     },
@@ -434,7 +434,7 @@ export function shelving(p: Record<string, unknown>): ComponentGeometry {
       id: `compartment_${i}`,
       kind: "box",
       role: "storage_volume",
-      frame: frameOf([side, y0, D], UP_FACE_TURNS),
+      frame: frameOf([side, y0, D], UP_FACE_ROTATION),
       size: [clearW, clearD, y1 - y0],
       support: true,
     });
@@ -442,7 +442,7 @@ export function shelving(p: Record<string, unknown>): ComponentGeometry {
       id: `support_${i}`,
       kind: "face",
       role: "shelf_support",
-      frame: frameOf([side, y0, D], UP_FACE_TURNS),
+      frame: frameOf([side, y0, D], UP_FACE_ROTATION),
       size: [clearW, clearD, 0],
       support: true,
     });

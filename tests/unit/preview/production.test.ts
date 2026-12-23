@@ -124,18 +124,24 @@ describe("PNG bytes", () => {
 
 describe("paths and metadata helpers", () => {
   test("names come from indices only and are unique", () => {
-    const w = pathWidths(3, 2, 4);
-    expect(spritePath("color", 2, 0, 2, w)).toBe("color/0002-0000-0002.png");
-    expect(spritePath("depth", 2, 0, 2, w)).toBe("depth/0002-0000-0002.png");
-    const wide = pathWidths(123456, 2, 4);
-    expect(spritePath("color", 123455, 1, 3, wide)).toBe(
-      "color/123455-0001-0003.png",
+    const w = pathWidths(3, 2, 2, 4);
+    expect(spritePath("color", 2, 1, 0, 2, w)).toBe(
+      "color/0002-0001-0000-0002.png",
+    );
+    expect(spritePath("depth", 2, 0, 0, 2, w)).toBe(
+      "depth/0002-0000-0000-0002.png",
+    );
+    const wide = pathWidths(123456, 2, 2, 4);
+    expect(spritePath("color", 123455, 0, 1, 3, wide)).toBe(
+      "color/123455-0000-0001-0003.png",
     );
     const all = new Set<string>();
     for (let f = 0; f < 3; f++)
-      for (let d = 0; d < 2; d++)
-        for (let l = 0; l < 4; l++) all.add(spritePath("color", f, d, l, w));
-    expect(all.size).toBe(24);
+      for (let o = 0; o < 2; o++)
+        for (let d = 0; d < 2; d++)
+          for (let l = 0; l < 4; l++)
+            all.add(spritePath("color", f, o, d, l, w));
+    expect(all.size).toBe(48);
   });
   test("projected anchors share the sprite lattice (front view, 4 px per unit)", () => {
     const bases = [cameraBasis(0, 0), cameraBasis(90, 0)];
@@ -157,6 +163,7 @@ describe("paths and metadata helpers", () => {
   test("the manifest size estimate grows with every axis", () => {
     const base = {
       frames: 10,
+      orientations: 1,
       directions: 4,
       layers: 3,
       instances: 1,
@@ -167,6 +174,7 @@ describe("paths and metadata helpers", () => {
     const b = estimateManifestBytes(base);
     expect(estimateManifestBytes({ ...base, frames: 20 })).toBeGreaterThan(b);
     expect(estimateManifestBytes({ ...base, layers: 6 })).toBeGreaterThan(b);
+    expect(estimateManifestBytes({ ...base, orientations: 2 })).toBe(2 * b);
     expect(
       estimateManifestBytes({ ...base, layerIdChars: 3000 }),
     ).toBeGreaterThan(b);

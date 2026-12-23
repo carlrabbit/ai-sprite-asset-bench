@@ -1,7 +1,7 @@
 # Execution Obligation Ledger — M0022
 
 **Milestone:** docs/milestones/M0022-cli-consolidation.md  
-**Updated:** 2026-12-22 — technical handoff (AC-06 pending)  
+**Updated:** 2026-12-23 — consolidated integration in PR #31; AC-06 done  
 **Product baseline:** 25ede3bbd0aa7dbfcacd9b1ef774ac4d4d406f74
 
 The milestone and seed are authoritative. Statuses below are the implementer's technical dispositions, not acceptance.
@@ -19,13 +19,13 @@ The milestone and seed are authoritative. Statuses below are the implementer's t
 | AC-10 | Command-specific help and authoritative CLI reference topics. | done | `help`, `<command> --help`, `reference [topic]` with all 15 topics read from checkout Markdown. |
 | AC-04 | Single-host ordered batch with structured failure/retained success. | done | `batch --file`: one host, ordered, fail-fast, `done`/`failed`/`not_started`. |
 | AC-05 | Discriminating infrastructure and real-native equivalence, reuse, isolation and cleanup evidence. | done | Infrastructure, all native groups, separate process runs, see Evidence. |
-| AC-06 | Accepted M0021 integration and focused revalidation. | pending | PR #27 still open, draft, unreviewed at handoff (head a128792). Nothing of it integrated. |
+| AC-06 | Accepted M0021 integration and focused revalidation. | done | Integrated with M0023 AC-10 in PR #31; see Consolidated integration. |
 | REV-01 | Planner technical review and owner authorization for closure/merge. | pending | Planner/owner. |
 | DOC-01 | Planner project prose reconciliation and closure. | pending | Planner; implementer supplies factual sync hints. |
 
 ## Progress and handoff
 
-Technical delivery of the independent work is complete on this branch. AC-06, REV-01 and DOC-01 remain open. No merge or closure was performed.
+Technical delivery of the independent work is complete on this branch. AC-06 was completed on 2026-12-23 in PR #31; REV-01 and DOC-01 remain open. No merge or closure was performed.
 
 **Executor / environment:** Claude Code, separate worktree `m0022-impl`, local Windows 11, Bun 1.4.5, Blockbench Desktop 5.2.4. The executor model is reported in the handoff conversation. The user's own running Blockbench (normal profile) was left untouched.
 
@@ -77,7 +77,7 @@ Separate CLI processes, editors and listeners sampled every 200 ms:
 - Ctrl+C (SIGINT) was not sent from a live console; CTRL_BREAK and in-process cancellation were exercised.
 - `src/bridge/version.ts` keeps an unused `__BUILD_INFO__` fallback.
 
-### Outstanding: AC-06
+### Outstanding at the 2026-12-22 handoff: AC-06 (resolved below)
 
 After PR #27 is accepted and merged: merge main, keep its orientation-aware CLI and host behavior, delete its MCP changes, move its helper imports to `src/host` and `integration/bridge.ts`, extend `src/cli/commands.ts` (allowed flags and help) and the reference topic headings for its options and documents, then rerun affected checks, the rotation group and one managed orientation/APNG case. M0021 also changes `src/cli/main.ts`, so expect conflicts there.
 
@@ -87,3 +87,9 @@ After PR #27 is accepted and merged: merge main, keep its orientation-aware CLI 
 - Retire or replace `docs/MCP.md`; remove MCP instructions from README, API, ARCHITECTURE, ENGINEERING, SPECS, PHYSICAL-AUTHORING, ANIMATION, REVIEW, TERMINOLOGY, PROJECT-GUIDANCE, the specs, the implementer prompt, the owned-native-production seed and Blockbench setup.
 - Document `batch`, `reference`, `help`, managed versus `--key` mode, output parents, cancellation and cleanup; replace temporary-runner guidance.
 - `build:dist` no longer exists. Bridge menu labels were renamed; action IDs are unchanged.
+
+## Consolidated integration (PR #31, 2026-12-23)
+
+PR #28 is closed as superseded; its history is part of PR #31. AC-06 was carried out together with M0023 AC-10: accepted `main` (6103d520, M0021) is merged into the PR branch. The TCP bridge, external sessions and their options described above no longer exist (M0023), so AC-01 and AC-09 now mean: MCP removed, native capabilities retained on the file handoff, pure commands unchanged.
+
+Decisions, evidence and limitations are recorded once, in `.execution/M0023-cdp-owned-host.md`, section "Consolidated integration".

@@ -11,8 +11,8 @@ import { Selector, selectMany } from "../../../src/authoring/ops/selection";
 import {
   boxOf,
   frameOf,
-  quarterRot,
   type Rot,
+  rotationOf,
   rotVec,
 } from "../../../src/authoring/spatial";
 
@@ -67,7 +67,7 @@ describe("P3 supported population (analytic 120x40x30)", () => {
     expect(r.reason).toBeTruthy();
   });
   test("rotated footprint 10x20 changes bounds (not center-only)", () => {
-    const quarter: Rot = quarterRot([0, 0, 1]);
+    const quarter: Rot = rotationOf([0, 0, 90]);
     const r = placeSupported({
       candidates: [item(20, 10, 15)],
       region,
@@ -84,7 +84,7 @@ describe("P3 supported population (analytic 120x40x30)", () => {
     ]);
   });
   test("a quarter-turned, translated region yields the same local capacity (world positions transform)", () => {
-    const f = frameOf([500, 0, -200], [0, 1, 0]);
+    const f = frameOf([500, 0, -200], [0, 90, 0]);
     const r = placeSupported({ candidates: [cand], region });
     expect(r.placements.length).toBe(24);
     expect(f.t).toEqual([500, 0, -200]);

@@ -83,9 +83,17 @@ const PREVIEW_OPTIONS: readonly OptionDef[] = [
   ),
   opt("profile", "production profile (profile mode)", "<id>"),
   opt("views", "subset of the views", "a,b"),
+  opt(
+    "orientations",
+    "subset of the profile's orientation samples (profile mode)",
+    "a,b",
+  ),
   opt("time", "exact time of an animated target, in seconds", "<s>"),
   opt("times", "several exact times: one sheet row each", "t,..."),
-  opt("animate", "one registered APNG per view: <name>.<view>.apng"),
+  opt(
+    "animate",
+    "one registered APNG per view: <name>.<view>.apng, or <name>.<orientation>.<view>.apng when the profile has several orientations",
+  ),
   opt("from", "APNG interval start (with --animate)", "<s>"),
   opt("to", "APNG interval end (with --animate)", "<s>"),
   opt("fps", "APNG frame rate (with --animate)", "<n>"),

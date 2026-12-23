@@ -15,6 +15,7 @@ import {
   boxOf,
   frameOf,
   regionRot,
+  requireAngles,
   requireVec,
   upFront,
   type V3,
@@ -82,7 +83,7 @@ const CHILD_KEYS = new Set([
   "inline",
   "place",
   "positionCm",
-  "quarterTurns",
+  "rotation",
   "orientation",
   "attach",
   "partition",
@@ -133,7 +134,7 @@ export function parseRegion(
       "role",
       "positionCm",
       "minCm",
-      "quarterTurns",
+      "rotation",
       "frame",
       "sizeCm",
       "support",
@@ -176,13 +177,13 @@ export function parseRegion(
     r.positionCm ?? r.minCm ?? [0, 0, 0],
     `${at}.positionCm`,
   );
-  if (r.frame !== undefined && r.quarterTurns !== undefined)
+  if (r.frame !== undefined && r.rotation !== undefined)
     throw new AuthoringError(
       "spec.bad-region",
-      `region '${id}' gives both frame and quarterTurns`,
+      `region '${id}' gives both frame and rotation`,
       at,
     );
-  const turns = requireVec(r.quarterTurns ?? [0, 0, 0], `${at}.quarterTurns`);
+  const angles = requireAngles(r.rotation ?? [0, 0, 0], `${at}.rotation`);
   const named =
     r.frame === undefined ? null : upFront(r.frame, "xyz", `${at}.frame`);
   let size: V3;
@@ -249,7 +250,7 @@ export function parseRegion(
     role,
     frame: named
       ? { r: regionRot(named.up, named.front), t: position }
-      : frameOf(position, turns),
+      : frameOf(position, angles),
     size,
     ...(r.support === true ? { support: true } : {}),
     ...(stepCm ? { stepCm } : {}),
@@ -308,11 +309,11 @@ export function parseChild(input: ChildInput, at: string): ChildInput {
     );
   if (
     c.attach !== undefined &&
-    (c.positionCm !== undefined || c.quarterTurns !== undefined)
+    (c.positionCm !== undefined || c.rotation !== undefined)
   )
     throw new AuthoringError(
       "spec.child-placement",
-      `child '${key}' cannot both attach to a frame and give positionCm/quarterTurns`,
+      `child '${key}' cannot both attach to a frame and give positionCm/rotation`,
       at,
     );
   if (c.attach !== undefined) {
@@ -326,13 +327,12 @@ export function parseChild(input: ChildInput, at: string): ChildInput {
     if (a.offsetCm) requireVec(a.offsetCm, `${at}.attach.offsetCm`);
   }
   if (c.positionCm !== undefined) requireVec(c.positionCm, `${at}.positionCm`);
-  if (c.quarterTurns !== undefined)
-    requireVec(c.quarterTurns, `${at}.quarterTurns`);
+  if (c.rotation !== undefined) requireAngles(c.rotation, `${at}.rotation`);
   if (c.orientation !== undefined) {
-    if (c.quarterTurns !== undefined || c.attach !== undefined)
+    if (c.rotation !== undefined || c.attach !== undefined)
       throw new AuthoringError(
         "spec.child-placement",
-        `child '${key}' gives orientation together with ${c.quarterTurns !== undefined ? "quarterTurns" : "attach"}`,
+        `child '${key}' gives orientation together with ${c.rotation !== undefined ? "rotation" : "attach"}`,
         at,
       );
     upFront(c.orientation, "xyz", `${at}.orientation`);

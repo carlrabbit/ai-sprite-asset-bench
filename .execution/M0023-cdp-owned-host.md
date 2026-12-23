@@ -1,7 +1,7 @@
 # Execution Obligation Ledger — M0023
 
 **Milestone:** docs/milestones/M0023-cdp-owned-host.md  
-**Updated:** 2026-12-23 — review correction for result validation; AC-10 pending upstream
+**Updated:** 2026-12-23 — consolidated M0022/M0023 integration with accepted M0021; AC-10 done
 
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|
@@ -17,7 +17,7 @@
 | AC-07 | Pure commands, discoverable help/reference, removed session interface rejects | done | Pure commands run with an unusable `BLOCKBENCH_EXE` and stale bridge variables; removed commands/flags exit 2 before any host. |
 | AC-08 | Cancellation, uncertainty, output safety, isolation and cleanup | done | Includes a cleanup fix for console interrupts (D6) and the result validation of C1. One unexplained inspection timeout, see limitations. |
 | AC-09 | Migrated discriminating tests and actual Windows end-to-end evidence | done | See Evidence. |
-| AC-10 | Accepted M0022/M0021 baseline reconciled and affected integration evidence recorded | pending | PR #28 (M0022) still open and unmerged on 2026-12-22; `main` is at M0021 (6103d52). No combined completion claimed. |
+| AC-10 | Accepted M0022/M0021 baseline reconciled and affected integration evidence recorded | done | `main` 6103d520 merged into PR #31, which now delivers M0022 too; see Consolidated integration. |
 | REV-01 | Planner technical review and owner closure/merge authorization | pending | Planner/owner. |
 | DOC-01 | Planner prose and completion reconciliation | pending | Planner; hints below. |
 
@@ -75,3 +75,38 @@ Remaining limitation: nested contents that the CLI only passes through (sample p
 - Removed: TCP bridge, tokens, `bridge` start/stop editor actions, attached CLI sessions, `asset realize`/`release`, `--key`, `--replace`, net permission.
 - Added: `asset evaluate <selection> --times t,... [--instances] [--joints] [--events from,to] [--out new.json]`; `produce`/`preview`/`evaluate` each run their own editor; data moves through files in the disposable profile.
 - Affected text: README, docs/ARCHITECTURE.md, docs/ENGINEERING.md, docs/AUTHORING.md (served as `reference guide`), docs/PHYSICAL-AUTHORING.md, docs/SPECS.md, docs/specs/sprite-production.md, docs/specs/typescript-authoring.md, docs/MCP.md (historical), and test commands naming the `bridge` group (now `cli`).
+
+## Consolidated integration (PR #31, 2026-12-23)
+
+Planning revision 85e8c2b1. Accepted `main` at 6103d520169783c6e9f14bbb0537bb42f5fd5f67 (M0021; no newer commit) is merged into the branch. This also completes M0022 AC-06.
+
+### Reconciliation
+
+- M0021 authoring, domain, orientation, preview rendering, production writer and manifest 2 are taken as accepted. Conflicts: `src/plugin/{operations,preview}.ts` combine file handoff and orientation sampling; `src/cli/main.ts` keeps the managed CLI.
+- M0021's changes to `src/mcp/server.ts` and `src/bridge/protocol.ts` were dropped with those files. Protocol 6 guarded against an older plugin; the plugin is now built from the same checkout for each invocation and its version is checked.
+- M0021's CLI behaviour moved to the managed commands: `preview --orientations` (profile mode only), orientation in output records, and `<name>.<orientation>.<view>` file names when the profile has several orientations.
+- The `rotation` group uses the file handoff session. Its MCP/CLI comparison became a CLI check, and five separate-process scenarios were added (orientation production equal to in-editor, static PNG, APNG, evaluate, batch).
+
+### Correction C2: preview completeness
+
+C1 checked that each requested time and view name occurred somewhere, so a missing combination or a repeated record passed. Now every time x orientation x view record (orientation x view for animations) must occur exactly once, with an index in range and that index's requested time; unrequested records are rejected. So that a view missing from every time is also found without `--views`, preview results now list the profile's view names (`preview.profile.views`, a small addition to the native result). Produce counts must include `orientations`.
+
+### Verification
+
+Windows 11, Bun 1.4.5, Blockbench Desktop 5.2.4; merged tree of the integration commit.
+
+- `bun run check:static`: build, typecheck, lint and catalog checks clean; 489 unit tests pass.
+- `bun run test:integration:infrastructure`: 120 pass, 0 fail (121 s).
+- `bun run test:integration:blockbench`, one consolidated run: all 16 groups in one owned launch, 73,166 assertions, 0 fail, 486 s, graceful shutdown, 0 cleanup failures. Separate owned editors are started by the `cli` and `rotation` process scenarios.
+- Managed CLI, separate processes (`rotation`): production of an animated target with two orientations byte-equal to the in-editor package; static PNG preview with orientation file names; APNG preview (3 frames per selected orientation and view); evaluation in requested order with rig inspection; two-job batch with orientation manifests, equal to the single invocation.
+- M0021 reference evidence regenerated by the run is identical to the accepted contact sheet, PNG, APNG and `evidence.json` (line endings aside).
+- Preview regressions (`managed.test.ts`): missing, repeated, replaced and unrequested combinations; wrong, out-of-range and fractional time index; wrong time; view absent from every time; incomplete animations. Each fails with `operation.result-invalid` and publishes nothing.
+
+### Limitations
+
+- The limitations listed above still apply. Contact-sheet cells and other data the CLI only passes through are not validated in depth.
+- Reused, not repeated: `prove:isolation` and `prove:integration-failure` (host ownership code unchanged since 8e005e1).
+
+### Documentation synchronization hints
+
+As above, plus: `preview --orientations` and orientation file names in CLI help/README; MCP descriptions of orientation sampling added by M0021 (docs/API.md, ARCHITECTURE.md, MCP.md, REVIEW.md, specs) now refer to a removed surface; M0021's `integration/bridge` and protocol version no longer exist.

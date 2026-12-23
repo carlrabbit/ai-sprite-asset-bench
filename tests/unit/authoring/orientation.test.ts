@@ -6,8 +6,8 @@ import { author } from "../../../src/authoring/asset";
 import { type Edge, placeBoundary } from "../../../src/authoring/ops/placement";
 import {
   modelRot,
-  quarterRot,
   regionRot,
+  rotationOf,
   rotVec,
   SUPPORT_ORIENTATION,
   type V3,
@@ -61,10 +61,10 @@ const extents = (a: ReturnType<typeof run>): number[] => {
 
 describe("named frames and orientations", () => {
   test("canonical matrices are the exact quarter turns", () => {
-    expect(regionRot([0, 1, 0], [0, 0, 1])).toEqual(quarterRot([3, 0, 0]));
-    expect(SUPPORT_ORIENTATION).toEqual(quarterRot([1, 0, 0]));
-    expect(modelRot([0, 1, 0], [0, 0, 1])).toEqual(quarterRot([0, 0, 0]));
-    expect(modelRot([0, 1, 0], [0, 0, -1])).toEqual(quarterRot([0, 2, 0]));
+    expect(regionRot([0, 1, 0], [0, 0, 1])).toEqual(rotationOf([-90, 0, 0]));
+    expect(SUPPORT_ORIENTATION).toEqual(rotationOf([90, 0, 0]));
+    expect(modelRot([0, 1, 0], [0, 0, 1])).toEqual(rotationOf([0, 0, 0]));
+    expect(modelRot([0, 1, 0], [0, 0, -1])).toEqual(rotationOf([0, 180, 0]));
     // A rear-facing floor runs U toward -x and V toward +z.
     const rear = regionRot([0, 1, 0], [0, 0, -1]);
     expect(rotVec(rear, [1, 0, 0])).toEqual([-1, 0, 0]);
@@ -151,9 +151,9 @@ describe("named frames and orientations", () => {
     expect(() =>
       placed({
         frame: { up: "+y", front: "+z" },
-        quarterTurns: [3, 0, 0],
+        rotation: [-90, 0, 0],
       }),
-    ).toThrow(/both frame and quarterTurns/);
+    ).toThrow(/both frame and rotation/);
     expect(() =>
       run({
         children: [
@@ -161,11 +161,11 @@ describe("named frames and orientations", () => {
             key: "c",
             use: "model.block",
             orientation: { up: "+y", front: "+z" },
-            quarterTurns: [0, 1, 0],
+            rotation: [0, 90, 0],
           },
         ],
       }),
-    ).toThrow(/orientation together with quarterTurns/);
+    ).toThrow(/orientation together with rotation/);
   });
 });
 
@@ -204,7 +204,7 @@ describe("boundary face_inward", () => {
         {
           candidates: [candidate],
           region,
-          orientations: [quarterRot([0, 0, 0])],
+          orientations: [rotationOf([0, 0, 0])],
         },
         { edges: ["south"], faceInward: true },
       ),

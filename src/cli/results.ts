@@ -3,6 +3,7 @@
 // the outcome of an operation that ran but cannot be confirmed.
 
 import type { LocalOperation } from "../handoff";
+import { ORIENTATION_VIEWS } from "../preview/camera";
 import { HandoffError } from "./channel";
 
 type Obj = Record<string, unknown>;
@@ -90,9 +91,14 @@ export function checkEvaluate(value: unknown, request: Obj): Checked<Obj> {
 }
 
 export interface PreviewImages {
+  readonly profile?: {
+    readonly views: readonly string[];
+    readonly orientations: readonly { name: string }[];
+  };
   readonly sheet?: { pngFile: string; width: number; height: number };
   readonly views: readonly {
     name: string;
+    orientation: string;
     timeIndex: number;
     time: number | null;
     width: number;
@@ -103,12 +109,47 @@ export interface PreviewImages {
   }[];
   readonly animations?: readonly {
     name: string;
+    orientation: string;
     width: number;
     height: number;
     offset: readonly number[];
     timing: object;
     apngFile: string;
   }[];
+}
+
+/** The views and orientation samples a complete preview shows: those asked for, else all. */
+function selection(
+  need: Require,
+  preview: Obj,
+  request: Obj,
+): { views: readonly string[]; orientations: readonly string[] } {
+  const asked = (member: string) =>
+    request[member] as readonly string[] | undefined;
+  if (request.mode === "orientation")
+    return {
+      views: asked("views") ?? ORIENTATION_VIEWS.map((v) => v.name),
+      orientations: ["identity"],
+    };
+  const { profile } = preview;
+  need(isObj(profile), "preview.profile");
+  const { views, orientations } = profile;
+  need(
+    Array.isArray(views) && views.length > 0 && views.every(isText),
+    "preview.profile.views",
+  );
+  need(
+    Array.isArray(orientations) &&
+      orientations.length > 0 &&
+      orientations.every((o) => isObj(o) && isText(o.name)),
+    "preview.profile.orientations",
+  );
+  return {
+    views: asked("views") ?? (views as string[]),
+    orientations:
+      asked("orientations") ??
+      (orientations as Obj[]).map((o) => o.name as string),
+  };
 }
 
 /** `request`: the preview arguments, which fix which images a complete answer holds. */
@@ -121,56 +162,71 @@ export function checkPreview(
   if (result.ok) {
     const { preview } = result;
     need(isObj(preview), "preview");
-    const wanted = request.views as readonly string[] | undefined;
-    const image = (v: unknown, at: string): Obj => {
-      need(isObj(v), at);
-      need(isNumber(v.width) && isNumber(v.height), `${at} size`);
-      return v;
-    };
-    const named = (list: unknown, at: string): Obj[] => {
-      need(Array.isArray(list) && list.length > 0, at);
-      return list.map((entry, i) => {
-        const v = image(entry, `${at}[${i}]`);
-        need(isText(v.name), `${at}[${i}].name`);
-        need(isPair(v.offset), `${at}[${i}].offset`);
-        return v;
-      });
-    };
-    const covers = (list: Obj[], at: string): void => {
-      for (const name of wanted ?? [])
+    const wanted = selection(need, preview, request);
+    const animated = request.animate !== undefined;
+    // the requested times by index; a preview of the current state has one, unnamed
+    const times =
+      (request.times as number[] | undefined) ??
+      (request.time === undefined ? [undefined] : [request.time as number]);
+
+    const id = (timeIndex: unknown, orientation: unknown, name: unknown) =>
+      `${animated ? "" : `time ${timeIndex}, `}orientation '${orientation}', view '${name}'`;
+    const missing = new Set<string>();
+    for (const orientation of wanted.orientations)
+      for (const name of wanted.views)
+        if (animated) missing.add(id(0, orientation, name));
+        else
+          for (const i of times.keys()) missing.add(id(i, orientation, name));
+
+    const member = animated ? "preview.animations" : "preview.views";
+    need(animated || preview.animations === undefined, "preview.views");
+    const records = animated ? preview.animations : preview.views;
+    need(Array.isArray(records), member);
+    for (const [i, record] of records.entries()) {
+      const at = `${member}[${i}]`;
+      need(isObj(record), at);
+      need(isNumber(record.width) && isNumber(record.height), `${at} size`);
+      need(isText(record.name), `${at}.name`);
+      need(isText(record.orientation), `${at}.orientation`);
+      need(isPair(record.offset), `${at}.offset`);
+      if (animated) {
+        need(isObj(record.timing), `${at}.timing`);
+        need(isText(record.apngFile), `${at}.apngFile`);
+      } else {
+        const index = record.timeIndex as number;
         need(
-          list.some((v) => v.name === name),
-          `${at} '${name}'`,
+          Number.isInteger(index) && index >= 0 && index < times.length,
+          `${at}.timeIndex`,
         );
-    };
-    if (request.animate !== undefined) {
-      const animations = named(preview.animations, "preview.animations");
-      covers(animations, "preview.animations");
-      for (const a of animations) {
-        need(isObj(a.timing), "preview.animations timing");
-        need(isText(a.apngFile), "preview.animations apngFile");
-      }
-    } else {
-      need(preview.animations === undefined, "preview.views");
-      const views = named(preview.views, "preview.views");
-      covers(views, "preview.views");
-      const times = (request.times as number[] | undefined)?.length ?? 1;
-      need(
-        new Set(views.map((v) => v.timeIndex)).size === times,
-        "preview.views for every requested time",
-      );
-      for (const v of views) {
-        need(isNumber(v.timeIndex), "preview.views timeIndex");
-        need(v.time === null || isNumber(v.time), "preview.views time");
-        need(isNumber(v.coveredPixels), "preview.views coveredPixels");
+        const time = times[index];
+        need(
+          time === undefined
+            ? record.time === null || isNumber(record.time)
+            : record.time === time,
+          `${at}.time`,
+        );
+        need(isNumber(record.coveredPixels), `${at}.coveredPixels`);
         if (request.includeViews !== false)
-          need(isText(v.pngFile), "preview.views pngFile");
+          need(isText(record.pngFile), `${at}.pngFile`);
       }
-      // the sheet the editor adds by itself for several images, or the one asked for
-      if (request.sheet ?? views.length > 1) {
-        const sheet = image(preview.sheet, "preview.sheet");
-        need(isText(sheet.pngFile), "preview.sheet.pngFile");
-      }
+      // each combination exactly once: a repeat or a stranger is not an answer to this request
+      need(
+        missing.delete(id(record.timeIndex, record.orientation, record.name)),
+        `${at} (repeated or not requested)`,
+      );
+    }
+    const [absent] = missing;
+    need(absent === undefined, `${member} for ${absent}`);
+
+    // the sheet the editor adds by itself for several images, or the one asked for
+    if (!animated && (request.sheet ?? records.length > 1)) {
+      const { sheet } = preview;
+      need(isObj(sheet), "preview.sheet");
+      need(
+        isNumber(sheet.width) && isNumber(sheet.height),
+        "preview.sheet size",
+      );
+      need(isText(sheet.pngFile), "preview.sheet.pngFile");
     }
   }
   return result as unknown as Checked<{ preview: PreviewImages }>;
@@ -197,7 +253,13 @@ export function checkProduce(
     need(Array.isArray(production.channels), "production.channels");
     const { counts } = production;
     need(isObj(counts), "production.counts");
-    for (const member of ["frames", "directions", "sprites", "bytesWritten"])
+    for (const member of [
+      "frames",
+      "orientations",
+      "directions",
+      "sprites",
+      "bytesWritten",
+    ])
       need(isNumber(counts[member]), `production.counts.${member}`);
     need(Array.isArray(warnings), "warnings");
   }

@@ -44,6 +44,18 @@ export function eulerMatrix(e: Vec3): Mat3 {
   ];
 }
 
+/**
+ * Entries indistinguishable from 0 or +-1 become exact, so signed-axis rotations (and products
+ * that cancel to them) stay exact. Every other entry is left unrounded.
+ */
+export function exactAxes(m: Mat3, tolerance = 1e-12): Mat3 {
+  return m.map((v) => {
+    if (Math.abs(v) <= tolerance) return 0;
+    if (Math.abs(Math.abs(v) - 1) <= tolerance) return Math.sign(v);
+    return v;
+  }) as unknown as Mat3;
+}
+
 export function mulMat(a: Mat3, b: Mat3): Mat3 {
   const r: number[] = [];
   for (let i = 0; i < 3; i++) {

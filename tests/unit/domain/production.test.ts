@@ -208,3 +208,56 @@ describe("elevation, scale, sampling and lighting", () => {
       expect(broken(patch)).toBe("bundle.invalid");
   });
 });
+
+describe("orientation samples", () => {
+  const sample = (name: string, x: number, y: number, z: number) => ({
+    name,
+    rotation: [x, y, z] as [number, number, number],
+  });
+  const of = (extra: Partial<Input>) => profile(extra)?.orientations ?? [];
+
+  test("omitted means the single identity sample", () => {
+    expect(of({ directions: 1 })).toEqual([
+      {
+        index: 0,
+        name: "identity",
+        rotationDegrees: [0, 0, 0],
+        matrix: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+        quaternion: [0, 0, 0, 1],
+      },
+    ]);
+  });
+
+  test("declaration order is kept and equal rotations under distinct names stay distinct", () => {
+    const got = of({
+      directions: 1,
+      orientations: [sample("turned", 0, 90, 0), sample("again", 0, 450, 0)],
+    });
+    expect(got.map((o) => [o.index, o.name])).toEqual([
+      [0, "turned"],
+      [1, "again"],
+    ]);
+    expect(got[0]?.matrix).toEqual(got[1]?.matrix as never);
+    expect(got[0]?.matrix).toEqual([0, 0, 1, 0, 1, 0, -1, 0, 0]);
+  });
+
+  test("an empty list, a repeated name and nonfinite angles are refused", () => {
+    expect(bad({ directions: 1, orientations: [] })).toContain(
+      "production.orientations-empty",
+    );
+    expect(
+      bad({
+        directions: 1,
+        orientations: [sample("a", 0, 0, 0), sample("a", 0, 90, 0)],
+      }),
+    ).toContain("production.orientation-duplicate");
+    expect(
+      fails(
+        mutate(make({ directions: 1 }), (get) => {
+          (get<"production">("p") as { orientations?: unknown }).orientations =
+            [sample("a", Number.POSITIVE_INFINITY, 0, 0)];
+        }),
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+});

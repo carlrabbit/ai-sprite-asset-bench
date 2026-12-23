@@ -1,20 +1,21 @@
-// Exact integer-centimeter spatial kernel for physical authoring: quarter-turn frames, half-open
-// boxes, lattice snapping and the single fit kernel shared by every placement operation.
-// Pure and host independent. All coordinates are safe integers in centimeters unless stated.
+// Spatial kernel for physical authoring: rigid frames over arbitrary rotations, half-open boxes,
+// occupied extents, lattice snapping and the single fit kernel shared by every placement
+// operation. Pure and host independent. Authored coordinates are integer centimeters; derived
+// ones (rotated translations, boxes and points) may be fractional.
+
+import {
+  eulerMatrix,
+  exactAxes,
+  IDENTITY,
+  type Mat3,
+  mulMat,
+  mulVec,
+} from "../domain/math";
+import { matrixToEuler, transpose } from "../realize/frames";
 
 export type V3 = readonly [number, number, number];
-/** Row-major signed-permutation rotation (a proper quarter-turn rotation, determinant +1). */
-export type Rot = readonly [
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-];
+/** Row-major proper rotation matrix (orthonormal, determinant +1). */
+export type Rot = Mat3;
 /** Rigid frame T*R: p -> r*p + t. */
 export interface Frame {
   readonly r: Rot;
@@ -36,11 +37,33 @@ export class SpatialError extends Error {
   }
 }
 
-export const IDENTITY_ROT: Rot = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+export const IDENTITY_ROT: Rot = IDENTITY;
 export const IDENTITY_FRAME: Frame = { r: IDENTITY_ROT, t: [0, 0, 0] };
 
 export const isSafeVec = (v: readonly number[]): boolean =>
   v.length === 3 && v.every((x) => Number.isSafeInteger(x));
+
+// ---- derived-coordinate tolerance ---------------------------------------------------------------
+
+/** How far two derived centimeter values of this magnitude may differ by round-off alone. */
+export const tolerance = (...operands: readonly number[]): number =>
+  Math.max(1e-7, 32 * Number.EPSILON * Math.max(1, ...operands.map(Math.abs)));
+
+/**
+ * A derived coordinate: an integer it cannot be told apart from is that integer, everything else
+ * is kept as computed. Never rounds a general rotated position.
+ */
+export function snapCm(v: number): number {
+  const tol = tolerance(v);
+  if (!(tol < 0.5))
+    throw new SpatialError(
+      "spatial.unrepresentable",
+      `coordinate ${v} cm is too large to resolve centimeters in double precision`,
+    );
+  const n = Math.round(v);
+  return Math.abs(v - n) <= tol ? n || 0 : v;
+}
+const snapVec = (v: V3): V3 => [snapCm(v[0]), snapCm(v[1]), snapCm(v[2])];
 
 export function requireInt(v: unknown, what: string): number {
   if (typeof v !== "number" || !Number.isSafeInteger(v))
@@ -63,6 +86,19 @@ export function requireVec(v: unknown, what: string): V3 {
   ];
 }
 
+export function requireAngles(v: unknown, what: string): V3 {
+  if (
+    !Array.isArray(v) ||
+    v.length !== 3 ||
+    !v.every((x) => typeof x === "number" && Number.isFinite(x))
+  )
+    throw new SpatialError(
+      "spatial.bad-rotation",
+      `${what} must be [x, y, z] finite Euler degrees; got ${Array.isArray(v) ? `[${v.join(", ")}]` : JSON.stringify(v)}`,
+    );
+  return [v[0] || 0, v[1] || 0, v[2] || 0];
+}
+
 export const add = (a: V3, b: V3): V3 => [
   a[0] + b[0],
   a[1] + b[1],
@@ -75,32 +111,17 @@ export const sub = (a: V3, b: V3): V3 => [
 ];
 export const neg = (a: V3): V3 => [-a[0] || 0, -a[1] || 0, -a[2] || 0];
 
-const COS = [1, 0, -1, 0] as const;
-const SIN = [0, 1, 0, -1] as const;
-const mod4 = (q: number): number => ((q % 4) + 4) % 4;
+/** Rotation for Euler degrees: fixed X, then Y, then Z (matrix Rz*Ry*Rx). */
+export const rotationOf = (degrees: V3): Rot => exactAxes(eulerMatrix(degrees));
 
-/** Exact rotation for quarter-turn counts in the DSL's X, Y, Z order (matrix Rz*Ry*Rx). */
-export function quarterRot(q: V3): Rot {
-  const [qx, qy, qz] = [mod4(q[0]), mod4(q[1]), mod4(q[2])];
-  const [cx, sx, cy, sy, cz, sz] = [
-    COS[qx] as number,
-    SIN[qx] as number,
-    COS[qy] as number,
-    SIN[qy] as number,
-    COS[qz] as number,
-    SIN[qz] as number,
-  ];
-  const rx: Rot = [1, 0, 0, 0, cx, -sx, 0, sx, cx];
-  const ry: Rot = [cy, 0, sy, 0, 1, 0, -sy, 0, cy];
-  const rz: Rot = [cz, -sz, 0, sz, cz, 0, 0, 0, 1];
-  return clean(mulRot(rz, mulRot(ry, rx)));
-}
-const clean = (r: Rot): Rot => r.map((x) => x || 0) as unknown as Rot;
+/** Every column is a signed axis: boxes stay boxes under it. */
+export const isCardinal = (r: Rot): boolean =>
+  r.every((x) => x === 0 || x === 1 || x === -1);
 
 // ---- named directions -----------------------------------------------------------------------------
 
 const column = (up: V3, mid: V3, last: V3): Rot =>
-  clean([
+  exactAxes([
     up[0],
     mid[0],
     last[0],
@@ -156,13 +177,27 @@ export function upFront(
   return { up, front };
 }
 
-/** The signed axis names of the up (+Y) and front (+Z) of an exact rotation. */
+const axisName = (v: V3, axes: string): string => {
+  const i = v.findIndex((x) => x !== 0);
+  return isAxis(v)
+    ? `${(v[i] as number) > 0 ? "+" : "-"}${axes[i]}`
+    : `(${v.map((x) => Math.round(x * 1e3) / 1e3 || 0).join(", ")})`;
+};
+const isAxis = (v: V3): boolean =>
+  v.filter((x) => x !== 0).length === 1 &&
+  v.every((x) => x === 0 || x === 1 || x === -1);
+
+/**
+ * The directions of the up (+Y) and front (+Z) of a rotation: a signed axis name when they lie on
+ * one, otherwise the direction vector (never a rounded cardinal label).
+ */
 export function facingOf(r: Rot, axes: string): { up: string; front: string } {
-  const name = (c: number): string => {
-    const i = [0, 1, 2].find((row) => r[row * 3 + c] !== 0) as number;
-    return `${(r[i * 3 + c] as number) > 0 ? "+" : "-"}${axes[i]}`;
-  };
-  return { up: name(1), front: name(2) };
+  const column = (c: number): V3 => [
+    r[c] as number,
+    r[3 + c] as number,
+    r[6 + c] as number,
+  ];
+  return { up: axisName(column(1), axes), front: axisName(column(2), axes) };
 }
 /**
  * Orientation of a model (right +X, up +Y, front +Z) whose up and front point along the given
@@ -177,67 +212,51 @@ export const modelRot = (up: V3, front: V3): Rot =>
 export const regionRot = (up: V3, front: V3): Rot =>
   column(crossV(up, front), neg(front), up);
 
-export function mulRot(a: Rot, b: Rot): Rot {
-  const o: number[] = [];
-  for (let i = 0; i < 3; i++)
-    for (let j = 0; j < 3; j++) {
-      let s = 0;
-      for (let k = 0; k < 3; k++)
-        s += (a[i * 3 + k] as number) * (b[k * 3 + j] as number);
-      o.push(s);
-    }
-  return clean(o as unknown as Rot);
-}
-export const rotVec = (r: Rot, v: V3): V3 => [
-  r[0] * v[0] + r[1] * v[1] + r[2] * v[2] || 0,
-  r[3] * v[0] + r[4] * v[1] + r[5] * v[2] || 0,
-  r[6] * v[0] + r[7] * v[1] + r[8] * v[2] || 0,
-];
-export const transposeRot = (r: Rot): Rot =>
-  [r[0], r[3], r[6], r[1], r[4], r[7], r[2], r[5], r[8]] as unknown as Rot;
+export const mulRot = (a: Rot, b: Rot): Rot => exactAxes(mulMat(a, b));
+export const rotVec = (r: Rot, v: V3): V3 =>
+  mulVec(r, v).map((x) => x || 0) as unknown as V3;
+export const transposeRot = (r: Rot): Rot => transpose(r);
 
-export const frameOf = (position: V3, quarterTurns: V3): Frame => ({
-  r: quarterRot(quarterTurns),
+export const frameOf = (position: V3, degrees: V3): Frame => ({
+  r: rotationOf(degrees),
   t: position,
 });
 /** a * b: b is expressed in a's frame (R = Ra*Rb, t = ta + Ra*tb). */
 export const compose = (a: Frame, b: Frame): Frame => ({
   r: mulRot(a.r, b.r),
-  t: add(a.t, rotVec(a.r, b.t)),
+  t: snapVec(add(a.t, rotVec(a.r, b.t))),
 });
 export const invert = (f: Frame): Frame => {
   const rt = transposeRot(f.r);
-  return { r: rt, t: neg(rotVec(rt, f.t)) };
+  return { r: rt, t: snapVec(neg(rotVec(rt, f.t))) };
 };
-export const applyFrame = (f: Frame, p: V3): V3 => add(rotVec(f.r, p), f.t);
+export const applyFrame = (f: Frame, p: V3): V3 =>
+  snapVec(add(rotVec(f.r, p), f.t));
 
-const ROT_KEY = (r: Rot): string => r.join(",");
-let QUARTER_LOOKUP: Map<string, V3> | null = null;
-/** Canonical quarter-turn counts (first in X,Y,Z lexicographic order) that produce `r`. */
-export function rotToQuarterTurns(r: Rot): V3 {
-  if (!QUARTER_LOOKUP) {
-    QUARTER_LOOKUP = new Map();
-    for (let x = 0; x < 4; x++)
-      for (let y = 0; y < 4; y++)
-        for (let z = 0; z < 4; z++) {
-          const k = ROT_KEY(quarterRot([x, y, z]));
-          if (!QUARTER_LOOKUP.has(k)) QUARTER_LOOKUP.set(k, [x, y, z]);
+let CARDINAL: Map<string, V3> | null = null;
+/**
+ * Euler degrees of a rotation. Signed-axis rotations give exact whole angles (the first in X,Y,Z
+ * order, -90 rather than 270); others are solved from the matrix.
+ */
+export function eulerOf(r: Rot): V3 {
+  if (!isCardinal(r)) return matrixToEuler(r);
+  if (!CARDINAL) {
+    CARDINAL = new Map();
+    for (const x of [0, 90, 180, -90])
+      for (const y of [0, 90, 180, -90])
+        for (const z of [0, 90, 180, -90]) {
+          const k = rotationOf([x, y, z]).join(",");
+          if (!CARDINAL.has(k)) CARDINAL.set(k, [x, y, z]);
         }
   }
-  const q = QUARTER_LOOKUP.get(ROT_KEY(r));
-  if (!q)
+  const found = CARDINAL.get(r.join(","));
+  if (!found)
     throw new SpatialError(
-      "spatial.not-quarter-turn",
-      `matrix [${r.join(", ")}] is not an axis-aligned proper quarter-turn rotation`,
+      "spatial.bad-rotation",
+      `matrix [${r.join(", ")}] is not a proper rotation`,
     );
-  return q;
+  return found;
 }
-/** Euler degrees for the DSL for canonical quarter-turn counts (3 turns are -90). */
-export const eulerDegrees = (q: V3): V3 => [
-  q[0] === 3 ? -90 : q[0] * 90,
-  q[1] === 3 ? -90 : q[1] * 90,
-  q[2] === 3 ? -90 : q[2] * 90,
-];
 
 // ---- boxes ------------------------------------------------------------------------------------
 
@@ -249,14 +268,14 @@ export const boxOf = (min: V3, size: V3): Box => {
     );
   return { min, max: add(min, size) };
 };
-export const sizeOf = (b: Box): V3 => sub(b.max, b.min);
+export const sizeOf = (b: Box): V3 => snapVec(sub(b.max, b.min));
 export const boxVolume = (b: Box): number => {
   const s = sizeOf(b);
   return s[0] * s[1] * s[2];
 };
 export const translateBox = (b: Box, t: V3): Box => ({
-  min: add(b.min, t),
-  max: add(b.max, t),
+  min: snapVec(add(b.min, t)),
+  max: snapVec(add(b.max, t)),
 });
 export const unionBox = (a: Box, b: Box): Box => ({
   min: [
@@ -270,7 +289,7 @@ export const unionBox = (a: Box, b: Box): Box => ({
     Math.max(a.max[2], b.max[2]),
   ],
 });
-/** Bounds of a box under a frame (exact for quarter-turn frames): min/max over transformed corners. */
+/** Bounds of one box under a rigid frame: min/max over its transformed corners. */
 export function transformBox(f: Frame, b: Box): Box {
   let min: V3 = [Infinity, Infinity, Infinity];
   let max: V3 = [-Infinity, -Infinity, -Infinity];
@@ -291,21 +310,67 @@ export function transformBox(f: Frame, b: Box): Box {
       }
   return { min, max };
 }
-/** Positive-volume overlap of half-open boxes: touching boundaries do not overlap. */
+
+// ---- occupied extents -------------------------------------------------------------------------
+
+/**
+ * Occupied geometry of a component in its own frame: actual solid boxes plus child geometry under
+ * child frames. `bounds` is the exact occupied AABB in this frame.
+ */
+export interface Shape {
+  readonly boxes: readonly Box[];
+  readonly children: readonly {
+    readonly frame: Frame;
+    readonly shape: Shape;
+  }[];
+  readonly bounds: Box | null;
+}
+
+const joined = (a: Box | null, b: Box | null): Box | null =>
+  a && b ? unionBox(a, b) : (a ?? b);
+
+/**
+ * Exact occupied AABB under a frame. A signed-axis frame carries the known AABB exactly; any other
+ * rotation is evaluated from the actual boxes under the complete composed frames, never by
+ * rotating an intermediate AABB (which would inflate sparse or nested geometry).
+ */
+export function occupiedBounds(shape: Shape, frame: Frame): Box | null {
+  if (!shape.bounds) return null;
+  if (isCardinal(frame.r)) return transformBox(frame, shape.bounds);
+  let out: Box | null = null;
+  for (const b of shape.boxes) out = joined(out, transformBox(frame, b));
+  for (const c of shape.children)
+    out = joined(out, occupiedBounds(c.shape, compose(frame, c.frame)));
+  return out;
+}
+
+export function shapeOf(
+  boxes: readonly Box[],
+  children: Shape["children"] = [],
+): Shape {
+  let bounds: Box | null = null;
+  for (const b of boxes) bounds = joined(bounds, b);
+  for (const c of children)
+    bounds = joined(bounds, occupiedBounds(c.shape, c.frame));
+  return { boxes, children, bounds };
+}
+
+/** Positive-volume overlap of half-open boxes: touching (within round-off) does not overlap. */
 export const overlaps = (a: Box, b: Box): boolean =>
-  a.min[0] < b.max[0] &&
-  b.min[0] < a.max[0] &&
-  a.min[1] < b.max[1] &&
-  b.min[1] < a.max[1] &&
-  a.min[2] < b.max[2] &&
-  b.min[2] < a.max[2];
+  [0, 1, 2].every((i) => {
+    const [lo, hi] = [a.min[i] as number, a.max[i] as number];
+    const [from, to] = [b.min[i] as number, b.max[i] as number];
+    const tol = tolerance(lo, hi, from, to);
+    return lo < to - tol && from < hi - tol;
+  });
 export const contains = (outer: Box, inner: Box): boolean =>
-  outer.min[0] <= inner.min[0] &&
-  outer.min[1] <= inner.min[1] &&
-  outer.min[2] <= inner.min[2] &&
-  inner.max[0] <= outer.max[0] &&
-  inner.max[1] <= outer.max[1] &&
-  inner.max[2] <= outer.max[2];
+  [0, 1, 2].every((i) => {
+    const [lo, hi] = [outer.min[i] as number, outer.max[i] as number];
+    const [from, to] = [inner.min[i] as number, inner.max[i] as number];
+    const tol = tolerance(lo, hi, from, to);
+    return lo <= from + tol && to <= hi + tol;
+  });
+/** Half-open membership: no tolerance widens either side. */
 export const containsPoint = (b: Box, p: V3): boolean =>
   p[0] >= b.min[0] &&
   p[0] < b.max[0] &&
@@ -319,23 +384,32 @@ export const boxesEqual = (a: Box, b: Box): boolean =>
 
 // ---- lattice ------------------------------------------------------------------------------------
 
-/** Smallest lattice coordinate >= v (origin-relative; correct for negatives). */
-export function ceilLattice(v: number, origin: number, step: number): number {
+const latticeStep = (step: number): void => {
   if (!(Number.isSafeInteger(step) && step > 0))
     throw new SpatialError(
       "spatial.bad-step",
       `lattice step must be a positive integer; got ${step}`,
     );
-  return Math.ceil((v - origin) / step) * step + origin;
+};
+/** The lattice coordinate that differs from `v` by round-off only, if any. */
+function onLattice(v: number, origin: number, step: number): number | null {
+  const at = Math.round((v - origin) / step) * step + origin;
+  return Math.abs(at - v) <= tolerance(v, origin) ? at : null;
+}
+/** Smallest lattice coordinate >= v (origin-relative; correct for negatives). */
+export function ceilLattice(v: number, origin: number, step: number): number {
+  latticeStep(step);
+  return (
+    onLattice(v, origin, step) ?? Math.ceil((v - origin) / step) * step + origin
+  );
 }
 /** Largest lattice coordinate <= v. */
 export function floorLattice(v: number, origin: number, step: number): number {
-  if (!(Number.isSafeInteger(step) && step > 0))
-    throw new SpatialError(
-      "spatial.bad-step",
-      `lattice step must be a positive integer; got ${step}`,
-    );
-  return Math.floor((v - origin) / step) * step + origin;
+  latticeStep(step);
+  return (
+    onLattice(v, origin, step) ??
+    Math.floor((v - origin) / step) * step + origin
+  );
 }
 
 /** Shrink a box by per-face insets [-x,+x,-y,+y,-z,+z]; null when any axis inverts or collapses. */
@@ -393,6 +467,11 @@ export interface FitCandidate {
   readonly bounds: Box;
   /** Optional conservative envelope; the fitted footprint is the union with the occupied bounds. */
   readonly envelope?: Box;
+  /**
+   * Actual occupied geometry. When present, extents under a rotation come from its boxes; without
+   * it `bounds` is taken to be solid.
+   */
+  readonly shape?: Shape;
 }
 export interface FitRegion {
   /** Allocated domain in region-local U, V, W (W is up from the support face). */
@@ -415,8 +494,36 @@ export interface Placement {
   readonly orientation: number;
 }
 
-export const footprint = (c: FitCandidate): Box =>
-  c.envelope ? unionBox(c.bounds, c.envelope) : c.bounds;
+interface Extents {
+  readonly footprint: Box;
+  readonly occupied: Box;
+}
+const extentCache = new WeakMap<FitCandidate, Map<string, Extents>>();
+
+/** Occupied and reserved extents of a candidate rotated about its pivot (computed once each). */
+export function orientedExtents(c: FitCandidate, r: Rot): Extents {
+  let byRotation = extentCache.get(c);
+  if (!byRotation) {
+    byRotation = new Map();
+    extentCache.set(c, byRotation);
+  }
+  const key = r.join(",");
+  let found = byRotation.get(key);
+  if (!found) {
+    const turn: Frame = { r, t: [0, 0, 0] };
+    const occupied =
+      (c.shape && occupiedBounds(c.shape, turn)) ??
+      transformBox(turn, c.bounds);
+    found = {
+      occupied,
+      footprint: c.envelope
+        ? unionBox(occupied, transformBox(turn, c.envelope))
+        : occupied,
+    };
+    byRotation.set(key, found);
+  }
+  return found;
+}
 
 /**
  * Try one slot: for each authored orientation in order, rotate the footprint, translate its
@@ -438,17 +545,16 @@ export function tryAt(
     blocker?: number,
   ) => void,
 ): Placement | null {
-  const fp = footprint(candidate);
   for (let o = 0; o < orientations.length; o++) {
     const r = orientations[o] as Rot;
-    const rotated = transformBox({ r, t: [0, 0, 0] }, fp);
+    const { footprint: rotated, occupied } = orientedExtents(candidate, r);
     const want =
       typeof target === "function" ? target(sizeOf(rotated), o) : target;
     if (!want) {
       rejected?.(o, "alignment");
       continue;
     }
-    const t = sub(want, rotated.min);
+    const t = snapVec(sub(want, rotated.min));
     const frame: Frame = { r, t };
     const box = translateBox(rotated, t);
     if (!contains(domain, box)) {
@@ -460,15 +566,20 @@ export function tryAt(
       rejected?.(o, "overlap", blocker);
       continue;
     }
-    const occupied = transformBox(frame, candidate.bounds);
-    return { candidate: candidateIndex, frame, box, occupied, orientation: o };
+    return {
+      candidate: candidateIndex,
+      frame,
+      box,
+      occupied: translateBox(occupied, t),
+      orientation: o,
+    };
   }
   return null;
 }
 
 /** Rotated footprint extents for one orientation (placement-independent). */
 export const orientedSize = (c: FitCandidate, r: Rot): V3 =>
-  sizeOf(transformBox({ r, t: [0, 0, 0] }, footprint(c)));
+  sizeOf(orientedExtents(c, r).footprint);
 
 /** Default candidate orientation on a support face: up +W, front -V (a model standing, facing the region front). */
 export const SUPPORT_ORIENTATION: Rot = modelRot([0, 0, 1], [0, -1, 0]);

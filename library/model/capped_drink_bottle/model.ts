@@ -94,7 +94,7 @@ export const bottle = defineModel(
     materials: { body: p.body, cap: p.cap_color },
     regions: [
       panel("front_label", [2, 3, 8], [4, 12]),
-      { ...panel("back_label", [6, 3, 0], [4, 12]), quarterTurns: [0, 2, 0] },
+      { ...panel("back_label", [6, 3, 0], [4, 12]), rotation: [0, 180, 0] },
     ],
     effects: [
       paint("front_label", p.label, [0, 0, 4, 12]),

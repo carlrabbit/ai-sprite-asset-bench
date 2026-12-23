@@ -186,7 +186,10 @@ export function checkManagedArgs(command: ManagedCommand, p: Parsed): void {
     "are alternatives; give one",
   );
   if (previewRequest(p).args.mode === "orientation")
-    conflict(["profile"], "needs profile mode (--mode profile)");
+    conflict(
+      ["profile", "orientations"],
+      "needs profile mode (--mode profile)",
+    );
 }
 
 /** The `evaluate` operation's arguments of the command line (everything but the key). */

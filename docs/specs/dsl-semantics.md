@@ -70,3 +70,5 @@ Explicit authoring-time retargeting copies the clip and base pose to the target 
 Report malformed structure, unknown or mismatched references, invalid map or region, invalid contract, pose or track, conflicting or unsatisfied constraints and production incompatibility with specific context: the declaration id and member, with expected and actual values where available. Distinguish evaluation, validation, resolution, host and export failures. Collect independent errors where feasible; avoid cascading false errors. Invalid source cannot be presented as successfully produced game assets. A host error is not proof the source is invalid.
 
 No new resource limits or artistic approval gates are introduced by this specification.
+
+**M0021:** Physical authoring uses the same rigid transform convention for arbitrary child/region rotations; production orientation samples transform the evaluated scene around its registration origin, independently of camera and time. See [physical authoring](physical-authoring.md) and [sprite production](sprite-production.md).

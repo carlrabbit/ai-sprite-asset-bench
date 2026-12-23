@@ -10,6 +10,13 @@
 
 import type { ResolvedProduction } from "../domain";
 import { imageFits } from "../domain/budget";
+import {
+  IDENTITY,
+  isIdentity,
+  type Mat3,
+  mulMat,
+  mulVec,
+} from "../domain/math";
 import { MAX_BUFFER_BYTES } from "../domain/representation";
 import {
   type CameraBasis,
@@ -25,6 +32,7 @@ import {
   type Rot3,
   type WorldLight,
 } from "../preview/lighting";
+import { orientMatrix4 } from "../preview/orientation";
 import { depthPrecision } from "../preview/production";
 import {
   composeSheet,
@@ -238,7 +246,7 @@ void main() {
   vWorld = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
-/** Detail variant: the same world position plus the face-local rest point (cm) of the vertex. */
+/** Detail variant: the same world position plus the face-local part point (cm) of the vertex. */
 const DETAIL_VERTEX = `
 attribute vec3 rest;
 varying vec3 vWorld;
@@ -251,8 +259,9 @@ void main() {
 }`;
 /**
  * The ordered fold of ../authoring/regional.ts (sampleLayers) over the face's layer list. Table
- * texels per layer: (u, width), (v, height), (cell start x, y, step); then list entries
- * (layer, anchor U, anchor V). Cell addressing is integer: only the face-local point is a float.
+ * texels per layer: (width, height, step), (cell start x, y); then list entries
+ * (layer, anchor U, anchor V, axis codes). Cell addressing is integer: only the face-local point
+ * is a float.
  */
 const DETAIL_FUNCTIONS = `
 uniform highp sampler2D cellData;
@@ -263,22 +272,27 @@ highp vec4 tableTexel(highp int i) {
   highp int w = textureSize(tableData, 0).x;
   return texelFetch(tableData, ivec2(i % w, i / w), 0);
 }
+// signed axis codes: +x, -x, +y, -y, +z, -z = 0..5
+highp float along(highp int code) {
+  highp float x = vRest[code / 2];
+  return code % 2 == 0 ? x : -x;
+}
 vec3 layered(vec3 base) {
   vec3 c = floor(base * 255.0 + 0.5);
   bool wrote = false;
   highp int cellsWide = textureSize(cellData, 0).x;
   for (highp int n = 0; n < listCount; n++) {
     highp vec4 e = tableTexel(listStart + n);
-    highp int at = int(e.x) * 3;
-    highp vec4 u = tableTexel(at);
-    highp vec4 v = tableTexel(at + 1);
-    highp vec4 first = tableTexel(at + 2);
-    highp int size = int(first.z);
+    highp int at = int(e.x) * 2;
+    highp vec4 shape = tableTexel(at);
+    highp vec4 first = tableTexel(at + 1);
+    highp int size = int(shape.z);
+    highp int code = int(e.w);
     // integer origins and steps: floor((s + x) / size) == floor((s + floor(x)) / size)
-    highp int iu = int(e.y) + int(floor(dot(u.xyz, vRest)));
-    highp int iv = int(e.z) + int(floor(dot(v.xyz, vRest)));
-    if (iu < 0 || iv < 0 || iu >= int(u.w) * size || iv >= int(v.w) * size) continue;
-    highp int index = int(first.x) + (iv / size) * int(u.w) + iu / size;
+    highp int iu = int(e.y) + int(floor(along(code % 6)));
+    highp int iv = int(e.z) + int(floor(along(code / 6)));
+    if (iu < 0 || iv < 0 || iu >= int(shape.x) * size || iv >= int(shape.y) * size) continue;
+    highp int index = int(first.x) + (iv / size) * int(shape.x) + iu / size;
     ivec2 cell = ivec2(index % cellsWide, int(first.y) + index / cellsWide);
     vec4 t = floor(texelFetch(cellData, cell, 0) * 255.0 + 0.5);
     if (t.a > 191.0) c = t.rgb;
@@ -451,6 +465,23 @@ export function rootRotation(nat: InstanceNatives): Rot3 {
   return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
 }
 
+/** Copies of the gathered cubes under one whole-target rotation; the native meshes are untouched. */
+function orientScene(
+  scene: readonly SceneCube[],
+  s: Mat3,
+): readonly SceneCube[] {
+  return scene.map((c) => ({
+    ...c,
+    mesh: {
+      geometry: c.mesh.geometry,
+      matrixWorld: {
+        elements: orientMatrix4(s, c.mesh.matrixWorld.elements),
+      },
+    } as unknown as Obj3,
+    corners: c.corners.map((p) => mulVec(s, p)),
+  }));
+}
+
 // ---- rendering ------------------------------------------------------------------------------------
 
 export interface Lighting {
@@ -579,15 +610,19 @@ function poolTextures(state: DetailState, index: number): PoolTextures {
  */
 export function renderView(
   owned: Owned,
-  scene: readonly SceneCube[],
+  evaluated: readonly SceneCube[],
   job: ViewJob,
   pixelsPerUnit: number,
   lighting: Lighting,
   padding: number,
   maxImageBytes = MAX_BUFFER_BYTES,
   depthSpec?: DepthSpec,
+  /** Whole-target rotation about the scene origin, applied to detached copies only. */
+  orientation: Mat3 = IDENTITY,
 ): ViewRender {
   const T = three();
+  const turned = !isIdentity(orientation, 0);
+  const scene = turned ? orientScene(evaluated, orientation) : evaluated;
   const origin: Vec3 = [0, 0, 0];
   const basis: CameraBasis = cameraBasis(job.azimuth, job.elevation);
   const corners = scene.flatMap((c) => c.corners);
@@ -631,8 +666,10 @@ export function renderView(
       );
   }
   const rotations = new Map<string, Rot3>();
-  for (const [name, nat] of owned.instances)
-    rotations.set(name, rootRotation(nat));
+  for (const [name, nat] of owned.instances) {
+    const root = rootRotation(nat);
+    rotations.set(name, turned ? mulMat(orientation, root) : root);
+  }
 
   const sceneGraph = new T.Scene();
   const materials = new Map<string, ReturnType<typeof makeMaterial>>();

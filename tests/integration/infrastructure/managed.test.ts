@@ -47,7 +47,13 @@ const produced = (outputDir: unknown) => ({
   profileId: "profile",
   target: { kind: "asset", id: "a" },
   channels: ["color"],
-  counts: { frames: 1, directions: 1, sprites: 1, bytesWritten: 1 },
+  counts: {
+    frames: 1,
+    orientations: 1,
+    directions: 1,
+    sprites: 1,
+    bytesWritten: 1,
+  },
 });
 const sample = (time: number) => ({
   time,
@@ -55,6 +61,8 @@ const sample = (time: number) => ({
   ik: [],
   constraints: [],
 });
+
+const STANDARD = ["front", "left", "back", "right"];
 
 /** The complete successful result the editor gives for a call. */
 function complete({ op, args }: Call): Record<string, unknown> {
@@ -78,26 +86,62 @@ function complete({ op, args }: Call): Record<string, unknown> {
     };
   }
   if (op === "preview") {
-    const times = (args.times as number[] | undefined) ?? [0];
-    const names = (args.views as string[] | undefined) ?? ["front"];
-    const views = times.flatMap((_, timeIndex) =>
-      names.map((name) => ({
-        name,
+    const times = (args.times as number[] | undefined) ?? [undefined];
+    const profiled = args.mode === "profile";
+    // the stand-in profile declares one view; the standard sheet has four
+    const names =
+      (args.views as string[] | undefined) ?? (profiled ? ["front"] : STANDARD);
+    const turned = (o: string) => (o === "identity" ? "" : `${o}-`);
+    const orientations = profiled
+      ? ((args.orientations as string[] | undefined) ?? ["identity"])
+      : ["identity"];
+    const image = (name: string, orientation: string) => ({
+      name,
+      orientation,
+      width: 1,
+      height: 1,
+      offset: [0, 0],
+    });
+    const each = <T>(make: (name: string, orientation: string) => T): T[] =>
+      orientations.flatMap((o) => names.map((n) => make(n, o)));
+    const profile = profiled
+      ? {
+          profile: {
+            views: names,
+            orientations: orientations.map((name) => ({ name })),
+          },
+        }
+      : {};
+    if (args.animate)
+      return {
+        ok: true,
+        preview: {
+          ...profile,
+          views: [],
+          animations: each((n, o) => ({
+            ...image(n, o),
+            timing: {},
+            apngFile: `${turned(o)}${n}`,
+          })),
+        },
+      };
+    const views = times.flatMap((time, timeIndex) =>
+      each((n, o) => ({
+        ...image(n, o),
         timeIndex,
-        time: timeIndex,
-        width: 1,
-        height: 1,
-        pngFile: `${name}-${timeIndex}`,
+        time: time ?? null,
+        pngFile: `${turned(o)}${n}-${timeIndex}`,
         coveredPixels: 1,
-        offset: [0, 0],
       })),
     );
-    const sheet = args.sheet ?? views.length > 1;
     return {
       ok: true,
       preview: {
+        ...profile,
         views,
-        ...(sheet ? { sheet: { pngFile: "sheet", width: 1, height: 1 } } : {}),
+        ...((args.sheet ?? views.length > 1)
+          ? { sheet: { pngFile: "sheet", width: 1, height: 1 } }
+          : {}),
       },
     };
   }
@@ -549,6 +593,146 @@ describe("an incomplete or malformed outcome is never success", () => {
     expect(r.json.jobs[0].result.production).toBeDefined();
     expect(r.json.jobs[1].status).toBe("not_started");
     expect(r.json.error.code).toBe("operation.result-invalid");
+  });
+
+  type Views = { preview: { views: Record<string, unknown>[] } };
+  const views =
+    (change: (v: Views["preview"]["views"]) => unknown) => (r: Complete) => {
+      change((r as unknown as Views).preview.views);
+      return r;
+    };
+
+  test("every requested time, orientation and view is answered exactly once", async () => {
+    const stills = [
+      "preview",
+      "--use",
+      "model.window.frame",
+      "--mode",
+      "profile",
+      "--times",
+      "0,1",
+      "--views",
+      "front,side",
+      "--orientations",
+      "identity,turned",
+      "--out",
+      "out.png",
+    ];
+    const damage: [string, Damage][] = [
+      ["one combination missing", views((v) => v.splice(5, 1))],
+      ["a repeated record", views((v) => v.push({ ...v[0] }))],
+      [
+        "a repeat in place of another",
+        views((v) => v.splice(1, 1, { ...v[0] })),
+      ],
+      ["an unrequested view", views((v) => v.push({ ...v[0], name: "back" }))],
+      [
+        "an unrequested orientation",
+        views((v) => v.push({ ...v[0], orientation: "other" })),
+      ],
+      [
+        "a wrong time index",
+        views((v) => Object.assign(v[0] ?? {}, { timeIndex: 1 })),
+      ],
+      [
+        "an index out of range",
+        views((v) => Object.assign(v[0] ?? {}, { timeIndex: 2 })),
+      ],
+      [
+        "a fractional index",
+        views((v) => Object.assign(v[0] ?? {}, { timeIndex: 0.5 })),
+      ],
+      [
+        "another time than asked",
+        views((v) => Object.assign(v[0] ?? {}, { time: 1 })),
+      ],
+      ["no profile views", without("preview.profile.views")],
+    ];
+    for (const [name, change] of damage) {
+      const dir = scratch();
+      const r = await cli(dir, stills, damaged("preview", change).hosted);
+      expect({
+        name,
+        code: r.code,
+        error: r.json.error?.code,
+        files: readdirSync(dir),
+      }).toEqual({
+        name,
+        code: 1,
+        error: "operation.result-invalid",
+        files: [],
+      });
+    }
+    const dir = scratch();
+    const whole = await cli(dir, stills);
+    expect(whole.code).toBe(0);
+    expect(whole.json.files).toHaveLength(9);
+  });
+
+  test("a view missing from every time is found without --views", async () => {
+    for (const mode of ["orientation", "profile"]) {
+      const host = damaged("preview", (r) => {
+        const preview = (r as unknown as Views).preview;
+        // the profile declares 'front' too; the standard sheet always has four views
+        if (mode === "profile")
+          Object.assign(preview, {
+            profile: {
+              views: ["front", "left", "back", "right", "top"],
+              orientations: [{ name: "identity" }],
+            },
+          });
+        else preview.views.splice(3, 1);
+        return r;
+      });
+      const dir = scratch();
+      const r = await cli(
+        dir,
+        [
+          "preview",
+          "--use",
+          "model.window.frame",
+          "--mode",
+          mode,
+          "--out",
+          "p.png",
+        ],
+        host.hosted,
+      );
+      expect([mode, r.json.error?.code]).toEqual([
+        mode,
+        "operation.result-invalid",
+      ]);
+      expect(readdirSync(dir)).toEqual([]);
+    }
+  });
+
+  test("animations are complete and unrepeated per orientation and view", async () => {
+    const args = [
+      "preview",
+      "--use",
+      "model.window.frame",
+      "--animate",
+      "--views",
+      "front,side",
+      "--out",
+      "a.apng",
+    ];
+    type Animated = { preview: { animations: unknown[] } };
+    for (const change of [
+      (a: unknown[]) => a.pop(),
+      (a: unknown[]) => a.push(a[0]),
+      (a: unknown[]) => a.splice(1, 1, a[0]),
+    ]) {
+      const host = damaged("preview", (r) => {
+        change((r as unknown as Animated).preview.animations);
+        return r;
+      });
+      const dir = scratch();
+      const r = await cli(dir, args, host.hosted);
+      expect(r.json.error?.code).toBe("operation.result-invalid");
+      expect(readdirSync(dir)).toEqual([]);
+    }
+    expect((await cli(scratch(), args)).code).toBe(0);
   });
 
   test("an animated preview needs every requested animation", async () => {

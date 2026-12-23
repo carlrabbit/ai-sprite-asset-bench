@@ -17,7 +17,7 @@ import {
   LengthBudget,
   RESPONSE_BUDGET,
 } from "../domain/budget";
-import { matQuat } from "../domain/math";
+import { IDENTITY, type Mat3, matQuat } from "../domain/math";
 import {
   EDITOR_MAX_STRING_LENGTH,
   MAX_BUFFER_BYTES,
@@ -50,6 +50,7 @@ import {
   oneCycle,
   ProductionRangeError,
   pathWidths,
+  tidy,
   tidyVec,
 } from "../preview/production";
 import type { SheetView } from "../preview/sheet";
@@ -1566,6 +1567,10 @@ export interface DeclarationInfo {
   /** Production profiles: what a preview request can select. */
   readonly profile?: {
     readonly views: readonly { name: string; azimuth: number }[];
+    readonly orientations: readonly {
+      name: string;
+      rotationDegrees: readonly number[];
+    }[];
     readonly elevation: number;
     readonly pixelsPerUnit: number;
     readonly lightingSpace: string;
@@ -1612,6 +1617,10 @@ export function validate(req: { readonly bundle: unknown }): Outcome<{
         ? {
             profile: {
               views: d.views.map((v) => ({ name: v.name, azimuth: v.azimuth })),
+              orientations: d.orientations.map((o) => ({
+                name: o.name,
+                rotationDegrees: o.rotationDegrees,
+              })),
               elevation: d.elevation,
               pixelsPerUnit: d.pixelsPerUnit,
               lightingSpace: d.lightingSpace,
@@ -1693,6 +1702,8 @@ export interface PreviewRequest {
   readonly profile?: string;
   /** Subset of view names; the result keeps the declaration (or orientation) order. */
   readonly views?: readonly string[];
+  /** Profile mode: subset of orientation sample names (default all); declaration order is kept. */
+  readonly orientations?: readonly string[];
   /** Orientation only: pixels per physical unit (default 64). Profile previews always use the profile's scale. */
   readonly pixelsPerUnit?: number;
   /** Integer transparent padding on every side of every view (default 0). */
@@ -1728,6 +1739,10 @@ export interface PreviewView {
   readonly timeIndex: number;
   /** Evaluated time in seconds; null for a static project. */
   readonly time: number | null;
+  /** The profile's orientation sample this image shows. */
+  readonly orientationIndex: number;
+  readonly orientation: string;
+  /** Direction (view) index and name. */
   readonly index: number;
   readonly name: string;
   readonly azimuth: number;
@@ -1776,6 +1791,13 @@ export interface PreviewData {
       intensity: number;
     }[];
     readonly channels: readonly string[];
+    /** Every view name the profile declares, selected or not. */
+    readonly views: readonly string[];
+    readonly orientations: readonly {
+      readonly index: number;
+      readonly name: string;
+      readonly rotationDegrees: readonly number[];
+    }[];
   };
   readonly origin: readonly [number, number, number];
   readonly hostScale: number;
@@ -1789,6 +1811,7 @@ export interface PreviewData {
     readonly columns: number;
     readonly cells: readonly {
       readonly timeIndex: number;
+      readonly orientationIndex: number;
       readonly view: number;
       readonly label: string;
       readonly cell: { x: number; y: number; width: number; height: number };
@@ -1797,8 +1820,10 @@ export interface PreviewData {
     }[];
   };
   readonly warnings: readonly RealizeDiagnostic[];
-  /** Animated preview requests: one registered APNG per selected view (no per-view PNGs). */
+  /** Animated preview requests: one registered APNG per selected orientation and view (no per-view PNGs). */
   readonly animations?: readonly {
+    readonly orientationIndex: number;
+    readonly orientation: string;
     readonly index: number;
     readonly name: string;
     readonly azimuth: number;
@@ -1825,6 +1850,18 @@ export type PreviewResult = Outcome<{ readonly preview: PreviewData }>;
  * are not touched; an orientation preview of a posed asset re-lays the project out at rest and
  * always puts the previous pose back (even on failure).
  */
+/** One orientation sample of a preview. */
+interface OrientationSpec {
+  readonly index: number;
+  readonly name: string;
+  readonly matrix: Mat3;
+}
+const UNTURNED: OrientationSpec = {
+  index: 0,
+  name: "identity",
+  matrix: IDENTITY,
+};
+
 export function preview(
   req: PreviewRequest,
   /** Deliver encoded images as binary files instead of base64 strings in the result. */
@@ -1855,6 +1892,8 @@ function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
     return bad("preview.bad-request", "sheetScale must be a positive integer");
 
   let all: readonly ViewSpec[];
+  // the standard orientation preview is the single unrotated sample
+  let turns: readonly OrientationSpec[] = [UNTURNED];
   let elevation: number;
   let ppu: number;
   let lighting: Lighting;
@@ -1887,6 +1926,7 @@ function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
       name: v.name,
       azimuth: v.azimuth,
     }));
+    turns = prod.orientations;
     elevation = prod.elevation;
     ppu = prod.pixelsPerUnit;
     lighting = lightingOf(prod);
@@ -1901,6 +1941,12 @@ function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
         intensity: l.intensity,
       })),
       channels: prod.channels,
+      views: prod.views.map((v) => v.name),
+      orientations: prod.orientations.map((o) => ({
+        index: o.index,
+        name: o.name,
+        rotationDegrees: o.rotationDegrees,
+      })),
     };
     if (prod.depthCompatible)
       warnings.push({
@@ -1941,9 +1987,30 @@ function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
     selected = all.filter((v) => req.views?.includes(v.name));
   }
 
+  let turned = turns;
+  if (req.orientations) {
+    if (mode === "orientation")
+      return bad(
+        "preview.bad-request",
+        "the standard orientation preview is the unrotated rest pose; select orientation samples with a profile preview",
+      );
+    const unknown = req.orientations.filter(
+      (n) => !turns.some((t) => t.name === n),
+    );
+    if (unknown.length > 0)
+      return bad(
+        "preview.unknown-orientation",
+        `unknown orientation(s) ${unknown.map((n) => `'${n}'`).join(", ")}; available: ${turns.map((t) => t.name).join(", ")}`,
+      );
+    if (req.orientations.length === 0)
+      return bad("preview.bad-request", "orientations must not be empty");
+    turned = turns.filter((t) => req.orientations?.includes(t.name));
+  }
+
+  const pairs = turned.length * selected.length;
   if (
     (req.includeViews ?? true) === false &&
-    !(req.sheet ?? selected.length * (req.times?.length ?? 1) > 1)
+    !(req.sheet ?? pairs * (req.times?.length ?? 1) > 1)
   )
     return bad(
       "preview.no-output",
@@ -2068,6 +2135,7 @@ function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
   if (mode === "orientation") renderState.rest = true;
 
   interface Rendered {
+    turn: OrientationSpec;
     job: ViewSpec;
     view: ReturnType<typeof renderView>;
     timeIndex: number;
@@ -2092,18 +2160,21 @@ function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
             "preview.no-geometry",
             "the realized project contains no cuboids to render",
           );
-        for (const job of selected) {
-          const view = renderView(
-            r.owned,
-            scene,
-            { azimuth: job.azimuth, elevation },
-            ppu,
-            lighting,
-            padding,
-            budgets.image,
-          );
-          out.push({ job, timeIndex, time, view });
-        }
+        for (const turn of turned)
+          for (const job of selected) {
+            const view = renderView(
+              r.owned,
+              scene,
+              { azimuth: job.azimuth, elevation },
+              ppu,
+              lighting,
+              padding,
+              budgets.image,
+              undefined,
+              turn.matrix,
+            );
+            out.push({ turn, job, timeIndex, time, view });
+          }
       };
       try {
         // The temporary rest/time transitions are part of the protected section: they can fail
@@ -2197,8 +2268,12 @@ function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
     if (timing) {
       const played = timing;
       const out: NonNullable<PreviewData["animations"]>[number][] = [];
-      for (const job of selected) {
-        const own = rendered.filter((x) => x.job.index === job.index);
+      for (const { turn, job } of turned.flatMap((turn) =>
+        selected.map((job) => ({ turn, job })),
+      )) {
+        const own = rendered.filter(
+          (x) => x.turn.index === turn.index && x.job.index === job.index,
+        );
         const canvas = registerFrames(
           own.map(({ view }) => ({
             width: view.width,
@@ -2220,6 +2295,8 @@ function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
           deflater(),
         );
         const item = {
+          orientationIndex: turn.index,
+          orientation: turn.name,
           index: job.index,
           name: job.name,
           azimuth: job.azimuth,
@@ -2238,10 +2315,12 @@ function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
       }
       animations = out;
     }
-    for (const { job, view, timeIndex, time } of timing ? [] : rendered) {
+    for (const { turn, job, view, timeIndex, time } of timing ? [] : rendered) {
       const item: PreviewView = {
         timeIndex,
         time,
+        orientationIndex: turn.index,
+        orientation: turn.name,
         index: job.index,
         name: job.name,
         azimuth: job.azimuth,
@@ -2266,15 +2345,17 @@ function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
     const wantSheet = !timing && (req.sheet ?? rendered.length > 1);
     let sheet: PreviewData["sheet"];
     if (wantSheet) {
-      const sheetViews: SheetView[] = rendered.map(({ job, view, time }) => ({
-        label:
-          `${timed && time !== null ? `T=${time} ` : ""}${job.name} ${job.azimuth}`.toUpperCase(),
-        image: { width: view.width, height: view.height, data: view.rgba },
-        offset: view.offset,
-      }));
-      // Time-major cells: one row per time when several views are shown.
+      const sheetViews: SheetView[] = rendered.map(
+        ({ turn, job, view, time }) => ({
+          label:
+            `${timed && time !== null ? `T=${time} ` : ""}${turns.length > 1 ? `${turn.name} ` : ""}${job.name} ${job.azimuth}`.toUpperCase(),
+          image: { width: view.width, height: view.height, data: view.rgba },
+          offset: view.offset,
+        }),
+      );
+      // Time-major cells: one row per time and orientation when several views are shown.
       const columns =
-        timeList && timeList.length > 1 && selected.length > 1
+        (timeList?.length ?? 1) * turned.length > 1 && selected.length > 1
           ? Math.min(selected.length, 8)
           : undefined;
       const sheetOptions = { sheetScale, ...(columns ? { columns } : {}) };
@@ -2295,6 +2376,7 @@ function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
         columns: composed.layout.columns,
         cells: composed.layout.cells.map((c) => ({
           timeIndex: (rendered[c.index] as Rendered).timeIndex,
+          orientationIndex: (rendered[c.index] as Rendered).turn.index,
           view: (rendered[c.index] as Rendered).job.index,
           label: c.label,
           cell: c.cell,
@@ -2394,6 +2476,7 @@ export interface ProduceRequest {
 
 export interface ProductionCounts {
   readonly frames: number;
+  readonly orientations: number;
   readonly directions: number;
   readonly layers: number;
   readonly instances: number;
@@ -2503,10 +2586,12 @@ function produceNow(req: ProduceRequest): ProduceResult {
   }
   const layers = layersOf(plan0);
   const dirs = prod.views.length;
+  const turns = prod.orientations.length;
   const anchors = plan0.instances.reduce((n, i) => n + i.anchors.length, 0);
-  const sprites = schedule.count * dirs * layers.length;
+  const sprites = schedule.count * turns * dirs * layers.length;
   const estimate = estimateManifestBytes({
     frames: schedule.count,
+    orientations: turns,
     directions: dirs,
     layers: layers.length,
     instances: plan0.instances.length,
@@ -2521,7 +2606,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
   if (!Number.isSafeInteger(sprites) || estimate > MANIFEST_CHAR_LIMIT)
     return bad(
       "production.too-large",
-      `${schedule.count} frames x ${dirs} directions x ${layers.length} layers (${sprites} sprites) need a manifest of about ${estimate} characters, more than one JSON document can be built (${MANIFEST_CHAR_LIMIT}); lower the profile's fps, use fewer directions, or produce a shorter clip`,
+      `${schedule.count} frames x ${turns} orientations x ${dirs} directions x ${layers.length} layers (${sprites} sprites) need a manifest of about ${estimate} characters, more than one JSON document can be built (${MANIFEST_CHAR_LIMIT}); lower the profile's fps, use fewer orientations or directions, or produce a shorter clip`,
     );
   if (session && motion.domain) {
     const last = schedule.at(schedule.count - 1).timeSeconds;
@@ -2562,7 +2647,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
   const dir = req.outputDir;
 
   const bases = basesOf(prod);
-  const widths = pathWidths(schedule.count, dirs, layers.length);
+  const widths = pathWidths(schedule.count, turns, dirs, layers.length);
   const instances = newInstances(r.model, plan0);
   // Serialized manifest bytes, accumulated from the actual fragments (identifiers and escaped
   // event payloads included); the fixed parts now, each frame's entries as they are produced.
@@ -2570,7 +2655,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
   const tooLarge = (): ProductionError =>
     new ProductionError(
       "production.too-large",
-      `the manifest of '${req.key}' would exceed ${MANIFEST_CHAR_LIMIT} characters of serialized metadata (${manifestBudget.used} so far); lower the profile's fps, use fewer directions or produce a shorter clip`,
+      `the manifest of '${req.key}' would exceed ${MANIFEST_CHAR_LIMIT} characters of serialized metadata (${manifestBudget.used} so far); lower the profile's fps, use fewer orientations or directions, or produce a shorter clip`,
     );
   if (
     !manifestBudget.add({
@@ -2578,6 +2663,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
       events,
       instances,
       directions: prod.views,
+      orientations: prod.orientations,
       lights: prod.lights,
     })
   ) {
@@ -2625,13 +2711,20 @@ function produceNow(req: ProduceRequest): ProduceResult {
           } else sampled = readInstances(r.owned, r.owned.plan);
           frames.push(frame);
           allSprites.push(...captureFrame(ctx, frame));
-          addSamples(instances, sampled, i, bases, prod.pixelsPerUnit);
-          const added = allSprites.slice(-dirs * layers.length);
+          addSamples(
+            instances,
+            sampled,
+            i,
+            bases,
+            prod.pixelsPerUnit,
+            prod.orientations,
+          );
+          const added = allSprites.slice(-turns * dirs * layers.length);
           if (
             !manifestBudget.add({
               frame,
               added,
-              samples: instances.map((n) => n.samples[n.samples.length - 1]),
+              samples: instances.map((n) => n.samples.slice(-turns)),
             })
           )
             throw tooLarge();
@@ -2743,6 +2836,12 @@ function produceNow(req: ProduceRequest): ProduceResult {
       name: v.name,
       azimuthDegrees: v.azimuth,
     })),
+    orientations: prod.orientations.map((o) => ({
+      index: o.index,
+      name: o.name,
+      rotationDegrees: o.rotationDegrees,
+      orientation: o.quaternion.map(tidy) as [number, number, number, number],
+    })),
     frames,
     layers: layers.map((l) => ({
       id: l.id,
@@ -2794,6 +2893,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
       channels: prod.channels,
       counts: {
         frames: frames.length,
+        orientations: turns,
         directions: dirs,
         layers: layers.length,
         instances: instances.length,

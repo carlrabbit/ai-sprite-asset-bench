@@ -7,16 +7,13 @@ import {
 } from "../../../src/author/values";
 import type { Authored } from "../../../src/authoring/asset";
 import type { RGB } from "../../../src/authoring/effects";
-import {
-  type FaceName,
-  faceRect,
-  restFrames,
-} from "../../../src/authoring/faces";
+import { type FaceName, faceRect } from "../../../src/authoring/faces";
 import { sampleLayers } from "../../../src/authoring/regional";
 import {
   type LoadedRegistry,
   loadRegistry,
 } from "../../../src/authoring/registry";
+import { applyFrame, invert } from "../../../src/authoring/spatial";
 import { DiskSource, diskImporter } from "../../../src/cli/disk";
 
 let cached: LoadedRegistry | null = null;
@@ -93,30 +90,32 @@ export function parseJson(text: string): unknown {
   return JSON.parse(text);
 }
 
-/** Bound faces of one part side with their physical rectangle (asset rest cm). */
+/** Bound faces of one part side with their physical rectangle (part-local cm). */
 export function boundFaces(a: Authored, part: string, face: FaceName) {
   const inst = must(a.plan.instances[0], "an instance");
   const planned = must(
     inst.parts.find((p) => p.name === part),
     `part ${part}`,
   );
-  const bone = must(restFrames(inst).get(planned.bone), "the part bone");
   return a.appearance.bindings
     .filter((b) => b.part === part && b.face === face)
     .map((b) => ({
-      rect: faceRect(bone, planned, must(planned.boxes[b.box], "box"), face),
-      layers: b.layers.map((id) =>
-        must(
-          a.appearance.layers.find((l) => l.id === id),
-          `layer ${id}`,
+      rect: faceRect(planned, must(planned.boxes[b.box], "box"), face),
+      layers: b.layers.map((m) => ({
+        ...must(
+          a.appearance.layers.find((l) => l.id === m.layer),
+          `layer ${m.layer}`,
         ),
-      ),
+        origin: m.origin,
+        u: m.u,
+        v: m.v,
+      })),
     }));
 }
 
 const INHERITED: RGB = [1, 2, 3];
 /**
- * Appearance color at a point of one part side as "rrggbb", or null when the point is on no bound
+ * Appearance color at an asset rest point (cm) of one part side as "rrggbb", or null when the point is on no bound
  * face or every layer inherits there (the base material shows).
  */
 export function detailAt(
@@ -126,14 +125,22 @@ export function detailAt(
   point: readonly [number, number, number],
   base: RGB = INHERITED,
 ): string | null {
+  const piece =
+    a.flat.pieces[
+      must(
+        a.lowered.parts.find((p) => p.part === part),
+        `part ${part}`,
+      ).piece
+    ];
+  const local = applyFrame(invert(must(piece, "piece").frame), [...point]);
   for (const f of boundFaces(a, part, face)) {
-    const inside = point.every((v, i) => {
+    const inside = local.every((v, i) => {
       const lo = f.rect.min[i] as number;
       const hi = f.rect.max[i] as number;
       return lo === hi || (v >= lo && v < hi);
     });
     if (!inside) continue;
-    const c = sampleLayers(f.layers, point, base);
+    const c = sampleLayers(f.layers, local, base);
     if (c.every((v, i) => v === base[i])) return null;
     return c.map((v) => v.toString(16).padStart(2, "0")).join("");
   }
