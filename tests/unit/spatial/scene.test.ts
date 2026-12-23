@@ -3,9 +3,20 @@
 
 import { describe, expect, test } from "bun:test";
 import { compileBundle } from "../../../src/domain";
+import { cameraBasis } from "../../../src/preview/camera";
+import {
+  MANIFEST_CHAR_LIMIT,
+  ManifestBudget,
+} from "../../../src/preview/production";
+import { frameOf } from "../../../src/realize/frames";
 import { planRealization, type RealizeTarget } from "../../../src/realize/plan";
-import { scheduleOf } from "../../../src/spatial/produce";
-import { boundsOf, dictionaryOf, selectMaps } from "../../../src/spatial/scene";
+import { checkScheduleSize, scheduleOf } from "../../../src/spatial/produce";
+import {
+  boundsOf,
+  dictionaryOf,
+  selectMaps,
+  spriteAxes,
+} from "../../../src/spatial/scene";
 import {
   needsNativeEvaluation,
   staticScene,
@@ -104,6 +115,74 @@ describe("schedule", () => {
   test("without explicit times the spatial times are the frame times", () => {
     const s = scheduleOf(profileOf(), planned(drift).motion);
     expect(s.spatialTimes).toEqual(s.frames.map((f) => f.timeSeconds));
+  });
+});
+
+// Amendment A1 (F3): the only schedule bound is what one manifest can list.
+describe("schedule size", () => {
+  const drift: RealizeTarget = { ...STACK, animation: "drift" };
+  const tooLarge = expect.objectContaining({ code: "production.too-large" });
+  // characters of the smallest entries, with their separators
+  const frame = '{"index":0,"timeSeconds":0,"durationSeconds":0},'.length;
+  const time = '{"index":0,"timeSeconds":0},'.length;
+  const sample =
+    '{"timeIndex":0,"orientationIndex":0,"instances":[],"components":[],"regions":[]},'
+      .length;
+
+  test("the boundary is exact arithmetic on counts", () => {
+    const least = 3 * frame + 5 * (time + 2 * sample);
+    expect(() => checkScheduleSize(3, 5, 2, least)).not.toThrow();
+    expect(() => checkScheduleSize(3, 5, 2, least - 1)).toThrow(tooLarge);
+  });
+  test("no fixed sample count: more than 10 million frames can fit, counts beyond the document cannot", () => {
+    const fit = Math.floor(MANIFEST_CHAR_LIMIT / frame);
+    expect(fit).toBeGreaterThan(10_000_000);
+    expect(() => checkScheduleSize(fit, 0, 1)).not.toThrow();
+    expect(() => checkScheduleSize(fit + 1, 0, 1)).toThrow(tooLarge);
+    expect(() => checkScheduleSize(0, Number.MAX_SAFE_INTEGER, 1)).toThrow(
+      tooLarge,
+    );
+  });
+  test("an absurd schedule is refused from its count, without enumerating it", () => {
+    const profile = profileOf((p) => {
+      p.fps = 1e12;
+    });
+    const motion = planned(drift).motion;
+    const started = performance.now();
+    expect(() => scheduleOf(profile, motion)).toThrow(tooLarge);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+  test("a schedule exactly at the limit is listed unchanged", () => {
+    const profile = profileOf((p) => {
+      p.spatial = { times: [0, 0.13, 0.4] };
+    });
+    const motion = planned(drift).motion;
+    const unbounded = scheduleOf(profile, motion);
+    const least = unbounded.frames.length * frame + 3 * (time + sample);
+    expect(scheduleOf(profile, motion, least)).toEqual(unbounded);
+    expect(() => scheduleOf(profile, motion, least - 1)).toThrow(tooLarge);
+  });
+  test("the minimal entries are a lower bound of what the budget accounts", () => {
+    const budget = new ManifestBudget();
+    budget.add({ index: 0, timeSeconds: 0, durationSeconds: 0 });
+    expect(budget.used).toBe(frame);
+  });
+});
+
+// Amendment A1 (F2): orientation on the sprite lattice.
+describe("projected frame axes", () => {
+  test("pixels per meter; an axis along the view direction is zero", () => {
+    const turned = frameOf([5, 6, 7], [0, 90, 0]); // local +X is world -Z, +Z is +X
+    expect(spriteAxes(turned, cameraBasis(0, 0), 48)).toEqual({
+      x: [0, 0],
+      y: [0, -48],
+      z: [48, 0],
+    });
+    expect(spriteAxes(turned, cameraBasis(0, 90), 10)).toEqual({
+      x: [0, -10],
+      y: [0, 0],
+      z: [10, 0],
+    });
   });
 });
 

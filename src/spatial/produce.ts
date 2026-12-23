@@ -9,7 +9,9 @@ import {
   encodePngBytes,
   type FramePlan,
   frameSchedule,
+  jsonBytes,
   layerId,
+  MANIFEST_CHAR_LIMIT,
   type Manifest,
   type ManifestEvent,
   type ManifestInstance,
@@ -23,7 +25,12 @@ import {
 import { timeProblem } from "../realize/motion";
 import type { RealizationPlan } from "../realize/plan";
 import { type PackageWriter, ProductionError } from "./package";
-import { maskRgba, RasterRangeError, rasterUnion } from "./raster";
+import {
+  maskRgba,
+  RasterRangeError,
+  rasterUnion,
+  SPATIAL_RESOLUTION_METERS,
+} from "./raster";
 import {
   boundsOf,
   type Dictionary,
@@ -34,6 +41,7 @@ import {
   placeRegions,
   type SolidCube,
   selectMaps,
+  spriteAxes,
   spriteOutline,
   spriteShape,
   transformOf,
@@ -113,34 +121,99 @@ export interface Schedule {
   readonly steps: readonly SampleStep[];
 }
 
-/** Upper bound of sampled entries, so an absurd schedule is refused before it is enumerated. */
-const MAX_SAMPLES = 10_000_000;
+// The manifest lists every sample, so the manifest's size limit bounds the schedule. These are
+// the smallest entries the format allows; a schedule over the limit with them can never be built.
+const size = (entry: unknown): number => jsonBytes(entry) + 1;
+const MIN_FRAME_CHARS = size({
+  index: 0,
+  timeSeconds: 0,
+  durationSeconds: 0,
+});
+const MIN_TIME_CHARS = size({ index: 0, timeSeconds: 0 });
+const MIN_SAMPLE_CHARS = size({
+  timeIndex: 0,
+  orientationIndex: 0,
+  instances: [],
+  components: [],
+  regions: [],
+});
+
+/**
+ * Refuse, arithmetically and before anything is enumerated, a schedule whose manifest cannot be
+ * built. A lower bound: it never refuses a schedule that could fit (the running ManifestBudget
+ * bounds the actual bytes).
+ */
+export function checkScheduleSize(
+  frames: number,
+  spatialTimes: number,
+  orientations: number,
+  limit = MANIFEST_CHAR_LIMIT,
+): void {
+  const least =
+    frames * MIN_FRAME_CHARS +
+    spatialTimes * (MIN_TIME_CHARS + orientations * MIN_SAMPLE_CHARS);
+  if (least > limit)
+    throw new ProductionError(
+      "production.too-large",
+      `${frames} frames and ${spatialTimes} spatial times in ${orientations} orientations need at least ${least} characters of manifest, more than the ${limit} one document can hold; lower the profile's fps, list fewer times or produce a shorter clip. Nothing was written`,
+    );
+}
+
+/** Merge two ascending time lists; equal times become one step. */
+function mergeSteps(
+  frames: readonly FramePlan[],
+  spatialTimes: readonly number[],
+): SampleStep[] {
+  const steps: SampleStep[] = [];
+  let f = 0;
+  let s = 0;
+  while (f < frames.length || s < spatialTimes.length) {
+    const a = frames[f]?.timeSeconds ?? Number.POSITIVE_INFINITY;
+    const b = spatialTimes[s] ?? Number.POSITIVE_INFINITY;
+    const time = Math.min(a, b);
+    steps.push({
+      time,
+      frame: a === time ? (frames[f++] as FramePlan).index : null,
+      spatial: b === time ? s++ : null,
+    });
+  }
+  return steps;
+}
 
 export function scheduleOf(
   profile: ResolvedProduction,
   motion: RealizationPlan["motion"],
+  limit = MANIFEST_CHAR_LIMIT,
 ): Schedule {
   const duration = motion.evaluated ? motion.duration : null;
   const loop = motion.mode === "clip" && Boolean(motion.clips[0]?.loop);
-  const timed = (): FramePlan[] => {
-    if (profile.fps === null && duration !== null)
-      throw new ProductionError(
-        "production.fps-missing",
-        "a timed target needs 'fps' or explicit 'spatial.times' in the profile. Nothing was written",
-      );
-    const s = frameSchedule(profile.fps ?? 1, duration, loop);
-    if (s.count > MAX_SAMPLES)
-      throw new ProductionError(
-        "production.too-large",
-        `${s.count} samples cannot be listed in one manifest; lower the profile's fps or produce a shorter clip`,
-      );
-    return Array.from({ length: s.count }, (_, i) => s.at(i));
-  };
-  const frames = profile.visual ? timed() : [];
   const explicit = profile.spatial.times;
-  let spatialTimes: number[];
+  // counts first: nothing is allocated for a schedule that cannot be listed
+  const timed =
+    !profile.visual && explicit
+      ? null
+      : (() => {
+          if (profile.fps === null && duration !== null)
+            throw new ProductionError(
+              "production.fps-missing",
+              "a timed target needs 'fps' or explicit 'spatial.times' in the profile. Nothing was written",
+            );
+          return frameSchedule(profile.fps ?? 1, duration, loop);
+        })();
+  const frameCount = profile.visual ? (timed?.count ?? 0) : 0;
+  checkScheduleSize(
+    frameCount,
+    explicit?.length ?? timed?.count ?? 0,
+    profile.orientations.length,
+    limit,
+  );
+  const enumerated = timed
+    ? Array.from({ length: timed.count }, (_, i) => timed.at(i))
+    : [];
+  const frames = profile.visual ? enumerated : [];
+  let spatialTimes: readonly number[];
   if (explicit) {
-    spatialTimes = [...explicit];
+    spatialTimes = explicit;
     for (const t of spatialTimes) {
       const problem = motion.domain
         ? timeProblem(motion.domain, t)
@@ -153,34 +226,13 @@ export function scheduleOf(
           `spatial time ${t}: ${problem}. Nothing was written`,
         );
     }
-  } else
-    spatialTimes = (profile.visual ? frames : timed()).map(
-      (f) => f.timeSeconds,
-    );
-  const steps = new Map<
-    number,
-    { frame: number | null; spatial: number | null }
-  >();
-  const at = (t: number) => {
-    let s = steps.get(t);
-    if (!s) {
-      s = { frame: null, spatial: null };
-      steps.set(t, s);
-    }
-    return s;
-  };
-  for (const f of frames) at(f.timeSeconds).frame = f.index;
-  spatialTimes.forEach((t, i) => {
-    at(t).spatial = i;
-  });
+  } else spatialTimes = enumerated.map((f) => f.timeSeconds);
   return {
     duration,
     loop,
     frames,
     spatialTimes,
-    steps: [...steps]
-      .map(([time, s]) => ({ time, ...s }))
-      .sort((a, b) => a.time - b.time),
+    steps: mergeSteps(frames, spatialTimes),
   };
 }
 
@@ -229,11 +281,12 @@ export class SpatialCollector {
     path: string,
     map: string,
     shapes: Parameters<typeof rasterUnion>[0],
-    tolerance?: number,
+    /** Lattice units per meter. */
+    scale: number,
   ) {
     let mask: ReturnType<typeof rasterUnion>;
     try {
-      mask = rasterUnion(shapes, tolerance);
+      mask = rasterUnion(shapes, SPATIAL_RESOLUTION_METERS * scale);
     } catch (e) {
       if (e instanceof RasterRangeError)
         throw new ProductionError(
@@ -351,6 +404,7 @@ export class SpatialCollector {
             `maps/ground-${pad(n)}-${pad(timeIndex)}-${pad(o.index)}.png`,
             s.map.name,
             this.selected(view, s, regions).map((v) => groundShape(v, cell)),
+            1 / cell,
           ),
         };
         this.check(entry);
@@ -397,6 +451,7 @@ export class SpatialCollector {
                 number,
                 number,
               ],
+              axes: spriteAxes(r.frame, basis, ppu),
               outline: spriteOutline(r.vertices, basis, ppu),
             })),
           };
@@ -414,8 +469,7 @@ export class SpatialCollector {
               this.selected(view, s, regions).map((v) =>
                 spriteShape(v, basis, ppu),
               ),
-              // the same lattice snapping the color crop applies to projected corners
-              SPRITE_TOLERANCE,
+              ppu,
             ),
           };
           this.check(entry);
@@ -464,9 +518,6 @@ export class SpatialCollector {
     };
   }
 }
-
-/** Matches LATTICE_EPSILON of the color crop, in pixels. */
-const SPRITE_TOLERANCE = 1e-4;
 
 // ---- manifest ----------------------------------------------------------------------------------------
 

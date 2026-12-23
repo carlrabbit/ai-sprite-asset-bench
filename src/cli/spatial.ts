@@ -12,7 +12,11 @@ import {
   type ResolvedModel,
   type ResolvedProduction,
 } from "../domain";
-import { MANIFEST_SCHEMA_VERSION, ManifestBudget } from "../preview/production";
+import {
+  MANIFEST_SCHEMA_VERSION,
+  ManifestBudget,
+  ProductionRangeError,
+} from "../preview/production";
 import {
   planRealization,
   type RealizationPlan,
@@ -161,7 +165,9 @@ export async function produceHostFree(
     if (signal.aborted)
       throw new OperationError("cancelled", message, incomplete);
     throw new OperationError(
-      e instanceof ProductionError ? e.code : "production.failed",
+      e instanceof ProductionError || e instanceof ProductionRangeError
+        ? e.code
+        : "production.failed",
       message,
       incomplete,
     );

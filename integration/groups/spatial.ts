@@ -378,6 +378,45 @@ export async function spatial(ctx: GroupContext): Promise<void> {
         );
       }
 
+      // projected frames: the hinge frame's origin stays, its axes turn with the door, also at
+      // frame times that have no physical sample (0.2, 0.4, 0.6, 0.8)
+      const elevation = (35 * Math.PI) / 180;
+      const seenAxes = new Set<string>();
+      for (const view of m.visual.regions) {
+        const time = m.frames[view.frameIndex]?.timeSeconds as number;
+        const azimuth =
+          (([0, 45][view.directionIndex] as number) * Math.PI) / 180;
+        const turn = TURNS[view.orientationIndex] as number;
+        // lattice pixels (right, down) of a world vector at 48 px per meter
+        const screen = (v: Xyz): number[] => [
+          (Math.cos(azimuth) * v[0] - Math.sin(azimuth) * v[2]) * 48,
+          -(
+            -Math.sin(azimuth) * Math.sin(elevation) * v[0] +
+            Math.cos(elevation) * v[1] -
+            Math.cos(azimuth) * Math.sin(elevation) * v[2]
+          ) * 48,
+        ];
+        const at = view.regions.find(
+          (r) => r.regionId === "house:door:hinge_axis",
+        );
+        expect(at?.outline).toEqual([]);
+        near(at?.origin ?? [], screen(yaw([-0.5, 1, 1.42], turn)), 1e-6);
+        for (const [name, axis] of [
+          ["x", [1, 0, 0]],
+          ["y", [0, 1, 0]],
+          ["z", [0, 0, 1]],
+        ] as const)
+          near(
+            at?.axes[name] ?? [],
+            screen(yaw(yaw(axis, -90 * time), turn)),
+            1e-6,
+          );
+        if (view.orientationIndex === 0 && view.directionIndex === 0)
+          seenAxes.add(at?.axes.x.join(",") ?? "");
+      }
+      expect(m.visual.regions).toHaveLength(6 * 2 * 2);
+      expect(seenAxes.size).toBe(6);
+
       // identity: registered, restricted to the partition, distinct per instance
       const seen = await identities(pkg);
       expect(seen.size).toBe(m.sprites.filter((s) => s.colorPath).length);

@@ -508,6 +508,15 @@ export interface ManifestVisual {
     readonly regions: readonly {
       readonly regionId: string;
       readonly origin: readonly [number, number];
+      /**
+       * Region-local axes on the sprite lattice, pixels (right, down) per meter. [0, 0] for an
+       * axis parallel to the viewing direction.
+       */
+      readonly axes: {
+        readonly x: readonly [number, number];
+        readonly y: readonly [number, number];
+        readonly z: readonly [number, number];
+      };
       /** Convex outline in pixels; empty for a frame region. */
       readonly outline: readonly (readonly [number, number])[];
     }[];

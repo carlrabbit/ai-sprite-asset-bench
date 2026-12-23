@@ -138,6 +138,13 @@ export const houseModel = model({
           piece("knob", [32, 100, 145], [40, 108, 150], "#D9B94F"),
         ],
         regions: [
+          // on the hinge axis: its origin stays put while its axes turn with the door
+          {
+            id: "hinge_axis",
+            kind: "frame",
+            role: "hinge_frame",
+            positionCm: [-50, 100, 142],
+          },
           // carried by the hinge bone through its component
           {
             id: "handle_zone",

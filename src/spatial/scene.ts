@@ -342,3 +342,20 @@ export const spriteOutline = (
     tidy(x),
     tidy(y),
   ]);
+
+/**
+ * The frame's local axes on the sprite lattice: pixels (right, down) that 1 m along each axis
+ * moves on screen. An axis parallel to the viewing direction is [0, 0]; a shorter vector is
+ * foreshortened.
+ */
+export function spriteAxes(
+  frame: Frame,
+  basis: CameraBasis,
+  pixelsPerUnit: number,
+): { x: [number, number]; y: [number, number]; z: [number, number] } {
+  const axis = (v: Vec3): [number, number] => {
+    const p = project(mulVec(frame.r, v), [0, 0, 0], basis, pixelsPerUnit);
+    return [tidy(p.x), tidy(p.y)];
+  };
+  return { x: axis([1, 0, 0]), y: axis([0, 1, 0]), z: axis([0, 0, 1]) };
+}
