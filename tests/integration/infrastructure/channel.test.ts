@@ -169,6 +169,15 @@ describe("file handoff", () => {
       ["another request's", (d) => rewrite(d, { id: "earlier" })],
       ["another operation's", (d) => rewrite(d, { operation: "release" })],
       ["empty", (d) => rewrite(d, { outcome: null })],
+      ["undescribed error", (d) => rewrite(d, { error: {} })],
+      ["null error", (d) => rewrite(d, { error: null })],
+      [
+        "empty file",
+        (d) => {
+          fs.truncateSync(path.join(d, "file-0.png"), 0);
+          rewrite(d, { files: { "file-0.png": 0 } });
+        },
+      ],
       ["truncated file", (d) => fs.truncateSync(path.join(d, "file-0.png"), 1)],
       ["missing file", (d) => fs.rmSync(path.join(d, "file-0.png"))],
       ["escaping name", (d) => rewrite(d, { files: { "../x.png": 1 } })],

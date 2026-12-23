@@ -177,7 +177,15 @@ export function localChannel(
           "operation.result-invalid",
           "the result file does not belong to this request",
         );
-      if (result.error) {
+      if (result.error !== undefined) {
+        if (
+          typeof result.error?.code !== "string" ||
+          typeof result.error.message !== "string"
+        )
+          throw sent(
+            "operation.result-invalid",
+            "the result file reports an error it does not describe",
+          );
         // malformed arguments are refused before the operation starts
         throw result.error.code === "operation.bad-arguments"
           ? new HandoffError(result.error.code, result.error.message, false)
@@ -194,7 +202,7 @@ export function localChannel(
               () => -1,
             )
           : -1;
-        if (size !== bytes)
+        if (size <= 0 || size !== bytes)
           throw sent(
             "operation.result-invalid",
             `the result file '${name}' is missing or incomplete (${size} of ${bytes} bytes)`,

@@ -1,7 +1,7 @@
 # Execution Obligation Ledger — M0023
 
 **Milestone:** docs/milestones/M0023-cdp-owned-host.md  
-**Updated:** 2026-12-22 — independent implementation complete; AC-10 pending upstream
+**Updated:** 2026-12-23 — review correction for result validation; AC-10 pending upstream
 
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|
@@ -15,7 +15,7 @@
 | AC-05 | Source-based static PNG and animated APNG parity/publication | done | Byte-identical to baseline; no-clobber retained. |
 | AC-06 | Source-based numerical evaluate with selection/inspection/events and stdout/file | done | New `evaluate`; three cases numerically equal to baseline native results. |
 | AC-07 | Pure commands, discoverable help/reference, removed session interface rejects | done | Pure commands run with an unusable `BLOCKBENCH_EXE` and stale bridge variables; removed commands/flags exit 2 before any host. |
-| AC-08 | Cancellation, uncertainty, output safety, isolation and cleanup | done | Includes a cleanup fix for console interrupts (D6). One unexplained inspection timeout, see limitations. |
+| AC-08 | Cancellation, uncertainty, output safety, isolation and cleanup | done | Includes a cleanup fix for console interrupts (D6) and the result validation of C1. One unexplained inspection timeout, see limitations. |
 | AC-09 | Migrated discriminating tests and actual Windows end-to-end evidence | done | See Evidence. |
 | AC-10 | Accepted M0022/M0021 baseline reconciled and affected integration evidence recorded | pending | PR #28 (M0022) still open and unmerged on 2026-12-22; `main` is at M0021 (6103d52). No combined completion claimed. |
 | REV-01 | Planner technical review and owner closure/merge authorization | pending | Planner/owner. |
@@ -46,6 +46,22 @@ Windows 11 (26300), Bun 1.4.5, Blockbench Desktop 5.2.4 (per-user install), Play
   - `bun run prove:isolation`: concurrent stand-in instance identical before and after (439 s).
   - `bun run prove:integration-failure`: assertion failure propagates and early exit fails promptly (576 s).
   - `bun run test:integration:blockbench`: one owned launch, all 15 groups (geometry, rig, pose, appearance, composition, persistence, lifecycle, example, preview, cli, motion, production, authoring, articulation, oriented), 65,214 assertions, graceful shutdown, 0 cleanup failures, no warnings (431 s). The `cli` group starts further owned editors for its process cases.
+
+## Review correction C1 (PR #31, reviewed at 8e005e1)
+
+Finding: the handoff checked result identity, syntax and presence of an outcome, not the operation's own structure, so `{"ok": true}` could count as a successful production or evaluation.
+
+- `src/cli/results.ts` checks each operation's outcome before it is consumed: a boolean `ok`; a failure with `code` and `message`; on success the members the CLI relies on or passes on. Evaluate must hold one sample per requested time in request order, plus `rigs`/`events` when asked. Preview must hold every requested time, view or animation, their image files and the expected contact sheet. Produce must hold the package facts, counts and warnings.
+- A violation is `operation.result-invalid`, naming the member, with a nonzero exit. It counts as dispatched, so a production is reported `uncertain` with its destination; nothing is published from such a result; a bad release keeps the confirmed artifacts.
+- The channel also rejects an undescribed `error` and empty binary files.
+- Valid domain failures and their diagnostics pass through unchanged.
+
+Verification (2026-12-23):
+- `bun run check:static`: clean, 455 unit tests pass.
+- `bun run test:integration:infrastructure`: 116 pass, 1 fail: the known 5 s metadata test timeout (see limitations), which passes with `--timeout 30000`.
+- Targeted native, because a too strict check would reject real results: groups `cli`, then `production` and `oriented`, pass with 0 cleanup failures; the 45 artifacts and three evaluations still match the baseline. Other groups were not repeated; the earlier full run at 8e005e1 stands for unchanged native code.
+
+Remaining limitation: nested contents that the CLI only passes through (sample poses, manifest target, warning entries) are not validated.
 
 ## Limitations and observations
 

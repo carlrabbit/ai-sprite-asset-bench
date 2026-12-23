@@ -38,6 +38,77 @@ interface Call {
 }
 type Behavior = (call: Call, index: number) => unknown;
 
+const produced = (outputDir: unknown) => ({
+  key: "k",
+  outputDir,
+  manifestPath: join(String(outputDir), "manifest.json"),
+  schemaVersion: 1,
+  sourceId: "source",
+  profileId: "profile",
+  target: { kind: "asset", id: "a" },
+  channels: ["color"],
+  counts: { frames: 1, directions: 1, sprites: 1, bytesWritten: 1 },
+});
+const sample = (time: number) => ({
+  time,
+  instances: [],
+  ik: [],
+  constraints: [],
+});
+
+/** The complete successful result the editor gives for a call. */
+function complete({ op, args }: Call): Record<string, unknown> {
+  if (op === "realize")
+    return { ok: true, summary: {}, motion: {}, warnings: [], ik: [] };
+  if (op === "produce")
+    return {
+      ok: true,
+      production: produced(args.outputDir),
+      warnings: [],
+    };
+  if (op === "evaluate") {
+    const events = args.events as object | undefined;
+    return {
+      ok: true,
+      key: args.key,
+      motion: {},
+      samples: (args.times as number[]).map(sample),
+      ...(args.inspect ? { rigs: [] } : {}),
+      ...(events ? { events: { ...events, occurrences: [] } } : {}),
+    };
+  }
+  if (op === "preview") {
+    const times = (args.times as number[] | undefined) ?? [0];
+    const names = (args.views as string[] | undefined) ?? ["front"];
+    const views = times.flatMap((_, timeIndex) =>
+      names.map((name) => ({
+        name,
+        timeIndex,
+        time: timeIndex,
+        width: 1,
+        height: 1,
+        pngFile: `${name}-${timeIndex}`,
+        coveredPixels: 1,
+        offset: [0, 0],
+      })),
+    );
+    const sheet = args.sheet ?? views.length > 1;
+    return {
+      ok: true,
+      preview: {
+        views,
+        ...(sheet ? { sheet: { pngFile: "sheet", width: 1, height: 1 } } : {}),
+      },
+    };
+  }
+  return { ok: true };
+}
+
+const refusal = (code: string, message: string) => ({
+  ok: false,
+  failure: { phase: "host", code, message },
+});
+
 /** A host that records what it was asked; every operation succeeds unless `behavior` answers. */
 function standIn(behavior: Behavior = () => undefined, cleanup: string[] = []) {
   const calls: Call[] = [];
@@ -53,16 +124,6 @@ function standIn(behavior: Behavior = () => undefined, cleanup: string[] = []) {
     file: staged,
     dispose: async () => {},
   });
-  const view = (name: string, timeIndex: number) => ({
-    name,
-    timeIndex,
-    time: timeIndex,
-    width: 1,
-    height: 1,
-    pngFile: `${name}-${timeIndex}`,
-    coveredPixels: 1,
-    offset: [0, 0],
-  });
   const client: Caller = {
     async call(op, args) {
       const call = { op, args: args as Record<string, unknown> };
@@ -70,27 +131,7 @@ function standIn(behavior: Behavior = () => undefined, cleanup: string[] = []) {
       const answer = behavior(call, calls.length - 1);
       if (answer instanceof Error) throw answer;
       if (answer !== undefined) return reply(answer);
-      if (op === "produce")
-        return reply({
-          ok: true,
-          production: { outputDir: call.args.outputDir },
-        });
-      if (op === "evaluate")
-        return reply({ ok: true, key: call.args.key, samples: [{ time: 0 }] });
-      if (op === "preview") {
-        const times = (call.args.times as number[] | undefined) ?? [0];
-        const views = (call.args.views as string[] | undefined) ?? ["front"];
-        return reply({
-          ok: true,
-          preview: {
-            views: times.flatMap((_, t) => views.map((v) => view(v, t))),
-            ...(call.args.sheet
-              ? { sheet: { pngFile: "sheet", width: 1, height: 1 } }
-              : {}),
-          },
-        });
-      }
-      return reply({ ok: true });
+      return reply(complete(call));
     },
   };
   const hosted: HostedRun = async (plan, _signal, body) => {
@@ -316,7 +357,13 @@ describe("evaluate", () => {
     // the invocation's project identity is not part of the result
     expect(printed.json).toEqual({
       ok: true,
-      evaluation: { ok: true, samples: [{ time: 0 }] },
+      evaluation: {
+        ok: true,
+        motion: {},
+        samples: [0, 0.5, 0].map(sample),
+        rigs: [],
+        events: { from: 0, to: 1, occurrences: [] },
+      },
     });
     const file = join(dir, "deep", "e.json");
     const saved = await cli(dir, [...args, "--out", "deep/e.json"]);
@@ -336,7 +383,7 @@ describe("evaluate", () => {
 
   test("a refused or unconfirmed evaluation publishes nothing", async () => {
     for (const answer of [
-      { ok: false, failure: { message: "not animated" } },
+      refusal("motion.not-animated", "not animated"),
       new HandoffError("operation.host-lost", "gone", true),
     ]) {
       const dir = scratch();
@@ -360,6 +407,178 @@ describe("evaluate", () => {
     });
     expect(r.json.error.code).toBe("cancelled");
     expect(existsSync(join(dir, "e.json"))).toBe(false);
+  });
+});
+
+describe("an incomplete or malformed outcome is never success", () => {
+  type Complete = {
+    samples: unknown[];
+    preview: { views: { name: string }[] };
+    [member: string]: unknown;
+  };
+  type Damage = (r: Complete) => unknown;
+  /** The complete result of the call with `change` applied to it. */
+  const damaged = (op: string, change: Damage) =>
+    standIn((c) => (c.op === op ? change(complete(c) as Complete) : undefined));
+  const without = (path: string) => (r: Complete) => {
+    const names = path.split(".");
+    const last = names.pop() as string;
+    type Members = Record<string, unknown>;
+    delete names.reduce<Members>((o, n) => o[n] as Members, r)[last];
+    return r;
+  };
+  const common: [string, Damage][] = [
+    ["a bare success", () => ({ ok: true })],
+    ["not an object", () => "ok"],
+    ["a non-boolean ok", (r) => ({ ...r, ok: "false" })],
+    ["a failure without a reason", () => ({ ok: false })],
+    ["an undescribed failure", () => ({ ok: false, failure: {} })],
+  ];
+
+  const commands: Record<
+    string,
+    { argv: string[]; damage: [string, Damage][] }
+  > = {
+    produce: {
+      argv: ["produce", ...window240("out")],
+      damage: [
+        ...common,
+        ["no manifest", without("production.manifestPath")],
+        ["no counts", without("production.counts")],
+        ["a partial count", without("production.counts.sprites")],
+        ["no warnings", without("warnings")],
+      ],
+    },
+    evaluate: {
+      argv: [
+        "evaluate",
+        "--use",
+        "model.window.frame",
+        "--times",
+        "0,0.5",
+        "--joints",
+        "all",
+        "--events",
+        "0,1",
+        "--out",
+        "out",
+      ],
+      damage: [
+        ...common,
+        ["no samples", without("samples")],
+        ["too few samples", (r) => ({ ...r, samples: r.samples.slice(1) })],
+        [
+          "samples out of order",
+          (r) => ({ ...r, samples: [...r.samples].reverse() }),
+        ],
+        ["a sample without instances", without("samples.1.instances")],
+        ["no rigs", without("rigs")],
+        ["no events", without("events")],
+        ["no occurrences", without("events.occurrences")],
+      ],
+    },
+    preview: {
+      argv: [
+        "preview",
+        "--use",
+        "model.window.frame",
+        "--times",
+        "0,1",
+        "--views",
+        "front,side",
+        "--out",
+        "out",
+      ],
+      damage: [
+        ...common,
+        ["no preview", without("preview")],
+        ["no views", (r) => ({ ...r, preview: { views: [] } })],
+        [
+          "a missing time",
+          (r) => {
+            r.preview.views = r.preview.views.slice(0, 2);
+            return r;
+          },
+        ],
+        [
+          "a missing view",
+          (r) => {
+            r.preview.views = r.preview.views.filter((v) => v.name === "front");
+            return r;
+          },
+        ],
+        ["a view without its image", without("preview.views.1.pngFile")],
+        ["no contact sheet", without("preview.sheet")],
+      ],
+    },
+  };
+
+  for (const [command, { argv, damage }] of Object.entries(commands))
+    test(`${command} fails and publishes nothing`, async () => {
+      for (const [what, change] of [
+        ["realize", common[0]],
+        ...damage.map((d) => [command, d]),
+      ] as [string, (typeof common)[number]][]) {
+        const [name, apply] = change;
+        const dir = scratch();
+        const r = await cli(dir, argv, damaged(what, apply).hosted);
+        expect({
+          name,
+          code: r.code,
+          error: r.json.error?.code,
+          files: readdirSync(dir),
+        }).toEqual({
+          name,
+          code: 1,
+          error: "operation.result-invalid",
+          files: [],
+        });
+        expect(r.json.error.message).toContain(`'${what}'`);
+        // a production that may have run leaves its destination in doubt
+        if (what === "produce")
+          expect(r.json.error).toMatchObject({ uncertain: true });
+      }
+    });
+
+  test("an unconfirmed release keeps the published result and fails", async () => {
+    const dir = scratch();
+    const host = damaged("release", () => ({}));
+    const r = await cli(dir, ["batch", "--file", three(dir)], host.hosted);
+    expect(r.code).toBe(1);
+    expect(r.json.jobs[0].status).toBe("done");
+    expect(r.json.jobs[0].result.production).toBeDefined();
+    expect(r.json.jobs[1].status).toBe("not_started");
+    expect(r.json.error.code).toBe("operation.result-invalid");
+  });
+
+  test("an animated preview needs every requested animation", async () => {
+    const dir = scratch();
+    for (const preview of [
+      {},
+      { views: [], animations: [] },
+      { views: [], animations: [{ name: "front", width: 1, height: 1 }] },
+    ]) {
+      const host = standIn((c) =>
+        c.op === "preview" ? { ok: true, preview } : undefined,
+      );
+      const r = await cli(
+        dir,
+        [
+          "preview",
+          "--use",
+          "model.window.frame",
+          "--animate",
+          "--out",
+          "a.apng",
+        ],
+        host.hosted,
+      );
+      expect([r.code, r.json.error.code]).toEqual([
+        1,
+        "operation.result-invalid",
+      ]);
+    }
+    expect(readdirSync(dir)).toEqual([]);
   });
 });
 
@@ -484,7 +703,7 @@ describe("batch", () => {
     const dir = scratch();
     const host = standIn((c) =>
       c.op === "realize"
-        ? { ok: false, failure: { message: "refused here" } }
+        ? refusal("authoring.invalid", "refused here")
         : undefined,
     );
     const r = await cli(dir, ["batch", "--file", three(dir)], host.hosted);
@@ -524,7 +743,9 @@ describe("batch", () => {
   test("failures after publication keep the result and fail the invocation", async () => {
     const dir = scratch();
     const release = standIn((c) =>
-      c.op === "release" ? { ok: false, message: "stuck" } : undefined,
+      c.op === "release"
+        ? refusal("lifecycle.close-failed", "stuck")
+        : undefined,
     );
     const r = await cli(dir, ["batch", "--file", three(dir)], release.hosted);
     expect(r.code).toBe(1);

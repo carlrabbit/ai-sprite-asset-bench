@@ -5,23 +5,26 @@ import { resolve } from "node:path";
 import { has, one, type Parsed, UsageError } from "./args";
 import { type Caller, OperationError, type Reply } from "./channel";
 import { writeOutputs } from "./outputs";
+import {
+  checkEvaluate,
+  checkPreview,
+  checkProduce,
+  checkRealize,
+  checkRelease,
+  type PreviewImages,
+} from "./results";
 import { number, numbers } from "./select";
 
-type Outcome = { ok: boolean; failure?: { message?: string; code?: string } };
-
-const failureMessage = (r: Outcome, fallback: string): string =>
-  String(r.failure?.message ?? fallback);
-
 /** Call, hand the parsed outcome to `use`, then drop the call's files. */
-async function operate<T extends Outcome, R>(
+async function operate<R>(
   client: Caller,
   operation: Parameters<Caller["call"]>[0],
   args: unknown,
   signal: AbortSignal | undefined,
-  use: (value: T, reply: Reply) => R | Promise<R>,
+  use: (value: unknown, reply: Reply) => R | Promise<R>,
 ): Promise<R> {
   const reply = await client.call(operation, args, { signal });
-  const result = await use(reply.value as T, reply);
+  const result = await use(reply.value, reply);
   await reply.dispose();
   return result;
 }
@@ -31,11 +34,12 @@ export function realizeOperation(
   args: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<void> {
-  return operate(client, "realize", args, signal, (r) => {
+  return operate(client, "realize", args, signal, (value) => {
+    const r = checkRealize(value);
     if (!r.ok)
       throw new OperationError(
         "realize.failed",
-        JSON.stringify(r.failure?.message ?? r),
+        JSON.stringify(r.failure.message),
         { result: r },
       );
   });
@@ -46,15 +50,14 @@ export function evaluateOperation(
   args: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
-  return operate(client, "evaluate", args, signal, (r) => {
+  return operate(client, "evaluate", args, signal, (value) => {
+    const r = checkEvaluate(value, args);
     if (!r.ok)
-      throw new OperationError(
-        "evaluate.failed",
-        failureMessage(r, "evaluation failed"),
-        { result: r },
-      );
+      throw new OperationError("evaluate.failed", r.failure.message, {
+        result: r,
+      });
     // the project identity is internal to this invocation
-    const { key: _, ...evaluation } = r as Outcome & Record<string, unknown>;
+    const { key: _, ...evaluation } = r;
     return evaluation;
   });
 }
@@ -102,30 +105,6 @@ export function previewRequest(p: Parsed): PreviewRequest {
   };
 }
 
-interface PreviewReply extends Outcome {
-  preview?: {
-    sheet?: { pngFile: string; width: number; height: number };
-    views: {
-      name: string;
-      timeIndex: number;
-      time: number | null;
-      width: number;
-      height: number;
-      pngFile?: string;
-      coveredPixels: number;
-      offset: readonly number[];
-    }[];
-    animations?: {
-      name: string;
-      width: number;
-      height: number;
-      offset: readonly number[];
-      timing: object;
-      apngFile: string;
-    }[];
-  };
-}
-
 /** Render a preview and publish its files. Existing files are replaced only with `overwrite`. */
 export function previewOperation(
   client: Caller,
@@ -139,26 +118,19 @@ export function previewOperation(
   signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   const args = { key, ...request.args };
-  return operate(
-    client,
-    "preview",
-    args,
-    signal,
-    async (r: PreviewReply, reply) => {
-      if (!r.ok || !r.preview)
-        throw new OperationError(
-          "preview.failed",
-          failureMessage(r, "preview failed"),
-          { result: r },
-        );
-      signal?.throwIfAborted();
-      return publishPreview(r.preview, reply, output);
-    },
-  );
+  return operate(client, "preview", args, signal, async (value, reply) => {
+    const r = checkPreview(value, args);
+    if (!r.ok)
+      throw new OperationError("preview.failed", r.failure.message, {
+        result: r,
+      });
+    signal?.throwIfAborted();
+    return publishPreview(r.preview, reply, output);
+  });
 }
 
 async function publishPreview(
-  pv: NonNullable<PreviewReply["preview"]>,
+  pv: PreviewImages,
   reply: Reply,
   output: {
     readonly cwd: string;
@@ -234,16 +206,15 @@ export function produceOperation(
     "produce",
     { key, profile, outputDir },
     signal,
-    (r: Outcome & { production?: object; warnings?: unknown[] }) => {
+    (value) => {
+      const r = checkProduce(value);
       if (!r.ok)
-        throw new OperationError(
-          "produce.failed",
-          failureMessage(r, "production failed"),
-          { result: r },
-        );
+        throw new OperationError("produce.failed", r.failure.message, {
+          result: r,
+        });
       return {
         production: r.production,
-        ...(r.warnings?.length ? { warnings: r.warnings } : {}),
+        ...(r.warnings.length ? { warnings: r.warnings } : {}),
       };
     },
   );
@@ -254,18 +225,11 @@ export function releaseOperation(
   key: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  return operate(
-    client,
-    "release",
-    { key },
-    signal,
-    (r: Outcome & { message?: string }) => {
-      if (!r.ok)
-        throw new OperationError(
-          "release.failed",
-          String(r.message ?? r.failure?.message ?? "release failed"),
-          { result: r },
-        );
-    },
-  );
+  return operate(client, "release", { key }, signal, (value) => {
+    const r = checkRelease(value);
+    if (!r.ok)
+      throw new OperationError("release.failed", r.failure.message, {
+        result: r,
+      });
+  });
 }
