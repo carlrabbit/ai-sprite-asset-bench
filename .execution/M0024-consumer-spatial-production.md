@@ -4,18 +4,62 @@ Milestone: docs/milestones/M0024-consumer-spatial-production.md
 
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|
-| AC-01 | Preserve qualified component/instance ownership and existing region/material/frame metadata through lowering, composition, realization and private handoff; publish stable package-local identity dictionary and evaluated physical bounds/regions/frames, including inherited skeletal bindings. | pending |  |
-| AC-02 | Produce named union-only binary maps from explicit existing component/region selections in registered metric X/Z grids, with conservative positive-area coverage of actual transformed geometry, independent of camera and render partitions. | pending |  |
-| AC-03 | Publish geometric projected regions/frames and requested conservative sprite-plane binary maps using the production camera and common lattice, including regions outside color crop; no occlusion clipping. | pending |  |
-| AC-04 | Optional visible component identity channel per sprite, lossless integer IDs, background zero, same registration, coverage and nearest-surface ownership as color/depth, stable across package samples; no per-component mask explosion. | pending |  |
-| AC-05 | Unified versioned manifest and output-specific sampling, explicit spatial times independent of visual schedule, evaluate each distinct time once where shared; physical maps not duplicated by view; support spatial-only output and host-free static path where no native evaluation is needed. | pending |  |
-| AC-06 | Integrate source-based CLI/native production and batch, discoverable configuration and validation; preserve managed host ownership, private file handoff, no-clobber, manifest-last, truthful failures and existing color/depth/preview/particle behavior. | pending |  |
-| AC-07 | Demonstrate furnished building reference with four walls in one partition, separate roof, articulated door, furniture and authored regions; actual published artifacts and numerical verification of spatial/identity/animation contracts. | pending |  |
-| AC-08 | Verify independent humanoid body/clothing/equipment productions with shared rig/motion/profile and registered depth composition against combined reference; investigate existing TS configuration/partition mapping for selective production, record findings and fix only demonstrated compatibility gaps within agreed scope. | pending |  |
-| AC-09 | Deliver focused pure and actual native/managed CLI regression evidence per seed, with discriminating negative cases, resource and cleanup observations; executable fixtures and machine-readable references maintained. | pending |  |
+| AC-01 | Preserve qualified component/instance ownership and existing region/material/frame metadata through lowering, composition, realization and private handoff; publish stable package-local identity dictionary and evaluated physical bounds/regions/frames, including inherited skeletal bindings. | delivered | Component paths and regions travel through lowering, declarations and the plan. Manifest has `components`, `regions` and per-time `spatial.samples` (roots, anchors, subtree bounds, region frames/vertices). Regions carried by hinge and IK hand bones verified natively. |
+| AC-02 | Produce named union-only binary maps from explicit existing component/region selections in registered metric X/Z grids, with conservative positive-area coverage of actual transformed geometry, independent of camera and render partitions. | delivered | `spatial.maps` with `space: "ground"`. Every cell of three maps × four door times × two orientations equals an independent clipping oracle on hand-written geometry. |
+| AC-03 | Publish geometric projected regions/frames and requested conservative sprite-plane binary maps using the production camera and common lattice, including regions outside color crop; no occlusion clipping. | delivered | `visual.regions` and `visual.maps`. The porch map extends below every house color sprite; the wall map contains every visible wall pixel. |
+| AC-04 | Optional visible component identity channel per sprite, lossless integer IDs, background zero, same registration, coverage and nearest-surface ownership as color/depth, stable across package samples; no per-component mask explosion. | delivered | Channel `identity`, one PNG per sprite. Coverage equals color per pixel (refused otherwise); coincident surfaces name the component whose color shows, including a detailed material. |
+| AC-05 | Unified versioned manifest and output-specific sampling, explicit spatial times independent of visual schedule, evaluate each distinct time once where shared; physical maps not duplicated by view; support spatial-only output and host-free static path where no native evaluation is needed. | delivered | Manifest schema 3. Frame and spatial times merge into one step list. Spatial-only profiles; static target without IK is produced by the CLI without an editor and matches the editor package (maps pixel-identical, numbers within 1e-6). |
+| AC-06 | Integrate source-based CLI/native production and batch, discoverable configuration and validation; preserve managed host ownership, private file handoff, no-clobber, manifest-last, truthful failures and existing color/depth/preview/particle behavior. | delivered | Real CLI batch mixing host-free and editor jobs; lazy host start; help notes on `produce`. All existing host groups pass. |
+| AC-07 | Demonstrate furnished building reference with four walls in one partition, separate roof, articulated door, furniture and authored regions; actual published artifacts and numerical verification of spatial/identity/animation contracts. | delivered | `productions/spatial_reference/building.ts`; group `spatial`. |
+| AC-08 | Verify independent humanoid body/clothing/equipment productions with shared rig/motion/profile and registered depth composition against combined reference; investigate existing TS configuration/partition mapping for selective production, record findings and fix only demonstrated compatibility gaps within agreed scope. | delivered | `productions/spatial_reference/modular.ts`. Composite of three packages vs the one-partition combined figure: 29 014 pixels, 0 differences. Findings below. |
+| AC-09 | Deliver focused pure and actual native/managed CLI regression evidence per seed, with discriminating negative cases, resource and cleanup observations; executable fixtures and machine-readable references maintained. | delivered | See evidence. |
 | REV-01 | Planner reviews technical delivery and reference artifacts; owner authorizes closure/merge. | pending | Planner-owned. |
-| DOC-01 | Planner synchronizes specifications, terminology, API/CLI guides, architecture, research and milestone status; implementer supplies factual hints. | pending | Planner-owned. |
+| DOC-01 | Planner synchronizes specifications, terminology, API/CLI guides, architecture, research and milestone status; implementer supplies factual hints. | pending | Planner-owned; hints below. |
 
-## Environment, decisions, evidence and limitations
+## Environment
 
-Pending technical handoff. Record actual executor/environment, consequential deviations, focused test results, artifacts, resource observations, blockers and documentation hints.
+Windows 11 Pro 10.0.26300, Bun 1.4.5, TypeScript 7.0.2, Biome, Blockbench 5.2.4 (Electron 43.4.0, Chromium 150), per-user install. Implemented from accepted revision 5f3e20a; the branch had not advanced. Repository-local `bun install --frozen-lockfile` only.
+
+## Evidence (final tree)
+
+- `bun run check:static`: pass; 566 unit tests, 69 catalog records.
+- `bun run test:integration:infrastructure`: 136 pass, 0 fail, 169 s.
+- `bun run test:integration:blockbench` (one launch, all 18 groups): pass, 75 101 assertions, 702 s; group `spatial` 145 s (7 scenarios). Graceful shutdown, 0 cleanup failures, no `.tmp/cdp-*` profile left.
+- Managed CLI: `spatial` scenario "managed CLI batch mixes host-free and editor jobs" and `tests/integration/infrastructure/spatial-cli.test.ts` (no editor available).
+- Oblique yard package (6 frames × 2 orientations × 2 views): 168 color, 168 depth, 168 identity files, 80 maps, 2.08 MB, 12 s native production.
+- Negative cases: unknown component/region/instance, spatial time out of domain, existing destination, cancellation, preview of a spatial-only profile, incompatible profile and motion for layering. Each refusal leaves no package.
+
+## Decisions and deviations
+
+- Manifest schema 3, no compatibility shim. `sprites[].identityPath` added.
+- Identity is a profile channel; ids are 24-bit (R high, G middle, B low byte), 0 is background. The pass replays the color pass's draw order so ties resolve identically; color and depth are unchanged.
+- Spatial geometry uses the planned box under the native world matrix, not the single-precision vertex buffer, so exact cell boundaries stay exact.
+- Coverage tolerance: 1e-6 of a cell (ground), 1e-4 pixel (sprite, matching the color crop). Each cuboid or region covers the convex hull of its projection; degenerate projections cover nothing. Ground maps ignore height.
+- Selectors are a component (with its subtree) or a region; `instance` is optional. No role selector.
+- `views`, `channels`, `elevation`, `pixelsPerUnit`, `fps`, `depthRange` are optional for spatial-only profiles. A profile with views and no `fps` now reports `production.field-missing` instead of `bundle.invalid`.
+- Without `spatial.times`, spatial times are the frame times; a static target has only time 0.
+- The host-free route skips native appearance-detail preparation, so an appearance error there is not reported by a spatial-only static production.
+- A production request naming an unknown profile still needs the editor to report it (unchanged behavior).
+
+## Selective production findings
+
+- `partitionMap` regroups partitions but cannot leave geometry out; no export-time filter exists.
+- Ordinary TypeScript configuration is sufficient: keep every component and empty the geometry of other layers. Component paths, bindings and grip anchors then agree across packages.
+- One demonstrated gap fixed: the humanoid chest badge effect failed (`appearance.no-target`) on an emptied chest. `ADULT_FRAMES` is now exported.
+- Partitions without geometry are not listed as layers.
+- A package states no rig-contract id, and derived anchors give each asset its own `rigId`. A consumer checks compatibility from profile, views, orientations, frames and root/anchor samples.
+
+## Observations and limitations
+
+- Planning the 4 m × 3 m house takes about 3 s in the existing voxel planner; the CLI therefore only compiles for the host-free route when a spatial-only profile exists.
+- Identity, like color and depth, has no occlusion across render partitions.
+- Maps are one PNG per sample; there is no atlas.
+- Existing host groups `particles` and `rotation` rewrite tracked files under `docs/research/references/M0020-*` and `M0021-*` on every run; these were restored and are not part of this change.
+- Pre-existing failures at the accepted revision, fixed here: a format error in `src/cli/reference-topics.ts` (failed `check:static`), and `reference-cli.test.ts` not listing the `particles` topic.
+
+## Documentation hints (planner-owned)
+
+- `docs/specs/sprite-production.md`, `docs/API.md`: schema 3 (`identity`, `components`, `regions`, `spatial`, `visual`, `identityPath`, `maps/` naming), profile fields `channels: identity` and `spatial`, new result counts (`identityFiles`, `mapFiles`, `spatialSamples`, `components`), `nativeHost: false`, codes `production.map-selection`, `production.map-too-large`, `preview.no-visual-output`.
+- `docs/PHYSICAL-AUTHORING.md`, `docs/AUTHORING.md`: authored regions and component paths are now published; region carriers follow component bindings.
+- `docs/TERMINOLOGY.md`: component identity, ground map, sprite map, spatial time.
+- `docs/ENGINEERING.md`: host group `spatial`.

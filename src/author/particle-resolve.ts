@@ -654,7 +654,8 @@ class Resolver {
       projection: "orthographic",
       elevation: prod.elevation,
       pixelsPerUnit: prod.pixelsPerUnit,
-      fps: prod.fps,
+      // a particle profile has views, so resolution required its fps
+      fps: prod.fps as number,
       ambient: prod.ambient,
       lightingSpace: prod.lightingSpace,
       lights: prod.lights.map((l) => ({

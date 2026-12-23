@@ -244,7 +244,7 @@ function lowerGenerated(
       }),
       bones: [{ name: "root", position: [0, 0, 0] }],
     });
-  const placeOf = (p: AssetPiece) => {
+  const placeOf = (p: Pick<AssetPiece, "component" | "frame">) => {
     if (bound) return bound.place(p);
     return {
       bone: "root",
@@ -252,6 +252,8 @@ function lowerGenerated(
       rotation: eulerOf(p.frame.r),
     };
   };
+  const relative = (path: string): string =>
+    path === assetName ? "" : path.slice(assetName.length + 1);
   const appearanceLayers: Layer[] = layers.map((l) =>
     layer(
       l.name,
@@ -265,6 +267,7 @@ function lowerGenerated(
             attach: at.bone,
             position: at.position,
             ...(e[0] || e[1] || e[2] ? { rotation: e } : {}),
+            component: relative(p.component),
           }),
         ];
       }),
@@ -276,9 +279,27 @@ function lowerGenerated(
     layers: appearanceLayers,
   });
   const b = flat.bounds;
+  // regions travel with the bone that carries their component, like the pieces do
+  const regions = flat.regions.map((r) => {
+    const at = placeOf({ component: r.component, frame: r.frame });
+    const [x, y, z] = r.spec.size;
+    return {
+      component: relative(r.component),
+      id: r.spec.id,
+      kind: r.spec.kind,
+      role: r.spec.role,
+      bone: at.bone,
+      position: [...at.position] as [number, number, number],
+      rotation: [...at.rotation] as [number, number, number],
+      size: [...vec([x, y, z])] as [number, number, number],
+      ...(r.spec.support ? { support: true } : {}),
+    };
+  });
   const root = asset({
     key: assetName,
     appearance: look,
+    components: flat.components.map((c) => relative(c.path)),
+    ...(regions.length ? { regions } : {}),
     ...(b ? { bounds: { min: vec(b.min), max: vec(b.max) } } : {}),
   });
   const profile = productionDef({

@@ -92,7 +92,8 @@ export const TOPICS: readonly TopicDef[] = [
   {
     name: "particles",
     title: "Voxel particles and effects",
-    summary: "Visual-only particle authoring, evaluation, preview and publication.",
+    summary:
+      "Visual-only particle authoring, evaluation, preview and publication.",
     sources: whole("docs/PARTICLES.md"),
   },
   {

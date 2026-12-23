@@ -40,7 +40,6 @@ import {
 import {
   estimateManifestBytes,
   type FramePlan,
-  frameSchedule,
   MANIFEST_CHAR_LIMIT,
   MANIFEST_SCHEMA_VERSION,
   type Manifest,
@@ -50,8 +49,6 @@ import {
   oneCycle,
   ProductionRangeError,
   pathWidths,
-  tidy,
-  tidyVec,
 } from "../preview/production";
 import type { SheetView } from "../preview/sheet";
 import { apply, type Frame } from "../realize/frames";
@@ -67,6 +64,12 @@ import {
   type RealizeTarget,
   resolveDeclarationId,
 } from "../realize/plan";
+import {
+  manifestOf,
+  type Schedule,
+  SpatialCollector,
+  scheduleOf,
+} from "../spatial/produce";
 import {
   attachDetail,
   type DetailState,
@@ -105,6 +108,7 @@ import {
   captureFrame,
   deflater,
   layersOf,
+  nativeScene,
   newInstances,
   PackageWriter,
   ProductionError,
@@ -1945,6 +1949,11 @@ function previewNow(req: PreviewRequest, emit?: EmitFile): PreviewResult {
     const prod = r.model.find("production", id.id);
     if (!prod)
       return bad("preview.unknown-profile", `no production '${req.profile}'`);
+    if (!prod.visual)
+      return bad(
+        "preview.no-visual-output",
+        `profile '${prod.id}' declares no views: it produces only spatial outputs, so there is nothing to preview (use produce)`,
+      );
     all = prod.views.map((v) => ({
       index: v.index,
       name: v.name,
@@ -2508,6 +2517,12 @@ export interface ProductionCounts {
   readonly emptySprites: number;
   readonly colorFiles: number;
   readonly depthFiles: number;
+  readonly identityFiles: number;
+  /** Nonempty binary map images (ground and sprite space). */
+  readonly mapFiles: number;
+  /** Spatial times x orientations. */
+  readonly spatialSamples: number;
+  readonly components: number;
   readonly events: number;
   readonly bytesWritten: number;
 }
@@ -2543,6 +2558,8 @@ export function produce(req: ProduceRequest): Promise<ProduceResult> {
 }
 
 const MAX_WARNINGS = 50;
+/** Largest identity of the lossless 24-bit identity encoding. */
+const MAX_IDENTITY = 0xffffff;
 
 function produceNow(req: ProduceRequest): ProduceResult {
   const t0 = performance.now();
@@ -2599,28 +2616,29 @@ function produceNow(req: ProduceRequest): ProduceResult {
     );
 
   // ---- schedule and capacities (pure; nothing touched yet)
-  const duration = motion.evaluated ? motion.duration : null;
-  const loop = motion.mode === "clip" && Boolean(motion.clips[0]?.loop);
-  let schedule: ReturnType<typeof frameSchedule>;
+  let schedule: Schedule;
   try {
-    schedule = frameSchedule(prod.fps, duration, loop);
+    schedule = scheduleOf(prod, motion);
   } catch (e) {
-    if (e instanceof ProductionRangeError) return bad(e.code, e.message);
+    if (e instanceof ProductionRangeError || e instanceof ProductionError)
+      return bad(e.code, e.message);
     throw e;
   }
+  const { duration, loop } = schedule;
   const layers = layersOf(plan0);
   const dirs = prod.views.length;
   const turns = prod.orientations.length;
   const anchors = plan0.instances.reduce((n, i) => n + i.anchors.length, 0);
-  const sprites = schedule.count * turns * dirs * layers.length;
+  const frameCount = schedule.frames.length;
+  const sprites = frameCount * turns * dirs * layers.length;
   const estimate = estimateManifestBytes({
-    frames: schedule.count,
+    frames: Math.max(frameCount, schedule.spatialTimes.length),
     orientations: turns,
     directions: dirs,
-    layers: layers.length,
+    layers: dirs > 0 ? layers.length : 0,
     instances: plan0.instances.length,
     anchors,
-    layerIdChars: layers.reduce((n, l) => n + l.id.length, 0),
+    layerIdChars: dirs > 0 ? layers.reduce((n, l) => n + l.id.length, 0) : 0,
     nameChars: plan0.instances.reduce(
       (n, i) =>
         n + i.name.length + i.anchors.reduce((m, a) => m + a.name.length, 0),
@@ -2630,16 +2648,18 @@ function produceNow(req: ProduceRequest): ProduceResult {
   if (!Number.isSafeInteger(sprites) || estimate > MANIFEST_CHAR_LIMIT)
     return bad(
       "production.too-large",
-      `${schedule.count} frames x ${turns} orientations x ${dirs} directions x ${layers.length} layers (${sprites} sprites) need a manifest of about ${estimate} characters, more than one JSON document can be built (${MANIFEST_CHAR_LIMIT}); lower the profile's fps, use fewer orientations or directions, or produce a shorter clip`,
+      `${frameCount} frames x ${turns} orientations x ${dirs} directions x ${layers.length} layers (${sprites} sprites) and ${schedule.spatialTimes.length} spatial times need a manifest of about ${estimate} characters, more than one JSON document can be built (${MANIFEST_CHAR_LIMIT}); lower the profile's fps, use fewer orientations or directions, or produce a shorter clip`,
     );
   if (session && motion.domain) {
-    const last = schedule.at(schedule.count - 1).timeSeconds;
+    const last = schedule.steps.at(-1)?.time ?? 0;
     for (const t of [0, last]) {
       const problem = timeProblem(motion.domain, t);
       if (problem) return bad("production.time-invalid", problem);
     }
   }
+  const color = prod.channels.includes("color");
   const depth = prod.depthCompatible;
+  const identity = prod.channels.includes("identity");
   // ---- events (pure)
   let events: ManifestEvent[] = [];
   if (session && duration !== null) {
@@ -2658,6 +2678,25 @@ function produceNow(req: ProduceRequest): ProduceResult {
     }
   }
 
+  // ---- identities and map selections (pure; an unknown reference writes nothing)
+  // Serialized manifest bytes, accumulated from the actual fragments (identifiers and escaped
+  // event payloads included); the fixed parts now, each sample's entries as they are produced.
+  const manifestBudget = new ManifestBudget();
+  let collector: SpatialCollector;
+  try {
+    collector = new SpatialCollector(plan0, prod, deflater(), (v) =>
+      manifestBudget.add(v),
+    );
+  } catch (e) {
+    if (e instanceof ProductionError) return bad(e.code, e.message);
+    throw e;
+  }
+  if (identity && collector.dictionary.components.length > MAX_IDENTITY)
+    return bad(
+      "production.too-large",
+      `${collector.dictionary.components.length} components exceed the ${MAX_IDENTITY} identities of the identity encoding`,
+    );
+
   // ---- destination and permission (nothing created yet)
   let writer: PackageWriter;
   try {
@@ -2671,11 +2710,8 @@ function produceNow(req: ProduceRequest): ProduceResult {
   const dir = req.outputDir;
 
   const bases = basesOf(prod);
-  const widths = pathWidths(schedule.count, turns, dirs, layers.length);
+  const widths = pathWidths(frameCount, turns, dirs, layers.length);
   const instances = newInstances(r.model, plan0);
-  // Serialized manifest bytes, accumulated from the actual fragments (identifiers and escaped
-  // event payloads included); the fixed parts now, each frame's entries as they are produced.
-  const manifestBudget = new ManifestBudget();
   const tooLarge = (): ProductionError =>
     new ProductionError(
       "production.too-large",
@@ -2689,12 +2725,13 @@ function produceNow(req: ProduceRequest): ProduceResult {
       directions: prod.views,
       orientations: prod.orientations,
       lights: prod.lights,
+      components: collector.dictionary.components,
+      regions: collector.dictionary.regions,
     })
   ) {
     const e = tooLarge();
     return bad(e.code, e.message);
   }
-  const frames: FramePlan[] = [];
   const allSprites: ManifestSprite[] = [];
   const warnings: RealizeDiagnostic[] = [...plan0.warnings];
   let more = 0;
@@ -2711,7 +2748,12 @@ function produceNow(req: ProduceRequest): ProduceResult {
   try {
     inProject(r.owned.project, `producing '${req.key}'`, () => {
       try {
-        writer.begin(depth ? ["color", "depth"] : ["color"]);
+        writer.begin([
+          ...(color ? ["color"] : []),
+          ...(depth ? ["depth"] : []),
+          ...(identity ? ["identity"] : []),
+          ...(collector.hasMaps ? ["maps"] : []),
+        ]);
         const ctx = {
           owned: r.owned,
           profile: prod,
@@ -2720,30 +2762,33 @@ function produceNow(req: ProduceRequest): ProduceResult {
           widths,
           writer,
           maxImageBytes: budgets.image,
+          dictionary: identity ? collector.dictionary : null,
         };
-        for (let i = 0; i < schedule.count; i++) {
-          const frame = schedule.at(i);
+        // every distinct time is evaluated once, for sprites and physical facts alike
+        for (const step of schedule.steps) {
           let sampled: ReturnType<typeof readInstances>;
           if (session) {
-            const ev = evaluateAt(r.owned, session, frame.timeSeconds);
-            for (const w of sampleWarnings({
-              time: frame.timeSeconds,
-              ik: ev.ik,
-            }))
+            const ev = evaluateAt(r.owned, session, step.time);
+            for (const w of sampleWarnings({ time: step.time, ik: ev.ik }))
               warn(w);
             sampled = readInstances(r.owned, ev.plan);
           } else sampled = readInstances(r.owned, r.owned.plan);
-          frames.push(frame);
-          allSprites.push(...captureFrame(ctx, frame));
+          const scene = nativeScene(r.owned);
+          if (step.spatial !== null)
+            collector.physical(writer, step.spatial, scene);
+          if (step.frame === null) continue;
+          const frame = schedule.frames[step.frame] as FramePlan;
+          const added = color ? captureFrame(ctx, frame) : [];
+          allSprites.push(...added);
           addSamples(
             instances,
             sampled,
-            i,
+            step.frame,
             bases,
             prod.pixelsPerUnit,
             prod.orientations,
           );
-          const added = allSprites.slice(-turns * dirs * layers.length);
+          collector.visual(writer, step.frame, scene, bases);
           if (
             !manifestBudget.add({
               frame,
@@ -2829,55 +2874,16 @@ function produceNow(req: ProduceRequest): ProduceResult {
   }
 
   // ---- manifest last, only now that every image and the native restoration succeeded
-  const manifest: Manifest = {
-    schemaVersion: MANIFEST_SCHEMA_VERSION,
-    sourceId: plan0.target.id,
-    target: {
-      kind,
-      poseId: plan0.target.pose,
-      animationId: plan0.target.animation,
-    },
-    profileId: prod.id,
-    profile: {
-      projection: "orthographic",
-      pixelsPerUnit: prod.pixelsPerUnit,
-      elevationDegrees: prod.elevation,
-      fps: prod.fps,
-      depthMin: prod.depthRange.min,
-      depthMax: prod.depthRange.max,
-      ambient: prod.ambient,
-      lightingSpace: prod.lightingSpace,
-      lights: prod.lights.map((l) => ({
-        direction: tidyVec(l.unitDirection),
-        intensity: l.intensity,
-      })),
-      channels: prod.channels,
-    },
-    durationSeconds: duration,
-    loop,
-    directions: prod.views.map((v) => ({
-      index: v.index,
-      name: v.name,
-      azimuthDegrees: v.azimuth,
-    })),
-    orientations: prod.orientations.map((o) => ({
-      index: o.index,
-      name: o.name,
-      rotationDegrees: o.rotationDegrees,
-      orientation: o.quaternion.map(tidy) as [number, number, number, number],
-    })),
-    frames,
-    layers: layers.map((l) => ({
-      id: l.id,
-      instanceId: l.instance,
-      name: l.name,
-      sublayer: l.sublayer,
-      priority: l.priority,
-    })),
+  const manifest = manifestOf({
+    plan: plan0,
+    profile: prod,
+    schedule,
     sprites: allSprites,
     events,
     instances,
-  };
+    collector,
+    schemaVersion: MANIFEST_SCHEMA_VERSION,
+  });
   let manifestPath: string;
   try {
     manifestPath = writer.publish(`${JSON.stringify(manifest)}\n`);
@@ -2916,7 +2922,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
       loop,
       channels: prod.channels,
       counts: {
-        frames: frames.length,
+        frames: frameCount,
         orientations: turns,
         directions: dirs,
         layers: layers.length,
@@ -2925,6 +2931,10 @@ function produceNow(req: ProduceRequest): ProduceResult {
         emptySprites: empty,
         colorFiles: allSprites.length - empty,
         depthFiles: depth ? allSprites.length - empty : 0,
+        identityFiles: identity ? allSprites.length - empty : 0,
+        mapFiles: collector.mapFiles,
+        spatialSamples: schedule.spatialTimes.length * turns,
+        components: collector.dictionary.components.length,
         events: events.length,
         bytesWritten: writer.bytes,
       },

@@ -6,7 +6,7 @@
 // Everything here is synchronous (scoped fs sync variants): no await can interleave another
 // selected-project mutation with a capture section, and failure cleanup is straightforward.
 
-import type { ResolvedModel, ResolvedProduction } from "../domain";
+import type { ResolvedProduction } from "../domain";
 import { type Mat3, mulVec } from "../domain/math";
 import { type CameraBasis, cameraBasis } from "../preview/camera";
 import { orientTransform } from "../preview/orientation";
@@ -15,7 +15,6 @@ import {
   encodePngBytes,
   type FramePlan,
   layerId,
-  MANIFEST_FILE,
   type ManifestInstance,
   type ManifestInstanceSample,
   type ManifestSprite,
@@ -26,8 +25,19 @@ import {
   tidyVec,
 } from "../preview/production";
 import { layoutInstance } from "../realize/layout";
-import type { RealizationPlan } from "../realize/plan";
+import {
+  checkDestination,
+  type Destination,
+  type PackageWriter,
+  type PathApi,
+  ProductionError,
+  type ScopedFs,
+  why,
+} from "../spatial/package";
+import type { ProductionLayer } from "../spatial/produce";
+import type { Dictionary, EvaluatedScene } from "../spatial/scene";
 import type { SampledInstance } from "./motion";
+import type { NativeLocator } from "./native";
 import {
   gatherScene,
   lightingOf,
@@ -36,42 +46,19 @@ import {
   type SceneCube,
 } from "./preview";
 import type { Owned } from "./realizer";
+import { worldFrame } from "./solve";
 
-export class ProductionError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    readonly extra: {
-      readonly incomplete?: string;
-      readonly leftover?: readonly string[];
-    } = {},
-  ) {
-    super(message);
-    this.name = "ProductionError";
-  }
-}
+export {
+  type Destination,
+  PackageWriter,
+  ProductionError,
+} from "../spatial/package";
+export {
+  layersOf,
+  newInstances,
+  type ProductionLayer,
+} from "../spatial/produce";
 
-// ---- filesystem ---------------------------------------------------------------------------------------
-
-interface ScopedFs {
-  mkdirSync(path: string, options?: { recursive?: boolean }): unknown;
-  writeFileSync(
-    path: string,
-    data: Uint8Array | string,
-    options?: { flag?: string },
-  ): void;
-  renameSync(from: string, to: string): void;
-  unlinkSync(path: string): void;
-  rmdirSync(path: string): void;
-  statSync(path: string): { isDirectory(): boolean };
-}
-interface PathApi {
-  isAbsolute(p: string): boolean;
-  resolve(...p: string[]): string;
-  dirname(p: string): string;
-  basename(p: string): string;
-  join(...p: string[]): string;
-}
 type RequireNative = (
   name: string,
   options?: {
@@ -86,13 +73,6 @@ type RequireNative = (
 declare const requireNativeModule: RequireNative | undefined;
 const nativeRequire = (): RequireNative | undefined =>
   typeof requireNativeModule === "function" ? requireNativeModule : undefined;
-
-const code = (e: unknown): string | undefined =>
-  typeof e === "object" && e !== null
-    ? (e as { code?: string }).code
-    : undefined;
-const why = (e: unknown): string =>
-  e instanceof Error ? e.message : String(e);
 
 /** Setup instructions returned with every refusal of the filesystem permission. */
 export const PERMISSION_HELP =
@@ -126,14 +106,6 @@ export function requestOutputAccess(
   } catch (e) {
     return { granted: false, folder: scope, reason: why(e) };
   }
-}
-
-/** A prepared, not yet created package destination. */
-export interface Destination {
-  readonly dir: string;
-  readonly parent: string;
-  readonly fs: ScopedFs;
-  readonly path: PathApi;
 }
 
 /**
@@ -184,136 +156,7 @@ export function prepareDestination(
       "production.permission-denied",
       `the plugin has no permission to write in '${parent}'. ${PERMISSION_HELP}`,
     );
-  try {
-    if (!fs.statSync(parent).isDirectory()) throw new Error("not a directory");
-  } catch (e) {
-    throw new ProductionError(
-      "production.parent-missing",
-      `the parent folder '${parent}' of the package does not exist or is not a directory (${why(e)}); create it first. Nothing was written`,
-    );
-  }
-  try {
-    fs.statSync(dir);
-    throw new ProductionError(
-      "production.output-exists",
-      `'${dir}' already exists; production never replaces or merges into an existing path. Choose a new directory name. Nothing was written`,
-    );
-  } catch (e) {
-    if (e instanceof ProductionError) throw e;
-    if (code(e) !== "ENOENT")
-      throw new ProductionError(
-        "production.output-unavailable",
-        `cannot establish whether '${dir}' exists (${why(e)}); nothing was written`,
-      );
-  }
-  return { dir, parent, fs, path };
-}
-
-/**
- * Exclusive creation and publication of one package. Every file and directory this instance
- * created is remembered; `abort` removes exactly those (files first, then empty directories,
- * never recursively) and reports anything it could not remove.
- */
-export class PackageWriter {
-  private readonly files: string[] = [];
-  private readonly dirs: string[] = [];
-  bytes = 0;
-
-  constructor(private readonly dest: Destination) {}
-
-  private abs(rel: string): string {
-    return this.dest.path.join(this.dest.dir, ...rel.split("/"));
-  }
-
-  begin(subdirs: readonly string[]): void {
-    const { fs, dir } = this.dest;
-    try {
-      // Not recursive: an existing path is an error, never merged into.
-      fs.mkdirSync(dir);
-    } catch (e) {
-      throw new ProductionError(
-        code(e) === "EEXIST"
-          ? "production.output-exists"
-          : "production.write-failed",
-        `could not create the package directory '${dir}': ${why(e)}. Nothing was written`,
-      );
-    }
-    this.dirs.push(dir);
-    for (const d of subdirs) {
-      const p = this.abs(d);
-      fs.mkdirSync(p);
-      this.dirs.push(p);
-    }
-  }
-
-  /**
-   * Exclusive create + write. If the write fails after the file came into being (partial content),
-   * the file is this call's own: it is remembered so `abort` removes it or reports it as left over.
-   * EEXIST means the file was someone else's and is never tracked.
-   */
-  private create(p: string, data: Uint8Array | string): void {
-    try {
-      this.dest.fs.writeFileSync(p, data, { flag: "wx" });
-    } catch (e) {
-      if (code(e) !== "EEXIST" && this.exists(p)) this.files.push(p);
-      throw e;
-    }
-    this.files.push(p);
-  }
-
-  private exists(p: string): boolean {
-    try {
-      this.dest.fs.statSync(p);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  write(rel: string, bytes: Uint8Array): void {
-    this.create(this.abs(rel), bytes);
-    this.bytes += bytes.length;
-  }
-
-  /** Manifest last: written to a temporary name, then renamed (a reader never sees a partial one). */
-  publish(json: string): string {
-    const { fs } = this.dest;
-    const final = this.abs(MANIFEST_FILE);
-    const tmp = `${final}.partial`;
-    this.create(tmp, json);
-    fs.renameSync(tmp, final);
-    this.files[this.files.length - 1] = final;
-    this.bytes += json.length;
-    return final;
-  }
-
-  /** Remove what this invocation created. Returns what could not be removed (never conceals). */
-  abort(): { removed: number; leftover: string[] } {
-    const { fs } = this.dest;
-    const leftover: string[] = [];
-    let removed = 0;
-    for (const f of this.files.splice(0).reverse()) {
-      try {
-        fs.unlinkSync(f);
-        removed++;
-      } catch (e) {
-        if (code(e) !== "ENOENT") leftover.push(`${f} (${why(e)})`);
-      }
-    }
-    for (const d of this.dirs.splice(0).reverse()) {
-      try {
-        fs.rmdirSync(d);
-        removed++;
-      } catch (e) {
-        if (code(e) !== "ENOENT") leftover.push(`${d} (${why(e)})`);
-      }
-    }
-    return { removed, leftover };
-  }
-
-  get created(): { files: number; dirs: number } {
-    return { files: this.files.length, dirs: this.dirs.length };
-  }
+  return checkDestination({ dir, parent, fs, path });
 }
 
 let zlibDeflate: ((raw: Uint8Array) => Uint8Array) | null | undefined;
@@ -331,31 +174,6 @@ export function deflater(): ((raw: Uint8Array) => Uint8Array) | undefined {
   return zlibDeflate ?? undefined;
 }
 
-// ---- layers --------------------------------------------------------------------------------------------
-
-export interface ProductionLayer {
-  readonly id: string;
-  readonly instance: string;
-  readonly partition: string;
-  readonly name: string;
-  readonly sublayer: string | null;
-  readonly priority: number;
-}
-
-/** Authored partitions of every instance in plan order (instance, then the appearance's order). */
-export function layersOf(plan: RealizationPlan): ProductionLayer[] {
-  return plan.instances.flatMap((inst) =>
-    inst.partitions.map((p) => ({
-      id: layerId(inst.name, p.id),
-      instance: inst.name,
-      partition: p.id,
-      name: p.layer,
-      sublayer: p.sublayer,
-      priority: p.priority,
-    })),
-  );
-}
-
 // ---- capture -----------------------------------------------------------------------------------------
 
 export interface CaptureContext {
@@ -367,6 +185,8 @@ export interface CaptureContext {
   readonly writer: PackageWriter;
   /** Raw-memory budget for ONE sprite's simultaneous buffers, PNG encoding included (written as captured). */
   readonly maxImageBytes: number;
+  /** Component identities, when the profile requests the identity channel. */
+  readonly dictionary: Dictionary | null;
 }
 
 export const basesOf = (profile: ResolvedProduction): CameraBasis[] =>
@@ -425,6 +245,7 @@ export function captureFrame(
         directionIndex: dirIndex,
         colorPath: null,
         depthPath: null,
+        identityPath: null,
         width: 0,
         height: 0,
         offset: [0, 0],
@@ -446,6 +267,10 @@ export function captureFrame(
           c.maxImageBytes,
           depth,
           orientation.matrix,
+          c.dictionary
+            ? (cube) =>
+                (c.dictionary as Dictionary).idOf(cube.instance, cube.component)
+            : undefined,
         );
       } catch (e) {
         if (e instanceof PreviewError)
@@ -506,6 +331,28 @@ export function captureFrame(
           encodePngBytes(r.width, r.height, r.depthRgba, deflater()),
         );
       }
+      let identityPath: string | null = null;
+      if (c.dictionary && r.identityRgba) {
+        // one lattice and one winner: identity covers exactly the pixels color covers
+        for (let i = 3; i < r.rgba.length; i += 4)
+          if ((r.rgba[i] !== 0) !== (r.identityRgba[i] !== 0))
+            throw new ProductionError(
+              "production.coverage-mismatch",
+              `${layer.id} frame ${frame.index} orientation '${orientation.name}' view '${view.name}': identity and color coverage differ; refusing an inconsistent sprite`,
+            );
+        identityPath = spritePath(
+          "identity",
+          frame.index,
+          turn,
+          dirIndex,
+          layerIndex,
+          c.widths,
+        );
+        c.writer.write(
+          identityPath,
+          encodePngBytes(r.width, r.height, r.identityRgba, deflater()),
+        );
+      }
       sprites.push({
         layerId: layer.id,
         frameIndex: frame.index,
@@ -513,6 +360,7 @@ export function captureFrame(
         directionIndex: dirIndex,
         colorPath,
         depthPath,
+        identityPath,
         width: r.width,
         height: r.height,
         offset: [r.offset[0], r.offset[1]],
@@ -522,34 +370,40 @@ export function captureFrame(
   return sprites;
 }
 
-// ---- instance metadata ------------------------------------------------------------------------------------
+// ---- evaluated physical scene ---------------------------------------------------------------------
 
-export function newInstances(
-  model: ResolvedModel,
-  plan: RealizationPlan,
-): ManifestInstance[] {
-  return plan.instances.map((inst) => {
-    const asset = model.find("asset", inst.asset);
-    const box = (
-      b: { min: readonly number[]; max: readonly number[] } | null,
-    ) =>
-      b
-        ? {
-            min: tidyVec(b.min as [number, number, number]),
-            max: tidyVec(b.max as [number, number, number]),
-          }
-        : null;
-    return {
-      id: inst.name,
-      assetId: inst.asset,
-      rigId: inst.rig,
-      appearanceId: inst.appearance,
-      poseId: inst.pose,
-      bounds: box(asset?.bounds ?? null),
-      footprint: box(asset?.footprint ?? null),
-      samples: [],
-    };
-  });
+/** Cuboids, roots, anchors and bone frames of the current native state, in meters. */
+export function nativeScene(owned: Owned): EvaluatedScene {
+  const cubes = gatherScene(owned);
+  checkMeshes(owned, cubes);
+  return {
+    cubes: cubes.map((q) => ({
+      instance: q.instance,
+      component: q.component,
+      corners: q.exactCorners,
+    })),
+    instances: owned.plan.instances.map((inst) => {
+      const nat = owned.instances.get(inst.name);
+      if (!nat)
+        throw new ProductionError(
+          "production.missing-geometry",
+          `instance '${inst.name}' is not part of this project`,
+        );
+      const bones = new Map(
+        [...nat.bones].map(([name, group]) => [name, worldFrame(group.mesh)]),
+      );
+      const root = inst.bones.find((b) => b.parent === null);
+      return {
+        name: inst.name,
+        root: (root && bones.get(root.name)) || inst.placementFrame,
+        anchors: inst.anchors.map((a) => ({
+          name: a.name,
+          frame: worldFrame((nat.anchors.get(a.name) as NativeLocator).mesh),
+        })),
+        bones,
+      };
+    }),
+  };
 }
 
 /** Append one frame's root/anchor transforms (read from the native frames) and their projections. */

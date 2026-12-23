@@ -334,7 +334,7 @@ async function particleProcesses(
       await expectSameTree(join(out, "window"), join(dir, "window"));
       const read = async (name: string, file = "manifest.json") =>
         JSON.parse(await readFile(join(dir, name, file), "utf8"));
-      expect((await read("window")).schemaVersion).toBe(2);
+      expect((await read("window")).schemaVersion).toBe(3);
       for (const name of ["visual", "pair", "steam"]) {
         const manifest = await read(name);
         expect(manifest.schemaVersion).toBe(1);

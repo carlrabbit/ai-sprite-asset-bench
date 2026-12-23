@@ -48,8 +48,8 @@ export interface Articulated {
   /** The rig to attach to: the authored one, or a copy completed with the derived anchors. */
   readonly rig: RigDef;
   readonly report: Omit<ArticulationReport, "rig" | "contract">;
-  /** Bone and bone-local placement of one flat piece. */
-  place(piece: AssetPiece): {
+  /** Bone and bone-local placement of one flat piece or region of a component. */
+  place(piece: Pick<AssetPiece, "component" | "frame">): {
     bone: string;
     position: Vec3;
     rotation: Vec3;

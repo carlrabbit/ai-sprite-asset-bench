@@ -6,7 +6,7 @@
 import { EDITOR_MAX_STRING_LENGTH } from "../domain/representation";
 import { type CameraBasis, project, type Vec3 } from "./camera";
 
-export const MANIFEST_SCHEMA_VERSION = 2;
+export const MANIFEST_SCHEMA_VERSION = 3;
 /** Manifest file name inside the package directory (written last). */
 export const MANIFEST_FILE = "manifest.json";
 
@@ -334,7 +334,7 @@ export function pathWidths(
  * (channel, frame, orientation, direction, layer).
  */
 export function spritePath(
-  channel: "color" | "depth",
+  channel: "color" | "depth" | "identity",
   frame: number,
   orientation: number,
   direction: number,
@@ -374,6 +374,8 @@ export interface ManifestSprite {
   readonly directionIndex: number;
   readonly colorPath: string | null;
   readonly depthPath: string | null;
+  /** Visible component identity of the same lattice; null unless the channel is requested. */
+  readonly identityPath: string | null;
   readonly width: number;
   readonly height: number;
   readonly offset: readonly [number, number];
@@ -409,6 +411,112 @@ export interface ManifestInstance {
   readonly samples: ManifestInstanceSample[];
 }
 
+// ---- spatial ----------------------------------------------------------------------------------------
+
+export interface ManifestBounds {
+  readonly min: Vec3;
+  readonly max: Vec3;
+}
+
+export interface ManifestComponent {
+  /** Package-local identity (identity images store it; 0 is background). */
+  readonly id: number;
+  readonly instanceId: string;
+  readonly path: string;
+  readonly name: string;
+  readonly assetId: string;
+  readonly parentId: number | null;
+  readonly materials: readonly { id: string; color: string }[];
+  readonly partitions: readonly string[];
+}
+
+export interface ManifestRegion {
+  readonly id: string;
+  readonly instanceId: string;
+  readonly componentId: number;
+  readonly ref: string;
+  readonly kind: "box" | "planar_region" | "face" | "frame";
+  readonly role: string;
+  readonly support: boolean;
+  readonly size: Vec3;
+  readonly carrier: string;
+}
+
+export interface ManifestSpatialSample {
+  readonly timeIndex: number;
+  readonly orientationIndex: number;
+  readonly instances: readonly {
+    readonly instanceId: string;
+    readonly root: ManifestTransform;
+    readonly anchors: readonly (ManifestTransform & {
+      readonly name: string;
+    })[];
+  }[];
+  /** Evaluated world bounds of each component's subtree; null without geometry. */
+  readonly components: readonly {
+    readonly componentId: number;
+    readonly bounds: ManifestBounds | null;
+  }[];
+  readonly regions: readonly (ManifestTransform & {
+    readonly regionId: string;
+    readonly vertices: readonly Vec3[];
+    readonly bounds: ManifestBounds | null;
+  })[];
+}
+
+/** One binary image on an integer lattice; empty maps have no file and zero size. */
+export interface ManifestMapImage {
+  /** Lattice index of the top-left cell (ground) or pixel (sprite). */
+  readonly offset: readonly [number, number];
+  readonly width: number;
+  readonly height: number;
+  /** Number of set cells. */
+  readonly cells: number;
+  readonly path: string | null;
+}
+
+export interface ManifestMapSelection {
+  readonly name: string;
+  readonly componentIds: readonly number[];
+  readonly regionIds: readonly string[];
+}
+
+export interface ManifestSpatial {
+  readonly units: "meters";
+  readonly times: readonly { index: number; timeSeconds: number }[];
+  readonly samples: readonly ManifestSpatialSample[];
+  /** Metric X/Z maps: cell (i, k) is [i, i+1] x [k, k+1] cells from the scene origin. */
+  readonly maps: readonly (ManifestMapSelection & {
+    readonly cellSizeMeters: number;
+    readonly axes: { readonly column: "+x"; readonly row: "+z" };
+    readonly entries: readonly (ManifestMapImage & {
+      readonly timeIndex: number;
+      readonly orientationIndex: number;
+    })[];
+  })[];
+}
+
+export interface ManifestViewIndex {
+  readonly frameIndex: number;
+  readonly orientationIndex: number;
+  readonly directionIndex: number;
+}
+
+export interface ManifestVisual {
+  /** Geometric projections on the sprite lattice, not clipped by visibility or the color crop. */
+  readonly regions: readonly (ManifestViewIndex & {
+    readonly regions: readonly {
+      readonly regionId: string;
+      readonly origin: readonly [number, number];
+      /** Convex outline in pixels; empty for a frame region. */
+      readonly outline: readonly (readonly [number, number])[];
+    }[];
+  })[];
+  readonly maps: readonly (ManifestMapSelection & {
+    readonly entries: readonly (ManifestMapImage & ManifestViewIndex)[];
+  })[];
+}
+
 export interface Manifest {
   readonly schemaVersion: number;
   readonly sourceId: string;
@@ -422,7 +530,7 @@ export interface Manifest {
     readonly projection: "orthographic";
     readonly pixelsPerUnit: number;
     readonly elevationDegrees: number;
-    readonly fps: number;
+    readonly fps: number | null;
     readonly depthMin: number;
     readonly depthMax: number;
     readonly ambient: number;
@@ -459,6 +567,15 @@ export interface Manifest {
   readonly sprites: readonly ManifestSprite[];
   readonly events: readonly ManifestEvent[];
   readonly instances: readonly ManifestInstance[];
+  /** Encoding of identity images, null without the channel. */
+  readonly identity: {
+    readonly encoding: "rgb24";
+    readonly background: 0;
+  } | null;
+  readonly components: readonly ManifestComponent[];
+  readonly regions: readonly ManifestRegion[];
+  readonly spatial: ManifestSpatial;
+  readonly visual: ManifestVisual;
 }
 
 /** Float noise from matrix products removed (1e-9), negative zero normalized. */
@@ -519,7 +636,7 @@ export function estimateManifestBytes(shape: {
   /** Characters of instance ids plus anchor names (repeated once per frame). */
   nameChars: number;
 }): number {
-  const perSprite = 260;
+  const perSprite = 330;
   const perAnchor = 190 + shape.directions * 36;
   const perInstance = 260 + shape.directions * 36;
   return (

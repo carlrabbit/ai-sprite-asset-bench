@@ -134,7 +134,7 @@ const sprite = (
 /** Structural closure every package must satisfy, whatever its content. */
 export async function expectClosedPackage(pkg: Package): Promise<void> {
   const m = pkg.manifest;
-  expect(m.schemaVersion).toBe(2);
+  expect(m.schemaVersion).toBe(3);
   const layerIds = new Set(m.layers.map((l) => l.id));
   const refs = new Set<string>(["manifest.json"]);
   expect(m.sprites.length).toBe(

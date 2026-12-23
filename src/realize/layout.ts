@@ -19,6 +19,7 @@ export interface NativeBone {
 
 export interface NativeCube {
   readonly part: string;
+  readonly component: string;
   readonly partition: string;
   readonly bone: string;
   readonly index: number;
@@ -109,6 +110,7 @@ export function layoutInstance(inst: PlanInstance): NativeInstanceLayout {
     p.boxes.forEach((b, index) => {
       cubes.push({
         part: p.name,
+        component: p.component,
         partition: p.partition,
         bone: p.bone,
         index,

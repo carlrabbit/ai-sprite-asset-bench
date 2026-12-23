@@ -85,6 +85,7 @@ interface ThreeNs {
     matrix: { elements: number[] };
     matrixWorldNeedsUpdate: boolean;
     frustumCulled: boolean;
+    renderOrder: number;
   };
   ShaderMaterial: new (
     p: Record<string, unknown>,
@@ -118,6 +119,7 @@ interface ThreeNs {
     groups: unknown[];
     setAttribute(n: string, a: unknown): void;
     setIndex(i: unknown): void;
+    setDrawRange(start: number, count: number): void;
     dispose(): void;
   };
   BufferAttribute: new (a: Float32Array, n: number) => unknown;
@@ -359,6 +361,14 @@ void main() {
   gl_FragColor = vec4(hi / 255.0, lo / 255.0, 0.0, 1.0);
 }`;
 
+/** Identity fragment shader: the owner's 24-bit number as raw bytes. */
+const IDENTITY_FRAGMENT = `
+precision highp float;
+uniform vec3 code;
+void main() {
+  gl_FragColor = vec4(code, 1.0);
+}`;
+
 // ---- scene gathering -----------------------------------------------------------------------------
 
 export interface SceneCube {
@@ -367,8 +377,16 @@ export interface SceneCube {
   readonly partition: string;
   readonly mesh: Obj3;
   readonly color: readonly [number, number, number];
-  /** World-space corners (physical units). */
+  /** World-space corners (physical units) of the native vertex buffer. */
   readonly corners: readonly Vec3[];
+  /** Owning component path of the cuboid. */
+  readonly component: string;
+  /**
+   * The same corners from the planned box under the evaluated native transform, free of the
+   * vertex buffer's single precision (spatial outputs need exact boundaries). Falls back to
+   * `corners` when the native vertices are not the planned box.
+   */
+  readonly exactCorners: readonly Vec3[];
   /** Prepared appearance detail for some faces of this cube (authoring extension). */
   readonly detail?: readonly BoundFace[];
   readonly detailState?: DetailState;
@@ -424,6 +442,26 @@ export function gatherScene(owned: Owned): SceneCube[] {
         for (const y of [min[1], max[1]])
           for (const z of [min[2], max[2]])
             corners.push(applyMatrix(mesh.matrixWorld, x, y, z));
+      const lo: Vec3 = [0, 1, 2].map(
+        (a) => ((c.from[a] as number) - (c.origin[a] as number)) * HOST_SCALE,
+      ) as unknown as Vec3;
+      const hi: Vec3 = [0, 1, 2].map(
+        (a) => ((c.to[a] as number) - (c.origin[a] as number)) * HOST_SCALE,
+      ) as unknown as Vec3;
+      // a few single-precision ulps of the largest local coordinate
+      const slack =
+        1e-6 * Math.max(1, ...lo.map(Math.abs), ...hi.map(Math.abs));
+      const planned = [0, 1, 2].every(
+        (a) =>
+          Math.abs((lo[a] as number) - (min[a] as number)) <= slack &&
+          Math.abs((hi[a] as number) - (max[a] as number)) <= slack,
+      );
+      const exactCorners: Vec3[] = [];
+      if (planned)
+        for (const x of [lo[0], hi[0]])
+          for (const y of [lo[1], hi[1]])
+            for (const z of [lo[2], hi[2]])
+              exactCorners.push(applyMatrix(mesh.matrixWorld, x, y, z));
       const faces = owned.detail?.cubes.get(
         detailKey(inst.name, c.part, c.index),
       );
@@ -433,6 +471,8 @@ export function gatherScene(owned: Owned): SceneCube[] {
         mesh,
         color: colors.get(c.material) ?? [255, 0, 255],
         corners,
+        component: c.component,
+        exactCorners: planned ? exactCorners : corners,
         ...(faces && owned.detail
           ? { detail: faces, detailState: owned.detail }
           : {}),
@@ -479,6 +519,7 @@ function orientScene(
       },
     } as unknown as Obj3,
     corners: c.corners.map((p) => mulVec(s, p)),
+    exactCorners: c.exactCorners.map((p) => mulVec(s, p)),
   }));
 }
 
@@ -522,6 +563,8 @@ export interface ViewRender {
   readonly depthOutOfRange?: number;
   /** Covered pixels of the depth pass (equals `covered`: one rasterization lattice). */
   readonly depthCovered?: number;
+  /** Production only: visible component identity (R high, G middle, B low byte, A 255). */
+  readonly identityRgba?: Uint8ClampedArray;
 }
 
 /** Depth channel request: the profile's common range [min, max] in physical units. */
@@ -619,6 +662,8 @@ export function renderView(
   depthSpec?: DepthSpec,
   /** Whole-target rotation about the scene origin, applied to detached copies only. */
   orientation: Mat3 = IDENTITY,
+  /** Identity (1 .. 2^24-1) of a cube's owner; requests the identity pass. */
+  identityOf?: (cube: SceneCube) => number,
 ): ViewRender {
   const T = three();
   const turned = !isIdentity(orientation, 0);
@@ -771,6 +816,13 @@ export function renderView(
   const privateGeometries: { dispose(): void }[] = [];
   const drawnDetail = new Set<DetailState>();
   const detailMaterials = new Map<string, ReturnType<typeof makeMaterial>>();
+  // The color pass's draw items in the order the renderer issued them. Replaying that order
+  // gives the identity pass the same winner as color where surfaces coincide.
+  const draws: {
+    readonly cube: SceneCube;
+    readonly geometry: Geometry;
+    readonly group: { start: number; count: number } | null;
+  }[] = [];
   try {
     for (const c of scene) {
       const rot = rotations.get(c.instance) ?? IDENTITY_ROT;
@@ -827,6 +879,17 @@ export function renderView(
       mesh.matrix.elements = [...c.mesh.matrixWorld.elements];
       mesh.matrixWorldNeedsUpdate = true;
       mesh.frustumCulled = false;
+      if (identityOf)
+        (mesh as { onBeforeRender?: unknown }).onBeforeRender = (
+          _r: unknown,
+          _s: unknown,
+          _c: unknown,
+          drawn: Geometry,
+          _m: unknown,
+          group: { start: number; count: number } | null,
+        ) => {
+          draws.push({ cube: c, geometry: drawn, group });
+        };
       sceneGraph.add(mesh);
     }
 
@@ -981,7 +1044,64 @@ export function renderView(
         depthCovered: dCovered,
       };
     }
-    // both passes and their readbacks happened on a live context, or nothing is returned
+    let identityRgba: Uint8ClampedArray | undefined;
+    if (identityOf) {
+      const identityGraph = new T.Scene();
+      const byId = new Map<number, unknown>();
+      draws.forEach((draw, order) => {
+        const id = identityOf(draw.cube);
+        let material = byId.get(id);
+        if (!material) {
+          const made = new T.ShaderMaterial({
+            vertexShader: VERTEX,
+            fragmentShader: IDENTITY_FRAGMENT,
+            uniforms: {
+              code: {
+                value: new T.Vector3(
+                  ((id >>> 16) & 255) / 255,
+                  ((id >>> 8) & 255) / 255,
+                  (id & 255) / 255,
+                ),
+              },
+            },
+            blending: T.NoBlending,
+            side: T.DoubleSide,
+            depthTest: true,
+            depthWrite: true,
+            transparent: false,
+          });
+          depthMaterials.push(made);
+          byId.set(id, made);
+          material = made;
+        }
+        let geometry: unknown = draw.geometry;
+        if (draw.group) {
+          const g = new T.BufferGeometry();
+          g.setAttribute("position", draw.geometry.attributes.position);
+          g.setIndex(draw.geometry.index);
+          g.setDrawRange(draw.group.start, draw.group.count);
+          privateGeometries.push(g);
+          geometry = g;
+        }
+        const mesh = new T.Mesh(geometry, material);
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.elements = [...draw.cube.mesh.matrixWorld.elements];
+        mesh.matrixWorldNeedsUpdate = true;
+        mesh.frustumCulled = false;
+        mesh.renderOrder = order;
+        identityGraph.add(mesh);
+      });
+      r.setClearColor(0x000000, 0);
+      r.render(identityGraph, camera);
+      const draw = new Uint8Array(crop.width * crop.height * 4);
+      r.readRenderTargetPixels(target, 0, 0, crop.width, crop.height, draw);
+      identityRgba = new Uint8ClampedArray(draw.length);
+      for (let y = 0; y < crop.height; y++) {
+        const src = (crop.height - 1 - y) * stride;
+        identityRgba.set(draw.subarray(src, src + stride), y * stride);
+      }
+    }
+    // every pass and readback happened on a live context, or nothing is returned
     requireContext(r);
     return {
       width: crop.width,
@@ -990,6 +1110,7 @@ export function renderView(
       rgba,
       covered,
       ...depth2,
+      ...(identityRgba ? { identityRgba } : {}),
     };
   } finally {
     r.setRenderTarget(null);
