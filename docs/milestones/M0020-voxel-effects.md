@@ -1,12 +1,16 @@
 # Milestone — Voxel-based visual effects and particle authoring
 
 **ID:** M0020
-**State:** ready — owner-authorized independent implementation; final CLI integration follows M0022
+**State:** ready — accepted independent implementation; final baseline consolidation and CLI integration
 **Type:** feature
 **Date:** 2026-12-22
 **Product baseline:** main 6103d520169783c6e9f14bbb0537bb42f5fd5f67 (accepted M0021, PR #27)
 **Branch:** planning/M0020-voxel-effects (PR #26; implement on this branch from the authorized handoff revision)
-**Execution order:** owner decision 2026-12-22: start M0020 now on accepted M0021, concurrently with M0022 (PR #28). Deliver independent particle authoring/domain/evaluation, renderer, production and reference work first. Defer the changing CLI/host/transport integration surface until accepted M0022 is incorporated by the planner. Do not merge either PR, change M0022, add MCP adapters, or implement a second managed host. Use separate checkout/worktree and owned profiles/build/output directories if working concurrently.
+**Historical execution order:** owner decision 2026-12-22: start M0020 now on accepted M0021, concurrently with M0022 (PR #28). Deliver independent particle authoring/domain/evaluation, renderer, production and reference work first. Defer the changing CLI/host/transport integration surface until accepted M0022 is incorporated by the planner. Do not merge either PR, change M0022, add MCP adapters, or implement a second managed host. Use separate checkout/worktree and owned profiles/build/output directories if working concurrently.
+
+## Final integration amendment — 2026-12-23 (operative)
+
+Accepted M0022/M0023 merged via PR #31 at main `2aa6cc63648d475131c84a5f370968417a199e2e`. Independent particle implementation at `10be6a356cfa52c27549b568917b6d6d1d13c031` accepted after F1–F3 review; owner accepted all four visuals. [Seed G](seeds/M0020-particle-design.md#g--final-integration-amendment-2026-12-23) is the normative integration amendment and supersedes earlier sequencing, bridge and validation instructions. Owner authorizes one round of local baseline merge (conflicted PR #32) and remaining AC-05 implementation. Planner source/entrypoint reconciliation is done; implementer owns conflict resolution and integrated verification. No merge into main or closure. Preserve accepted core and visual contracts. Final baseline is pinned above; record actual merged revision in ledger.
 
 ## Implementation responsibility
 
@@ -36,12 +40,12 @@ In scope: the three typed reusable effect definitions and source validation/disc
 
 - **PRE-01:** Owner decisions and initial research recorded (done).
 - **PRE-02:** Detailed contract, source/change-impact analysis, recommended design and references/numerical oracles prepared and planner-reviewed (done in this planning revision; see PRE-03).
-- **PRE-03:** Integrate accepted M0022 into this branch; revalidate actual managed CLI/host, bridge, catalog/source and affected test entrypoints against both seeds, update baseline SHA and precise final validation invocation; reconcile final integration scope before AC-05 completion (planner pending; not a start gate).
+- **PRE-03:** Planner inspected accepted M0022/M0023 entrypoints and seeded final integration (done); actual local baseline merge and conflict reconciliation are the first implementer step under AC-05.
 - **AC-01:** Parameterized static single-voxel visual, emitter and effect declarations with provenance/dependency validation and reusable discovery/catalog. Static visual only; no physical semantics.
 - **AC-02:** Registered RGBA-only static particle sprite assets and effect resource+metadata publication, orientation/view indexing, metadata/alpha rules, dedup and atomic output. No published depth or physical fields.
 - **AC-03:** Declarative emitter/effect metadata with rate/burst/distributions/weighted selection, finite/infinite repetition, motion, normalized-age curves, animation of emitter parameters and appropriate validation/resolution.
 - **AC-04:** Deterministic absolute-time evaluation and actual attachment/native sample lifecycle (both independent and attached behavior), stable identity/randomness, motion and birth/death semantics, no per-particle native geometry.
-- **AC-05:** Integrated managed CLI + direct executable test route, help/reference and bridge schemas, discovery/resolve/evaluate/preview/produce/batch as appropriate; no MCP resurrection. Preserve source, output and host boundaries. Existing scene preview integration remains the target. Native operation/preview delivery may proceed now; changing CLI/managed-host/transport wiring and managed CLI verification wait for PRE-03.
+- **AC-05:** Complete baseline reconciliation and managed CLI, file handoff, source selection, help/reference, native dispatch and real mixed batch/preview/evaluation verification as specified in seed G. Preserve physical commands and owned lifecycle; no MCP.
 - **AC-06:** Four reference effects as seeded (smoke, campfire, water splash, animated steam valve); numerical evidence and compact visual artifacts suitable for planner and owner acceptance.
 - **AC-07:** Correct particle rendering per-pixel depth/alpha and intended existing scene preview with physical context, including registration/empty frames/APNG and unchanged opaque output. Document and reconcile owner-permitted fallback only if actually needed.
 - **REV-01:** Planner source and evidence review, required owner visual acceptance of effects; focused corrections if necessary.
@@ -63,4 +67,4 @@ AGENTS.md, README.md, docs/PROJECT-GUIDANCE.md, docs/ENGINEERING.md, docs/specs/
 
 ## Readiness disposition
 
-Detailed design reviewed against M0021 and inspected M0022 migration; owner expressly authorized starting independent M0020 implementation now despite the integration sequencing dependency. PRE-03 is a final integration dependency, not a start gate. AC-05 remains pending to the extent it requires accepted M0022; do not claim milestone complete or mark AC-05 done until actual managed CLI integration and verification are delivered. If independent work is finished and M0022 is still unavailable, preserve evidence and report exact remaining integration dependency rather than adding obsolete adapters or waiting idly during useful work. No implementation or native verification performed by planner.
+Ready for final consolidation and integration under seed G. No remaining external milestone dependency. Planner has inspected the accepted source entrypoints but has not merged conflicted branches, compiled or run native tests. Final technical review and documentation closure remain pending.
