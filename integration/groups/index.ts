@@ -14,6 +14,7 @@ import { motion } from "./motion";
 import { oriented } from "./oriented";
 import { orientedMotion } from "./oriented-motion";
 import { orientedReference } from "./oriented-reference";
+import { particles } from "./particles";
 import { persistence } from "./persistence";
 import { pose } from "./pose";
 import { preview } from "./preview";
@@ -37,6 +38,7 @@ export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   authoring,
   articulation,
   rotation,
+  particles,
   oriented: async (ctx) => {
     // Productions refuse to replace existing files: start from an empty review folder.
     await rm(ORIENTED_REVIEW_DIR, { recursive: true, force: true });

@@ -36,6 +36,15 @@ import {
   releaseOperation,
 } from "./operations";
 import { writeNewFile } from "./outputs";
+import {
+  checkParticleArgs,
+  evaluateParticlesOperation,
+  isParticle,
+  type ParticleSelection,
+  particleTimes,
+  previewParticlesOperation,
+  produceParticlesOperation,
+} from "./particles";
 import { number, numbers } from "./select";
 import { evaluateSelection } from "./worker";
 import type { Evaluation } from "./worker-entry";
@@ -117,6 +126,10 @@ export function checkManagedArgs(command: ManagedCommand, p: Parsed): void {
       throw new UsageError(
         `'--${flag}' is not an option of ${command}; see '${command} --help'`,
       );
+  if (isParticle(p)) {
+    checkParticleArgs(command, p);
+    return;
+  }
   const use = one(p, "use");
   const spec = one(p, "spec");
   const sources = many(p, "source");
@@ -146,6 +159,10 @@ export function checkManagedArgs(command: ManagedCommand, p: Parsed): void {
   one(p, "animation");
   one(p, "pose");
   if (command === "evaluate") {
+    if (has(p, "profile"))
+      throw new UsageError(
+        "'--profile' is not an option of evaluate for a physical target",
+      );
     one(p, "out");
     evaluateRequest(p);
     return;
@@ -342,6 +359,7 @@ export function errorInfo(e: unknown, signal?: AbortSignal): ErrorInfo {
 }
 
 type Resolved = Extract<Evaluation, { ok: true }>;
+type Physical = Extract<Resolved, { realize: unknown }>;
 export type Resolve = (
   job: ManagedJob,
   signal: AbortSignal,
@@ -365,8 +383,18 @@ async function execute(
   outcome: JobOutcome,
   signal: AbortSignal,
 ): Promise<void> {
+  if ("particles" in resolved)
+    return executeParticles(
+      client,
+      job,
+      resolved.particles,
+      io,
+      outcome,
+      signal,
+    );
+  const physical: Physical = resolved;
   const p = job.parsed;
-  const profile = one(p, "profile") ?? resolved.defaultProfile;
+  const profile = one(p, "profile") ?? physical.defaultProfile;
   const out = one(p, "out");
   if (job.command === "produce" && !profile)
     throw new OperationError(
@@ -374,12 +402,12 @@ async function execute(
       "this target has no default production profile; give --profile",
     );
   const key = `cli:${randomUUID()}`;
-  const target = resolved.realize.target;
+  const target = physical.realize.target;
   signal.throwIfAborted();
   await realizeOperation(
     client,
     {
-      ...resolved.realize,
+      ...physical.realize,
       key,
       ...(has(p, "static-inspection")
         ? { options: { staticInspection: true } }
@@ -388,7 +416,7 @@ async function execute(
     signal,
   );
   signal.throwIfAborted();
-  const diagnostics = (resolved.authored as { diagnostics?: unknown[] })
+  const diagnostics = (physical.authored as { diagnostics?: unknown[] })
     ?.diagnostics;
   const notes = diagnostics?.length ? { diagnostics } : {};
   const described = { target, ...notes };
@@ -438,6 +466,66 @@ async function execute(
   outcome.status = "done";
   signal.throwIfAborted();
   await releaseOperation(client, key, signal);
+}
+
+/** A particle job: its context, if any, is realized once around the one particle operation. */
+async function executeParticles(
+  client: Caller,
+  job: ManagedJob,
+  selection: ParticleSelection,
+  io: ManagedIo,
+  outcome: JobOutcome,
+  signal: AbortSignal,
+): Promise<void> {
+  const p = job.parsed;
+  const out = one(p, "out");
+  const { contextRealize, target } = selection;
+  const key = contextRealize ? `cli:${randomUUID()}` : undefined;
+  signal.throwIfAborted();
+  if (contextRealize)
+    await realizeOperation(client, { ...contextRealize, key }, signal);
+  signal.throwIfAborted();
+  if (job.command === "produce") {
+    const dir = resolve(io.cwd, out as string);
+    const produced = await produceParticlesOperation(
+      client,
+      selection,
+      key,
+      dir,
+      signal,
+    ).catch((e) => {
+      throw uncertain(e, dir);
+    });
+    outcome.result = { target, ...produced };
+  } else if (job.command === "evaluate") {
+    const evaluation = await evaluateParticlesOperation(
+      client,
+      selection,
+      key,
+      particleTimes(p),
+      signal,
+    );
+    signal.throwIfAborted();
+    if (out === undefined) outcome.result = { evaluation };
+    else {
+      const file = resolve(io.cwd, out);
+      const w = await writeNewFile(file, `${JSON.stringify(evaluation)}\n`);
+      if (!w.ok) throw new OperationError(w.code, w.message);
+      outcome.result = { file };
+    }
+  } else {
+    const written = await previewParticlesOperation(
+      client,
+      selection,
+      key,
+      { cwd: io.cwd, out: out as string, overwrite: has(p, "overwrite") },
+      signal,
+    );
+    outcome.result = { target, ...written };
+  }
+  outcome.status = "done";
+  signal.throwIfAborted();
+  if (key !== undefined) await releaseOperation(client, key, signal);
 }
 
 export interface RunDependencies {

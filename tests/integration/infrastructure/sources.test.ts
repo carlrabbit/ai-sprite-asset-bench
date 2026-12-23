@@ -91,6 +91,7 @@ async function evaluate(dir: string, sources: string[]) {
 async function select(dir: string, sources: string[]): Promise<Bundle> {
   const r = await evaluate(dir, sources);
   if (!r.ok) throw new Error(`${r.code}: ${r.message}`);
+  if (!("realize" in r)) throw new Error("expected a physical selection");
   return r.realize.bundle as Bundle;
 }
 const ids = (b: Bundle): string[] => b.declarations.map((d) => d.id).sort();

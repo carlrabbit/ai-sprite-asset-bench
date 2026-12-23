@@ -116,3 +116,7 @@ Native FABRIK still solves position. The scheduler treats terminal orientation a
 ## General rigid orientation (M0021)
 
 Physical resolution composes rigid matrices over local integer voxel geometry; occupied bounds use actual solid boxes under the final frame. Appearance wire 3 shares region grids and binds integer mappings in target-local coordinates, cancelling common ancestor transforms. Manifest schema 2 carries explicit production orientation samples; the renderer transforms evaluated copies about the scene origin without native mutation or motion reevaluation. See [M0021](milestones/M0021-general-rotation.md).
+
+## Particle execution (M0020)
+
+[Particle contract](PARTICLES.md): pure authoring and evaluation in src/particles and src/author; native attachment sampling and per-pixel composition in src/plugin/particles.ts. Existing managed CLI and CDP/file handoff dispatch particle operations. Context-free operations create no project; attached effects reuse owned physical context. No second host or transport.

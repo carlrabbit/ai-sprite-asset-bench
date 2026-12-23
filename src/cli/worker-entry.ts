@@ -3,6 +3,12 @@
 
 import { AuthoringError } from "../authoring/types";
 import { parseArgs, UsageError } from "./args";
+import { OperationError } from "./channel";
+import {
+  isParticle,
+  type ParticleSelection,
+  particleSelection,
+} from "./particles";
 import { authoredSummary, loadReg, realizeRequest, select } from "./select";
 import { MARK } from "./worker";
 
@@ -14,6 +20,7 @@ export interface EvaluationRequest {
 }
 
 export type Evaluation =
+  | { readonly ok: true; readonly particles: ParticleSelection }
   | {
       readonly ok: true;
       readonly realize: ReturnType<typeof realizeRequest>;
@@ -31,6 +38,8 @@ export type Evaluation =
 
 async function evaluate(request: EvaluationRequest): Promise<Evaluation> {
   const p = parseArgs(request.args);
+  if (isParticle(p))
+    return { ok: true, particles: await particleSelection(request, p) };
   const reg = await loadReg(request, p);
   const chosen = select(request, p, reg);
   const authored = authoredSummary(chosen);
@@ -58,7 +67,7 @@ if (import.meta.main) {
     result = {
       ok: false,
       code:
-        e instanceof AuthoringError
+        e instanceof AuthoringError || e instanceof OperationError
           ? e.code
           : e instanceof UsageError
             ? "usage"

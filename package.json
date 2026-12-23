@@ -18,7 +18,7 @@
   },
   "scripts": {
     "build": "bun run scripts/build.ts",
-    "typecheck": "tsc -p tsconfig.json && tsc -p src/domain/tsconfig.json && tsc -p src/realize/tsconfig.json && tsc -p src/preview/tsconfig.json && tsc -p src/authoring/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/domain/tsconfig.json && tsc -p src/realize/tsconfig.json && tsc -p src/preview/tsconfig.json && tsc -p src/authoring/tsconfig.json && tsc -p src/particles/tsconfig.json",
     "lint": "biome check .",
     "format": "biome format --write .",
     "test:unit": "bun test tests/unit",

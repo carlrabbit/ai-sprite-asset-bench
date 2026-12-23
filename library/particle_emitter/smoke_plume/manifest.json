@@ -1,0 +1,7 @@
+{
+  "id": "particle_emitter.smoke_plume",
+  "kind": "particle_emitter",
+  "summary": "Three seconds of rising, billowing gray smoke voxels that grow and fade.",
+  "uses": ["particle_visual.voxel"],
+  "source": "emitter.ts#smokePlume"
+}

@@ -69,6 +69,8 @@ export function openSession(ctx: GroupContext): Session {
       });
       if (!resolved.ok)
         throw new OperationError(resolved.code, resolved.message);
+      if ("particles" in resolved)
+        throw new Error("this session command realizes physical targets only");
       await realizeOperation(channel, {
         ...resolved.realize,
         key,

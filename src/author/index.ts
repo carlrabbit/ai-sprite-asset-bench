@@ -25,6 +25,7 @@ export {
 } from "./config";
 export * from "./motion";
 export { generatedDefinitions } from "./origin";
+export * from "./particles";
 export * from "./physical";
 export * from "./retarget";
 export * from "./values";

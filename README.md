@@ -35,3 +35,7 @@ bun run asset -- batch --file .tmp/jobs.json
 ```
 
 See [physical authoring](docs/PHYSICAL-AUTHORING.md) and [authoring guide](docs/AUTHORING.md).
+
+## Voxel visual effects (M0020)
+
+[Particle authoring and production](docs/PARTICLES.md) delivers visual-only RGBA resources, declarative emitters/effects and deterministic native previews, including animated attachments. Runtime simulation belongs to the engine. Use `bun run asset -- reference particles --format markdown`.

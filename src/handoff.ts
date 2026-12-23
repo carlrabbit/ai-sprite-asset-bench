@@ -9,6 +9,9 @@ export const LOCAL_OPERATIONS = [
   "preview",
   "produce",
   "release",
+  "evaluateParticles",
+  "previewParticles",
+  "produceParticles",
 ] as const;
 export type LocalOperation = (typeof LOCAL_OPERATIONS)[number];
 

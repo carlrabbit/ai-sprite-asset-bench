@@ -43,6 +43,12 @@ import {
   runJobs,
 } from "./managed";
 import {
+  checkParticleArgs,
+  describeSelection,
+  isParticle,
+  resolveSelection,
+} from "./particles";
+import {
   ReferenceTopicError,
   TOPICS,
   topicByName,
@@ -120,6 +126,28 @@ function propPredicate(text: string): {
     op: op as PropertyOp,
     value: (typeof v === "object" ? raw : v) as Scalar,
   };
+}
+
+/** `resolve` and `inspect` of a particle target: the logical closure, without an editor. */
+function particleMetadata(
+  io: Io,
+  command: "resolve" | "inspect",
+  p: Parsed,
+): number {
+  checkParticleArgs(command, p);
+  const resolved = resolveSelection(io, p);
+  const bundleOut = one(p, "bundle-out");
+  if (bundleOut) {
+    mkdirSync(dirname(resolve(io.cwd, bundleOut)), { recursive: true });
+    writeFileSync(
+      resolve(io.cwd, bundleOut),
+      `${JSON.stringify(resolved.bundle)}\n`,
+    );
+  }
+  return ok(
+    io,
+    describeSelection(resolved, command === "inspect" || has(p, "detail")),
+  );
 }
 
 /** Run one source-based command against an editor owned by this invocation. */
@@ -451,6 +479,12 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         if (!id)
           return fail(io, "usage", "compatible needs a reusable id", {}, 2);
         const reg = await loadReg(io, p);
+        if (reg.library.byId.get(id)?.manifest.kind.startsWith("particle_"))
+          return fail(
+            io,
+            "compatible.not-physical",
+            `'${id}' is a particle definition: it has no physical size, regions or fits`,
+          );
         const req: Requirement[] = [];
         const fits = one(p, "fits");
         if (fits) {
@@ -496,6 +530,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       }
       case "resolve":
       case "inspect": {
+        if (isParticle(p)) return particleMetadata(io, cmd, p);
         const reg = await loadReg(io, p);
         const chosen = select(io, p, reg);
         if (chosen.kind === "scene" && !chosen.authored) {

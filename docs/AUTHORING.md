@@ -59,3 +59,7 @@ Select physicalAsset exports or compositions with physical instances; qualified 
 See [coordinated gondola/bottle motion](../productions/m0018/incident.ts) for independent root-only rigs, pivot-compensated transforms, shelf-relative motion followed by independent flight, and synchronized composition. See [cyclic running](../productions/m0018/run.ts) for reuse of the unchanged M0017 worker and exact rig contract, phase-based IK targets, procedural foot pitch and FK upper-body motion. Both use existing APIs and registered sprite production. The in-place run has nominal travel speed 2.0468 m/s. See [review evidence](research/references/M0018-animation-review/).
 
 For motion design, mechanism selection, retargeting and a technique-oriented reference index, see [Animation authoring](ANIMATION.md).
+
+## Visual effects
+
+Use `reference particles` and [particle authoring](PARTICLES.md). Select one source module with --particle or --effect; resolve/inspect are host-free, preview/evaluate/produce own the host. Batch may mix physical and particle production.

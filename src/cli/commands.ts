@@ -69,6 +69,27 @@ const SOURCE_OPTIONS: readonly OptionDef[] = [
   opt("pose", "static pose (asset targets)", "<name>"),
 ];
 
+/** Options choosing a particle target of one `--source` module. */
+const PARTICLE_OPTIONS: readonly OptionDef[] = [
+  opt(
+    "particle",
+    "a particle visual exported by the one --source module",
+    "<export>",
+  ),
+  opt(
+    "effect",
+    "a particle effect exported by the one --source module",
+    "<export>",
+  ),
+];
+const PARTICLE_PROFILE = opt(
+  "profile",
+  "production profile; for particles a profile export of the source or module.ts#export (omit when the source exports exactly one)",
+  "<id>",
+);
+const PARTICLE_NOTE =
+  "Particle targets (--source <module.ts> with --particle or --effect) take no model, asset, composition, motion or scale options.";
+
 const SELECTION = [...MODEL_OPTIONS, ...SOURCE_OPTIONS];
 
 const MANAGED_NOTE =
@@ -189,9 +210,12 @@ export const COMMANDS: readonly CommandDef[] = [
       "resolve --use <id>",
       "resolve --spec <source.ts#export>",
       "resolve --source <source.ts> (--asset <key> | --composition <name>)",
+      "resolve --source <source.ts> (--particle <export> | --effect <export>) [--profile <id>]",
     ],
     options: [
       ...SELECTION,
+      ...PARTICLE_OPTIONS,
+      PARTICLE_PROFILE,
       opt("detail", "include every piece"),
       opt(
         "bundle-out",
@@ -199,7 +223,11 @@ export const COMMANDS: readonly CommandDef[] = [
         "<file.json>",
       ),
     ],
-    examples: ["resolve --use model.window.frame --param width_cm=240"],
+    notes: [PARTICLE_NOTE],
+    examples: [
+      "resolve --use model.window.frame --param width_cm=240",
+      "resolve --source productions/particle_reference/smoke.ts --effect smoke --profile review",
+    ],
   },
   {
     name: "inspect",
@@ -208,6 +236,7 @@ export const COMMANDS: readonly CommandDef[] = [
     usage: ["inspect <model or source selection> [--component path ...]"],
     options: [
       ...SELECTION,
+      ...PARTICLE_OPTIONS,
       opt("component", "component path; repeatable", "<path>"),
       opt("region", "region reference; repeatable", "<ref>"),
       opt("profile", "project the selection through this profile", "<id>"),
@@ -233,13 +262,16 @@ export const COMMANDS: readonly CommandDef[] = [
     group: "Production and preview",
     summary: "write the sprite package of a selection",
     usage: ["produce <model or source selection> --out <new directory>"],
-    options: [...PRODUCE_OPTIONS, ...SELECTION],
+    options: [...PRODUCE_OPTIONS, ...SELECTION, ...PARTICLE_OPTIONS],
     notes: [
       "Existing destinations are never replaced or merged; manifest.json is written last.",
+      "A particle visual or effect writes a particle package: color-only sprites, manifest.json and, for an effect, effect.json. --profile names a particle profile.",
+      PARTICLE_NOTE,
       MANAGED_NOTE,
     ],
     examples: [
       "produce --use model.window.frame --param width_cm=240 --out .tmp/window",
+      "produce --source productions/particle_reference/smoke.ts --effect smoke --profile review --out .tmp/smoke",
     ],
   },
   {
@@ -253,6 +285,7 @@ export const COMMANDS: readonly CommandDef[] = [
     options: [
       ...PREVIEW_OPTIONS,
       ...SELECTION,
+      ...PARTICLE_OPTIONS,
       opt(
         "static-inspection",
         "realize a composition without evaluating motion",
@@ -260,6 +293,8 @@ export const COMMANDS: readonly CommandDef[] = [
     ],
     notes: [
       "Existing files are refused unless --overwrite is given.",
+      "Particle targets: one --time (default 0) or one --animate interval (default 0 to the effect's end; an endless effect needs --to), with --views and --orientations; a visual has no time. No --times or --sheet.",
+      PARTICLE_NOTE,
       MANAGED_NOTE,
     ],
     examples: [
@@ -281,8 +316,11 @@ export const COMMANDS: readonly CommandDef[] = [
       opt("events", "event occurrences in a closed interval", "from,to"),
       opt("out", "write the result to a NEW file", "<file.json>"),
       ...SELECTION,
+      ...PARTICLE_OPTIONS,
+      PARTICLE_PROFILE,
     ],
     notes: [
+      "A particle effect (--effect) takes --times and --out only; it reports the living particles at each time, in order, repeats included.",
       "The target must be animated: an asset with --animation, or a composition with motion.",
       "Without --out the result is {ok, evaluation}; with it, the file holds the evaluation and stdout names the file.",
       MANAGED_NOTE,

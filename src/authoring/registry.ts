@@ -168,7 +168,8 @@ export function loadRegistry(
     const e = entry(id);
     if (!e || ["material", "palette"].includes(e.manifest.kind)) return [];
     const value = load(e) as { $def?: string; config?: never };
-    if (value.$def === "model") return [];
+    // a fixed particle definition has no parameters; a family declares its configuration
+    if (value.$def === "model" || e.manifest.kind === value.$def) return [];
     if (!value.config) wrong(e, "a definition with a configuration schema");
     return paramSpecs(value.config as never);
   };

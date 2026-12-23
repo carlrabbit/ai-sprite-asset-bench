@@ -1,0 +1,7 @@
+{
+  "id": "particle_effect.smoke_plume",
+  "kind": "particle_effect",
+  "summary": "Standalone smoke plume: narrow and dark at the base, billowing and dispersing above.",
+  "uses": ["particle_emitter.smoke_plume"],
+  "source": "effect.ts#smoke"
+}

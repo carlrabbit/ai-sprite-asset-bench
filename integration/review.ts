@@ -25,3 +25,12 @@ export const ROTATION_REVIEW_DIR = join(
   "references",
   "M0021-rotation-review",
 );
+
+/** Tracked reference particle APNGs, contact sheet and numerical evidence (M0020). */
+export const PARTICLE_REVIEW_DIR = join(
+  resolve(import.meta.dir, ".."),
+  "docs",
+  "research",
+  "references",
+  "M0020-particle-review",
+);

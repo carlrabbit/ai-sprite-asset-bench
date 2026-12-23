@@ -1,0 +1,6 @@
+{
+  "id": "particle_visual.voxel",
+  "kind": "particle_visual",
+  "summary": "Visual-only single voxel particle: side, static aspect, color and base opacity.",
+  "source": "visual.ts#voxel"
+}

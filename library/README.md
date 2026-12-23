@@ -27,3 +27,7 @@ A reusable solves a meaningful in-house modeling problem independently of its fi
 Assign the resulting object's primary canonical category and relevant facets deliberately; don't infer them from child models, inherit local preferences dynamically, or extend the vocabulary during production. Use a suitable broader category when no narrower existing category fits. Distinguish classification (window), descriptive property (double-glazed, if true), configuration (width), local intent (this storefront), derived occupied bounds, and an authored opening interface. Classify selectively and truthfully; use soft preferences for artistic selection and actual resolved interfaces for required fit.
 
 Keep the manifest near its source with stable semantic IDs; use compact complete scalar/list property values on one line, deterministic ordering and compact tuples per the [physical specification](../docs/specs/physical-authoring.md). Parameter metadata comes from the source schema, not a second hand-maintained parameter contract. Regenerate and check the catalog after accepted asset changes; never edit generated records manually.
+
+## Particle reusables
+
+Catalog kinds particle_visual, particle_emitter and particle_effect are visual-only; physical compatibility and fit do not apply. See [particle authoring](../docs/PARTICLES.md) for configured references and selection.

@@ -268,3 +268,119 @@ export function checkProduce(
     warnings: unknown[];
   }>;
 }
+
+// ---- particles --------------------------------------------------------------------------------
+
+export function checkEvaluateParticles(
+  value: unknown,
+  request: Obj,
+): Checked<{ evaluation: Obj }> {
+  const need: Require = requireFor("evaluateParticles");
+  const result = outcome(need, value);
+  if (result.ok) {
+    const { evaluation } = result;
+    need(isObj(evaluation), "evaluation");
+    need(isText(evaluation.target), "evaluation.target");
+    need(isText(evaluation.occurrenceId), "evaluation.occurrenceId");
+    need(Array.isArray(evaluation.frames), "evaluation.frames");
+    const times = request.times as readonly number[];
+    const { samples } = evaluation;
+    need(
+      Array.isArray(samples) && samples.length === times.length,
+      "evaluation.samples",
+    );
+    for (const [i, s] of samples.entries()) {
+      need(isObj(s) && s.time === times[i], `evaluation.samples[${i}].time`);
+      need(Array.isArray(s.particles), `evaluation.samples[${i}].particles`);
+    }
+  }
+  return result as unknown as Checked<{ evaluation: Obj }>;
+}
+
+export interface ParticleImageRecord {
+  readonly view: string;
+  readonly orientation: string;
+  readonly width: number;
+  readonly height: number;
+  readonly offset: readonly number[];
+  readonly pngFile?: string;
+  readonly apngFile?: string;
+  readonly frames?: number;
+  readonly playSeconds?: number;
+}
+export interface ParticleImages {
+  readonly samples: readonly { time: number; particles: number }[];
+  readonly views: readonly ParticleImageRecord[];
+  readonly animations: readonly ParticleImageRecord[];
+}
+
+/** `request`: the preview arguments; the bundle's profile fixes what an unselected list means. */
+export function checkPreviewParticles(
+  value: unknown,
+  request: Obj,
+): Checked<{ preview: ParticleImages }> {
+  const need: Require = requireFor("previewParticles");
+  const result = outcome(need, value);
+  if (result.ok) {
+    const { preview } = result;
+    need(isObj(preview), "preview");
+    need(Array.isArray(preview.samples), "preview.samples");
+    const { profile } = request.bundle as {
+      profile: Record<"views" | "orientations", { name: string }[]>;
+    };
+    const names = (k: "views" | "orientations"): readonly string[] =>
+      (request[k] as string[] | undefined) ?? profile[k].map((x) => x.name);
+    const animated = request.animate !== undefined;
+    const missing = new Set(
+      names("orientations").flatMap((o) =>
+        names("views").map((v) => JSON.stringify([o, v])),
+      ),
+    );
+    const member = animated ? "animations" : "views";
+    const other = preview[animated ? "views" : "animations"];
+    need(Array.isArray(other) && other.length === 0, "preview images");
+    const records = preview[member];
+    need(Array.isArray(records), `preview.${member}`);
+    for (const [i, r] of records.entries()) {
+      const at = `preview.${member}[${i}]`;
+      need(isObj(r), at);
+      need(isNumber(r.width) && isNumber(r.height), `${at} size`);
+      need(isPair(r.offset), `${at}.offset`);
+      if (animated) {
+        need(isText(r.apngFile), `${at}.apngFile`);
+        need(isNumber(r.frames) && isNumber(r.playSeconds), `${at} timing`);
+      } else need(isText(r.pngFile), `${at}.pngFile`);
+      need(
+        missing.delete(JSON.stringify([r.orientation, r.view])),
+        `${at} (repeated or not requested)`,
+      );
+    }
+    need(
+      missing.size === 0,
+      `preview.${member} for every view and orientation`,
+    );
+  }
+  return result as unknown as Checked<{ preview: ParticleImages }>;
+}
+
+export function checkProduceParticles(
+  value: unknown,
+  request: Obj,
+): Checked<{ production: Obj }> {
+  const need: Require = requireFor("produceParticles");
+  const result = outcome(need, value);
+  if (result.ok) {
+    const { production } = result;
+    need(isObj(production), "production");
+    for (const member of ["outputDir", "manifestPath", "target"])
+      need(isText(production[member]), `production.${member}`);
+    for (const member of ["schemaVersion", "resources", "bytesWritten"])
+      need(isNumber(production[member]), `production.${member}`);
+    need(typeof production.effectData === "boolean", "production.effectData");
+    need(
+      production.outputDir === request.outputDir,
+      "production.outputDir (not the requested one)",
+    );
+  }
+  return result as unknown as Checked<{ production: Obj }>;
+}

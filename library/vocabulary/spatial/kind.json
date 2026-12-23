@@ -7,5 +7,8 @@
   {"id":"detailing","definition":"Reusable appearance-only surface operation."},
   {"id":"selection","definition":"Reusable candidate selection operation."},
   {"id":"material","definition":"Reusable material resource."},
-  {"id":"palette","definition":"Reusable palette resource."}
+  {"id":"palette","definition":"Reusable palette resource."},
+  {"id":"particle_visual","definition":"Reusable visual-only voxel particle; no physical semantics."},
+  {"id":"particle_emitter","definition":"Reusable particle emitter."},
+  {"id":"particle_effect","definition":"Reusable particle effect of named emitter instances."}
 ]
