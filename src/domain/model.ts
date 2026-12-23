@@ -115,6 +115,8 @@ export interface ResolvedPart {
   readonly attach: string;
   readonly position: Vec3;
   readonly rotation: Vec3;
+  /** Owning physical component path ("" is the asset root); the part name for hand-declared parts. */
+  readonly component: string;
 }
 export interface ResolvedSublayer {
   readonly name: string;
@@ -150,6 +152,20 @@ export interface Box {
   readonly min: Vec3;
   readonly max: Vec3;
 }
+export type RegionShapeKind = "box" | "planar_region" | "face" | "frame";
+export interface ResolvedRegion {
+  readonly component: string;
+  readonly id: string;
+  readonly kind: RegionShapeKind;
+  readonly role: string;
+  readonly bone: string;
+  /** Region frame in the carrier bone's frame (meters, Euler degrees). */
+  readonly position: Vec3;
+  readonly rotation: Vec3;
+  readonly size: Vec3;
+  readonly support: boolean;
+}
+
 export interface ResolvedAsset extends Declared {
   readonly kind: "asset";
   readonly appearance: DeclId;
@@ -159,6 +175,9 @@ export interface ResolvedAsset extends Declared {
   readonly bounds: Box | null;
   /** XZ extents at Y = 0. */
   readonly footprint: Box | null;
+  /** Component paths in authored preorder, "" first. */
+  readonly components: readonly string[];
+  readonly regions: readonly ResolvedRegion[];
 }
 
 // ---- poses and animations ------------------------------------------------------------------
@@ -303,6 +322,24 @@ export interface ResolvedOrientation {
   /** Unit x y z w, canonical sign. */
   readonly quaternion: Quat;
 }
+export interface ResolvedSelector {
+  readonly instance: string | null;
+  readonly component: string | null;
+  readonly region: string | null;
+}
+export interface ResolvedMap {
+  readonly name: string;
+  readonly space: "ground" | "sprite";
+  /** Meters per cell for ground maps, null for sprite maps. */
+  readonly cellSize: number | null;
+  readonly select: readonly ResolvedSelector[];
+}
+export interface ResolvedSpatial {
+  /** Ascending explicit sample times, or null: the visual frame times. */
+  readonly times: readonly number[] | null;
+  readonly maps: readonly ResolvedMap[];
+}
+
 export interface ResolvedLight {
   readonly direction: Vec3;
   readonly unitDirection: Vec3;
@@ -311,18 +348,24 @@ export interface ResolvedLight {
 export interface ResolvedProduction extends Declared {
   readonly kind: "production";
   readonly projection: "orthographic";
+  /** 0 when the profile has no views. */
   readonly elevation: number;
   readonly viewSource: "directions" | "views";
   readonly views: readonly ResolvedView[];
   /** Never empty; a profile without orientations has the single identity sample. */
   readonly orientations: readonly ResolvedOrientation[];
+  /** 0 when the profile has no views. */
   readonly pixelsPerUnit: number;
-  readonly fps: number;
+  /** null only for a spatial-only profile that does not give a frame rate. */
+  readonly fps: number | null;
   readonly depthRange: { readonly min: number; readonly max: number };
   readonly ambient: number;
   readonly lightingSpace: LightingSpace;
   readonly lights: readonly ResolvedLight[];
-  readonly channels: readonly ("color" | "depth")[];
+  readonly channels: readonly ("color" | "depth" | "identity")[];
+  /** Views are declared: frames, projected regions and sprite maps exist. */
+  readonly visual: boolean;
+  readonly spatial: ResolvedSpatial;
   /** Includes the depth channel, so layered depth-compatible output is possible. */
   readonly depthCompatible: boolean;
   /** Ambient 1 and no lights: flat, unlit output. */

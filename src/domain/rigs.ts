@@ -454,6 +454,7 @@ export function resolveAppearance(
             attach: p.attach,
             position: p.position ?? ZERO,
             rotation: p.rotation ?? ZERO,
+            component: p.component ?? p.name,
           });
         else partsOk = false;
       }
@@ -556,6 +557,47 @@ export function resolveAsset(
     const bounds = check("bounds", node.bounds);
     const footprint = check("footprint", node.footprint);
     if (!ok() || !appearance) return undefined;
+    const rf = ctx.peek<ResolvedRig>(appearance.rig);
+    const bones = new Set(rf?.bones.map((b) => b.name));
+    const owners = appearance.layers.flatMap((l) =>
+      [...l.parts, ...l.sublayers.flatMap((s) => s.parts)].map(
+        (p) => p.component,
+      ),
+    );
+    const components = node.components ?? [...new Set(["", ...owners])];
+    const known = new Set(components);
+    if (known.size !== components.length || !known.has(""))
+      fail(
+        "asset.components",
+        "'components' must list each component path once, the root \"\" included",
+      );
+    for (const c of components) {
+      const at = c.lastIndexOf("/");
+      if (at >= 0 && !known.has(c.slice(0, at)))
+        fail("asset.components", `component '${c}' has no declared parent`, {
+          member: c,
+        });
+    }
+    for (const c of new Set(owners))
+      if (!known.has(c))
+        fail(
+          "asset.components",
+          `a part belongs to the undeclared component '${c}'`,
+          { member: c },
+        );
+    const seen = new Set<string>();
+    const regions = (node.regions ?? []).map((r) => {
+      const ref = r.component ? `${r.component}:${r.id}` : r.id;
+      if (seen.has(ref) || !known.has(r.component) || !bones.has(r.bone))
+        fail(
+          "asset.region",
+          `region '${ref}' is declared twice, or names an unknown component or bone`,
+          { member: ref },
+        );
+      seen.add(ref);
+      return { ...r, support: r.support === true };
+    });
+    if (!ok()) return undefined;
     return {
       kind: "asset",
       id: node.id,
@@ -566,6 +608,8 @@ export function resolveAsset(
       contract: appearance.contract,
       bounds,
       footprint,
+      components,
+      regions,
     };
   });
 }

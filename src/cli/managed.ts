@@ -46,6 +46,7 @@ import {
   produceParticlesOperation,
 } from "./particles";
 import { number, numbers } from "./select";
+import { hostFreeProduction, produceHostFree } from "./spatial";
 import { evaluateSelection } from "./worker";
 import type { Evaluation } from "./worker-entry";
 
@@ -468,6 +469,41 @@ async function execute(
   await releaseOperation(client, key, signal);
 }
 
+/** The job's work without an editor, when it is a production that needs none; else null. */
+function hostFree(
+  job: ManagedJob,
+  resolved: Resolved,
+  io: ManagedIo,
+  outcome: JobOutcome,
+  signal: AbortSignal,
+): (() => Promise<void>) | null {
+  if (job.command !== "produce" || "particles" in resolved) return null;
+  const p = job.parsed;
+  const profile = one(p, "profile") ?? resolved.defaultProfile;
+  if (!profile) return null;
+  const local = hostFreeProduction(
+    resolved.realize as Parameters<typeof hostFreeProduction>[0],
+    profile,
+    has(p, "static-inspection") ? { staticInspection: true } : {},
+  );
+  if (!local) return null;
+  return async () => {
+    const produced = await produceHostFree(
+      local,
+      resolve(io.cwd, one(p, "out") as string),
+      signal,
+    );
+    const diagnostics = (resolved.authored as { diagnostics?: unknown[] })
+      ?.diagnostics;
+    outcome.result = {
+      target: resolved.realize.target,
+      ...(diagnostics?.length ? { diagnostics } : {}),
+      ...produced,
+    };
+    outcome.status = "done";
+  };
+}
+
 /** A particle job: its context, if any, is realized once around the one particle operation. */
 async function executeParticles(
   client: Caller,
@@ -571,12 +607,31 @@ export async function runJobs(
     return r;
   };
 
-  // The first job is resolved before launching: a source error then needs no editor at all.
+  const local = (index: number, r: Resolved) =>
+    hostFree(
+      jobs[index] as ManagedJob,
+      r,
+      io,
+      outcomes[index] as JobOutcome,
+      signal,
+    );
+
+  // Jobs are resolved before launching: a source error, or a leading run of productions that need
+  // no native evaluation, then needs no editor at all.
   let first: Resolved | undefined;
-  try {
-    first = await resolved(0);
-  } catch (e) {
-    failed(0, e);
+  let start = 0;
+  while (start < jobs.length && !first) {
+    try {
+      const r = await resolved(start);
+      const run = local(start, r);
+      if (run) {
+        await run();
+        start++;
+      } else first = r;
+    } catch (e) {
+      failed(start, e);
+      break;
+    }
   }
   let cleanupFailures: string[] = [];
   if (first) {
@@ -585,16 +640,21 @@ export async function runJobs(
       signal,
       async (client) => {
         for (const [index, job] of jobs.entries()) {
+          if (index < start) continue;
           try {
-            const r = index === 0 ? (first as Resolved) : await resolved(index);
-            await execute(
-              client,
-              job,
-              r,
-              io,
-              outcomes[index] as JobOutcome,
-              signal,
-            );
+            const r =
+              index === start ? (first as Resolved) : await resolved(index);
+            const run = local(index, r);
+            if (run) await run();
+            else
+              await execute(
+                client,
+                job,
+                r,
+                io,
+                outcomes[index] as JobOutcome,
+                signal,
+              );
           } catch (e) {
             failed(index, e);
             return;

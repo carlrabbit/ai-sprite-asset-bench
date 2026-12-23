@@ -73,6 +73,7 @@ describe("reference", () => {
     "review",
     "example",
     "semantics",
+    "particles",
     "production-contract",
   ];
 

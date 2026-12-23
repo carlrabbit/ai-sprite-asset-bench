@@ -199,8 +199,9 @@ describe("elevation, scale, sampling and lighting", () => {
           }),
         ),
       )[0];
+    // fps is optional in the schema (spatial-only profiles have none) but required with views
+    expect(broken({ fps: undefined })).toBe("production.field-missing");
     for (const patch of [
-      { fps: undefined },
       { projection: undefined },
       { directions: 2.5 },
       { lightingSpace: "sky" },

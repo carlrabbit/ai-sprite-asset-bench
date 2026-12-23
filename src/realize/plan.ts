@@ -15,6 +15,7 @@ import type {
   ResolvedModel,
   ResolvedPartition,
   ResolvedPose,
+  ResolvedRegion,
   ResolvedRig,
   SpaceName,
 } from "../domain/model";
@@ -111,6 +112,8 @@ export interface PlanBox {
 
 export interface PlanPart {
   readonly name: string;
+  /** Owning physical component path of the asset ("" is its root). */
+  readonly component: string;
   readonly partition: string;
   readonly layer: string;
   readonly sublayer: string | null;
@@ -209,6 +212,9 @@ export interface PlanInstance {
   readonly chains: readonly PlanChain[];
   readonly parts: readonly PlanPart[];
   readonly partitions: readonly ResolvedPartition[];
+  /** Component paths of the asset in authored preorder, and its carried regions. */
+  readonly components: readonly string[];
+  readonly regions: readonly ResolvedRegion[];
 }
 
 export interface RealizationPlan {
@@ -705,6 +711,7 @@ export function planRealization(
           }
           parts.push({
             name: p.name,
+            component: p.component,
             partition:
               grp.sub === null ? layer.name : `${layer.name}/${grp.sub}`,
             layer: layer.name,
@@ -794,6 +801,8 @@ export function planRealization(
       chains,
       parts,
       partitions: inp.partitions,
+      components: inp.asset.components,
+      regions: inp.asset.regions,
     });
   }
 

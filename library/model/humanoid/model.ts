@@ -29,7 +29,7 @@ export interface FigureFrames {
   readonly leftGripCm: readonly [number, number, number];
 }
 
-const ADULT: FigureFrames = {
+export const ADULT_FRAMES: FigureFrames = {
   chest: {
     positionCm: [-18, 119, 11],
     sizeCm: [36, 26],
@@ -45,7 +45,8 @@ function detail(
   badge: string,
   chest: FigureFrames["chest"],
 ): Pick<ModelSpec, "regions" | "effects"> {
-  if (segment.key !== "chest") return {};
+  // an emptied segment (selective layer production) has no surface to paint
+  if (segment.key !== "chest" || segment.boxes.length === 0) return {};
   return {
     regions: [
       {
@@ -155,4 +156,4 @@ export const figureModel = (
   );
 
 /** A clothed adult of about 1.77 m. */
-export const humanoidBody = figureModel(SEGMENTS, ADULT);
+export const humanoidBody = figureModel(SEGMENTS, ADULT_FRAMES);

@@ -109,6 +109,8 @@ const part = z.strictObject({
   attach: name,
   position: vec3.optional(),
   rotation: vec3.optional(),
+  /** Owning physical component path ("" is the asset root); absent: the part is its own component. */
+  component: z.string().optional(),
 });
 const layer = z.strictObject({
   name,
@@ -124,12 +126,29 @@ const appearance = z.strictObject({
 });
 
 const bounds = z.strictObject({ min: vec3, max: vec3 });
+/** An authored region, carried by one bone: descriptive geometry, never occupancy. */
+const region = z.strictObject({
+  component: z.string(),
+  id: name,
+  kind: z.enum(["box", "planar_region", "face", "frame"]),
+  role: name,
+  bone: name,
+  /** Region frame in the carrier bone's frame (meters, Euler degrees). */
+  position: vec3,
+  rotation: vec3,
+  /** Meters in region axes: box [W,H,D], planar [width,height,0], frame [0,0,0]. */
+  size: vec3,
+  support: z.boolean().optional(),
+});
 const asset = z.strictObject({
   kind: z.literal("asset"),
   id: ref,
   appearance: ref,
   bounds: bounds.optional(),
   footprint: bounds.optional(),
+  /** Component paths in authored preorder ("" is the root); absent: the root and every part. */
+  components: list(z.string()).optional(),
+  regions: list(region).optional(),
 });
 
 const space = z.enum(["local", "asset", "composition"]);
@@ -238,21 +257,47 @@ const composition = z.strictObject({
   ).optional(),
 });
 
+/** One selected source of a binary map: a component subtree or one region, never both. */
+const selector = z.strictObject({
+  /** Composition instance; absent: every instance that has the named component or region. */
+  instance: name.optional(),
+  /** Component path relative to the asset root ("" is the whole instance), subtree included. */
+  component: z.string().optional(),
+  /** Region reference: `id` on the asset root, `component/path:id` below it. */
+  region: z.string().optional(),
+});
+const spatial = z.strictObject({
+  /** Explicit spatial sample times in seconds; absent: the visual frame times. */
+  times: list(num).optional(),
+  maps: list(
+    z.strictObject({
+      name,
+      /** `ground`: metric X/Z grid; `sprite`: the production camera's pixel lattice. */
+      space: z.enum(["ground", "sprite"]),
+      /** Meters per cell (ground maps only). */
+      cellSize: num.optional(),
+      select: list(selector),
+    }),
+  ).optional(),
+});
+
 const production = z.strictObject({
   kind: z.literal("production"),
   id: ref,
   projection: z.literal("orthographic"),
-  elevation: num,
+  elevation: num.optional(),
   directions: int.optional(),
   views: list(z.strictObject({ name, azimuth: num })).optional(),
   orientations: list(z.strictObject({ name, rotation: vec3 })).optional(),
-  pixelsPerUnit: num,
-  fps: num,
-  depthRange: z.tuple([num, num]),
+  pixelsPerUnit: num.optional(),
+  fps: num.optional(),
+  depthRange: z.tuple([num, num]).optional(),
   ambient: num.optional(),
   lightingSpace: z.enum(["world", "asset", "camera"]).optional(),
   lights: list(z.strictObject({ direction: vec3, intensity: num })).optional(),
-  channels: z.array(z.enum(["color", "depth"])),
+  // optional: a spatial-only production has no image channels
+  channels: z.array(z.enum(["color", "depth", "identity"])).optional(),
+  spatial: spatial.optional(),
 });
 
 export const declarationSchema = z.discriminatedUnion("kind", [

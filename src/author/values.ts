@@ -212,11 +212,18 @@ export interface Part {
   readonly attach: string;
   readonly position?: V3;
   readonly rotation?: V3;
+  /** Owning physical component path; lowering sets it, hand-declared parts may omit it. */
+  readonly component?: string;
 }
 export const part = (
   name: string,
   geometry: GeometryDef,
-  at: { attach: string; position?: V3; rotation?: V3 },
+  at: {
+    attach: string;
+    position?: V3;
+    rotation?: V3;
+    component?: string;
+  },
 ): Part => ({ name, geometry, ...at });
 
 export interface Sublayer {
@@ -256,6 +263,9 @@ export interface AssetDef extends Def<"asset"> {
   readonly appearance: AppearanceDef;
   readonly bounds?: { readonly min: V3; readonly max: V3 };
   readonly footprint?: { readonly min: V3; readonly max: V3 };
+  /** Component paths and carried regions; lowering sets these for physical assets. */
+  readonly components?: InputOf<"asset">["components"];
+  readonly regions?: InputOf<"asset">["regions"];
 }
 export const asset = (a: Omit<AssetDef, "$def">): AssetDef => def("asset", a);
 

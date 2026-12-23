@@ -37,7 +37,7 @@ Use `--use` for a library ID, `--spec file.ts#export` for a model, or `--source 
 - `profile` previews render the project's **current** state: the realized pose, or a composition's instance poses. `orientation` previews always render the **rest** pose of an asset and put a posed project back afterwards.
 - A profile that asks for color and depth still yields a **combined color preview only**; the result says so. Preview is for inspection; use `produce` for production output.
 - Surface appearance of physical models (patterns, wear, text) is drawn by preview and production only; the editor viewport and saved `.bbmodel` files show base materials.
-- **Production.** `produce <selection> --profile <id> --out <new directory>` writes every authored partition for each orientation, view and frame, with color and optional depth PNGs and manifest last. Existing destinations are refused; the parent must exist. Atlases belong to the engine.
+- **Production.** `produce <selection> --profile <id> --out <new directory>` writes every authored partition for each orientation, view and frame, with color and optional depth/identity PNGs, spatial outputs and manifest last. Existing destinations are refused; the parent must exist. Atlases belong to the engine.
 - Contact sheets (`sheet`) are labeled inspection images. `sheetScale` enlarges them by an integer (nearest neighbor); each view's own `pixelsPerUnit` is unchanged.
 
 ## Limits
@@ -48,7 +48,7 @@ Animations are evaluated at exact times, not through an authoritative playback t
 
 Native commands build the matching plugin in an invocation-owned disposable Blockbench profile, use verified loopback CDP for small control messages and local files for declarations, results and preview bytes, then verify shutdown. No MCP, custom TCP, tokens or external editor sessions. The CLI grants only its staging directory and selected existing production parents. Production writes packages directly; preview and evaluate publish from staged results. No retry after uncertain dispatch; earlier confirmed batch packages remain.
 
-Exit 0 = success, 1 = failure, 2 = usage. Structured diagnostics identify failed operations. Preview supports explicit `--overwrite`; evaluate and produce require new destinations. Batch is ordered, one host, fail-fast, with `done`, `failed`, `not_started` outcomes.
+Exit 0 = success, 1 = failure, 2 = usage. Structured diagnostics identify failed operations. Preview supports explicit `--overwrite`; evaluate and produce require new destinations. Batch is ordered, at most one lazily started host, fail-fast, with `done`, `failed`, `not_started` outcomes.
 
 ## Articulated production and numerical inspection
 
@@ -63,3 +63,6 @@ For motion design, mechanism selection, retargeting and a technique-oriented ref
 ## Visual effects
 
 Use `reference particles` and [particle authoring](PARTICLES.md). Select one source module with --particle or --effect; resolve/inspect are host-free, preview/evaluate/produce own the host. Batch may mix physical and particle production.
+
+## Spatial output
+Use source-owned profiles with `spatial.maps` and optional `spatial.times`; see [API](API.md#spatial-production-m0024). Static spatial-only production without native evaluation is host-free; preview rejects spatial-only profiles. Batch can mix host-free and native jobs. Results include identityFiles, mapFiles, spatialSamples, components and nativeHost. Map selection and size failures report production.map-selection and production.map-too-large. No engine-specific movement or vision rules are inferred.

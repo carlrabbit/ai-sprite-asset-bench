@@ -265,6 +265,9 @@ export const COMMANDS: readonly CommandDef[] = [
     options: [...PRODUCE_OPTIONS, ...SELECTION, ...PARTICLE_OPTIONS],
     notes: [
       "Existing destinations are never replaced or merged; manifest.json is written last.",
+      "The production profile selects the outputs. channels: color, depth (with depthRange) and identity (visible component per pixel, needs color; R/G/B are the high/middle/low byte of the manifest component id, 0 is background).",
+      "spatial.times lists explicit sample seconds (else the visual frame times, or fps sampling). spatial.maps lists binary union maps: {name, space: ground|sprite, cellSize (meters, ground only), select: [{instance?, component?} or {instance?, region?}]}; a component selects its subtree, a region is 'id' or 'component/path:id'.",
+      "A profile without views and channels produces only spatial outputs; for a static target without IK this runs without an editor.",
       "A particle visual or effect writes a particle package: color-only sprites, manifest.json and, for an effect, effect.json. --profile names a particle profile.",
       PARTICLE_NOTE,
       MANAGED_NOTE,

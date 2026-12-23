@@ -13,8 +13,10 @@ import {
 } from "./math";
 import type {
   ResolvedLight,
+  ResolvedMap,
   ResolvedOrientation,
   ResolvedProduction,
+  ResolvedSpatial,
   ResolvedView,
 } from "./model";
 import { EDITOR_MAX_STRING_LENGTH } from "./representation";
@@ -50,21 +52,36 @@ export function resolveProduction(
       ok = false;
     };
 
-    const { elevation, pixelsPerUnit: ppu, fps } = node;
+    // Views make a profile visual; without them it publishes spatial data only.
+    const visual = node.directions !== undefined || node.views !== undefined;
+    const { pixelsPerUnit: ppu = 0, fps = null, elevation = 0 } = node;
+    if (visual)
+      for (const [field, value] of [
+        ["elevation", node.elevation],
+        ["pixelsPerUnit", node.pixelsPerUnit],
+        ["fps", node.fps],
+        ["depthRange", node.depthRange],
+      ] as const)
+        if (value === undefined)
+          fail(
+            "production.field-missing",
+            `a profile with views needs '${field}'`,
+            { member: field },
+          );
     if (!(elevation >= -90 && elevation <= 90))
       fail(
         "production.elevation",
         `elevation must be within [-90, 90] degrees (found ${elevation}); the poles are valid`,
         { expected: "-90..90", actual: String(elevation) },
       );
-    if (!(ppu > 0))
+    if (node.pixelsPerUnit !== undefined && !(ppu > 0))
       fail(
         "production.pixels-per-unit",
         `pixelsPerUnit must be positive (found ${ppu})`,
       );
-    if (!(fps > 0))
+    if (fps !== null && !(fps > 0))
       fail("production.fps", `fps must be positive (found ${fps})`);
-    const [min, max] = node.depthRange;
+    const [min, max] = node.depthRange ?? [0, 1];
     if (!(min < max))
       fail(
         "production.depth-range",
@@ -102,18 +119,27 @@ export function resolveProduction(
       });
     }
 
-    const chans: ("color" | "depth")[] = [];
-    for (const c of node.channels) {
+    const chans: ("color" | "depth" | "identity")[] = [];
+    for (const c of node.channels ?? []) {
       if (chans.includes(c))
         fail("production.channels", `channel '${c}' is listed twice`);
       else chans.push(c);
     }
-    if (!chans.includes("color"))
+    if (chans.length > 0 ? !chans.includes("color") : !node.spatial && visual)
       fail(
         "production.channels",
-        "channels must include 'color' (color is required; add 'depth' for layered depth-compatible output)",
-        { expected: "color [depth]", actual: chans.join(" ") || "(none)" },
+        "channels must include 'color' ('depth' and 'identity' accompany it); only a profile with 'spatial' output may leave channels empty",
+        {
+          expected: "color [depth] [identity]",
+          actual: chans.join(" ") || "(none)",
+        },
       );
+    if (!visual && (chans.length > 0 || !node.spatial))
+      fail(
+        "production.views-missing",
+        `production '${name}' needs exactly one of 'directions' or 'views' (or, for spatial-only output, 'spatial' with no channels)`,
+      );
+    const spatial = resolveSpatial(node.spatial, visual, fail);
 
     // views: exactly one of directions / views
     const views: ResolvedView[] = [];
@@ -124,10 +150,7 @@ export function resolveProduction(
         "use exactly one of 'directions' or 'views', not both",
       );
     } else if (node.directions === undefined && !node.views) {
-      fail(
-        "production.views-missing",
-        `production '${name}' needs exactly one of 'directions' or 'views'`,
-      );
+      // spatial-only (checked above)
     } else if (node.directions !== undefined) {
       const n = node.directions;
       if (!(n >= 1))
@@ -261,8 +284,75 @@ export function resolveProduction(
       lightingSpace: node.lightingSpace ?? "world",
       lights,
       channels: chans,
+      visual,
+      spatial,
       depthCompatible: chans.includes("depth"),
       unlit: ambient === 1 && lights.length === 0,
     };
   });
+}
+
+/** Structure of the spatial request; selections are checked against the produced target. */
+function resolveSpatial(
+  input: InputOf<"production">["spatial"],
+  visual: boolean,
+  fail: (code: string, message: string, extras?: DiagnosticExtras) => void,
+): ResolvedSpatial {
+  let times: number[] | null = null;
+  if (input?.times !== undefined) {
+    times = [...input.times].sort((a, b) => a - b);
+    if (
+      times.length === 0 ||
+      times.some(
+        (t, i) => !(Number.isFinite(t) && t >= 0) || t === times?.[i - 1],
+      )
+    )
+      fail(
+        "production.spatial-times",
+        "'spatial.times' needs at least one entry: distinct, finite, nonnegative seconds",
+      );
+  }
+  const names = new Set<string>();
+  const maps: ResolvedMap[] = [];
+  for (const m of input?.maps ?? []) {
+    const bad = (code: string, why: string): void =>
+      fail(code, `map '${m.name}': ${why}`, { member: m.name });
+    if (names.has(m.name))
+      bad("production.map-duplicate", "the name is used twice");
+    names.add(m.name);
+    if (m.space === "ground") {
+      if (!(m.cellSize !== undefined && m.cellSize > 0))
+        bad(
+          "production.map-cell-size",
+          "a ground map needs a positive 'cellSize' in meters",
+        );
+    } else {
+      if (m.cellSize !== undefined)
+        bad(
+          "production.map-cell-size",
+          "a sprite map uses the profile's pixel lattice and takes no 'cellSize'",
+        );
+      if (!visual)
+        bad("production.map-space", "a sprite map needs a profile with views");
+    }
+    const select = m.select.map((s) => {
+      if ((s.component === undefined) === (s.region === undefined))
+        bad(
+          "production.map-selector",
+          "every selector names exactly one of 'component' or 'region'",
+        );
+      return {
+        instance: s.instance ?? null,
+        component: s.component ?? null,
+        region: s.region ?? null,
+      };
+    });
+    maps.push({
+      name: m.name,
+      space: m.space,
+      cellSize: m.space === "ground" ? (m.cellSize ?? null) : null,
+      select,
+    });
+  }
+  return { times, maps };
 }
