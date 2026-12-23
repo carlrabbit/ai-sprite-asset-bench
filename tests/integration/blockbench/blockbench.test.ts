@@ -6,26 +6,28 @@
  * <group...>` or BLOCKBENCH_GROUPS; unknown names fail before any editor is launched.
  */
 import { expect, test } from "bun:test";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium, type Page } from "playwright-core";
 import { makeContext } from "../../../integration/context";
 import { GROUPS } from "../../../integration/groups";
-import {
-  awaitDebugEndpoint,
-  findBlockbenchExecutable,
-  HangError,
-  STARTUP_TIMEOUT_MS,
-  supervise,
-  waitFor,
-  withHost,
-} from "../../../integration/host";
 import {
   MOTION_REVIEW_DIR,
   ORIENTED_REVIEW_DIR,
 } from "../../../integration/review";
 import { assertEditorIsolation } from "../../../integration/scenarios";
 import { parseSelection } from "../../../integration/selection";
+import {
+  attachEditor,
+  grantPluginPermissions,
+  HOST_ARGS,
+} from "../../../src/host/editor";
+import {
+  findBlockbenchExecutable,
+  HangError,
+  STARTUP_TIMEOUT_MS,
+  supervise,
+  withHost,
+} from "../../../src/host/host";
 
 const selected = parseSelection([], process.env.BLOCKBENCH_GROUPS);
 
@@ -38,63 +40,23 @@ test(
       {
         exe: findBlockbenchExecutable(),
         label: "cdp",
-        // Test-owned disposable profile only: pre-grant the plugin's scoped loopback `net`
-        // permission (read once at editor startup) so the bridge can start non-interactively,
-        // and its `fs` permission for the run's own artifact directory (sprite production output).
-        // Nothing outside the run's profile is granted.
+        // Test-owned disposable profile only: pre-grant the plugin's scoped `fs` permission (read
+        // once at editor startup) for the run's own artifact and file handoff directories and the
+        // two ignored review folders of the checkout. Nothing else is granted.
         prepare: async (profile) => {
           await mkdir(MOTION_REVIEW_DIR, { recursive: true });
           await mkdir(ORIENTED_REVIEW_DIR, { recursive: true });
-          await writeFile(
-            join(profile, "plugin_permissions.json"),
-            JSON.stringify({
-              ai_sprite_asset_bench: {
-                allowed: {
-                  net: true,
-                  fs: {
-                    directories: [
-                      join(profile, "m0003-artifacts"),
-                      MOTION_REVIEW_DIR,
-                      ORIENTED_REVIEW_DIR,
-                    ],
-                  },
-                },
-              },
-            }),
-          );
+          await grantPluginPermissions(profile, [
+            join(profile, "m0003-artifacts"),
+            join(profile, "asset-bench-data"),
+            MOTION_REVIEW_DIR,
+            ORIENTED_REVIEW_DIR,
+          ]);
         },
-        args: [
-          "--remote-debugging-port=0",
-          "--remote-debugging-address=127.0.0.1",
-        ],
+        args: HOST_ARGS,
       },
       async (host) => {
-        const port = await awaitDebugEndpoint(host);
-        const browser = await chromium.connectOverCDP(
-          `http://127.0.0.1:${port}`,
-          { timeout: STARTUP_TIMEOUT_MS },
-        );
-        host.release = () => browser.close();
-        host.graceful = async () => {
-          const session = await browser.newBrowserCDPSession();
-          await session.send("Browser.close");
-        };
-        // Discover the actual editor renderer, not merely a blank Chromium page.
-        const page: Page = await waitFor(
-          "editor renderer page",
-          async () => {
-            for (const ctx of browser.contexts()) {
-              for (const p of ctx.pages()) {
-                const isEditor = await p
-                  .evaluate(() => typeof Blockbench !== "undefined")
-                  .catch(() => false);
-                if (isEditor) return p;
-              }
-            }
-            return undefined;
-          },
-          STARTUP_TIMEOUT_MS,
-        );
+        const { page } = await attachEditor(host);
         const identity = await supervise(
           "editor isolation check",
           STARTUP_TIMEOUT_MS,

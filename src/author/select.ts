@@ -1,5 +1,5 @@
 // Bun-side acquisition of explicitly selected trusted source exports (`path.ts#export`) inside a
-// bounded workspace. Shared by the CLI and the MCP server's evaluation worker.
+// bounded workspace. Shared by the CLI and its evaluation worker.
 
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";

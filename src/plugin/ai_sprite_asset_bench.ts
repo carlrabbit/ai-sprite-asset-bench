@@ -8,15 +8,10 @@
  * adds one minimal editor action. It never closes or edits projects on unload.
  */
 
-import { DEFAULT_PORT } from "../bridge/protocol";
-import { PRODUCT_COMMIT, PRODUCT_VERSION } from "../bridge/version";
-import {
-  Bridge,
-  type BridgeOptions,
-  type BridgeStartError,
-  type BridgeStatus,
-} from "./bridge";
-import { currentOwnedKeys, makeHandlers } from "./bridge-handlers";
+import type { LocalAck } from "../handoff";
+import { PRODUCT_VERSION } from "../product";
+import { runLocalOperation } from "./local-operations";
+import { handlers } from "./operation-handlers";
 import {
   clearOwnership,
   describe,
@@ -51,20 +46,9 @@ import { requestOutputAccess } from "./production";
 export const PLUGIN_ID = "ai_sprite_asset_bench";
 export const PLUGIN_VERSION = PRODUCT_VERSION;
 export const ACTION_ID = "ai_sprite_asset_bench_realize";
-export const BRIDGE_START_ACTION_ID = "ai_sprite_asset_bench_bridge_start";
-export const BRIDGE_STOP_ACTION_ID = "ai_sprite_asset_bench_bridge_stop";
 export const OUTPUT_ACCESS_ACTION_ID = "ai_sprite_asset_bench_output_access";
-const CONFIG_KEY = "ai_sprite_asset_bench.bridge";
-
-export interface BridgeConfig {
-  readonly port: number;
-  readonly token: string;
-  readonly autostart: boolean;
-}
-
 export interface ProductApi {
   readonly version: string;
-  readonly commit: string;
   realize: typeof realize;
   setPose: typeof setPose;
   save: typeof save;
@@ -106,14 +90,11 @@ export interface ProductApi {
   realizeFromForm(form: FormInput): Promise<RealizeResult>;
   /** The dialog the editor action shows once a bundle was picked. */
   showDialog(bundle: unknown): void;
-  /** Optional local MCP bridge (nothing listens until started). */
-  readonly bridge: {
-    start(options: BridgeOptions): Promise<{ port: number }>;
-    stop(): Promise<void>;
-    status(): BridgeStatus;
-    readConfig(): BridgeConfig | null;
-    writeConfig(config: BridgeConfig): void;
-  };
+  /**
+   * Run one operation of the owning command-line invocation: request, result and binary files are
+   * exchanged in `directory`; only the acknowledgement is returned.
+   */
+  runLocalOperation(operation: string, directory: string): Promise<LocalAck>;
 }
 
 export interface FormInput {
@@ -174,51 +155,10 @@ function report(result: RealizeResult): void {
   }
 }
 
-function readConfig(): BridgeConfig | null {
-  try {
-    const raw = localStorage.getItem(CONFIG_KEY);
-    if (!raw) return null;
-    const v = JSON.parse(raw) as Partial<BridgeConfig>;
-    if (typeof v.port !== "number" || typeof v.token !== "string") return null;
-    return { port: v.port, token: v.token, autostart: v.autostart === true };
-  } catch {
-    return null;
-  }
-}
-function writeConfig(config: BridgeConfig): void {
-  localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
-}
-function randomToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-const bridge = new Bridge(
-  {
-    pluginId: PLUGIN_ID,
-    pluginVersion: PLUGIN_VERSION,
-    pluginCommit: PRODUCT_COMMIT,
-    hostName: "Blockbench",
-    hostVersion: () => Blockbench.version,
-  },
-  makeHandlers(() => ({
-    plugin: { id: PLUGIN_ID, version: PLUGIN_VERSION, commit: PRODUCT_COMMIT },
-    host: { name: "Blockbench", version: Blockbench.version },
-    bridge: bridge.status(),
-    projects: { open: ModelProject.all.length, owned: currentOwnedKeys() },
-  })),
-);
-
 const api: ProductApi = {
   version: PLUGIN_VERSION,
-  commit: PRODUCT_COMMIT,
-  bridge: {
-    start: (options) => bridge.start(options),
-    stop: () => bridge.stop(),
-    status: () => bridge.status(),
-    readConfig,
-    writeConfig,
-  },
+  runLocalOperation: (operation, directory) =>
+    runLocalOperation(handlers, operation, directory),
   realize,
   setPose,
   save,
@@ -253,8 +193,6 @@ const api: ProductApi = {
 };
 
 let action: Action | undefined;
-let startAction: Action | undefined;
-let stopAction: Action | undefined;
 let playAction: Action | undefined;
 let pauseAction: Action | undefined;
 let outputAction: Action | undefined;
@@ -286,66 +224,6 @@ function showOutputAccessDialog(): void {
           : `No permission for ${r.folder}: ${r.reason ?? "denied"}`,
         4000,
       );
-    },
-  } as never);
-  dialog.show();
-}
-
-/** Explicit user action: configure and start the local bridge (asks for the net permission if needed). */
-function showBridgeDialog(): void {
-  const saved = readConfig();
-  const dialog = new Dialog({
-    id: `${BRIDGE_START_ACTION_ID}_dialog`,
-    title: "Start local MCP bridge",
-    form: {
-      info: {
-        type: "info",
-        text: "Listens on 127.0.0.1 (loopback only) so a local coding agent's MCP server can use this editor. Copy the port and token into the agent's MCP configuration (see the documentation).",
-      },
-      port: {
-        label: "Port",
-        type: "number",
-        value: saved?.port ?? DEFAULT_PORT,
-        min: 1,
-        max: 65535,
-      },
-      token: {
-        label: "Token (shared secret)",
-        type: "text",
-        value: saved?.token ?? randomToken(),
-      },
-      autostart: {
-        label:
-          "Start automatically when the editor starts (needs the permission to be granted already)",
-        type: "checkbox",
-        value: saved?.autostart ?? false,
-      },
-    },
-    async onConfirm(form: Record<string, unknown>) {
-      const config: BridgeConfig = {
-        port: Number(form.port),
-        token: String(form.token),
-        autostart: Boolean(form.autostart),
-      };
-      writeConfig(config);
-      try {
-        const { port } = await bridge.start({
-          port: config.port,
-          token: config.token,
-          interactive: true,
-        });
-        Blockbench.showQuickMessage(
-          `MCP bridge listening on 127.0.0.1:${port}`,
-          3000,
-        );
-      } catch (e) {
-        const err = e as BridgeStartError;
-        Blockbench.showMessageBox({
-          title: "MCP bridge not started",
-          message: `${err.code ?? "bridge.error"}\n\n${err.message}`,
-          icon: "error",
-        });
-      }
     },
   } as never);
   dialog.show();
@@ -463,22 +341,6 @@ BBPlugin.register(PLUGIN_ID, {
     });
     state.activeActions += 1;
     MenuBar.addAction(action, "file");
-    startAction = new Action(BRIDGE_START_ACTION_ID, {
-      name: "Start local MCP bridge...",
-      description: "Listen on 127.0.0.1 for a local coding agent's MCP server",
-      icon: "cable",
-      click: showBridgeDialog,
-    });
-    stopAction = new Action(BRIDGE_STOP_ACTION_ID, {
-      name: "Stop local MCP bridge",
-      description: "Close the local bridge listener and its connections",
-      icon: "cancel_presentation",
-      click: () => {
-        void bridge.stop();
-      },
-    });
-    MenuBar.addAction(startAction, "file");
-    MenuBar.addAction(stopAction, "file");
     outputAction = new Action(OUTPUT_ACCESS_ACTION_ID, {
       name: "Allow sprite production output folder...",
       description:
@@ -505,16 +367,6 @@ BBPlugin.register(PLUGIN_ID, {
     MenuBar.addAction(playAction, "file");
     MenuBar.addAction(pauseAction, "file");
     playbackPanel = createPlaybackPanel();
-    // Autostart only when the permission is already granted: no prompt without an explicit action.
-    const config = readConfig();
-    if (config?.autostart)
-      bridge
-        .start({ port: config.port, token: config.token, interactive: false })
-        .catch((e: BridgeStartError) =>
-          console.warn(
-            `MCP bridge autostart skipped: ${e.code ?? ""} ${e.message}`,
-          ),
-        );
   },
   onunload() {
     state.unloads += 1;
@@ -523,21 +375,11 @@ BBPlugin.register(PLUGIN_ID, {
       action = undefined;
       state.activeActions -= 1;
     }
-    void bridge.stop();
     playback.stopAll("the plugin was unloaded");
     playbackPanel?.dispose();
     playbackPanel = undefined;
-    for (const a of [
-      startAction,
-      stopAction,
-      playAction,
-      pauseAction,
-      outputAction,
-    ])
-      a?.delete();
+    for (const a of [playAction, pauseAction, outputAction]) a?.delete();
     outputAction = undefined;
-    startAction = undefined;
-    stopAction = undefined;
     playAction = undefined;
     pauseAction = undefined;
     clearOwnership();

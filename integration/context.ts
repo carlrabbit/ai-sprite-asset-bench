@@ -9,16 +9,19 @@ import { expect } from "bun:test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
+import { loadProductPlugin, PRODUCT_ID } from "../src/host/editor";
+import { ROOT, supervise } from "../src/host/host";
 import type {
   Description,
   Failure,
   RealizeRequest,
   RealizeResult,
 } from "../src/plugin/operations";
-import { ROOT, SCENARIO_TIMEOUT_MS, supervise, waitFor } from "./host";
 import { installProbe } from "./probe";
 
-export const PRODUCT_ID = "ai_sprite_asset_bench";
+export { PRODUCT_ID };
+/** Watchdog for one scenario; the slowest observed one takes a few seconds. */
+export const SCENARIO_TIMEOUT_MS = 60_000;
 export const PRODUCT_BUNDLE = join(ROOT, "dist", `${PRODUCT_ID}.js`);
 
 export interface ScenarioRecord {
@@ -31,6 +34,8 @@ export interface GroupContext {
   readonly page: Page;
   /** Owned, disposable directory for generated .bbmodel files (inside the run's ignored profile). */
   readonly artifactDir: string;
+  /** Owned directory of the product's file handoff (granted to the plugin). */
+  readonly exchangeDir: string;
   readonly records: ScenarioRecord[];
   /** Establish the product plugin if it is not loaded (idempotent), probe helpers included. */
   ensureProduct(): Promise<void>;
@@ -50,10 +55,13 @@ export async function makeContext(
 ): Promise<GroupContext> {
   const artifactDir = join(profile, "m0003-artifacts");
   await mkdir(artifactDir, { recursive: true });
+  const exchangeDir = join(profile, "asset-bench-data");
+  await mkdir(exchangeDir, { recursive: true });
   const records: ScenarioRecord[] = [];
   const ctx: GroupContext = {
     page,
     artifactDir,
+    exchangeDir,
     records,
     async ensureProduct() {
       const loaded = await page.evaluate(() =>
@@ -62,21 +70,7 @@ export async function makeContext(
         ),
       );
       if (!loaded) {
-        await page.evaluate(async (path) => {
-          const plugin = new BBPlugin();
-          await plugin.loadFromFile({ path, name: path, content: "" }, false);
-        }, PRODUCT_BUNDLE);
-        await waitFor(
-          "product plugin API",
-          () =>
-            page.evaluate(() =>
-              Boolean(
-                (globalThis as { AiSpriteAssetBench?: unknown })
-                  .AiSpriteAssetBench,
-              ),
-            ),
-          10_000,
-        );
+        await loadProductPlugin(page, PRODUCT_BUNDLE);
       }
       await installProbe(page);
     },

@@ -1,12 +1,12 @@
 // Scenes of the tracked reference sources, assembled by the same selection and authoring code the
-// CLI and the MCP server use.
+// CLI uses.
 
 import { join } from "node:path";
 import { selectDefinitions } from "../src/author/select";
 import { loadRegistry } from "../src/authoring/registry";
 import { assembleScene, type Scene } from "../src/authoring/scene";
 import { DiskSource, diskImporter } from "../src/cli/disk";
-import { ROOT } from "./host";
+import { ROOT } from "../src/host/host";
 
 const LIBRARY = join(ROOT, "library");
 

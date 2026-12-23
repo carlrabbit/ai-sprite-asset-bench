@@ -63,7 +63,7 @@ function qualifiedSource(
   if (from.kind === "generated") return generated;
   throw new AuthoringError(
     "source.missing-provenance",
-    `the ${def.$def} definition '${def.key}' has no source provenance, so it cannot be qualified by its source: its module was evaluated before the authoring source loader was registered, or it was built at run time outside a module body. Start scripts and tests with 'bun --preload ai-sprite-asset-bench/author/register' (bunfig.toml: preload), load sources through the CLI or MCP selection, or build definitions your own code generates inside generatedDefinitions(() => ...)`,
+    `the ${def.$def} definition '${def.key}' has no source provenance, so it cannot be qualified by its source: its module was evaluated before the authoring source loader was registered, or it was built at run time outside a module body. Start scripts and tests with 'bun --preload ai-sprite-asset-bench/author/register' (bunfig.toml: preload), load sources through the CLI, or build definitions your own code generates inside generatedDefinitions(() => ...)`,
     def.key,
   );
 }

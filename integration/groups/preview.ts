@@ -6,6 +6,7 @@
 import { expect } from "bun:test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { ROOT } from "../../src/host/host";
 import type {
   PreviewData,
   PreviewResult,
@@ -27,7 +28,6 @@ import {
   pixelAt,
 } from "../../tests/support/png";
 import { type GroupContext, op, realizeOk } from "../context";
-import { ROOT } from "../host";
 
 const ASSET = { kind: "asset", id: "preview.ts#shape" } as const;
 const PAIR = { kind: "composition", id: "preview.ts#rotated_pair" } as const;

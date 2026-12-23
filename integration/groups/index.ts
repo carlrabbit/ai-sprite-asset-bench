@@ -5,11 +5,11 @@ import type { GroupName } from "../selection";
 import { appearance } from "./appearance";
 import { articulation } from "./articulation";
 import { authoring } from "./authoring";
+import { cli } from "./cli";
 import { composition } from "./composition";
 import { example } from "./example";
 import { geometry } from "./geometry";
 import { lifecycle } from "./lifecycle";
-import { mcp } from "./mcp";
 import { motion } from "./motion";
 import { oriented } from "./oriented";
 import { orientedMotion } from "./oriented-motion";
@@ -31,7 +31,7 @@ export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   lifecycle,
   example,
   preview,
-  mcp,
+  cli,
   motion,
   production,
   authoring,

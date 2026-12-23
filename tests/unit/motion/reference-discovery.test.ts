@@ -1,20 +1,23 @@
 import { expect, test } from "bun:test";
-import { buildTopics } from "../../../src/mcp/reference-topics";
+import { readFileSync } from "node:fs";
+import {
+  sections,
+  topicByName,
+  topicText,
+} from "../../../src/cli/reference-topics";
+
+const read = (path: string): string => readFileSync(path, "utf8");
+const text = (name: string, from = read): string => {
+  const topic = topicByName(name);
+  if (!topic) throw new Error(`no topic ${name}`);
+  return topicText(topic, from);
+};
 
 test("animation guidance is independently retrievable without expanding motion", () => {
-  const docs = {
-    api: "## Motion\nMotion API",
-    semantics: "## 5. Poses and animation\nMotion semantics",
-    production: "",
-    models: "",
-    modeling: "",
-    review: "",
-    example: "",
-    guide: "",
-  };
-  const before = buildTopics(docs).find((t) => t.name === "motion");
-  const animation = "# Animation authoring\nDesign guidance";
-  const topics = buildTopics({ ...docs, animation });
-  expect(topics.find((t) => t.name === "motion")).toEqual(before);
-  expect(topics.find((t) => t.name === "animation")?.text).toBe(animation);
+  const animation = read("docs/ANIMATION.md").replace(/\r\n/g, "\n").trim();
+  expect(text("animation")).toBe(animation);
+  expect(text("motion")).not.toContain(animation);
+  expect(text("motion")).toContain(
+    sections(read("docs/API.md")).get("Motion") as string,
+  );
 });

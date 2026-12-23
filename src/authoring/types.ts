@@ -115,7 +115,7 @@ export class AuthoringError extends Error {
     readonly code: string,
     message: string,
     readonly path?: string,
-    /** Structured facts behind the failure, carried into the CLI and MCP envelopes. */
+    /** Structured facts behind the failure, carried into the CLI envelopes. */
     readonly details?: unknown,
   ) {
     super(path ? `${path}: ${message}` : message);

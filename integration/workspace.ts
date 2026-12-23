@@ -1,5 +1,5 @@
-// A scratch authoring workspace for MCP scenarios: one selected source module that re-exports a
-// fixture's typed definitions, so the MCP server evaluates real trusted source.
+// A scratch authoring workspace for host scenarios: one selected source module that re-exports a
+// fixture's typed definitions, so real trusted source is evaluated.
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
