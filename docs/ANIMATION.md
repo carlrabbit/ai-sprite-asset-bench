@@ -45,7 +45,7 @@ Exact contracts remain the default. Use `retargetClip` for explicit authoring-ti
 
 ## Numerical development and review
 
-Use direct CLI or MCP source selection and exact-time evaluate with joints; see the [production commands](PHYSICAL-AUTHORING.md#articulated-source-production). Standalone Bun imports require source registration. Inspect actual native samples with the API's inspection helpers. Define tolerances appropriate to the brief; existing reference tolerances are examples. Check reachability, orientation residuals, segment invariance, contact and clearance, seam and shuffled/repeated samples. Inspect boundary samples around constraints and impacts. Produce registered APNGs and contact sheets for qualitative review; color/depth PNGs and manifests remain game outputs. Review weight, rhythm, silhouettes, joint cohesion and convincing interaction; do not repeatedly inspect images during routine technical development.
+Use direct CLI source selection and exact-time evaluate with joints; see the [production commands](PHYSICAL-AUTHORING.md#articulated-source-production). Standalone Bun imports require source registration. Inspect actual native samples with the API's inspection helpers. Define tolerances appropriate to the brief; existing reference tolerances are examples. Check reachability, orientation residuals, segment invariance, contact and clearance, seam and shuffled/repeated samples. Inspect boundary samples around constraints and impacts. Produce registered APNGs and contact sheets for qualitative review; color/depth PNGs and manifests remain game outputs. Review weight, rhythm, silhouettes, joint cohesion and convincing interaction; do not repeatedly inspect images during routine technical development.
 
 ## Compact worked patterns
 

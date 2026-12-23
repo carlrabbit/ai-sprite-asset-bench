@@ -27,7 +27,7 @@ export const post = geometry({
 
 ### Source initialization and qualified physical assets
 
-CLI/MCP selection registers the Bun source loader automatically. For standalone scripts/tests importing authored modules, use `bun --preload ai-sprite-asset-bench/author/register script.ts` (or configure preload in bunfig.toml) before any authored module is evaluated. Missing provenance during qualified bundling raises `source.missing-provenance`. For intentional runtime-generated declarations use `generatedDefinitions(() => ...)`; these belong to the declaring bundle. Do not use this to disguise missing module provenance. Object spread does not preserve provenance; JS modules and node_modules are not instrumented.
+CLI selection registers the Bun source loader automatically. For standalone scripts/tests importing authored modules, use `bun --preload ai-sprite-asset-bench/author/register script.ts` (or configure preload in bunfig.toml) before any authored module is evaluated. Missing provenance during qualified bundling raises `source.missing-provenance`. For intentional runtime-generated declarations use `generatedDefinitions(() => ...)`; these belong to the declaring bundle. Do not use this to disguise missing module provenance. Object spread does not preserve provenance; JS modules and node_modules are not instrumented.
 
 Physical assets have ids `authoring/<source>#<key>`; unique local keys remain selectable, but ambiguous keys require qualification. Programmatic assembly without a locator uses `authoring#<key>`. Old physical ids are not aliases.
 
@@ -82,7 +82,7 @@ Map orientation:
 
 ## Physical models and configuration
 
-A physical model composes geometry, box pieces, regions, children and surface effects in integer centimeters. Models are resolved by the authoring resolver (`bun run asset`, or `model` over MCP), which generates one asset and a default production profile `<name>_production`.
+A physical model composes geometry, box pieces, regions, children and surface effects in integer centimeters. Models are resolved by the authoring resolver (`bun run asset`), which generates one asset and a default production profile `<name>_production`.
 
 ```ts
 import { fill, geometry, model, slot } from "ai-sprite-asset-bench/author";
