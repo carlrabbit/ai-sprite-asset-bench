@@ -1,6 +1,6 @@
 # M0020 execution ledger
 
-State: final integration implemented and verified; awaiting final planner review (REV-01) and documentation (DOC-01). Owner has approved the four reference effects visually.
+State: complete — final planner review accepted, owner visuals approved, documentation synchronized; owner authorized merge.
 Baseline: independent M0021 6103d520169783c6e9f14bbb0537bb42f5fd5f67; main 2aa6cc63648d475131c84a5f370968417a199e2e (PR #31, M0022/M0023) merged locally into the branch from planning revision 7a0688467bbafa97977aa9c47be2421d766a23b5.
 
 | ID | Owner | State |
@@ -15,8 +15,8 @@ Baseline: independent M0021 6103d520169783c6e9f14bbb0537bb42f5fd5f67; main 2aa6c
 | AC-05 | Implementer | implemented and verified: baseline merged, managed CLI, file handoff, source selection, help, native dispatch, real preview/evaluation/mixed batch (see final integration evidence) |
 | AC-06 | Implementer | accepted — four effects and numerical evidence reviewed, owner visual approval; corrected artifacts byte-identical per executor |
 | AC-07 | Implementer | implemented and verified: analytic per-particle nearest hit, linear source-over, exact opaque occlusion in the native scene preview |
-| REV-01 | Planner / owner | independent implementation accepted; review of the final integration pending |
-| DOC-01 | Planner | pending — prose reconciliation and closure |
+| REV-01 | Planner / owner | done — final integration accepted at 83fa6ced94373ab1f79b7d88d35a5b7186c769c5 |
+| DOC-01 | Planner | done — particle contract, CLI reference topic, linked product documentation and closure |
 
 The planner executed no implementation or tests. PRE-03 is not an implementer obligation. M0022's accepted merge is required before final managed CLI integration and completion, not before independent work. Retain all acceptance obligations and both seeds.
 
@@ -104,3 +104,7 @@ Validation:
 
 Outstanding: REV-01; DOC-01 (particle authoring, CLI selection and limits above, the three native operations and package format, a reference topic).
 
+
+## Planner closure (2026-12-23)
+
+Final integration accepted after source inspection of CLI selection, managed execution and native handlers; executor evidence accepted, no independent native rerun. Minor start-after-implicit-horizon preflight gap retained, no further correction required. Documentation synchronized and particles reference topic registered; reference command not executed by planner. Owner authorized merge. All obligations complete.
