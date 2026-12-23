@@ -31,3 +31,8 @@
 - **Authoring source:** a trusted TypeScript module, evaluated only on the Bun side, that exports typed definitions.
 - **Declaration bundle:** the versioned, data-only result of evaluating selected sources; the only authoring input the plugin accepts.
 - **Definition id:** `<source>#<name>`, the identity of a declaration inside a bundle; distinct from a library's semantic id.
+
+- **Component identity:** package-local integer for the visible physical component, mapped to a qualified instance/component path; independent of render partition.
+- **Ground map:** named binary union of selected projected geometry/regions on a metric X/Z lattice, independent of camera.
+- **Sprite map:** named geometric binary union on the production pixel lattice, independent of visible occlusion.
+- **Spatial time:** explicit evaluated time for physical metadata and ground maps, optionally independent of visual frame times.
