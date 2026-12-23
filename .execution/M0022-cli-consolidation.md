@@ -20,12 +20,12 @@ The milestone and seed are authoritative. Statuses below are the implementer's t
 | AC-04 | Single-host ordered batch with structured failure/retained success. | done | `batch --file`: one host, ordered, fail-fast, `done`/`failed`/`not_started`. |
 | AC-05 | Discriminating infrastructure and real-native equivalence, reuse, isolation and cleanup evidence. | done | Infrastructure, all native groups, separate process runs, see Evidence. |
 | AC-06 | Accepted M0021 integration and focused revalidation. | done | Integrated with M0023 AC-10 in PR #31; see Consolidated integration. |
-| REV-01 | Planner technical review and owner authorization for closure/merge. | pending | Planner/owner. |
-| DOC-01 | Planner project prose reconciliation and closure. | pending | Active documentation synchronized in PR #31; formal closure pending. |
+| REV-01 | Planner technical review and owner authorization for closure/merge. | done | Planner review accepted, documentation synchronized and owner authorized closure/merge 2026-12-23. |
+| DOC-01 | Planner project prose reconciliation and closure. | done | Planner review accepted, documentation synchronized and owner authorized closure/merge 2026-12-23. |
 
 ## Progress and handoff
 
-Technical delivery of the independent work is complete on this branch. AC-06 was completed on 2026-12-23 in PR #31; REV-01 and DOC-01 remain open. No merge or closure was performed.
+Technical delivery of the independent work is complete on this branch. AC-06 was completed on 2026-12-23 in PR #31; REV-01 and DOC-01 were subsequently completed by the planner on 2026-12-23.
 
 **Executor / environment:** Claude Code, separate worktree `m0022-impl`, local Windows 11, Bun 1.4.5, Blockbench Desktop 5.2.4. The executor model is reported in the handoff conversation. The user's own running Blockbench (normal profile) was left untouched.
 
@@ -93,3 +93,7 @@ After PR #27 is accepted and merged: merge main, keep its orientation-aware CLI 
 PR #28 is closed as superseded; its history is part of PR #31. AC-06 was carried out together with M0023 AC-10: accepted `main` (6103d520, M0021) is merged into the PR branch. The TCP bridge, external sessions and their options described above no longer exist (M0023), so AC-01 and AC-09 now mean: MCP removed, native capabilities retained on the file handoff, pure commands unchanged.
 
 Decisions, evidence and limitations are recorded once, in `.execution/M0023-cdp-owned-host.md`, section "Consolidated integration".
+
+## Closure — 2026-12-23
+
+Planner accepts all technical obligations at integrated revision `603b50c5b2e42e469e1973073f489bc3352c4416` and documentation reconciliation at `cb9e53e49727d6e4ed80ca0b153cb46f1f18b951`. Owner explicitly authorized closure and merge of consolidated PR #31. All 10 technical acceptance obligations, REV-01 and DOC-01 are done. Recorded final evidence: 489 unit tests, 120 infrastructure tests, 16 native groups, 73,166 native assertions, zero cleanup failures; orientation-aware production, previews, evaluation and batch verified. Planner inspected source and recorded evidence, not an independent Windows rerun. Retained limitations: internal PNG base64 encoding, intermittent Windows process-inspection timeout, no committed automated Ctrl+Break coverage. No additional implementation or native rerun required for prose-only closure. M0020 remains separate.

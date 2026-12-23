@@ -1,7 +1,7 @@
 # Milestone — CLI consolidation and autonomous asset production
 
 **ID:** M0022  
-**State:** technical integration pending — consolidated PR #31  
+**State:** done — accepted 2026-12-23, consolidated PR #31
 **Type:** engineering migration / feature  
 **Date:** 2026-12-22  
 **Product baseline:** main 25ede3bbd0aa7dbfcacd9b1ef774ac4d4d406f74  
@@ -72,8 +72,12 @@ AGENTS.md, docs/PROJECT-GUIDANCE.md, docs/ENGINEERING.md (including existing own
 
 ## Completion note
 
-Pending implementation, integration with accepted M0021, review and authorized closure.
+Completed; see closure record below.
 
 ## Owner-authorized consolidated integration — 2026-12-23
 
 PR #31 is the sole delivery PR targeting main; #28 is closed as superseded, its history retained. Integrate main at 6103d520169783c6e9f14bbb0537bb42f5fd5f67 (or verify and record a newer accepted main). This supersedes separate-PR ordering and intermediate TCP/session requirements: M0022 AC-01 and AC-09 retain MCP removal, useful native capabilities and pure CLI, with TCP and external sessions intentionally removed by M0023. M0022 AC-06 and M0023 AC-10 are one combined technical reconciliation, not dependent on a separate M0022 merge. Preserve M0021 orientation, registration, schema and inspection semantics. Correct preview completeness per requested time/view pair, including missing/duplicate records and wrong time indices; add focused regressions. Run static checks, affected infrastructure and one consolidated real native run covering affected groups (including orientation, production, preview/APNG and evaluate), plus actual managed CLI orientation and batch cases. Reuse unaffected evidence; no separate intermediate TCP verification, arbitrary aggregate deadline or visual review. Record both ledgers, actual revision, evidence and limitations. Planner owns final prose sync and closure. Do not merge main during technical handoff. M0020 remains separate.
+
+## Closure — 2026-12-23
+
+Planner accepts all technical obligations at integrated revision `603b50c5b2e42e469e1973073f489bc3352c4416` and documentation reconciliation at `cb9e53e49727d6e4ed80ca0b153cb46f1f18b951`. Owner explicitly authorized closure and merge of consolidated PR #31. All 10 technical acceptance obligations, REV-01 and DOC-01 are done. Recorded final evidence: 489 unit tests, 120 infrastructure tests, 16 native groups, 73,166 native assertions, zero cleanup failures; orientation-aware production, previews, evaluation and batch verified. Planner inspected source and recorded evidence, not an independent Windows rerun. Retained limitations: internal PNG base64 encoding, intermittent Windows process-inspection timeout, no committed automated Ctrl+Break coverage. No additional implementation or native rerun required for prose-only closure. M0020 remains separate.

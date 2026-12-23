@@ -18,8 +18,8 @@
 | AC-08 | Cancellation, uncertainty, output safety, isolation and cleanup | done | Includes a cleanup fix for console interrupts (D6) and the result validation of C1. One unexplained inspection timeout, see limitations. |
 | AC-09 | Migrated discriminating tests and actual Windows end-to-end evidence | done | See Evidence. |
 | AC-10 | Accepted M0022/M0021 baseline reconciled and affected integration evidence recorded | done | `main` 6103d520 merged into PR #31, which now delivers M0022 too; see Consolidated integration. |
-| REV-01 | Planner technical review and owner closure/merge authorization | pending | Planner/owner. |
-| DOC-01 | Planner prose and completion reconciliation | pending | Active documentation synchronized in PR #31; formal closure pending. |
+| REV-01 | Planner technical review and owner closure/merge authorization | done | Planner review accepted, documentation synchronized and owner authorized closure/merge 2026-12-23. |
+| DOC-01 | Planner prose and completion reconciliation | done | Planner review accepted, documentation synchronized and owner authorized closure/merge 2026-12-23. |
 
 ## Environment
 
@@ -110,3 +110,7 @@ Windows 11, Bun 1.4.5, Blockbench Desktop 5.2.4; merged tree of the integration 
 ### Documentation synchronization hints
 
 As above, plus: `preview --orientations` and orientation file names in CLI help/README; MCP descriptions of orientation sampling added by M0021 (docs/API.md, ARCHITECTURE.md, MCP.md, REVIEW.md, specs) now refer to a removed surface; M0021's `integration/bridge` and protocol version no longer exist.
+
+## Closure — 2026-12-23
+
+Planner accepts all technical obligations at integrated revision `603b50c5b2e42e469e1973073f489bc3352c4416` and documentation reconciliation at `cb9e53e49727d6e4ed80ca0b153cb46f1f18b951`. Owner explicitly authorized closure and merge of consolidated PR #31. All 10 technical acceptance obligations, REV-01 and DOC-01 are done. Recorded final evidence: 489 unit tests, 120 infrastructure tests, 16 native groups, 73,166 native assertions, zero cleanup failures; orientation-aware production, previews, evaluation and batch verified. Planner inspected source and recorded evidence, not an independent Windows rerun. Retained limitations: internal PNG base64 encoding, intermittent Windows process-inspection timeout, no committed automated Ctrl+Break coverage. No additional implementation or native rerun required for prose-only closure. M0020 remains separate.
