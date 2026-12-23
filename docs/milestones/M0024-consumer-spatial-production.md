@@ -1,7 +1,7 @@
 # Milestone — Consumer spatial production and independent sprite composition
 
 **ID:** M0024
-**State:** ready
+**State:** done
 **Type:** feature
 **Date:** 2026-12-23
 **Source baseline:** accepted main fc680c97e46f6dc7757a4392638d3d1ef3865303
@@ -65,3 +65,6 @@ Owner requested a durable amendment following review of implementation revision 
 Review classification: F1 is a violated explicit coverage invariant, with numerical guidance refined here; F2 is incomplete delivery of explicitly requested projected frames, with a more discriminating oracle; F3 is an unjustified implementation limit contrary to the existing contract. No new product decision or separate feasibility work is required.
 
 Validation: focused raster, projection, manifest and scheduling tests; static checks; representative affected native spatial scenario for animated projected frames and map registration. Reuse final-tree evidence for unaffected composition, particles and infrastructure; no repeated all-groups run unless changes actually invalidate that evidence. Update existing ledger rows with correction status and actual results, retaining prior evidence. Planner owns final review and prose synchronization. Do not merge.
+
+## Closure — 2026-12-23
+Planner accepted all AC-01–09 at dd1f1450459533c3d811da13ecd2ae11c0737228 after A1. Owner authorized documentation synchronization and merge. Documentation synchronized; technical evidence and residual limitations retained in ledger. Native evidence executor-reported, not independently rerun; reference acceptance numerical, not visual inspection. No further correction required.
