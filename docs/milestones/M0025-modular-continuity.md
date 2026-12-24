@@ -7,6 +7,9 @@
 **Source baseline:** main e8dcb1d333ae7dd101281c140094f790b6422aff
 **Branch:** planning/M0025-modular-continuity
 
+## Active amendment
+[A1 — realistic modular terrain production](M0025-A1-terrain-production.md) is ready and extends this contract; its focused verification supersedes repeating the initial full native suite.
+
 ## Implementation responsibility
 Own technical delivery independently. Use the condensed design and verification seed; adapt recommendations with evidence, preserve observable outcomes and explain consequential deviations. Continue independent work through blockers; ask owner only for genuine missing information, authorization or product decisions. No live planner dependency or ordinary implementer guide loading.
 
