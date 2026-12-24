@@ -147,3 +147,7 @@ Product host code is in `src/host`, CLI in `src/cli`, shared handoff in `src/han
 
 ## Consumer spatial production (M0024)
 Pure rasterization and scheduling tests under tests/unit/spatial; focused infrastructure spatial-cli and spatial-production; real-host group `spatial` (seven scenarios). Reference sources in productions/spatial_reference. Final A1: 577 unit tests, 6 focused infrastructure tests, 1,724 native assertions in 130 s, no cleanup failures; independent composition 29,014 pixels, zero differences. Earlier full run: 136 infrastructure tests, 75,101 native assertions across 18 groups. Unaffected evidence retained. See milestone ledger for numerical and resource limitations.
+
+## M0025 continuity and terrain verification
+
+Native groups `continuity` and `terrain` (20 current groups) regenerate their tracked review folders. Pure arithmetic tests include `tests/unit/authoring/floor-division.test.ts`. Final A1 static: 639 unit tests; terrain: 1,770 assertions in 141 s, zero cleanup failures; continuity passed separately. Original seven-group run: 5,841 assertions. A1 required extra launches to fix output confinement; packages are produced inside the owned run folder before copying. See ledger for timings and limitations. No full unrelated rerun.
