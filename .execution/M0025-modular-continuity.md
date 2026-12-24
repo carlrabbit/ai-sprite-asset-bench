@@ -1,7 +1,7 @@
 # Execution Obligation Ledger — M0025
 
 **Milestone:** docs/milestones/M0025-modular-continuity.md
-**Updated:** 2026-12-24 — implemented and verified; awaiting planner and owner review
+**Updated:** 2026-12-24 — A1 ready; original implementation evidence retained
 **Baseline:** e8dcb1d333ae7dd101281c140094f790b6422aff
 
 | ID | Material outcome | Status | Brief result / blocker |
@@ -9,10 +9,14 @@
 | PRE-01 | Decisions and source investigation | done | Planner; research and seed A/B; no native execution. |
 | PRE-02 | Design and verification readiness | done | Planner; seed A–E, pinned guide and existing commands reviewed; local availability assumed/preflight. |
 | AC-01 | Continuity parameter and discovery contract | done | `sample_offset_cm` on `detailing.pattern` (checker, stripes, brick; fill is constant) and `detailing.variation`; refused for `rows`; other effects do not declare it. Operation parameter discovery restored. |
-| AC-02 | Periodic and deterministic algorithms, subdivision invariance | done | Nine patches in reverse order, the whole domain and scalar formulas agree per seed C; negative controls, 10 cm lattice, large offsets and refusals covered. |
+| AC-02 | Periodic and deterministic algorithms, subdivision invariance | pending | A1-01 correction required; prior evidence: Nine patches in reverse order, the whole domain and scalar formulas agree per seed C; negative controls, 10 cm lattice, large offsets and refusals covered. |
 | AC-03 | Modular geometry and local sampling references | done | Existing frame attachment was sufficient; no new spatial support. Joints, orientations, non-overlap and per-cell sampling checked against hand coordinates. |
 | AC-04 | Independent native production and transformed appearance | done | Module sprites against combined: 0 color, coverage and depth differences (wall front/corner, terrain top/oblique, paving top). Turned segment matches the formula on 17,843 pixels. |
 | AC-05 | Regression evidence, executable sources/catalog and artifacts | done | Static, affected infrastructure and seven native groups pass; see Verification. |
+| A1-01 | Exact floor division correction | pending | Reopens numerical acceptance at safe integer boundary. |
+| A1-02 | Finished grid terrain and native outputs | pending | Planner seed. |
+| A1-03 | Finished rock terrain and native outputs | pending | Planner seed. |
+| A1-04 | Composition evidence and performance measurements | pending | Both scenes. |
 | REV-01 | Planner technical and owner visual review | pending | Planner/owner. |
 | DOC-01 | Prose synchronization and authorized closure | pending | Planner/owner. |
 
