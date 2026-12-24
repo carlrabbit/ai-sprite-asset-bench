@@ -183,12 +183,21 @@ const posInt = (v: unknown, what: string, at: string): number => {
     );
   return v;
 };
-/** Euclidean remainder and floor quotient; exact for safe integers (b positive). */
+/** Euclidean remainder in [0, b) of a safe integer by a positive safe integer. */
 const mod = (a: number, b: number): number => {
   const r = a % b;
   return r < 0 ? r + b : r;
 };
-const fdiv = (a: number, b: number): number => (a - mod(a, b)) / b;
+/**
+ * Floor quotient, exact for every safe integer a and positive safe integer b. `a % b` is exact and
+ * has the sign of a, so `a - r` lies between 0 and a: a representable exact multiple of b, whose
+ * division is exact. (Subtracting the Euclidean remainder instead would leave the safe range.)
+ */
+const fdiv = (a: number, b: number): number => {
+  const r = a % b;
+  const q = (a - r) / b;
+  return r < 0 ? q - 1 : q;
+};
 
 /**
  * The pattern cell of region cell (0, 0): `sample_offset_cm` in whole cells. Every pattern cell of

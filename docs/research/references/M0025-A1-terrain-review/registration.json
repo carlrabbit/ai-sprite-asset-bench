@@ -1,0 +1,386 @@
+{
+  "manifest": "offsets are pixels relative to the projected scene origin (combined, placed) or module origin (alone); depth larger is nearer",
+  "profile": {
+    "projection": "orthographic",
+    "pixelsPerUnit": 64,
+    "elevationDegrees": 35,
+    "fps": 1,
+    "depthMin": -16,
+    "depthMax": 16,
+    "ambient": 0.62,
+    "lightingSpace": "world",
+    "lights": [
+      {
+        "direction": [
+          0.213980246,
+          0.855920985,
+          0.470756542
+        ],
+        "intensity": 0.48
+      }
+    ],
+    "channels": [
+      "color",
+      "depth"
+    ]
+  },
+  "directions": [
+    {
+      "index": 0,
+      "name": "oblique",
+      "azimuthDegrees": 315
+    }
+  ],
+  "sprites": [
+    {
+      "name": "meadow-combined-oblique",
+      "color": "meadow-combined-oblique-color.png",
+      "depth": "meadow-combined-oblique-depth.png",
+      "layer": "meadow_combined/meadow",
+      "offset": [
+        0,
+        -338
+      ],
+      "size": [
+        1087,
+        650
+      ]
+    },
+    {
+      "name": "meadow-column_low-alone",
+      "color": "meadow-column_low-alone-color.png",
+      "depth": "meadow-column_low-alone-depth.png",
+      "layer": "column_low/main",
+      "offset": [
+        0,
+        -53
+      ],
+      "size": [
+        91,
+        79
+      ]
+    },
+    {
+      "name": "meadow-column_mid-alone",
+      "color": "meadow-column_mid-alone-color.png",
+      "depth": "meadow-column_mid-alone-depth.png",
+      "layer": "column_mid/main",
+      "offset": [
+        0,
+        -105
+      ],
+      "size": [
+        91,
+        131
+      ]
+    },
+    {
+      "name": "meadow-column_high-alone",
+      "color": "meadow-column_high-alone-color.png",
+      "depth": "meadow-column_high-alone-depth.png",
+      "layer": "column_high/main",
+      "offset": [
+        0,
+        -184
+      ],
+      "size": [
+        91,
+        210
+      ]
+    },
+    {
+      "name": "meadow-column_corner-alone",
+      "color": "meadow-column_corner-alone-color.png",
+      "depth": "meadow-column_corner-alone-depth.png",
+      "layer": "column_corner/main",
+      "offset": [
+        0,
+        -53
+      ],
+      "size": [
+        91,
+        79
+      ]
+    },
+    {
+      "name": "meadow-column_corner-placed",
+      "color": "meadow-column_corner-placed-color.png",
+      "depth": "meadow-column_corner-placed-depth.png",
+      "layer": "meadow_columns/c0_r0",
+      "offset": [
+        0,
+        -53
+      ],
+      "size": [
+        91,
+        79
+      ]
+    },
+    {
+      "name": "meadow-column_path-alone",
+      "color": "meadow-column_path-alone-color.png",
+      "depth": "meadow-column_path-alone-depth.png",
+      "layer": "column_path/main",
+      "offset": [
+        0,
+        -105
+      ],
+      "size": [
+        91,
+        131
+      ]
+    },
+    {
+      "name": "meadow-column_path-placed",
+      "color": "meadow-column_path-placed-color.png",
+      "depth": "meadow-column_path-placed-depth.png",
+      "layer": "meadow_columns/c2_r7",
+      "offset": [
+        407,
+        25
+      ],
+      "size": [
+        91,
+        131
+      ]
+    },
+    {
+      "name": "meadow-column_stones-alone",
+      "color": "meadow-column_stones-alone-color.png",
+      "depth": "meadow-column_stones-alone-depth.png",
+      "layer": "column_stones/main",
+      "offset": [
+        0,
+        -79
+      ],
+      "size": [
+        91,
+        105
+      ]
+    },
+    {
+      "name": "meadow-column_stones-placed",
+      "color": "meadow-column_stones-placed-color.png",
+      "depth": "meadow-column_stones-placed-depth.png",
+      "layer": "meadow_columns/c2_r9",
+      "offset": [
+        497,
+        103
+      ],
+      "size": [
+        92,
+        105
+      ]
+    },
+    {
+      "name": "rock-combined-oblique",
+      "color": "rock-combined-oblique-color.png",
+      "depth": "rock-combined-oblique-depth.png",
+      "layer": "escarpment_combined/escarpment",
+      "offset": [
+        0,
+        -298
+      ],
+      "size": [
+        770,
+        511
+      ]
+    },
+    {
+      "name": "rock-cliff_a-alone",
+      "color": "rock-cliff_a-alone-color.png",
+      "depth": "rock-cliff_a-alone-depth.png",
+      "layer": "cliff_a_alone/main",
+      "offset": [
+        0,
+        -194
+      ],
+      "size": [
+        254,
+        272
+      ]
+    },
+    {
+      "name": "rock-cliff_a-placed",
+      "color": "rock-cliff_a-placed-color.png",
+      "depth": "rock-cliff_a-placed-depth.png",
+      "layer": "escarpment_modules/cliff_a",
+      "offset": [
+        0,
+        -194
+      ],
+      "size": [
+        254,
+        272
+      ]
+    },
+    {
+      "name": "rock-cliff_b-alone",
+      "color": "rock-cliff_b-alone-color.png",
+      "depth": "rock-cliff_b-alone-depth.png",
+      "layer": "cliff_b_alone/main",
+      "offset": [
+        0,
+        -215
+      ],
+      "size": [
+        290,
+        293
+      ]
+    },
+    {
+      "name": "rock-cliff_b-placed",
+      "color": "rock-cliff_b-placed-color.png",
+      "depth": "rock-cliff_b-placed-depth.png",
+      "layer": "escarpment_modules/cliff_b",
+      "offset": [
+        117,
+        -282
+      ],
+      "size": [
+        291,
+        293
+      ]
+    },
+    {
+      "name": "rock-cliff_return-alone",
+      "color": "rock-cliff_return-alone-color.png",
+      "depth": "rock-cliff_return-alone-depth.png",
+      "layer": "cliff_return_alone/main",
+      "offset": [
+        0,
+        -142
+      ],
+      "size": [
+        268,
+        223
+      ]
+    },
+    {
+      "name": "rock-cliff_return-placed",
+      "color": "rock-cliff_return-placed-color.png",
+      "depth": "rock-cliff_return-placed-depth.png",
+      "layer": "escarpment_modules/cliff_return",
+      "offset": [
+        271,
+        -298
+      ],
+      "size": [
+        268,
+        223
+      ]
+    },
+    {
+      "name": "rock-stair-alone",
+      "color": "rock-stair-alone-color.png",
+      "depth": "rock-stair-alone-depth.png",
+      "layer": "stair_alone/main",
+      "offset": [
+        0,
+        -178
+      ],
+      "size": [
+        299,
+        303
+      ]
+    },
+    {
+      "name": "rock-stair-placed",
+      "color": "rock-stair-placed-color.png",
+      "depth": "rock-stair-placed-depth.png",
+      "layer": "escarpment_modules/stair",
+      "offset": [
+        298,
+        -194
+      ],
+      "size": [
+        300,
+        304
+      ]
+    },
+    {
+      "name": "rock-terrace-alone",
+      "color": "rock-terrace-alone-color.png",
+      "depth": "rock-terrace-alone-depth.png",
+      "layer": "terrace_alone/main",
+      "offset": [
+        0,
+        -110
+      ],
+      "size": [
+        254,
+        188
+      ]
+    },
+    {
+      "name": "rock-terrace-placed",
+      "color": "rock-terrace-placed-color.png",
+      "depth": "rock-terrace-placed-depth.png",
+      "layer": "escarpment_modules/terrace",
+      "offset": [
+        135,
+        -32
+      ],
+      "size": [
+        255,
+        188
+      ]
+    },
+    {
+      "name": "rock-boulder-alone",
+      "color": "rock-boulder-alone-color.png",
+      "depth": "rock-boulder-alone-depth.png",
+      "layer": "boulder_alone/main",
+      "offset": [
+        18,
+        -74
+      ],
+      "size": [
+        127,
+        103
+      ]
+    },
+    {
+      "name": "rock-boulder-placed",
+      "color": "rock-boulder-placed-color.png",
+      "depth": "rock-boulder-placed-depth.png",
+      "layer": "escarpment_modules/boulder",
+      "offset": [
+        289,
+        82
+      ],
+      "size": [
+        128,
+        103
+      ]
+    },
+    {
+      "name": "rock-ground-alone",
+      "color": "rock-ground-alone-color.png",
+      "depth": "rock-ground-alone-depth.png",
+      "layer": "ground_alone/main",
+      "offset": [
+        0,
+        -234
+      ],
+      "size": [
+        661,
+        385
+      ]
+    },
+    {
+      "name": "rock-ground-placed",
+      "color": "rock-ground-placed-color.png",
+      "depth": "rock-ground-placed-depth.png",
+      "layer": "escarpment_modules/ground",
+      "offset": [
+        108,
+        -172
+      ],
+      "size": [
+        662,
+        385
+      ]
+    }
+  ]
+}

@@ -1,0 +1,653 @@
+{
+  "host": {
+    "os": "10.0.26300",
+    "cpu": "Intel(R) Core(TM) i7-8650U CPU @ 1.90GHz",
+    "logicalCpus": 8,
+    "memoryGiB": 16,
+    "bun": "1.4.5",
+    "blockbench": "5.2.4"
+  },
+  "commonProfile": {
+    "projection": "orthographic",
+    "pixelsPerUnit": 64,
+    "elevationDegrees": 35,
+    "fps": 1,
+    "depthMin": -16,
+    "depthMax": 16,
+    "ambient": 0.62,
+    "lightingSpace": "world",
+    "lights": [
+      {
+        "direction": [
+          0.213980246,
+          0.855920985,
+          0.470756542
+        ],
+        "intensity": 0.48
+      }
+    ],
+    "channels": [
+      "color",
+      "depth"
+    ]
+  },
+  "conditions": {
+    "warm": "runs[]: one already started editor; realize and each produce timed separately; realizeMs repeats for the profiles of one realization",
+    "cold": "coldCli[] and resolve: a new process per command; coldCli includes starting and closing its own editor",
+    "notMeasured": "peak memory, GPU time and per-phase times inside realize are not exposed and were not measured"
+  },
+  "definitions": {
+    "meadow": [
+      "column"
+    ],
+    "rock": [
+      "cliff",
+      "stair",
+      "terrace",
+      "boulder",
+      "ground"
+    ]
+  },
+  "scenes": {
+    "meadow": {
+      "resolve": {
+        "asset": "meadow_combined",
+        "wallMsColdProcess": 1277,
+        "inputCuboids": 296,
+        "componentsIncludingRoot": 145,
+        "appearanceTotals": {
+          "layers": 1792,
+          "cells": 48334,
+          "bytes": 193336,
+          "boundFaces": 522
+        },
+        "warnings": 0,
+        "occupiedSizeCm": [
+          1200,
+          300,
+          1200
+        ]
+      },
+      "configurations": {
+        "instances": 144,
+        "geometryVariants": 14,
+        "appearanceVariants": 144
+      },
+      "independentAgainstCombined": {
+        "pixels": 381616,
+        "missing": 0,
+        "extra": 0,
+        "colorDifferences": 34,
+        "interiorColorDifferences": 0,
+        "depthDifferences": 1,
+        "maxDepthQuanta": 1786
+      },
+      "columnsAloneAtOrigin": {
+        "column_low": {
+          "column": [
+            0,
+            0
+          ],
+          "kind": "finished"
+        },
+        "column_mid": {
+          "column": [
+            5,
+            9
+          ],
+          "kind": "finished"
+        },
+        "column_high": {
+          "column": [
+            5,
+            4
+          ],
+          "kind": "finished"
+        },
+        "column_corner": {
+          "column": [
+            0,
+            0
+          ],
+          "kind": "placed",
+          "translatedAgainstPartition": {
+            "pixels": 4735,
+            "missing": 0,
+            "extra": 0,
+            "colorDifferences": 0,
+            "interiorColorDifferences": 0,
+            "depthDifferences": 0,
+            "maxDepthQuanta": 0
+          }
+        },
+        "column_path": {
+          "column": [
+            2,
+            7
+          ],
+          "kind": "placed",
+          "translatedAgainstPartition": {
+            "pixels": 9506,
+            "missing": 18,
+            "extra": 18,
+            "colorDifferences": 471,
+            "interiorColorDifferences": 0,
+            "depthDifferences": 9485,
+            "maxDepthQuanta": 370
+          }
+        },
+        "column_stones": {
+          "column": [
+            2,
+            9
+          ],
+          "kind": "placed",
+          "translatedAgainstPartition": {
+            "pixels": 7066,
+            "missing": 27,
+            "extra": 79,
+            "colorDifferences": 497,
+            "interiorColorDifferences": 0,
+            "depthDifferences": 4645,
+            "maxDepthQuanta": 369
+          }
+        }
+      },
+      "coldCli": [
+        {
+          "asset": "meadow_combined",
+          "profile": "oblique",
+          "wallMs": 12764,
+          "pluginElapsedMs": 767,
+          "sprites": 1,
+          "bytes": 1106544
+        },
+        {
+          "asset": "meadow_columns",
+          "profile": "oblique",
+          "wallMs": 15198,
+          "pluginElapsedMs": 3401,
+          "sprites": 144,
+          "bytes": 2605809
+        },
+        {
+          "asset": "column_mid",
+          "profile": "oblique",
+          "wallMs": 10357,
+          "pluginElapsedMs": 184,
+          "sprites": 1,
+          "bytes": 28297
+        }
+      ],
+      "runs": [
+        {
+          "asset": "meadow_combined",
+          "profile": "oblique",
+          "realizeMs": 1921,
+          "realizedCuboids": 296,
+          "produceMs": 710,
+          "pluginElapsedMs": 684,
+          "sprites": 1,
+          "bytes": 1106544
+        },
+        {
+          "asset": "meadow_combined",
+          "profile": "top",
+          "realizeMs": 1921,
+          "realizedCuboids": 296,
+          "produceMs": 308,
+          "pluginElapsedMs": 271,
+          "sprites": 1,
+          "bytes": 642795
+        },
+        {
+          "asset": "meadow_columns",
+          "profile": "oblique",
+          "realizeMs": 1741,
+          "realizedCuboids": 296,
+          "produceMs": 3068,
+          "pluginElapsedMs": 3040,
+          "sprites": 144,
+          "bytes": 2605809
+        },
+        {
+          "asset": "column_low",
+          "profile": "oblique",
+          "realizeMs": 412,
+          "realizedCuboids": 2,
+          "produceMs": 57,
+          "pluginElapsedMs": 24,
+          "sprites": 1,
+          "bytes": 19112
+        },
+        {
+          "asset": "column_low",
+          "profile": "detail",
+          "realizeMs": 412,
+          "realizedCuboids": 2,
+          "produceMs": 52,
+          "pluginElapsedMs": 25,
+          "sprites": 1,
+          "bytes": 28294
+        },
+        {
+          "asset": "column_mid",
+          "profile": "oblique",
+          "realizeMs": 359,
+          "realizedCuboids": 2,
+          "produceMs": 49,
+          "pluginElapsedMs": 23,
+          "sprites": 1,
+          "bytes": 28297
+        },
+        {
+          "asset": "column_mid",
+          "profile": "detail",
+          "realizeMs": 359,
+          "realizedCuboids": 2,
+          "produceMs": 60,
+          "pluginElapsedMs": 40,
+          "sprites": 1,
+          "bytes": 51491
+        },
+        {
+          "asset": "column_high",
+          "profile": "oblique",
+          "realizeMs": 385,
+          "realizedCuboids": 2,
+          "produceMs": 49,
+          "pluginElapsedMs": 26,
+          "sprites": 1,
+          "bytes": 41602
+        },
+        {
+          "asset": "column_high",
+          "profile": "detail",
+          "realizeMs": 385,
+          "realizedCuboids": 2,
+          "produceMs": 50,
+          "pluginElapsedMs": 30,
+          "sprites": 1,
+          "bytes": 85700
+        },
+        {
+          "asset": "column_corner",
+          "profile": "oblique",
+          "realizeMs": 337,
+          "realizedCuboids": 2,
+          "produceMs": 45,
+          "pluginElapsedMs": 25,
+          "sprites": 1,
+          "bytes": 14550
+        },
+        {
+          "asset": "column_corner",
+          "profile": "detail",
+          "realizeMs": 337,
+          "realizedCuboids": 2,
+          "produceMs": 43,
+          "pluginElapsedMs": 23,
+          "sprites": 1,
+          "bytes": 23274
+        },
+        {
+          "asset": "column_path",
+          "profile": "oblique",
+          "realizeMs": 384,
+          "realizedCuboids": 3,
+          "produceMs": 55,
+          "pluginElapsedMs": 28,
+          "sprites": 1,
+          "bytes": 38980
+        },
+        {
+          "asset": "column_path",
+          "profile": "detail",
+          "realizeMs": 384,
+          "realizedCuboids": 3,
+          "produceMs": 47,
+          "pluginElapsedMs": 27,
+          "sprites": 1,
+          "bytes": 60568
+        },
+        {
+          "asset": "column_stones",
+          "profile": "oblique",
+          "realizeMs": 373,
+          "realizedCuboids": 3,
+          "produceMs": 47,
+          "pluginElapsedMs": 23,
+          "sprites": 1,
+          "bytes": 33155
+        },
+        {
+          "asset": "column_stones",
+          "profile": "detail",
+          "realizeMs": 373,
+          "realizedCuboids": 3,
+          "produceMs": 52,
+          "pluginElapsedMs": 26,
+          "sprites": 1,
+          "bytes": 48326
+        }
+      ]
+    },
+    "rock": {
+      "resolve": {
+        "asset": "escarpment_combined",
+        "wallMsColdProcess": 2390,
+        "inputCuboids": 274,
+        "componentsIncludingRoot": 8,
+        "appearanceTotals": {
+          "layers": 6914,
+          "cells": 49558,
+          "bytes": 198232,
+          "boundFaces": 1068
+        },
+        "warnings": 0,
+        "occupiedSizeCm": [
+          900,
+          270,
+          800
+        ]
+      },
+      "configurations": {
+        "instances": 7,
+        "geometryVariants": 7,
+        "appearanceVariants": 7
+      },
+      "independentAgainstCombined": {
+        "pixels": 224117,
+        "missing": 0,
+        "extra": 0,
+        "colorDifferences": 1,
+        "interiorColorDifferences": 0,
+        "depthDifferences": 0,
+        "maxDepthQuanta": 1
+      },
+      "modulesAloneAtOrigin": {
+        "cliff_a": {
+          "originCm": [
+            0,
+            0,
+            0
+          ],
+          "translatedAgainstPartition": {
+            "pixels": 50079,
+            "missing": 0,
+            "extra": 0,
+            "colorDifferences": 0,
+            "interiorColorDifferences": 0,
+            "depthDifferences": 0,
+            "maxDepthQuanta": 0
+          }
+        },
+        "cliff_b": {
+          "originCm": [
+            260,
+            0,
+            0
+          ],
+          "translatedAgainstPartition": {
+            "pixels": 60058,
+            "missing": 148,
+            "extra": 239,
+            "colorDifferences": 9687,
+            "interiorColorDifferences": 0,
+            "depthDifferences": 59204,
+            "maxDepthQuanta": 1439
+          }
+        },
+        "cliff_return": {
+          "originCm": [
+            600,
+            0,
+            0
+          ],
+          "translatedAgainstPartition": {
+            "pixels": 39476,
+            "missing": 95,
+            "extra": 125,
+            "colorDifferences": 5738,
+            "interiorColorDifferences": 0,
+            "depthDifferences": 39300,
+            "maxDepthQuanta": 1441
+          }
+        },
+        "stair": {
+          "originCm": [
+            360,
+            0,
+            300
+          ],
+          "translatedAgainstPartition": {
+            "pixels": 49203,
+            "missing": 154,
+            "extra": 216,
+            "colorDifferences": 7379,
+            "interiorColorDifferences": 0,
+            "depthDifferences": 48989,
+            "maxDepthQuanta": 1044
+          }
+        },
+        "terrace": {
+          "originCm": [
+            0,
+            0,
+            300
+          ],
+          "translatedAgainstPartition": {
+            "pixels": 28824,
+            "missing": 32,
+            "extra": 33,
+            "colorDifferences": 1759,
+            "interiorColorDifferences": 0,
+            "depthDifferences": 28767,
+            "maxDepthQuanta": 1044
+          }
+        },
+        "boulder": {
+          "originCm": [
+            0,
+            0,
+            600
+          ],
+          "translatedAgainstPartition": {
+            "pixels": 10214,
+            "missing": 39,
+            "extra": 85,
+            "colorDifferences": 1306,
+            "interiorColorDifferences": 0,
+            "depthDifferences": 10157,
+            "maxDepthQuanta": 1084
+          }
+        },
+        "ground": {
+          "originCm": [
+            0,
+            0,
+            240
+          ],
+          "translatedAgainstPartition": {
+            "pixels": 121867,
+            "missing": 162,
+            "extra": 166,
+            "colorDifferences": 12850,
+            "interiorColorDifferences": 0,
+            "depthDifferences": 121693,
+            "maxDepthQuanta": 22
+          }
+        }
+      },
+      "coldCli": [
+        {
+          "asset": "escarpment_combined",
+          "profile": "oblique",
+          "wallMs": 13664,
+          "pluginElapsedMs": 793,
+          "sprites": 1,
+          "bytes": 3013039
+        },
+        {
+          "asset": "escarpment_modules",
+          "profile": "oblique",
+          "wallMs": 13871,
+          "pluginElapsedMs": 1036,
+          "sprites": 7,
+          "bytes": 3150141
+        },
+        {
+          "asset": "stair_alone",
+          "profile": "oblique",
+          "wallMs": 11416,
+          "pluginElapsedMs": 329,
+          "sprites": 1,
+          "bytes": 461364
+        }
+      ],
+      "runs": [
+        {
+          "asset": "escarpment_combined",
+          "profile": "oblique",
+          "realizeMs": 2921,
+          "realizedCuboids": 274,
+          "produceMs": 679,
+          "pluginElapsedMs": 629,
+          "sprites": 1,
+          "bytes": 3013039
+        },
+        {
+          "asset": "escarpment_combined",
+          "profile": "front",
+          "realizeMs": 2921,
+          "realizedCuboids": 274,
+          "produceMs": 424,
+          "pluginElapsedMs": 345,
+          "sprites": 1,
+          "bytes": 2211352
+        },
+        {
+          "asset": "escarpment_combined",
+          "profile": "side",
+          "realizeMs": 2921,
+          "realizedCuboids": 274,
+          "produceMs": 328,
+          "pluginElapsedMs": 302,
+          "sprites": 1,
+          "bytes": 2215136
+        },
+        {
+          "asset": "escarpment_modules",
+          "profile": "oblique",
+          "realizeMs": 2994,
+          "realizedCuboids": 274,
+          "produceMs": 788,
+          "pluginElapsedMs": 759,
+          "sprites": 7,
+          "bytes": 3150141
+        },
+        {
+          "asset": "cliff_a_alone",
+          "profile": "oblique",
+          "realizeMs": 1009,
+          "realizedCuboids": 61,
+          "produceMs": 155,
+          "pluginElapsedMs": 134,
+          "sprites": 1,
+          "bytes": 652816
+        },
+        {
+          "asset": "cliff_a_alone",
+          "profile": "detail",
+          "realizeMs": 1009,
+          "realizedCuboids": 61,
+          "produceMs": 141,
+          "pluginElapsedMs": 117,
+          "sprites": 1,
+          "bytes": 774965
+        },
+        {
+          "asset": "cliff_b_alone",
+          "profile": "oblique",
+          "realizeMs": 873,
+          "realizedCuboids": 36,
+          "produceMs": 103,
+          "pluginElapsedMs": 82,
+          "sprites": 1,
+          "bytes": 575671
+        },
+        {
+          "asset": "cliff_b_alone",
+          "profile": "detail",
+          "realizeMs": 873,
+          "realizedCuboids": 36,
+          "produceMs": 159,
+          "pluginElapsedMs": 134,
+          "sprites": 1,
+          "bytes": 707932
+        },
+        {
+          "asset": "cliff_return_alone",
+          "profile": "oblique",
+          "realizeMs": 817,
+          "realizedCuboids": 38,
+          "produceMs": 104,
+          "pluginElapsedMs": 80,
+          "sprites": 1,
+          "bytes": 482454
+        },
+        {
+          "asset": "stair_alone",
+          "profile": "oblique",
+          "realizeMs": 820,
+          "realizedCuboids": 72,
+          "produceMs": 142,
+          "pluginElapsedMs": 116,
+          "sprites": 1,
+          "bytes": 461364
+        },
+        {
+          "asset": "stair_alone",
+          "profile": "detail",
+          "realizeMs": 820,
+          "realizedCuboids": 72,
+          "produceMs": 131,
+          "pluginElapsedMs": 108,
+          "sprites": 1,
+          "bytes": 592367
+        },
+        {
+          "asset": "terrace_alone",
+          "profile": "oblique",
+          "realizeMs": 622,
+          "realizedCuboids": 35,
+          "produceMs": 96,
+          "pluginElapsedMs": 75,
+          "sprites": 1,
+          "bytes": 307680
+        },
+        {
+          "asset": "boulder_alone",
+          "profile": "oblique",
+          "realizeMs": 514,
+          "realizedCuboids": 31,
+          "produceMs": 92,
+          "pluginElapsedMs": 69,
+          "sprites": 1,
+          "bytes": 270498
+        },
+        {
+          "asset": "ground_alone",
+          "profile": "oblique",
+          "realizeMs": 456,
+          "realizedCuboids": 1,
+          "produceMs": 186,
+          "pluginElapsedMs": 161,
+          "sprites": 1,
+          "bytes": 334528
+        }
+      ]
+    }
+  },
+  "retainedPackagesBytes": 30943634
+}

@@ -37,13 +37,13 @@ type Pkg = Awaited<ReturnType<typeof readPackage>>;
 
 // ---- images on the common pixel lattice ----------------------------------------------------------
 
-interface Pixel {
+export interface Pixel {
   readonly rgb: string;
   /** Depth quantum; larger is nearer. */
   readonly q: number;
 }
 /** Covered pixels of one view, keyed "x,y" relative to the projected origin. */
-type Image = ReadonlyMap<string, Pixel>;
+export type Image = ReadonlyMap<string, Pixel>;
 
 async function imageOf(pkg: Pkg): Promise<Image> {
   expect(pkg.manifest.sprites).toHaveLength(1);
@@ -67,11 +67,11 @@ async function imageOf(pkg: Pkg): Promise<Image> {
   return out;
 }
 
-const at = (key: string): [number, number] =>
+export const at = (key: string): [number, number] =>
   key.split(",").map(Number) as [number, number];
 
 /** A module sprite moved by whole pixels: metric translation across the camera plane only. */
-const moved = (image: Image, dx: number, dy: number): Image =>
+export const moved = (image: Image, dx: number, dy: number): Image =>
   new Map(
     [...image].map(([key, p]) => {
       const [x, y] = at(key);
@@ -80,7 +80,7 @@ const moved = (image: Image, dx: number, dy: number): Image =>
   );
 
 /** Nearest depth wins. */
-function composite(images: readonly Image[]): Image {
+export function composite(images: readonly Image[]): Image {
   const out = new Map<string, Pixel>();
   for (const image of images)
     for (const [key, p] of image) {
@@ -101,7 +101,7 @@ interface Discrepancy {
   readonly maxDepthQuanta: number;
 }
 
-function compare(combined: Image, parts: Image): Discrepancy {
+export function compare(combined: Image, parts: Image): Discrepancy {
   let missing = 0;
   let color = 0;
   let interior = 0;
@@ -411,7 +411,7 @@ async function keepSprite(name: string, pkg: Pkg) {
   };
 }
 
-function view(label: string, image: Image): SheetView {
+export function view(label: string, image: Image): SheetView {
   const points = [...image.keys()].map(at);
   const x = Math.min(...points.map((p) => p[0]));
   const y = Math.min(...points.map((p) => p[1]));
