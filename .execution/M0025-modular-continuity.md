@@ -1,7 +1,7 @@
 # Execution Obligation Ledger — M0025
 
 **Milestone:** docs/milestones/M0025-modular-continuity.md
-**Updated:** 2026-12-24 — A1 implemented and verified; awaiting planner and owner review
+**Updated:** 2026-12-24 — A1 accepted; documentation synchronized; closed
 **Baseline:** e8dcb1d333ae7dd101281c140094f790b6422aff
 
 | ID | Material outcome | Status | Brief result / blocker |
@@ -17,8 +17,8 @@
 | A1-02 | Finished grid terrain and native outputs | done | `productions/terrain_reference/grid/meadow.ts`; combined, 144 column partitions and representative columns produced; geometry checked. |
 | A1-03 | Finished rock terrain and native outputs | done | `productions/terrain_reference/rock/escarpment.ts`; combined, 7 module partitions and 7 modules alone produced; frames, stair, clearance, seams and terrace joint checked. |
 | A1-04 | Composition evidence and performance measurements | done | Measurements, registration, sheets and sprites in `docs/research/references/M0025-A1-terrain-review/`; see A1 results. |
-| REV-01 | Planner technical and owner visual review | pending | Planner/owner. |
-| DOC-01 | Prose synchronization and authorized closure | pending | Planner/owner. |
+| REV-01 | Planner technical and owner visual review | done | Owner approved visuals; planner accepted source and evidence. |
+| DOC-01 | Prose synchronization and authorized closure | done | Specs, guides, API, engineering, research and milestone index synchronized. |
 
 ## Implementation facts
 - Pattern cell = region cell + `sample_offset_cm` / step. `origin_cm` (checker, brick) and `phase_cm` (stripes) are subtracted from that pattern coordinate; `rect_cm` stays in region cells; `rows` and `text` keep `origin_cm` as a local anchor. Default offset zero, so existing sources are unchanged.
