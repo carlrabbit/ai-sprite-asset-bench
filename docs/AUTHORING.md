@@ -66,3 +66,5 @@ Use `reference particles` and [particle authoring](PARTICLES.md). Select one sou
 
 ## Spatial output
 Use source-owned profiles with `spatial.maps` and optional `spatial.times`; see [API](API.md#spatial-production-m0024). Static spatial-only production without native evaluation is host-free; preview rejects spatial-only profiles. Batch can mix host-free and native jobs. Results include identityFiles, mapFiles, spatialSamples, components and nativeHost. Map selection and size failures report production.map-selection and production.map-too-large. No engine-specific movement or vision rules are inferred.
+
+For modular surfaces, use explicit shared sampling offsets as described in [continuous detailing](PHYSICAL-AUTHORING.md#continuous-detailing). Canonical-origin sprite translation is not guaranteed raster-equivalent to placed production; see [M0025 research](research/2026-12-23-modular-continuity.md).

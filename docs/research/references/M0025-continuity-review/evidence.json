@@ -1,0 +1,510 @@
+{
+  "source": "productions/continuity_reference/modules.ts",
+  "pixelsPerMeter": 200,
+  "depthRangeMeters": [
+    -3,
+    3
+  ],
+  "metersPerDepthQuantum": 0.00009155413138017853,
+  "views": {
+    "front": {
+      "azimuth": 0,
+      "elevation": 0
+    },
+    "top": {
+      "azimuth": 0,
+      "elevation": 90
+    },
+    "corner": {
+      "azimuth": 320,
+      "elevation": 20
+    },
+    "oblique": {
+      "azimuth": 330,
+      "elevation": 35
+    }
+  },
+  "compositor": "test only: nearest depth wins, on the common origin lattice",
+  "compositionScope": "module-at-origin sprites are translated only where the projected translation is whole pixels (wall front, paving top); corner and terrain comparisons use modules produced alone at their authored place. Other translations and resampling are not exercised.",
+  "wall": {
+    "offsetsCm": {
+      "a": [
+        0,
+        0
+      ],
+      "b": [
+        73,
+        0
+      ],
+      "c": [
+        164,
+        0
+      ]
+    },
+    "frontTranslatedSpritesAgainstCombined": {
+      "pixels": 39360,
+      "missing": 0,
+      "extra": 0,
+      "colorDifferences": 0,
+      "interiorColorDifferences": 0,
+      "depthDifferences": 0,
+      "maxDepthQuanta": 0
+    },
+    "cornerPlacedSpritesAgainstCombined": {
+      "pixels": 44566,
+      "missing": 0,
+      "extra": 0,
+      "colorDifferences": 0,
+      "interiorColorDifferences": 0,
+      "depthDifferences": 0,
+      "maxDepthQuanta": 0
+    },
+    "negativeControlResetOffsetOfB": {
+      "pixels": 39360,
+      "missing": 0,
+      "extra": 0,
+      "colorDifferences": 3552,
+      "interiorColorDifferences": 2410,
+      "depthDifferences": 0,
+      "maxDepthQuanta": 0
+    },
+    "surfaces": {
+      "pairFront": [
+        {
+          "surface": "wall a",
+          "checked": 17520,
+          "occluded": 0,
+          "wrongColor": 0,
+          "holes": 0
+        },
+        {
+          "surface": "wall b",
+          "checked": 21840,
+          "occluded": 0,
+          "wrongColor": 0,
+          "holes": 0
+        }
+      ],
+      "aAlone": [
+        {
+          "surface": "wall a",
+          "checked": 17520,
+          "occluded": 0,
+          "wrongColor": 0,
+          "holes": 0
+        }
+      ],
+      "bAlone": [
+        {
+          "surface": "wall b alone",
+          "checked": 21840,
+          "occluded": 0,
+          "wrongColor": 0,
+          "holes": 0
+        }
+      ],
+      "runCorner": [
+        {
+          "surface": "wall a",
+          "checked": 11587,
+          "occluded": 0,
+          "wrongColor": 0,
+          "holes": 0
+        },
+        {
+          "surface": "wall b",
+          "checked": 14508,
+          "occluded": 0,
+          "wrongColor": 0,
+          "holes": 0
+        },
+        {
+          "surface": "wall c",
+          "checked": 9312,
+          "occluded": 0,
+          "wrongColor": 0,
+          "holes": 0
+        }
+      ],
+      "bDetachedTurned12_25_8": [
+        {
+          "surface": "wall b detached",
+          "checked": 17843,
+          "occluded": 0,
+          "wrongColor": 0,
+          "holes": 0
+        }
+      ]
+    }
+  },
+  "terrain": {
+    "offsetsCm": {
+      "flat": [
+        0,
+        0
+      ],
+      "incline": [
+        80,
+        0
+      ]
+    },
+    "top": {
+      "spritesAgainstCombined": {
+        "pixels": 34920,
+        "missing": 0,
+        "extra": 0,
+        "colorDifferences": 0,
+        "interiorColorDifferences": 0,
+        "depthDifferences": 0,
+        "maxDepthQuanta": 0
+      },
+      "surfaces": [
+        {
+          "surface": "flat",
+          "checked": 19200,
+          "occluded": 0,
+          "wrongColor": 0,
+          "holes": 0
+        },
+        {
+          "surface": "incline",
+          "checked": 13920,
+          "occluded": 0,
+          "wrongColor": 0,
+          "holes": 0
+        }
+      ]
+    },
+    "oblique": {
+      "spritesAgainstCombined": {
+        "pixels": 28054,
+        "missing": 0,
+        "extra": 0,
+        "colorDifferences": 0,
+        "interiorColorDifferences": 0,
+        "depthDifferences": 0,
+        "maxDepthQuanta": 0
+      },
+      "surfaces": [
+        {
+          "surface": "flat",
+          "checked": 10141,
+          "occluded": 0,
+          "wrongColor": 0,
+          "holes": 0
+        },
+        {
+          "surface": "incline",
+          "checked": 10830,
+          "occluded": 0,
+          "wrongColor": 0,
+          "holes": 0
+        }
+      ]
+    }
+  },
+  "paving": {
+    "offsetsCm": {
+      "p00": [
+        0,
+        0
+      ],
+      "p10": [
+        23,
+        0
+      ],
+      "p01": [
+        0,
+        19
+      ],
+      "p11": [
+        23,
+        19
+      ]
+    },
+    "translatedSpritesAgainstCombined": {
+      "pixels": 12000,
+      "missing": 0,
+      "extra": 0,
+      "colorDifferences": 0,
+      "interiorColorDifferences": 0,
+      "depthDifferences": 0,
+      "maxDepthQuanta": 0
+    },
+    "surfaces": [
+      {
+        "surface": "patch p00",
+        "checked": 1748,
+        "occluded": 0,
+        "wrongColor": 0,
+        "holes": 0
+      },
+      {
+        "surface": "patch p10",
+        "checked": 2812,
+        "occluded": 0,
+        "wrongColor": 0,
+        "holes": 0
+      },
+      {
+        "surface": "patch p01",
+        "checked": 2852,
+        "occluded": 0,
+        "wrongColor": 0,
+        "holes": 0
+      },
+      {
+        "surface": "patch p11",
+        "checked": 4588,
+        "occluded": 0,
+        "wrongColor": 0,
+        "holes": 0
+      },
+      {
+        "surface": "paving",
+        "checked": 12000,
+        "occluded": 0,
+        "wrongColor": 0,
+        "holes": 0
+      }
+    ]
+  },
+  "sprites": {
+    "wall": [
+      {
+        "color": "wall-a-front-color.png",
+        "depth": "wall-a-front-depth.png",
+        "offset": [
+          0,
+          -120
+        ],
+        "size": [
+          146,
+          120
+        ]
+      },
+      {
+        "color": "wall-b-front-color.png",
+        "depth": "wall-b-front-depth.png",
+        "offset": [
+          0,
+          -120
+        ],
+        "size": [
+          182,
+          120
+        ]
+      },
+      {
+        "color": "wall-a-corner-color.png",
+        "depth": "wall-a-corner-depth.png",
+        "offset": [
+          0,
+          -145
+        ],
+        "size": [
+          125,
+          151
+        ]
+      },
+      {
+        "color": "wall-b-corner-color.png",
+        "depth": "wall-b-corner-depth.png",
+        "offset": [
+          111,
+          -185
+        ],
+        "size": [
+          154,
+          159
+        ]
+      },
+      {
+        "color": "wall-c-corner-color.png",
+        "depth": "wall-c-corner-depth.png",
+        "offset": [
+          251,
+          -190
+        ],
+        "size": [
+          115,
+          159
+        ]
+      },
+      {
+        "color": "wall-pair-front-combined-color.png",
+        "depth": "wall-pair-front-combined-depth.png",
+        "offset": [
+          0,
+          -120
+        ],
+        "size": [
+          328,
+          120
+        ]
+      },
+      {
+        "color": "wall-run-corner-combined-color.png",
+        "depth": "wall-run-corner-combined-depth.png",
+        "offset": [
+          0,
+          -190
+        ],
+        "size": [
+          366,
+          196
+        ]
+      },
+      {
+        "color": "wall-b-detached-front-color.png",
+        "depth": "wall-b-detached-front-depth.png",
+        "offset": [
+          -6,
+          -141
+        ],
+        "size": [
+          179,
+          144
+        ]
+      }
+    ],
+    "terrain-top": [
+      {
+        "color": "terrain-flat-top-color.png",
+        "depth": "terrain-flat-top-depth.png",
+        "offset": [
+          0,
+          0
+        ],
+        "size": [
+          160,
+          120
+        ]
+      },
+      {
+        "color": "terrain-incline-top-color.png",
+        "depth": "terrain-incline-top-depth.png",
+        "offset": [
+          160,
+          0
+        ],
+        "size": [
+          132,
+          120
+        ]
+      },
+      {
+        "color": "terrain-top-combined-color.png",
+        "depth": "terrain-top-combined-depth.png",
+        "offset": [
+          0,
+          0
+        ],
+        "size": [
+          292,
+          120
+        ]
+      }
+    ],
+    "terrain-oblique": [
+      {
+        "color": "terrain-flat-oblique-color.png",
+        "depth": "terrain-flat-oblique-depth.png",
+        "offset": [
+          0,
+          -46
+        ],
+        "size": [
+          199,
+          122
+        ]
+      },
+      {
+        "color": "terrain-incline-oblique-color.png",
+        "depth": "terrain-incline-oblique-depth.png",
+        "offset": [
+          138,
+          -138
+        ],
+        "size": [
+          175,
+          164
+        ]
+      },
+      {
+        "color": "terrain-oblique-combined-color.png",
+        "depth": "terrain-oblique-combined-depth.png",
+        "offset": [
+          0,
+          -138
+        ],
+        "size": [
+          313,
+          214
+        ]
+      }
+    ],
+    "paving": [
+      {
+        "color": "paving-combined-top-color.png",
+        "depth": "paving-combined-top-depth.png",
+        "offset": [
+          0,
+          0
+        ],
+        "size": [
+          120,
+          100
+        ]
+      },
+      {
+        "color": "paving-p00-top-color.png",
+        "depth": "paving-p00-top-depth.png",
+        "offset": [
+          0,
+          0
+        ],
+        "size": [
+          46,
+          38
+        ]
+      },
+      {
+        "color": "paving-p10-top-color.png",
+        "depth": "paving-p10-top-depth.png",
+        "offset": [
+          0,
+          0
+        ],
+        "size": [
+          74,
+          38
+        ]
+      },
+      {
+        "color": "paving-p01-top-color.png",
+        "depth": "paving-p01-top-depth.png",
+        "offset": [
+          0,
+          0
+        ],
+        "size": [
+          46,
+          62
+        ]
+      },
+      {
+        "color": "paving-p11-top-color.png",
+        "depth": "paving-p11-top-depth.png",
+        "offset": [
+          0,
+          0
+        ],
+        "size": [
+          74,
+          62
+        ]
+      }
+    ]
+  }
+}

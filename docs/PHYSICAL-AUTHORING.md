@@ -120,3 +120,9 @@ See [Animation authoring](ANIMATION.md) for motion design and executable example
 
 ## Spatial publication (M0024)
 Existing component paths, region kinds/roles, frames, material facts and evaluated bounds are published in schema 3. Regions follow the nearest inherited skeletal binding, including native IK. Explicit named map selections union component subtrees and regions; ground maps are metric X/Z, sprite maps are geometric projections. Identity images instead report visible component ownership within a partition. Use existing regions, not new gameplay primitives. See [production contract](specs/sprite-production.md#spatial-production-and-component-identity-m0024).
+
+## Continuous detailing
+
+Continuous detailing (M0025): `sample_offset_cm: [u,v]` defaults to zero and shifts the pattern sampling coordinates, not the physical region or local clipping rectangle. Supported by pattern checker, stripes, brick (fill is constant) and variation; rows rejects it and other effects do not declare it. Checker/brick `origin_cm` and stripes `phase_cm` are relative to the shifted pattern coordinates; rows/text origins remain local. Exact subdivision invariance requires matching lattice step, aligned sampling coordinates, parameters, base appearance and layer order. Offsets and derived cell indices must be exactly representable safe integers; variation hashes feature indices and seed modulo 2^32. Geometry fit and compatible boundary profiles remain author-owned; use existing frames and regions. Appearance stays bound through rigid transforms.
+
+For examples see `productions/continuity_reference/` and `productions/terrain_reference/`. Partitioned production or shared native sessions avoid repeated editor startup. Covered sides of scene-specific modules may be unfinished; use fully finished variants when exposed independently.

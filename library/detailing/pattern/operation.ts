@@ -36,7 +36,8 @@ export const pattern = defineDetailing(
       description: "Stripe repeat distance in cm. Kind: stripes.",
     }),
     phase_cm: integer({
-      description: "Stripe offset in cm (negative allowed). Kind: stripes.",
+      description:
+        "Where the stripe pattern starts along its axis, in cm of pattern coordinates (negative allowed). Kind: stripes.",
     }),
     brick_cm: list({ description: "[w, h] brick size in cm. Kind: brick." }),
     mortar_cm: integer({
@@ -45,7 +46,11 @@ export const pattern = defineDetailing(
     }),
     origin_cm: list({
       description:
-        "[u, v] pattern origin in cm (phase for checker/brick, anchor for rows).",
+        "[u, v] in cm: where the checker/brick pattern starts in pattern coordinates, or the anchor of rows in the region.",
+    }),
+    sample_offset_cm: list({
+      description:
+        "[u, v] in cm (signed, whole cells, default [0, 0]): pattern coordinate of the region origin. Regions with equal step and parameters continue one pattern when their offsets say where each one lies in it; independent of placement, rect_cm stays in region coordinates. Kinds: checker, stripes, brick (fill is constant); not rows.",
     }),
     rows: list({
       description:

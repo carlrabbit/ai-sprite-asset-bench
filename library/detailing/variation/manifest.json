@@ -1,7 +1,7 @@
 {
   "id": "detailing.variation",
   "kind": "detailing",
-  "summary": "Deterministic per-feature brightness variation (or palette choice) from an explicit seed; applied to the current color.",
+  "summary": "Deterministic per-feature brightness variation (or palette choice) from an explicit seed; applied to the current color. Continues across independently authored regions through sample_offset_cm.",
   "context": [
     {
       "name": "grid",

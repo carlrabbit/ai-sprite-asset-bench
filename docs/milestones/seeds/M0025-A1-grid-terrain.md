@@ -1,0 +1,19 @@
+# A1 design — stepped meadow
+Visual reference: owner-supplied second image, a stepped grass/soil hill with irregular square contours. Target a finished naturalistic voxel meadow, not a Minecraft texture reproduction. Production-local reusable definitions, no vocabulary expansion. Coordinates cm, +Y up, +Z front. Footprint 1200×1200; 100 cm horizontal grid, 50 cm elevation increments. Each digit below is the number of 50 cm increments above a common 50 cm foundation. Rows run from z=0 to z=1100, columns x=0 to x=1100. Front is last row.
+```
+001122221100
+011233332210
+112344443210
+123455443210
+123455543210
+123444543210
+112334443210
+112233332210
+011223322110
+001122211100
+000111110000
+000011100000
+```
+The western flank (x=100..300) provides a stepped approach from front toward upper meadow; choose a connected route with at most 50 cm rise per cell, mark it by subtle worn earth rather than an artificial staircase. Verify route against actual heights; no navigation feature. Terrain highest 300 cm. Preserve irregular contour and broad summit, avoid symmetrical pyramid. 
+Model family: column(width=100, depth=100, height=50..300 in 50 increments, exposed side intervals, pattern offsets, surface variant). One soil mass per column, top turf 10 cm physical layer; no grass layer on buried intermediate levels. Use 10 cm geometry for mass, 1 or 10 cm for local exposed edge chips only if needed. No per-voxel geometry for color. Top region +Y with U=+X,V=-Z (existing modules.ts topRegion), origin [0,height,100]; sample offset [x,1200-z-100] in shared field. Soil exposed side regions use horizontal axis along face and V=+Y; derive offset from world horizontal coordinate with consistent sign and actual bottom height; avoid detailing buried sides where practical. Preserve reusable geometry independent of scene. Grass palette #526D38 #607C40 #69854A #58743D; coarse 20×30 cm seeded palette variation seed 73, finer 10×10 cm additive variation seed 91 amplitude 7. Soil base #69513C, palette #624B38 #755A43 #80634A #594638, feature 20×10 cm, seed 117, finer additive 10 cm amplitude 8. Turf exposed edge #465F31 with restrained soil transition, no checkerboard. A few exposed stones at lower edges in muted #77776A/#888779, local 10 cm geometry, not repeated on every block. Worn route muted olive/brown, use local clipped effects or authored variant, not a high-contrast stripe. No vegetation required; optional separate small tufts only if not obscuring terrain.
+Compose all 144 columns with stable grid keys, reuse configured definitions and exact positions; distinguish repeated geometry configurations from appearance phase variants. Produce representative standalone low/mid/high columns and all distinct configurations actually needed for independent composition (deduplicate identical geometry+appearance+orientation+profile, do not claim unique offsets reusable without equivalence). If individual production volume is excessive, retain full independent partition output from scene plus representative at-origin standalone variants; report distinction and costs, do not silently substitute combined only. Independent scene partition per column or meaningful reusable module, combined scene separate source/config. Native color/depth, common profile 64 px/m, elevation 35 azimuth 315, supplemental top and isolated 128 px/m detail. Ambient/directional lighting using existing profile contract, consistent across comparisons. Review: broad coherent grass, soil bands visible on exposed risers, no visible square color resets, no holes or buried turf bands, irregular silhouette and legible approach. Source and actual geometry verify neighboring tops and exposed intervals; representative independent composite versus combined using existing test-only compositor at authored positions, report edge/depth differences. No runtime terrain generator.

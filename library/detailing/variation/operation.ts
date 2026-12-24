@@ -24,6 +24,10 @@ export const variation = defineDetailing(
       description:
         "Optional list of #RRGGBB; when given each feature takes one of them instead of an offset.",
     }),
+    sample_offset_cm: list({
+      description:
+        "[u, v] in cm (signed, whole cells, default [0, 0]): pattern coordinate of the region origin. Features are fixed in pattern coordinates, so regions with equal seed, step and parameters continue one variation across their boundaries; rect_cm stays in region coordinates.",
+    }),
     rect_cm: list({
       description:
         "[u0, v0, u1, v1] in cm of the region's own U/V domain (default: the whole region); must be whole cells.",

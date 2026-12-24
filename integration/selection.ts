@@ -21,6 +21,8 @@ export const GROUP_NAMES = [
   "rotation",
   "particles",
   "spatial",
+  "continuity",
+  "terrain",
 ] as const;
 export type GroupName = (typeof GROUP_NAMES)[number];
 

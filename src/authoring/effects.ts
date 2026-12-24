@@ -1,6 +1,14 @@
 // Surface appearance effects over one planar discrete cell grid. Cell (i, j): i along region U,
 // j along region V (up), both from the region origin. Effects are ordered and operate on the
 // current cell color; "inherit" is the absence of a mark. Pure integer/RGB arithmetic.
+//
+// Continuity: the continuous kinds (checker, stripes, brick, variation) evaluate their field at the
+// pattern cell q = (i, j) + sample_offset_cm / step, never at the region's placement. A patch with
+// an offset therefore shows exactly the window of the field that a larger region shows there, given
+// the same step, lattice alignment, parameters, base material and layer order. Nothing looks at a
+// neighbor and only the region's own cells are evaluated. `rect_cm` stays in region coordinates.
+// Variation hashes feature indices modulo 2^32 (and the seed modulo 2^32): features or seeds that
+// far apart alias, so the field is periodic at that scale rather than unique.
 
 import {
   GLYPH_ADVANCE,
@@ -108,6 +116,12 @@ export function cells(
       `${what} = ${cm} cm is not a whole number of ${step} cm cells`,
       at,
     );
+  if (!Number.isSafeInteger(c))
+    throw new AuthoringError(
+      "effect.unrepresentable",
+      `${what} = ${cm} cm is too large to count ${step} cm cells exactly`,
+      at,
+    );
   return c;
 }
 const pair = (v: unknown, what: string, at: string): [number, number] => {
@@ -169,8 +183,52 @@ const posInt = (v: unknown, what: string, at: string): number => {
     );
   return v;
 };
-const fdiv = (a: number, b: number): number => Math.floor(a / b);
-const mod = (a: number, b: number): number => ((a % b) + b) % b;
+/** Euclidean remainder in [0, b) of a safe integer by a positive safe integer. */
+const mod = (a: number, b: number): number => {
+  const r = a % b;
+  return r < 0 ? r + b : r;
+};
+/**
+ * Floor quotient, exact for every safe integer a and positive safe integer b. `a % b` is exact and
+ * has the sign of a, so `a - r` lies between 0 and a: a representable exact multiple of b, whose
+ * division is exact. (Subtracting the Euclidean remainder instead would leave the safe range.)
+ */
+const fdiv = (a: number, b: number): number => {
+  const r = a % b;
+  const q = (a - r) / b;
+  return r < 0 ? q - 1 : q;
+};
+
+/**
+ * The pattern cell of region cell (0, 0): `sample_offset_cm` in whole cells. Every pattern cell of
+ * the lattice, also relative to the pattern origin or phase, must stay an exact integer.
+ */
+function sampleOffset(
+  g: Grid,
+  p: P,
+  at: string,
+  anchor: readonly [number, number] = [0, 0],
+): [number, number] {
+  const off: [number, number] =
+    p.sample_offset_cm === undefined
+      ? [0, 0]
+      : cellPair(p.sample_offset_cm, "sample_offset_cm", g, at);
+  const extent = [g.width, g.height];
+  if (
+    off.some(
+      (o, n) =>
+        !Number.isSafeInteger(
+          Math.abs(o) + Math.abs(anchor[n] as number) + (extent[n] as number),
+        ),
+    )
+  )
+    throw new AuthoringError(
+      "effect.unrepresentable",
+      "sample_offset_cm and the pattern origin leave no exact integer pattern cells",
+      at,
+    );
+  return off;
+}
 
 function pattern(g: Grid, p: P, at: string): void {
   const kind = p.kind;
@@ -200,6 +258,12 @@ function pattern(g: Grid, p: P, at: string): void {
     p.origin_cm === undefined
       ? ([0, 0] as const)
       : cellPair(p.origin_cm, "origin_cm", g, at);
+  if (kind === "rows" && p.sample_offset_cm !== undefined)
+    throw new AuthoringError(
+      "effect.unsupported-option",
+      "sample_offset_cm does not apply to 'rows': its rows are placed once, at origin_cm",
+      at,
+    );
   switch (kind) {
     case "fill": {
       const c = col("color");
@@ -209,8 +273,13 @@ function pattern(g: Grid, p: P, at: string): void {
     case "checker": {
       const t = cellPair(p.tile_cm, "tile_cm", g, at, true);
       const [a, b] = colors();
+      const off = sampleOffset(g, p, at, oc);
       each((i, j) =>
-        (fdiv(i - oc[0], t[0]) + fdiv(j - oc[1], t[1])) % 2 === 0 ? a : b,
+        // Parity of the two tile indices, without adding two possibly large quotients.
+        mod(fdiv(i + off[0] - oc[0], t[0]), 2) ===
+        mod(fdiv(j + off[1] - oc[1], t[1]), 2)
+          ? a
+          : b,
       );
       break;
     }
@@ -237,8 +306,11 @@ function pattern(g: Grid, p: P, at: string): void {
           ? 0
           : cells(p.phase_cm, g.stepCm, "phase_cm", at);
       const c = col("color");
+      const off = sampleOffset(g, p, at, [phase, phase]);
       each((i, j) =>
-        mod((axis === 0 ? i : j) - phase, period) < width ? c : null,
+        mod((axis === 0 ? i + off[0] : j + off[1]) - phase, period) < width
+          ? c
+          : null,
       );
       break;
     }
@@ -246,19 +318,22 @@ function pattern(g: Grid, p: P, at: string): void {
       const b = cellPair(p.brick_cm, "brick_cm", g, at, true);
       const m = cells(p.mortar_cm ?? 0, g.stepCm, "mortar_cm", at);
       const [bc, mc] = colors();
-      if (m >= b[0] || m >= b[1])
+      if (m < 0 || m >= b[0] || m >= b[1])
         throw new AuthoringError(
           "effect.bad-brick",
-          "mortar must be thinner than the brick",
+          "mortar must be nonnegative and thinner than the brick",
           at,
         );
+      const off = sampleOffset(g, p, at, oc);
       each((i, j) => {
-        const row = fdiv(j - oc[1], b[1]);
+        const v = j + off[1] - oc[1];
+        const row = fdiv(v, b[1]);
         const x = mod(
-          i - oc[0] - (mod(row, 2) === 1 ? Math.floor(b[0] / 2) : 0),
+          mod(i + off[0] - oc[0], b[0]) -
+            (mod(row, 2) === 1 ? Math.floor(b[0] / 2) : 0),
           b[0],
         );
-        const y = mod(j - oc[1], b[1]);
+        const y = mod(v, b[1]);
         return x < m || y < m ? mc : bc;
       });
       break;
@@ -329,7 +404,7 @@ function pattern(g: Grid, p: P, at: string): void {
 
 function variation(g: Grid, p: P, at: string): void {
   const seed = p.seed;
-  if (typeof seed !== "number" || !Number.isInteger(seed))
+  if (typeof seed !== "number" || !Number.isSafeInteger(seed))
     throw new AuthoringError(
       "effect.no-seed",
       "variation needs an explicit integer seed",
@@ -346,14 +421,27 @@ function variation(g: Grid, p: P, at: string): void {
     p.feature_cm === undefined
       ? ([1, 1] as const)
       : cellPair(p.feature_cm, "feature_cm", g, at, true);
+  if (p.palette !== undefined && !Array.isArray(p.palette))
+    throw new AuthoringError(
+      "effect.bad-palette",
+      "palette must be a list",
+      at,
+    );
   const palette = Array.isArray(p.palette)
     ? (p.palette as Json[]).map((c) => parseColor(c, at))
     : null;
+  if (palette && palette.length === 0)
+    throw new AuthoringError(
+      "effect.bad-palette",
+      "palette must hold at least one color",
+      at,
+    );
   const [u0, v0, u1, v1] = rectOf(g, p, at);
+  const off = sampleOffset(g, p, at);
   if (amp === 0 && !palette) return;
   for (let j = v0; j < v1; j++)
     for (let i = u0; i < u1; i++) {
-      const h = cellHash(seed, fdiv(i, f[0]), fdiv(j, f[1]));
+      const h = cellHash(seed, fdiv(i + off[0], f[0]), fdiv(j + off[1], f[1]));
       if (palette) {
         put(g, i, j, palette[h % palette.length] as RGB);
         continue;
