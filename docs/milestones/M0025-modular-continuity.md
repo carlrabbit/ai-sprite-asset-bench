@@ -1,14 +1,14 @@
 # Milestone — Modular model continuity and continuous detailing
 
 **ID:** M0025
-**State:** ready
+**State:** done (2026-12-24)
 **Type:** feature
 **Date:** 2026-12-23
 **Source baseline:** main e8dcb1d333ae7dd101281c140094f790b6422aff
 **Branch:** planning/M0025-modular-continuity
 
 ## Active amendment
-[A1 — realistic modular terrain production](M0025-A1-terrain-production.md) is ready and extends this contract; its focused verification supersedes repeating the initial full native suite.
+[A1 — realistic modular terrain production](M0025-A1-terrain-production.md) is accepted and extends this contract; its focused verification supersedes repeating the initial full native suite.
 
 ## Implementation responsibility
 Own technical delivery independently. Use the condensed design and verification seed; adapt recommendations with evidence, preserve observable outcomes and explain consequential deviations. Continue independent work through blockers; ask owner only for genuine missing information, authorization or product decisions. No live planner dependency or ordinary implementer guide loading.
@@ -47,3 +47,7 @@ During development use affected Bun tests, typecheck and targeted lint. At compl
 
 ## Authority and documentation
 AGENTS.md, docs/PROJECT-GUIDANCE.md, docs/ENGINEERING.md, physical-authoring and typescript-authoring specs, sprite-production spec, M0021 and M0024 accepted contracts. Pinned guide 1.3.0 base and artifact-first-runtime, no registered planning extensions. Planner owns affected explanatory prose (specs, AUTHORING/API/ARCHITECTURE/MODELING/REVIEW, index as appropriate); executor owns code, tests, executable examples, machine-readable metadata and generated references plus sync hints. No guide edits.
+
+## Closure (2026-12-24)
+
+All AC and A1 obligations accepted; owner approved visuals, planner reviewed source and recorded evidence. 639 unit tests and final terrain 1,770 assertions passed; prior continuity evidence retained. Fractional raster translation finding recorded in research. Documentation synchronized; no further product changes. Planner did not rerun native tests.
