@@ -7,7 +7,11 @@ import type { Materials } from "../author/physical";
 import type { GeometryDef } from "../author/values";
 import { BUNDLE_VERSION, compileBundle } from "../domain";
 import { decomposeCuboids } from "../realize/cuboids";
-import { declaredMaterial, materialKey } from "./materials";
+import {
+  declaredMaterial,
+  type MaterialLookup,
+  materialKey,
+} from "./materials";
 import type { Box, V3 } from "./spatial";
 import {
   AUTHORED_SOURCE,
@@ -22,11 +26,11 @@ export function evaluateGeometry(
   def: GeometryDef,
   key: string,
   slots: Materials,
-  colorOf: (key: string) => string,
+  lookup: MaterialLookup,
   at: string,
 ): VoxelGeo {
   const b = new Bundler(AUTHORED_SOURCE, {
-    material: (m) => declaredMaterial(materialKey(m, slots, at), colorOf),
+    material: (m) => declaredMaterial(materialKey(m, slots, at), lookup),
     contentGeometry: true,
   });
   const id = b.add(def);

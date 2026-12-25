@@ -19,6 +19,8 @@ export type LightingSpace = "world" | "asset" | "camera";
  * are identified by color (`rgb:#RRGGBB`).
  */
 export interface MaterialIdentity {
+  /** Present only on a declared material a consumer may tint (white base). */
+  readonly recolorable?: boolean;
   readonly id: string;
   /** `#RRGGBB` (sRGB, upper case). */
   readonly color: string;
@@ -230,12 +232,22 @@ export interface ResolvedEvent {
   readonly name: string;
   readonly payload: string | null;
 }
+export interface ResolvedSync {
+  readonly set: string;
+  readonly role: string;
+  readonly startSeconds: number;
+  readonly position: Vec3;
+  readonly rotationDegrees: Vec3;
+}
+
 export interface ResolvedAnimation extends Declared {
   readonly kind: "animation";
   readonly contract: DeclId;
   readonly duration: number;
   readonly loop: boolean;
   readonly basePose: DeclId | null;
+  /** Interaction memberships, sorted by set id; absent when the motion declares none. */
+  readonly sync?: readonly ResolvedSync[];
   readonly tracks: readonly ResolvedTrack[];
   /** Declaration order is preserved for events at the same time. */
   readonly events: readonly ResolvedEvent[];

@@ -187,6 +187,8 @@ export interface CaptureContext {
   readonly maxImageBytes: number;
   /** Component identities, when the profile requests the identity channel. */
   readonly dictionary: Dictionary | null;
+  /** Recolor identity per recolorable material id; empty when the target has none. */
+  readonly recolor: ReadonlyMap<string, number>;
 }
 
 export const basesOf = (profile: ResolvedProduction): CameraBasis[] =>
@@ -246,6 +248,7 @@ export function captureFrame(
         colorPath: null,
         depthPath: null,
         identityPath: null,
+        recolorPath: null,
         width: 0,
         height: 0,
         offset: [0, 0],
@@ -255,6 +258,8 @@ export function captureFrame(
         sprites.push(empty());
         return;
       }
+      // a partition without recolorable material gets no raster: nothing in it is tintable
+      const tintable = cubes.some((q) => c.recolor.has(q.material));
       let r: ReturnType<typeof renderView>;
       try {
         r = renderView(
@@ -271,6 +276,7 @@ export function captureFrame(
             ? (cube) =>
                 (c.dictionary as Dictionary).idOf(cube.instance, cube.component)
             : undefined,
+          tintable ? (cube) => c.recolor.get(cube.material) ?? 0 : undefined,
         );
       } catch (e) {
         if (e instanceof PreviewError)
@@ -353,6 +359,27 @@ export function captureFrame(
           encodePngBytes(r.width, r.height, r.identityRgba, deflater()),
         );
       }
+      let recolorPath: string | null = null;
+      if (r.recolorRgba) {
+        for (let i = 3; i < r.rgba.length; i += 4)
+          if ((r.rgba[i] !== 0) !== (r.recolorRgba[i] !== 0))
+            throw new ProductionError(
+              "production.coverage-mismatch",
+              `${layer.id} frame ${frame.index} orientation '${orientation.name}' view '${view.name}': recolor and color coverage differ; refusing an inconsistent sprite`,
+            );
+        recolorPath = spritePath(
+          "recolor",
+          frame.index,
+          turn,
+          dirIndex,
+          layerIndex,
+          c.widths,
+        );
+        c.writer.write(
+          recolorPath,
+          encodePngBytes(r.width, r.height, r.recolorRgba, deflater()),
+        );
+      }
       sprites.push({
         layerId: layer.id,
         frameIndex: frame.index,
@@ -361,6 +388,7 @@ export function captureFrame(
         colorPath,
         depthPath,
         identityPath,
+        recolorPath,
         width: r.width,
         height: r.height,
         offset: [r.offset[0], r.offset[1]],

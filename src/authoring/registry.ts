@@ -164,6 +164,14 @@ export function loadRegistry(
     );
   };
 
+  const recolorableOf = (material: string): boolean => {
+    const e = material.includes(":") ? undefined : entry(material);
+    return (
+      e?.manifest.kind === "material" &&
+      (load(e) as { recolorable?: unknown }).recolorable === true
+    );
+  };
+
   const parametersOf = (id: string): readonly ParamSpec[] => {
     const e = entry(id);
     if (!e || ["material", "palette"].includes(e.manifest.kind)) return [];
@@ -189,6 +197,7 @@ export function loadRegistry(
     definition,
     operation,
     colorOf,
+    recolorableOf,
     parametersOf,
     has: (id) => library.byId.has(id),
   };

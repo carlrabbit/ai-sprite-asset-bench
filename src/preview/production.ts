@@ -334,7 +334,7 @@ export function pathWidths(
  * (channel, frame, orientation, direction, layer).
  */
 export function spritePath(
-  channel: "color" | "depth" | "identity",
+  channel: "color" | "depth" | "identity" | "recolor",
   frame: number,
   orientation: number,
   direction: number,
@@ -376,6 +376,11 @@ export interface ManifestSprite {
   readonly depthPath: string | null;
   /** Visible component identity of the same lattice; null unless the channel is requested. */
   readonly identityPath: string | null;
+  /**
+   * Visible recolorable material of the same lattice (0: do not tint); null when the partition
+   * has no recolorable material.
+   */
+  readonly recolorPath: string | null;
   readonly width: number;
   readonly height: number;
   readonly offset: readonly [number, number];
@@ -400,6 +405,22 @@ export interface ManifestInstanceSample {
   };
   readonly anchors: readonly ManifestAnchor[];
 }
+/**
+ * Where a participant's clip sits on a shared interaction timeline and frame. At shared time T
+ * the clip's local time is T - startSeconds: before 0 the first sample holds, after
+ * durationSeconds a nonloop clip holds its last sample and a looping one repeats.
+ */
+export interface ManifestSync {
+  readonly setId: string;
+  readonly role: string;
+  readonly startSeconds: number;
+  readonly durationSeconds: number;
+  readonly loop: boolean;
+  /** The participant's asset origin in the shared frame, meters and Euler degrees. */
+  readonly position: Vec3;
+  readonly rotationDegrees: Vec3;
+}
+
 export interface ManifestInstance {
   readonly id: string;
   readonly assetId: string;
@@ -416,6 +437,8 @@ export interface ManifestInstance {
     readonly animationId: string;
     readonly startSeconds: number;
   } | null;
+  /** Authored interaction memberships of the clip it plays; empty when it declares none. */
+  readonly sync: readonly ManifestSync[];
   readonly bounds: { min: Vec3; max: Vec3 } | null;
   readonly footprint: { min: Vec3; max: Vec3 } | null;
   readonly samples: ManifestInstanceSample[];
@@ -591,6 +614,15 @@ export interface Manifest {
     readonly encoding: "rgb24";
     readonly background: 0;
   } | null;
+  /** Recolorable materials and the encoding of `recolorPath` rasters; null without any. */
+  readonly recolor: {
+    readonly encoding: "rgb24";
+    readonly background: 0;
+    readonly materials: readonly {
+      readonly id: number;
+      readonly materialId: string;
+    }[];
+  } | null;
   readonly components: readonly ManifestComponent[];
   readonly regions: readonly ManifestRegion[];
   readonly spatial: ManifestSpatial;
@@ -655,7 +687,7 @@ export function estimateManifestBytes(shape: {
   /** Characters of instance ids plus anchor names (repeated once per frame). */
   nameChars: number;
 }): number {
-  const perSprite = 330;
+  const perSprite = 370;
   const perAnchor = 190 + shape.directions * 36;
   const perInstance = 260 + shape.directions * 36;
   return (

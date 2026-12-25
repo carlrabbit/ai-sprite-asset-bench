@@ -377,6 +377,8 @@ export interface SceneCube {
   readonly partition: string;
   readonly mesh: Obj3;
   readonly color: readonly [number, number, number];
+  /** Material identity of the cuboid. */
+  readonly material: string;
   /** World-space corners (physical units) of the native vertex buffer. */
   readonly corners: readonly Vec3[];
   /** Owning component path of the cuboid. */
@@ -470,6 +472,7 @@ export function gatherScene(owned: Owned): SceneCube[] {
         partition: c.partition,
         mesh,
         color: colors.get(c.material) ?? [255, 0, 255],
+        material: c.material,
         corners,
         component: c.component,
         exactCorners: planned ? exactCorners : corners,
@@ -565,6 +568,8 @@ export interface ViewRender {
   readonly depthCovered?: number;
   /** Production only: visible component identity (R high, G middle, B low byte, A 255). */
   readonly identityRgba?: Uint8ClampedArray;
+  /** Production only: visible recolorable material, same encoding (0: do not tint). */
+  readonly recolorRgba?: Uint8ClampedArray;
 }
 
 /** Depth channel request: the profile's common range [min, max] in physical units. */
@@ -664,6 +669,8 @@ export function renderView(
   orientation: Mat3 = IDENTITY,
   /** Identity (1 .. 2^24-1) of a cube's owner; requests the identity pass. */
   identityOf?: (cube: SceneCube) => number,
+  /** Recolor identity of a cube (0: not tintable, still occludes); requests that pass. */
+  recolorOf?: (cube: SceneCube) => number,
 ): ViewRender {
   const T = three();
   const turned = !isIdentity(orientation, 0);
@@ -879,7 +886,7 @@ export function renderView(
       mesh.matrix.elements = [...c.mesh.matrixWorld.elements];
       mesh.matrixWorldNeedsUpdate = true;
       mesh.frustumCulled = false;
-      if (identityOf)
+      if (identityOf || recolorOf)
         (mesh as { onBeforeRender?: unknown }).onBeforeRender = (
           _r: unknown,
           _s: unknown,
@@ -1044,12 +1051,14 @@ export function renderView(
         depthCovered: dCovered,
       };
     }
-    let identityRgba: Uint8ClampedArray | undefined;
-    if (identityOf) {
+    /** One integer code per winning fragment, over the color pass's own draw order. */
+    const codePass = (
+      codeOf: (cube: SceneCube) => number,
+    ): Uint8ClampedArray => {
       const identityGraph = new T.Scene();
       const byId = new Map<number, unknown>();
       draws.forEach((draw, order) => {
-        const id = identityOf(draw.cube);
+        const id = codeOf(draw.cube);
         let material = byId.get(id);
         if (!material) {
           const made = new T.ShaderMaterial({
@@ -1094,13 +1103,23 @@ export function renderView(
       r.setClearColor(0x000000, 0);
       r.render(identityGraph, camera);
       const draw = new Uint8Array(crop.width * crop.height * 4);
-      r.readRenderTargetPixels(target, 0, 0, crop.width, crop.height, draw);
-      identityRgba = new Uint8ClampedArray(draw.length);
+      r.readRenderTargetPixels(
+        target as RenderTarget,
+        0,
+        0,
+        crop.width,
+        crop.height,
+        draw,
+      );
+      const out = new Uint8ClampedArray(draw.length);
       for (let y = 0; y < crop.height; y++) {
         const src = (crop.height - 1 - y) * stride;
-        identityRgba.set(draw.subarray(src, src + stride), y * stride);
+        out.set(draw.subarray(src, src + stride), y * stride);
       }
-    }
+      return out;
+    };
+    const identityRgba = identityOf ? codePass(identityOf) : undefined;
+    const recolorRgba = recolorOf ? codePass(recolorOf) : undefined;
     // every pass and readback happened on a live context, or nothing is returned
     requireContext(r);
     return {
@@ -1111,6 +1130,7 @@ export function renderView(
       covered,
       ...depth2,
       ...(identityRgba ? { identityRgba } : {}),
+      ...(recolorRgba ? { recolorRgba } : {}),
     };
   } finally {
     r.setRenderTarget(null);

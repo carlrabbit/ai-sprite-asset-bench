@@ -73,6 +73,20 @@ export function layersOf(plan: RealizationPlan): ProductionLayer[] {
   );
 }
 
+/**
+ * The recolor dictionary of a target: its recolorable materials with package-local identities
+ * 1.., in ascending material id order. Consumers choose tints by `materialId`.
+ */
+export function recolorMaterialsOf(
+  plan: RealizationPlan,
+): { readonly id: number; readonly materialId: string }[] {
+  return plan.materials
+    .filter((m) => m.recolorable)
+    .map((m) => m.id)
+    .sort()
+    .map((materialId, i) => ({ id: i + 1, materialId }));
+}
+
 export function newInstances(
   model: ResolvedModel,
   plan: RealizationPlan,
@@ -89,6 +103,7 @@ export function newInstances(
           }
         : null;
     const clip = plan.motion.clips.find((c) => c.instance === inst.name);
+    const played = clip ? model.find("animation", clip.animation) : undefined;
     return {
       id: inst.name,
       assetId: inst.asset,
@@ -99,6 +114,15 @@ export function newInstances(
       clip: clip
         ? { animationId: clip.animation, startSeconds: clip.start }
         : null,
+      sync: (played?.sync ?? []).map((m) => ({
+        setId: m.set,
+        role: m.role,
+        startSeconds: m.startSeconds,
+        durationSeconds: (played as NonNullable<typeof played>).duration,
+        loop: (played as NonNullable<typeof played>).loop,
+        position: m.position,
+        rotationDegrees: m.rotationDegrees,
+      })),
       bounds: box(asset?.bounds ?? null),
       footprint: box(asset?.footprint ?? null),
       samples: [],
@@ -588,6 +612,14 @@ export function manifestOf(input: {
     identity: prod.channels.includes("identity")
       ? { encoding: "rgb24", background: 0 }
       : null,
+    recolor:
+      prod.channels.includes("color") && recolorMaterialsOf(plan).length > 0
+        ? {
+            encoding: "rgb24",
+            background: 0,
+            materials: recolorMaterialsOf(plan),
+          }
+        : null,
     components: collector.dictionary.components,
     regions: collector.dictionary.regions,
     spatial: collector.spatial(schedule.spatialTimes),

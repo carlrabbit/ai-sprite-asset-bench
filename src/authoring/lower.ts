@@ -13,7 +13,6 @@ import {
   geometry,
   type Layer,
   layer,
-  material,
   part,
   production as productionDef,
   rig,
@@ -145,6 +144,8 @@ export function lower(
   source: string = AUTHORED_SOURCE,
   /** Author-asserted compatibility set ids of the asset. */
   compatibility?: readonly string[],
+  /** Which material keys name a recolorable library material. */
+  recolorableOf: (material: string) => boolean = () => false,
 ): Lowered {
   // everything lowering creates belongs to the asset; authored rigs keep their own sources
   return generatedDefinitions(() =>
@@ -156,6 +157,7 @@ export function lower(
       articulation,
       source,
       compatibility,
+      recolorableOf,
     ),
   );
 }
@@ -168,6 +170,7 @@ function lowerGenerated(
   articulation: Articulation | undefined,
   source: string,
   compatibility: readonly string[] | undefined,
+  recolorableOf: (material: string) => boolean,
 ): Lowered {
   if (flat.pieces.length === 0)
     throw new AuthoringError("lower.empty", "the model has no occupied pieces");
@@ -185,10 +188,8 @@ function lowerGenerated(
       );
     return c;
   };
-  const materialOf = (key: string) => {
-    const d = declaredMaterial(key, colorChecked);
-    return typeof d === "string" ? d : material(d.key, d.color);
-  };
+  const materialOf = (key: string) =>
+    declaredMaterial(key, { colorOf: colorChecked, recolorableOf });
 
   const cells: CellCm[] = [];
   const partOf: string[] = [];

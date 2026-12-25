@@ -90,6 +90,8 @@ export interface Registry {
   ): { manifest: Manifest; def: OperationOf<K> };
   /** `#RRGGBB` for a material key. */
   colorOf(material: string): string;
+  /** True for a library material declared recolorable. */
+  recolorableOf(material: string): boolean;
 }
 
 export interface Resolved {
@@ -756,7 +758,7 @@ export function resolveSpec(
         v.geometry,
         v.key,
         { ...slots, ...v.materials },
-        (k) => ctx.registry.colorOf(k),
+        ctx.registry,
         `${at}.${v.key}`,
       ),
     ),

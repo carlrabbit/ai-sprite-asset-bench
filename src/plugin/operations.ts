@@ -66,6 +66,7 @@ import {
 } from "../realize/plan";
 import {
   manifestOf,
+  recolorMaterialsOf,
   type Schedule,
   SpatialCollector,
   scheduleOf,
@@ -2518,6 +2519,7 @@ export interface ProductionCounts {
   readonly colorFiles: number;
   readonly depthFiles: number;
   readonly identityFiles: number;
+  readonly recolorFiles: number;
   /** Nonempty binary map images (ground and sprite space). */
   readonly mapFiles: number;
   /** Spatial times x orientations. */
@@ -2660,6 +2662,11 @@ function produceNow(req: ProduceRequest): ProduceResult {
   const color = prod.channels.includes("color");
   const depth = prod.depthCompatible;
   const identity = prod.channels.includes("identity");
+  const recolor = new Map(
+    color
+      ? recolorMaterialsOf(plan0).map((m) => [m.materialId, m.id] as const)
+      : [],
+  );
   // ---- events (pure)
   let events: ManifestEvent[] = [];
   if (session && duration !== null) {
@@ -2752,6 +2759,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
           ...(color ? ["color"] : []),
           ...(depth ? ["depth"] : []),
           ...(identity ? ["identity"] : []),
+          ...(recolor.size > 0 ? ["recolor"] : []),
           ...(collector.hasMaps ? ["maps"] : []),
         ]);
         const ctx = {
@@ -2763,6 +2771,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
           writer,
           maxImageBytes: budgets.image,
           dictionary: identity ? collector.dictionary : null,
+          recolor,
         };
         // every distinct time is evaluated once, for sprites and physical facts alike
         for (const step of schedule.steps) {
@@ -2932,6 +2941,7 @@ function produceNow(req: ProduceRequest): ProduceResult {
         colorFiles: allSprites.length - empty,
         depthFiles: depth ? allSprites.length - empty : 0,
         identityFiles: identity ? allSprites.length - empty : 0,
+        recolorFiles: allSprites.filter((s) => s.recolorPath !== null).length,
         mapFiles: collector.mapFiles,
         spatialSamples: schedule.spatialTimes.length * turns,
         components: collector.dictionary.components.length,

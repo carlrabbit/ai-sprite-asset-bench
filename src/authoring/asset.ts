@@ -80,6 +80,7 @@ export function author(reg: LoadedRegistry, req: AuthorRequest): Authored {
     req.articulation,
     req.source,
     req.compatibility,
+    reg.recolorableOf,
   );
   const planned = planRealization(lowered.model, {
     kind: "asset",

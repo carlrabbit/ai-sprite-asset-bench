@@ -9,6 +9,7 @@ import type {
   ResolvedContract,
   ResolvedEvent,
   ResolvedPose,
+  ResolvedSync,
   ResolvedTrack,
 } from "./model";
 import { resolveContract } from "./rigs";
@@ -284,6 +285,29 @@ export function resolveAnimation(
         keys: t.keys,
       });
     }
+    const sync: ResolvedSync[] = [];
+    for (const m of node.sync ?? []) {
+      const set = m.set;
+      const bad = (message: string) =>
+        fail("motion.sync", `synchronization of '${name}': ${message}`, {
+          member: set,
+        });
+      if (set.trim() === "" || m.role.trim() === "")
+        bad("set and role must be nonempty strings");
+      else if ((m.startSeconds ?? 0) < 0)
+        bad(`startSeconds must not be negative (found ${m.startSeconds})`);
+      else if (sync.some((s) => s.set === set))
+        bad(`set '${set}' is listed twice; a motion has one role per set`);
+      else
+        sync.push({
+          set,
+          role: m.role,
+          startSeconds: m.startSeconds ?? 0,
+          position: m.position ?? [0, 0, 0],
+          rotationDegrees: m.rotationDegrees ?? [0, 0, 0],
+        });
+    }
+    sync.sort((a, b) => (a.set < b.set ? -1 : a.set > b.set ? 1 : 0));
     if (!ok) return undefined;
     // stable sort by time keeps declaration order for simultaneous events
     const ordered = events
@@ -300,6 +324,7 @@ export function resolveAnimation(
       duration: D,
       loop: node.loop,
       basePose,
+      ...(sync.length > 0 ? { sync } : {}),
       tracks,
       events: ordered,
       rootMotion: {

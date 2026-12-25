@@ -143,6 +143,7 @@ export async function produceHostFree(
           colorFiles: 0,
           depthFiles: 0,
           identityFiles: 0,
+          recolorFiles: 0,
           mapFiles: collector.mapFiles,
           spatialSamples:
             schedule.spatialTimes.length * profile.orientations.length,

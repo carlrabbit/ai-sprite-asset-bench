@@ -12,6 +12,8 @@ import {
 import { AuthoringError } from "./types";
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
+/** Key suffix of a recolorable typed material. */
+const TINT = "!tint";
 
 /** Injective identifier encoding: letters/digits stay, every other character becomes _<hex>_. */
 export const mangle = (text: string): string =>
@@ -32,7 +34,14 @@ export function materialKey(
 ): string {
   if (isDef(input)) {
     const d = input as MaterialDef;
-    return `def:${d.key}=${d.color}`;
+    if (!d.recolorable) return `def:${d.key}=${d.color}`;
+    if (d.color !== "#FFFFFF")
+      throw new AuthoringError(
+        "material.recolorable-not-white",
+        `material '${d.key}' is recolorable, so its base color must be #FFFFFF (found ${d.color})`,
+        at,
+      );
+    return `def:${d.key}=${d.color}${TINT}`;
   }
   if (isSlot(input)) {
     const v = slots[input.$slot];
@@ -58,16 +67,36 @@ export function materialKey(
 /** The color a `def:`/`slot.` key or literal carries itself; null for library references. */
 export function ownColor(key: string): string | null {
   if (HEX.test(key)) return key.toUpperCase();
-  const m = /=(#[0-9A-F]{6})$/.exec(key);
+  const m = /=(#[0-9A-F]{6})(?:!tint)?$/.exec(key);
   return m ? (m[1] as string) : null;
 }
 
-/** The declaration of a material key: inline literal, or a material named after the key. */
+/** How material keys that carry no color of their own are looked up. */
+export interface MaterialLookup {
+  colorOf(key: string): string;
+  /** True for a library material declared recolorable. */
+  recolorableOf(key: string): boolean;
+}
+
+/**
+ * The declaration of a material key: inline literal, or a material named after the key. A
+ * recolorable material is named `tint_<authored key or library id>`: the identity consumers tint.
+ */
 export function declaredMaterial(
   key: string,
-  colorOf: (key: string) => string,
+  materials: MaterialLookup,
 ): MaterialDef | string {
-  return HEX.test(key)
-    ? key.toUpperCase()
-    : material(`m_${mangle(key)}`, colorOf(key));
+  if (HEX.test(key)) return key.toUpperCase();
+  const typed = key.endsWith(TINT) ? /^def:(.*)=#FFFFFF!tint$/.exec(key) : null;
+  if (!typed && !materials.recolorableOf(key))
+    return material(`m_${mangle(key)}`, materials.colorOf(key));
+  const color = materials.colorOf(key).toUpperCase();
+  if (color !== "#FFFFFF")
+    throw new AuthoringError(
+      "material.recolorable-not-white",
+      `material '${key}' is recolorable, so its base color must be #FFFFFF (found ${color})`,
+    );
+  return material(`tint_${mangle(typed?.[1] ?? key)}`, color, {
+    recolorable: true,
+  });
 }

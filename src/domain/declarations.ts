@@ -68,6 +68,7 @@ const material = z.strictObject({
   kind: z.literal("material"),
   id: ref,
   color,
+  recolorable: z.boolean().optional(),
 });
 
 const geometry = z.strictObject({
@@ -187,6 +188,15 @@ const animation = z.strictObject({
   duration: num,
   loop: z.boolean(),
   basePose: ref.optional(),
+  sync: list(
+    z.strictObject({
+      set: z.string(),
+      role: z.string(),
+      startSeconds: num.optional(),
+      position: vec3.optional(),
+      rotationDegrees: vec3.optional(),
+    }),
+  ).optional(),
   tracks: list(
     z.strictObject({
       property: z.enum(["rotate", "translate", "target"]),

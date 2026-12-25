@@ -23,7 +23,7 @@ const run = (s: ModelSpec) =>
 
 describe("fixture G: general voxel geometry as a component", () => {
   test("measures the real volume from occupied cells", () => {
-    const g = evaluateGeometry(FIXTURE_G, "g", {}, reg.colorOf, "t");
+    const g = evaluateGeometry(FIXTURE_G, "g", {}, reg, "t");
     expect(g.occupiedCm3).toBe(4000);
     expect(g.allocatedCm3).toBe(6000);
     expect(g.bounds).toEqual({ min: [0, 0, 0], max: [30, 20, 10] });

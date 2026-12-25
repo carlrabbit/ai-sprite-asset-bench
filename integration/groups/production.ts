@@ -160,6 +160,7 @@ export async function expectClosedPackage(pkg: Package): Promise<void> {
     }
     refs.add(s.colorPath);
     if (s.identityPath) refs.add(s.identityPath);
+    if (s.recolorPath) refs.add(s.recolorPath);
     const color = await pkg.png(s.colorPath);
     expect([color.width, color.height]).toEqual([s.width, s.height]);
     if (m.profile.channels.includes("depth")) {

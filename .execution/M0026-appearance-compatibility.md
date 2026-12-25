@@ -11,9 +11,9 @@
 | AC-04 | Resolve and document encoded-depth tie precedence for registered independent and combined production, including cross-package ordering requirements and limitations. | done | Precedence and limits below. Renderer and depth encoding unchanged; project prose is DOC-01. |
 | AC-05 | Extend executable humanoid and terrain references with independent production and discriminating decoded artifact checks. | done | Host group `compatibility` (5 scenarios); references in `docs/research/references/M0026-compatibility-review/`. |
 | AC-06 | Preserve affected native, CLI, spatial, identity and particle contracts; record verification and factual handoff. | done | Verification below. |
-| AC-07 | Publish authored interaction synchronization identities, participant roles, timeline mapping and registration for independently produced participants; verify a coordinated actor/object reference. | pending | Owner-approved amendment |
-| AC-08 | Preserve explicit white-base material recolorability through authoring, library resolution, lowering and realization; enforce neutral grayscale detailing. | pending | Owner-approved amendment |
-| AC-09 | Publish optional recolorable-material identity rasters and dictionary with consistent visible-surface selection; verify decoded tinting and affected production contracts. | pending | Owner-approved amendment |
+| AC-07 | Publish authored interaction synchronization identities, participant roles, timeline mapping and registration for independently produced participants; verify a coordinated actor/object reference. | done | `animation({ sync })` memberships; `instances[].sync`; reference `productions/interaction_reference/cupboard.ts`. |
+| AC-08 | Preserve explicit white-base material recolorability through authoring, library resolution, lowering and realization; enforce neutral grayscale detailing. | done | `material(key, "#FFFFFF", { recolorable: true })` and library `material.tintable_white`; neutral detail enforced. |
+| AC-09 | Publish optional recolorable-material identity rasters and dictionary with consistent visible-surface selection; verify decoded tinting and affected production contracts. | done | `sprites[].recolorPath` and manifest `recolor` dictionary; decoded tint checked against a painted render. |
 | REV-01 | Planner technical review. | pending | Planner-owned |
 | DOC-01 | Planner synchronizes affected project prose and closes/merges on authorization. | pending | Planner-owned |
 
@@ -24,6 +24,27 @@
 - **Schema:** still physical schema 3; the two instance fields are additive and always present. Planner may prefer a bump.
 - **Profile sources:** contribute production declarations only, on both routes (the model route formerly merged every declaration). A repeated source, or one also given as `--source`, is loaded once. New `source.no-profiles` and `source.invalid-profile`; a missing file is `source.missing`.
 - **Unknown or ambiguous `--profile`** for `produce` and `preview` is now reported by CLI selection, before an editor starts, as `produce.`/`preview.` `unknown-target`/`ambiguous-target`. Ambiguity is between two sources declaring one local name; the qualified id selects one.
+
+## Amendment delivery (AC-07–09)
+
+### Interaction synchronization
+
+- A motion declares `sync: [{ set, role, startSeconds?, position?, rotationDegrees? }]`. Blank set or role, a negative start and a set listed twice are rejected (`motion.sync`).
+- Each instance publishes `sync: [{ setId, role, startSeconds, durationSeconds, loop, position, rotationDegrees }]`, `[]` when the clip declares none. At shared time T the local time is `T - startSeconds`: the first sample holds before 0; after the duration a nonloop clip holds its last sample and a loop repeats.
+- **`position` / `rotationDegrees` place a standalone participant's asset origin** in the shared frame. A composition package is already placed by its instances; do not apply them again. A rotated participant needs a profile orientation with that rotation.
+- Metadata lives on the animation declaration, so a motion reused under another placement needs its own declaration. Retargeted motions do not inherit it.
+- Nothing is verified about contact. The reference actor uses explicit leg reaches instead of the composition-only `plant`, and hand keys at the door's own keys instead of `follow`.
+- Evidence (side view, elevation 0, 50 px/m, where the placements are whole pixels): actor at 16 fps and cabinet at 10 fps, composed by the test consumer, equal the coordinated composition at all four compared times. Anchor deviations: actor grip at most 0.98 mm, object handle about 0, hand-to-handle at most 0.02 mm during the pull. The alternative locker (another rig, timing and linear swing), a looping participant and an unrelated set were checked for metadata and timing, not for hand contact.
+
+### Recolorable materials and raster
+
+- Recolorability is a property of a declared material only. A nonwhite base is rejected (`material.recolorable-not-white`). Ordinary white, inline colors and palette entries are never recolorable.
+- Detail: an effect whose replacement colors are not all gray is rejected if it is bound to any face of a recolorable box (`appearance.colored-on-recolorable`). This is per effect and face, not per cell: split an effect that colors only the ordinary part of a mixed surface.
+- Emission is automatic, with no profile channel: color profiles of a target with recolorable materials publish `recolor/` rasters (rgb24, 0 = do not tint, alpha = color coverage) for partitions containing such material, and `recolor: { encoding, background, materials: [{ id, materialId }] }`. Otherwise `recolor` and every `recolorPath` are null and no file is written. Counts add `recolorFiles`.
+- `materialId` ends in `#tint_<key or encoded library id>` and is qualified by the producing source, so two source files give different ids for one library material. Package integers (1.., by ascending id) are not stable across packages.
+- The raster replays the color pass's draw order, so it names the same winner; accepted depth and precedence rules are unchanged.
+- Evidence (`tinted.ts`, 60 sprites, animated, two views, two orientations): color, depth and identity bytes equal those of the same figure with ordinary white; tinting 52,399 tintable pixels by linear multiply differs from a painted render by at most 1 level; 24,211 untinted pixels are identical; the strap occludes tintable pixels; tinted detail keeps 43 shades.
+- Consumer contract: sRGB to linear, multiply by the linear tint, back to sRGB; alpha and depth unchanged. Baked lighting saturation is not recoverable.
 
 ## Depth precedence
 
@@ -55,6 +76,15 @@ Inside one authored partition the renderer's physical visibility decides; there 
 - Humanoid: body, clothing, equipment against combined, 29,014 pixels with no color differences; a dyed clothing variant of the same set keeps coverage, depth and component at every pixel and changes 9,388 colors, all on clothing. Still body and `layered_front` are distinguishable by existing metadata.
 - The all-group run rewrote earlier tracked review folders (M0020, M0021, M0025) with new timings and line endings and removed the M0020 PNGs; all were restored unchanged.
 
+Amendment (AC-07–09), run on the implementation commit; the numbers above are the original delivery's:
+
+- `bun run check:static`: pass; 649 unit tests (7 new, including the negative cases).
+- `bun run test:integration:infrastructure`: 143 pass, about 195 s.
+- `bun run test:integration:blockbench` (all 21 groups): 519,189 assertions, about 1,026 s, zero cleanup failures; `compatibility` 72 s with 7 scenarios.
+- **One earlier native run failed:** the editor process exited on its own during `pose` (the third group, which renders nothing), so the remaining groups failed with "browser has been closed". The unchanged rerun passed. Cause not established.
+- Regenerated earlier review folders differed in line endings, timings and, in the M0025 A1 performance record, package byte totals (attributed to the added manifest fields; its tracked images were identical). All were restored.
+- Review images: `interaction.png`, `tinting.png`; numbers in `evidence.json` under `recolor` and `interaction`.
+
 Reproduce the references: `bun run test:integration:blockbench compatibility`. Reported case alone (create `.tmp/m26` first; repeat with `escarpment_combined`):
 
 ```
@@ -64,5 +94,6 @@ bun run asset -- produce --workspace . --source productions/terrain_reference/ro
 ## Documentation synchronization hints (planner)
 
 - `docs/specs/sprite-production.md`: instance fields `compatibilitySets` and `clip`; consumer instance order as the last tie break; partition-only scope of the precedence; the near-tie, coincident-plane and draw-order limits above.
-- `docs/specs/typescript-authoring.md` and `docs/AUTHORING.md`: `physicalAsset({ compatibility })`; `--profile-source` contributes profiles only.
-- Issue #35: both items are addressed. Issue #36: compatibility selection delivered; synchronization and recoloring now included in the owner-approved amendment (AC-07–09), pending delivery.
+- `docs/specs/typescript-authoring.md` and `docs/AUTHORING.md`: `physicalAsset({ compatibility })`; `--profile-source` contributes profiles only; `animation({ sync })`; `material(..., { recolorable })` and the neutral detail rule.
+- `docs/specs/sprite-production.md` also: `instances[].sync` timing and placement, `recolorPath`, the `recolor` dictionary and the tint contract (schema 3 kept; all additive).
+- Issue #35: both items are addressed. Issue #36: compatibility selection, synchronization and material recoloring delivered (AC-07–09).

@@ -32,9 +32,22 @@ export const isDef = (v: unknown): v is Def<string> =>
 
 export interface MaterialDef extends Def<"material"> {
   readonly color: string;
+  /**
+   * The consumer may tint this material at runtime (multiplied in linear color space). Only a
+   * white (#FFFFFF) material may declare it, and its surface detail must stay neutral gray.
+   */
+  readonly recolorable?: boolean;
 }
-export const material = (key: string, color: string): MaterialDef =>
-  def("material", { key, color: color.toUpperCase() });
+export const material = (
+  key: string,
+  color: string,
+  options?: { readonly recolorable?: boolean },
+): MaterialDef =>
+  def("material", {
+    key,
+    color: color.toUpperCase(),
+    ...(options?.recolorable ? { recolorable: true } : {}),
+  });
 
 /** A named material slot, assigned by the model that uses the geometry. */
 export interface SlotRef {
@@ -341,6 +354,25 @@ export const orientedReach = (
   })),
 });
 
+/**
+ * One participation of a motion in an authored interaction. Participants sharing `set` are meant
+ * to be played on one interaction timeline: the clip's local time 0 is shared time
+ * `startSeconds`, and `position` / `rotationDegrees` place the participant's asset origin in the
+ * shared interaction frame. An author assertion: contact and visual agreement are not verified.
+ */
+export interface SyncMembership {
+  /** Stable opaque interaction id. */
+  readonly set: string;
+  /** Stable opaque participant role inside the set. */
+  readonly role: string;
+  /** Shared time of the clip's local time 0; default 0. */
+  readonly startSeconds?: number;
+  /** Meters; default the shared origin. */
+  readonly position?: V3;
+  /** Euler degrees; default no turn. */
+  readonly rotationDegrees?: V3;
+}
+
 export interface AnimationDef extends Def<"animation"> {
   readonly contract: RigContractDef;
   readonly duration: number;
@@ -348,6 +380,7 @@ export interface AnimationDef extends Def<"animation"> {
   readonly basePose?: PoseDef;
   readonly tracks?: readonly Track[];
   readonly events?: InputOf<"animation">["events"];
+  readonly sync?: readonly SyncMembership[];
 }
 export const animation = (a: Omit<AnimationDef, "$def">): AnimationDef =>
   def("animation", a);

@@ -25,10 +25,11 @@ import { boxPoints } from "../../tests/support/spatial-oracle";
 import type { GroupContext } from "../context";
 import { COMPATIBILITY_REVIEW_DIR } from "../review";
 import { openSession } from "../session";
+import { amendment } from "./amendment";
 import { view } from "./continuity";
 import { expectClosedPackage, readPackage } from "./production";
 
-type Pkg = Awaited<ReturnType<typeof readPackage>>;
+export type Pkg = Awaited<ReturnType<typeof readPackage>>;
 
 const MODULAR = "productions/spatial_reference/modular.ts";
 const PROFILES = "productions/spatial_reference/profiles.ts";
@@ -125,7 +126,7 @@ const registration = (m: Manifest): string =>
 // ---- production ---------------------------------------------------------------------------------
 
 /** Realize through the CLI's own selection and publish; the package is read back and closed. */
-async function produced(
+export async function produced(
   ctx: GroupContext,
   name: string,
   select: readonly string[],
@@ -150,7 +151,10 @@ async function produced(
   return pkg;
 }
 
-async function sheet(name: string, views: readonly SheetView[]): Promise<void> {
+export async function sheet(
+  name: string,
+  views: readonly SheetView[],
+): Promise<void> {
   const { image } = composeSheet(views, { sheetScale: 1, columns: 3 });
   await writeFile(
     join(COMPATIBILITY_REVIEW_DIR, name),
@@ -612,4 +616,5 @@ export async function compatibility(ctx: GroupContext): Promise<void> {
       await record();
     },
   );
+  await amendment(ctx, evidence, record);
 }
