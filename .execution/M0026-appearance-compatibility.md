@@ -11,6 +11,9 @@
 | AC-04 | Resolve and document encoded-depth tie precedence for registered independent and combined production, including cross-package ordering requirements and limitations. | done | Precedence and limits below. Renderer and depth encoding unchanged; project prose is DOC-01. |
 | AC-05 | Extend executable humanoid and terrain references with independent production and discriminating decoded artifact checks. | done | Host group `compatibility` (5 scenarios); references in `docs/research/references/M0026-compatibility-review/`. |
 | AC-06 | Preserve affected native, CLI, spatial, identity and particle contracts; record verification and factual handoff. | done | Verification below. |
+| AC-07 | Publish authored interaction synchronization identities, participant roles, timeline mapping and registration for independently produced participants; verify a coordinated actor/object reference. | pending | Owner-approved amendment |
+| AC-08 | Preserve explicit white-base material recolorability through authoring, library resolution, lowering and realization; enforce neutral grayscale detailing. | pending | Owner-approved amendment |
+| AC-09 | Publish optional recolorable-material identity rasters and dictionary with consistent visible-surface selection; verify decoded tinting and affected production contracts. | pending | Owner-approved amendment |
 | REV-01 | Planner technical review. | pending | Planner-owned |
 | DOC-01 | Planner synchronizes affected project prose and closes/merges on authorization. | pending | Planner-owned |
 
@@ -62,4 +65,4 @@ bun run asset -- produce --workspace . --source productions/terrain_reference/ro
 
 - `docs/specs/sprite-production.md`: instance fields `compatibilitySets` and `clip`; consumer instance order as the last tie break; partition-only scope of the precedence; the near-tie, coincident-plane and draw-order limits above.
 - `docs/specs/typescript-authoring.md` and `docs/AUTHORING.md`: `physicalAsset({ compatibility })`; `--profile-source` contributes profiles only.
-- Issue #35: both items are addressed. Issue #36: only compatibility selection; synchronization and recoloring remain.
+- Issue #35: both items are addressed. Issue #36: compatibility selection delivered; synchronization and recoloring now included in the owner-approved amendment (AC-07–09), pending delivery.
