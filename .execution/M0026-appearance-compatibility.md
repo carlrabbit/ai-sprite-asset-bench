@@ -14,6 +14,7 @@
 | AC-07 | Publish authored interaction synchronization identities, participant roles, timeline mapping and registration for independently produced participants; verify a coordinated actor/object reference. | done | `animation({ sync })` memberships; `instances[].sync`; reference `productions/interaction_reference/cupboard.ts`. |
 | AC-08 | Preserve explicit white-base material recolorability through authoring, library resolution, lowering and realization; enforce neutral grayscale detailing. | done | `material(key, "#FFFFFF", { recolorable: true })` and library `material.tintable_white`; neutral detail enforced. Review correction: material identity, below. |
 | AC-09 | Publish optional recolorable-material identity rasters and dictionary with consistent visible-surface selection; verify decoded tinting and affected production contracts. | done | `sprites[].recolorPath` and manifest `recolor` dictionary; decoded tint checked against a painted render. Review correction: material identity, below. |
+| AC-10 | Correct source-qualified physical voxel geometry references and verify end-to-end ordinary and recolorable voxel production. | pending | Owner-approved amendment 2026-12-26; pre-existing defect found during AC-08/09 correction. |
 | REV-01 | Planner technical review. | pending | Planner-owned |
 | DOC-01 | Planner synchronizes affected project prose and closes/merges on authorization. | pending | Planner-owned |
 
@@ -107,3 +108,7 @@ bun run asset -- produce --workspace . --source productions/terrain_reference/ro
 - `docs/specs/typescript-authoring.md` and `docs/AUTHORING.md`: `physicalAsset({ compatibility })`; `--profile-source` contributes profiles only; `animation({ sync })`; `material(..., { recolorable })` and the neutral detail rule.
 - `docs/specs/sprite-production.md` also: `instances[].sync` timing and placement, `recolorPath`, the `recolor` dictionary and the tint contract (schema 3 kept; all additive).
 - Issue #35: both items are addressed. Issue #36: compatibility selection, synchronization and material recoloring delivered (AC-07–09).
+
+## Amendment handoff — 2026-12-26
+
+Planner accepted AC-01–09 at 9d232bb0531ce205feab1f315fd8432f82fe6f0b. Owner elected to fix the reported voxel geometry defect within M0026; AC-10 is pending. Prior evidence remains intact. REV-01 and DOC-01 remain pending until amended delivery is reviewed.
