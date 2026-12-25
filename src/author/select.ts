@@ -192,7 +192,7 @@ export function selectDefinitions(
 /**
  * The production profiles of the selected profile sources, and nothing else of them: a profile
  * source never adds assets, compositions or motion to the selection. A source selected twice is
- * loaded once. Every source must provide a profile, and the profiles must compile on their own.
+ * loaded once. Every reference must provide a profile, and the profiles must compile on their own.
  */
 export function selectProfiles(
   workspace: string,
@@ -215,8 +215,8 @@ export function selectProfiles(
   }));
   for (const ref of refs) {
     const s = selectSource(workspace, ref, cwd, "profile source");
-    const entry = `${prefix}${s.rel}`;
-    if (!bundles.some((b) => b.entries[0] === entry && b.declarations.length))
+    // judged by what this reference selects: another export of the same file does not count
+    if (!definitionsIn([s.value]).some((d) => d.$def === "production"))
       throw new AuthoringError(
         "source.no-profiles",
         `profile source '${ref}' exports no production profile`,

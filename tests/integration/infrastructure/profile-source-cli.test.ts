@@ -200,6 +200,34 @@ describe("--profile-source", () => {
     );
   });
 
+  test("every selected reference must contribute a profile, not only its file", async () => {
+    // `stray` is an asset: the valid `facts` of the same file does not cover for it
+    for (const route of [
+      own(["--asset", "thing"]),
+      ["--use", "model.container.drink_can", "--workspace", dir],
+    ])
+      for (const refs of [
+        ["extra.ts#facts", "extra.ts#stray"],
+        ["extra.ts#stray", "extra.ts#facts"],
+        ["extra.ts", "extra.ts#stray"],
+      ]) {
+        const r = await failure(
+          [
+            "produce",
+            ...route,
+            ...refs.flatMap((ref) => ["--profile-source", ref]),
+            "--profile",
+            "facts",
+            "--out",
+            join(dir, "never"),
+          ],
+          dir,
+        );
+        expect(r.code).toBe("source.no-profiles");
+        expect(r.message).toContain("'extra.ts#stray'");
+      }
+  });
+
   test("diagnoses missing, empty, invalid, unknown and ambiguous profiles alike on both routes", async () => {
     const routes = [
       own(["--asset", "thing"]),
