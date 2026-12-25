@@ -154,7 +154,7 @@ async function stub(models: Record<string, ModelSpec> = {}): Promise<Registry> {
   return {
     vocab: real.vocab,
     colorOf: real.colorOf,
-    recolorableOf: real.recolorableOf,
+    recolorableIdOf: real.recolorableIdOf,
     operation: real.operation,
     manifest: (id) =>
       models[id] ? ({ id, kind: "assembly" } as never) : real.manifest(id),

@@ -26,6 +26,8 @@ export interface AuthorRequest {
   readonly name?: string;
   /** Declaration source of the asset (default: the plain lowered-model source). */
   readonly source?: string;
+  /** Names source files; qualifies recolorable typed materials by their module. */
+  readonly locate?: (file: string) => string;
   readonly production?: ProductionOptions;
   /** Publish the model on a concrete rig instead of a single static root. */
   readonly articulation?: Articulation;
@@ -52,7 +54,12 @@ export const defaultName = (use: ModelRef): string => {
 
 export function author(reg: LoadedRegistry, req: AuthorRequest): Authored {
   const diagnostics: Diagnostic[] = [];
-  const ctx: Context = { registry: reg, diagnostics, stack: [] };
+  const ctx: Context = {
+    registry: reg,
+    locate: req.locate,
+    diagnostics,
+    stack: [],
+  };
   const name = req.name ?? defaultName(req.use);
   let resolved: Resolved;
   let flat: FlatAsset;
@@ -80,7 +87,7 @@ export function author(reg: LoadedRegistry, req: AuthorRequest): Authored {
     req.articulation,
     req.source,
     req.compatibility,
-    reg.recolorableOf,
+    reg.recolorableIdOf,
   );
   const planned = planRealization(lowered.model, {
     kind: "asset",

@@ -90,8 +90,8 @@ export interface Registry {
   ): { manifest: Manifest; def: OperationOf<K> };
   /** `#RRGGBB` for a material key. */
   colorOf(material: string): string;
-  /** True for a library material declared recolorable. */
-  recolorableOf(material: string): boolean;
+  /** The declaration identity of a recolorable library material; null otherwise. */
+  recolorableIdOf(material: string): string | null;
 }
 
 export interface Resolved {
@@ -153,6 +153,8 @@ export { DEFAULT_PARTITION } from "./partitions";
 
 export interface Context {
   readonly registry: Registry;
+  /** Names source files, so recolorable typed materials keep their module's identity. */
+  readonly locate?: ((file: string) => string) | undefined;
   readonly diagnostics: Diagnostic[];
   readonly stack: readonly string[];
 }
@@ -744,11 +746,11 @@ export function resolveSpec(
   const pieces: Piece[] = [
     ...(s.built?.pieces ?? []).map((p) => ({
       ...p,
-      material: materialKey(p.material, slots, `${at}.${p.key}`),
+      material: materialKey(p.material, slots, `${at}.${p.key}`, ctx.locate),
     })),
     ...s.pieces.map((p) => ({
       ...p,
-      material: materialKey(p.material, slots, `${at}.${p.key}`),
+      material: materialKey(p.material, slots, `${at}.${p.key}`, ctx.locate),
     })),
   ];
   const voxels = [
@@ -760,6 +762,7 @@ export function resolveSpec(
         { ...slots, ...v.materials },
         ctx.registry,
         `${at}.${v.key}`,
+        ctx.locate,
       ),
     ),
   ];

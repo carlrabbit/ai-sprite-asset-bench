@@ -12,8 +12,8 @@
 | AC-05 | Extend executable humanoid and terrain references with independent production and discriminating decoded artifact checks. | done | Host group `compatibility` (5 scenarios); references in `docs/research/references/M0026-compatibility-review/`. |
 | AC-06 | Preserve affected native, CLI, spatial, identity and particle contracts; record verification and factual handoff. | done | Verification below. |
 | AC-07 | Publish authored interaction synchronization identities, participant roles, timeline mapping and registration for independently produced participants; verify a coordinated actor/object reference. | done | `animation({ sync })` memberships; `instances[].sync`; reference `productions/interaction_reference/cupboard.ts`. |
-| AC-08 | Preserve explicit white-base material recolorability through authoring, library resolution, lowering and realization; enforce neutral grayscale detailing. | done | `material(key, "#FFFFFF", { recolorable: true })` and library `material.tintable_white`; neutral detail enforced. |
-| AC-09 | Publish optional recolorable-material identity rasters and dictionary with consistent visible-surface selection; verify decoded tinting and affected production contracts. | done | `sprites[].recolorPath` and manifest `recolor` dictionary; decoded tint checked against a painted render. |
+| AC-08 | Preserve explicit white-base material recolorability through authoring, library resolution, lowering and realization; enforce neutral grayscale detailing. | done | `material(key, "#FFFFFF", { recolorable: true })` and library `material.tintable_white`; neutral detail enforced. Review correction: material identity, below. |
+| AC-09 | Publish optional recolorable-material identity rasters and dictionary with consistent visible-surface selection; verify decoded tinting and affected production contracts. | done | `sprites[].recolorPath` and manifest `recolor` dictionary; decoded tint checked against a painted render. Review correction: material identity, below. |
 | REV-01 | Planner technical review. | pending | Planner-owned |
 | DOC-01 | Planner synchronizes affected project prose and closes/merges on authorization. | pending | Planner-owned |
 
@@ -41,10 +41,20 @@
 - Recolorability is a property of a declared material only. A nonwhite base is rejected (`material.recolorable-not-white`). Ordinary white, inline colors and palette entries are never recolorable.
 - Detail: an effect whose replacement colors are not all gray is rejected if it is bound to any face of a recolorable box (`appearance.colored-on-recolorable`). This is per effect and face, not per cell: split an effect that colors only the ordinary part of a mixed surface.
 - Emission is automatic, with no profile channel: color profiles of a target with recolorable materials publish `recolor/` rasters (rgb24, 0 = do not tint, alpha = color coverage) for partitions containing such material, and `recolor: { encoding, background, materials: [{ id, materialId }] }`. Otherwise `recolor` and every `recolorPath` are null and no file is written. Counts add `recolorFiles`.
-- `materialId` ends in `#tint_<key or encoded library id>` and is qualified by the producing source, so two source files give different ids for one library material. Package integers (1.., by ascending id) are not stable across packages.
+- `materialId` is the material's own declaration identity (see the correction below). Package integers (1.., by ascending id) are not stable across packages; resolve them through the dictionary.
 - The raster replays the color pass's draw order, so it names the same winner; accepted depth and precedence rules are unchanged.
 - Evidence (`tinted.ts`, 60 sprites, animated, two views, two orientations): color, depth and identity bytes equal those of the same figure with ordinary white; tinting 52,399 tintable pixels by linear multiply differs from a painted render by at most 1 level; 24,211 untinted pixels are identical; the strap occludes tintable pixels; tinted detail keeps 43 shades.
 - Consumer contract: sRGB to linear, multiply by the linear tint, back to sRGB; alpha and depth unchanged. Baked lighting saturation is not recoverable.
+
+### Review correction: material identity (AC-08, AC-09)
+
+- **Defects:** the published name `tint_<mangled key or library id>` merged a local key with a library id that spelled the same, and each asset redeclared the material under its own source, so one library material had a different identity per source file.
+- **Now:** a recolorable material keeps the identity the existing architecture gives its declaration, `<source module>#<key>`: `library/material/tintable_white/material.ts#tintable_white` from every producer, `workspace/<path>#<key>` for a typed material. No new identifier scheme or registry. Ordinary materials are named as before.
+- **Declaration scope is the source module**, as for every typed declaration: two `material("cloth", ...)` calls with identical content in one module are one material; different modules are different materials, also inside one asset.
+- A material built at run time (no source module, for example inside a model's build function) is declared by the asset as `tint_<key>`, so it is not shared across assets.
+- Library identity comes from the library module path, so moving the module or renaming the key changes it.
+- Verification: `check:static` pass, 654 unit tests (5 new: local key spelling a library id, two source files sharing a library material, equal local keys and colors, repeated references, voxel geometry); infrastructure 143 pass, about 185 s; native `compatibility` group 441,659 assertions, 61 s, zero cleanup failures. Its tint counts are unchanged; only the published ids differ. Rendering is untouched, so other native groups were not rerun.
+- **Found, not fixed (predates this milestone):** publishing a physical asset that contains a voxel geometry block, selected from a source file, fails with `ref.unknown: unknown geometry`. A plain gray asset fails the same way on merge base `90d93d4`. Voxel material identity was therefore tested on geometry evaluation directly.
 
 ## Depth precedence
 

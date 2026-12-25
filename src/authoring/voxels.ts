@@ -11,6 +11,7 @@ import {
   declaredMaterial,
   type MaterialLookup,
   materialKey,
+  type TintDeclaration,
 } from "./materials";
 import type { Box, V3 } from "./spatial";
 import {
@@ -28,13 +29,16 @@ export function evaluateGeometry(
   slots: Materials,
   lookup: MaterialLookup,
   at: string,
+  locate?: (file: string) => string,
 ): VoxelGeo {
+  const tints = new Map<string, TintDeclaration>();
   const b = new Bundler(AUTHORED_SOURCE, {
-    material: (m) => declaredMaterial(materialKey(m, slots, at), lookup),
+    material: (m) =>
+      declaredMaterial(materialKey(m, slots, at, locate), lookup, tints),
     contentGeometry: true,
   });
   const id = b.add(def);
-  const declarations = b.declarations();
+  const declarations = [...tints.values(), ...b.declarations()];
   const r = compileBundle({
     version: BUNDLE_VERSION,
     entries: [],

@@ -119,11 +119,11 @@
     "materials": [
       {
         "id": 1,
-        "materialId": "authoring/workspace/productions/appearance_reference/tinted.ts#tint_fabric"
+        "materialId": "library/material/tintable_white/material.ts#tintable_white"
       },
       {
         "id": 2,
-        "materialId": "authoring/workspace/productions/appearance_reference/tinted.ts#tint_material_2e_tintable_5f_white"
+        "materialId": "workspace/productions/appearance_reference/tinted.ts#fabric"
       }
     ],
     "sprites": 60,

@@ -71,11 +71,15 @@ async function recolorScenario(ctx: GroupContext): Promise<object> {
   const painted = await of("painted_march");
   const ordinary = await of("ordinary_march");
 
+  // the library material and the typed one, under their own declaration identities
   const materials = detailed.manifest.recolor?.materials ?? [];
-  expect(materials.map((m) => [m.id, m.materialId.split("#")[1]])).toEqual([
-    [1, "tint_fabric"],
-    [2, "tint_material_2e_tintable_5f_white"],
+  const FABRIC = `workspace/${TINTED}#fabric`;
+  const TRIM = "library/material/tintable_white/material.ts#tintable_white";
+  expect(materials).toEqual([
+    { id: 1, materialId: TRIM },
+    { id: 2, materialId: FABRIC },
   ]);
+  const fabric = materials.find((m) => m.materialId === FABRIC)?.id as number;
   expect(plain.manifest.recolor).toEqual(detailed.manifest.recolor);
   // ordinary assets get neither dictionary nor files
   for (const pkg of [painted, ordinary]) {
@@ -95,7 +99,12 @@ async function recolorScenario(ctx: GroupContext): Promise<object> {
     paintedWorst: 0,
     paintedOverTwo: 0,
   };
-  const TINTS = ["#3366CC", "#CC8833"];
+  // tints are chosen by material identity, resolved through the package dictionary
+  const byMaterial = new Map([
+    [FABRIC, "#3366CC"],
+    [TRIM, "#CC8833"],
+  ]);
+  const TINTS = materials.map((m) => byMaterial.get(m.materialId) as string);
   const shades = new Set<string>();
   for (const [i, s] of plain.manifest.sprites.entries()) {
     const d = detailed.manifest.sprites[i] as ManifestSprite;
@@ -145,14 +154,15 @@ async function recolorScenario(ctx: GroupContext): Promise<object> {
         expect(off).toBe(0);
         continue;
       }
-      counts[id === 1 ? "fabric" : "trim"]++;
+      counts[id === fabric ? "fabric" : "trim"]++;
       // a tintable pixel is baked neutral
       expect(new Set(base).size).toBe(1);
       counts.paintedWorst = Math.max(counts.paintedWorst, off);
       if (off > 2) counts.paintedOverTwo++;
       const detail = rgbAt(b, at);
       expect(new Set(detail).size).toBe(1);
-      if (id === 1) shades.add(tinted(detail, TINTS[0] as string).join(","));
+      if (id === fabric)
+        shades.add(tinted(detail, TINTS[id - 1] as string).join(","));
     }
   }
   expect(counts.fabric).toBeGreaterThan(500);
@@ -210,7 +220,7 @@ async function recolorScenario(ctx: GroupContext): Promise<object> {
   await sheet("tinting.png", [
     await tintView("BAKED", detailed, []),
     await tintView("TINTED", detailed, TINTS),
-    await tintView("OTHER TINTS", detailed, ["#B02828", "#2E8B57"]),
+    await tintView("OTHER TINTS", detailed, ["#2E8B57", "#B02828"]),
   ]);
   return { materials, ...counts, tintedFabricShades: shades.size };
 }
