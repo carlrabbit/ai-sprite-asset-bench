@@ -1,7 +1,7 @@
 # Milestone — Consumer-ready appearance and composition compatibility
 
 **ID:** M0026
-**State:** draft
+**State:** ready
 **Type:** feature
 **Date:** 2026-12-25
 **Source baseline:** main 90d93d43195017224de750628af363cf1e5d159d
@@ -47,5 +47,11 @@ During development focused affected Bun tests; at completion bun run check:stati
 ## Authority and documentation
 AGENTS.md, docs/PROJECT-GUIDANCE.md, docs/ENGINEERING.md, docs/specs/typescript-authoring.md, docs/specs/sprite-production.md, accepted M0024/M0025 and issues #35/#36 as context (owner simplification supersedes fingerprint proposal). Pinned guide 1.3.0. Planner owns project prose synchronization; executor owns code, tests, executable references, generated metadata and factual ledger. No guide edits.
 
-## Readiness
-Draft pending focused rasterizer/source-path review and final planner readiness assessment. No implementation authorized until ready.
+## Readiness review (2026-12-25)
+Checked against pinned guide 1.3.0, project engineering policy and actual source at baseline. Ledger seeded before ready; all eight IDs correspond. No material product decision remains for this scope. Native verification delegated to the established local executor; planner has not reproduced the reported pixels.
+
+Concrete implementation seed: PhysicalAssetDef in src/author/values.ts → authorPhysical in src/authoring/scene.ts → AuthorRequest in src/authoring/asset.ts → lower in src/authoring/lower.ts (asset declaration already carries components/regions) → strict asset schema in src/domain/declarations.ts and ResolvedAsset in src/domain/model.ts → manifest instance construction from resolved model/plan (src/plugin/operations.ts calls newInstances; also check host-free spatial publication). Keep metadata independent of optional appearance wire, and account for manifest budget. Manifest.target.animationId already exists in src/preview/production.ts; reuse it for standalone clips, no new motion ID unless a demonstrated gap. For CLI, selectDefinitions groups refs by source and deduplicates physical definitions; use existing source resolution and filter profile-only inputs without admitting unrelated physical targets.
+
+Rasterizer evidence: src/plugin/production.ts captureFrame groups by qualified instance/partition and calls renderView separately. src/plugin/preview.ts lines 981–1044 uses native depth buffer to select fragment, then DEPTH_FRAGMENT encodes depth; identity pass lines 1047–1100 uses explicit draw order matching color draws. Thus quantization occurs after physical visibility selection, not as the depth comparison itself. Do not globally quantize intra-partition visibility merely to force a collapsed reference match: that would change ordinary opaque self-occlusion and may break color/identity or out-of-range diagnostics. Recommended solution is to preserve physical visibility inside each authored partition and define combined composition of independently captured partitions by encoded depth and semantic precedence; a test-only oracle can establish this without a product compositor. If a combined preview needs equivalent behavior, investigate partition-aware capture/composition only within existing preview mechanisms; do not require a new runtime compositor or change color-only previews. A single collapsed authored partition is a different visibility contract; document near-tie divergence rather than force equivalence. Exact coincident cross-partition cases must follow published precedence. Test true out-of-range nearest surfaces and color/depth/identity consistency if touching shader logic. No arbitrary bias. This narrows the correction to the actual consumer boundary and avoids a speculative shader rewrite.
+
+Review conclusion: ready for independent implementation; remaining raster behavior and exact metadata plumbing are reversible technical uncertainties with discriminating executable checks. No new host capability required.
