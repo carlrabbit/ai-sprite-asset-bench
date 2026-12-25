@@ -14,7 +14,7 @@
 | AC-07 | Publish authored interaction synchronization identities, participant roles, timeline mapping and registration for independently produced participants; verify a coordinated actor/object reference. | done | `animation({ sync })` memberships; `instances[].sync`; reference `productions/interaction_reference/cupboard.ts`. |
 | AC-08 | Preserve explicit white-base material recolorability through authoring, library resolution, lowering and realization; enforce neutral grayscale detailing. | done | `material(key, "#FFFFFF", { recolorable: true })` and library `material.tintable_white`; neutral detail enforced. Review correction: material identity, below. |
 | AC-09 | Publish optional recolorable-material identity rasters and dictionary with consistent visible-surface selection; verify decoded tinting and affected production contracts. | done | `sprites[].recolorPath` and manifest `recolor` dictionary; decoded tint checked against a painted render. Review correction: material identity, below. |
-| AC-10 | Correct source-qualified physical voxel geometry references and verify end-to-end ordinary and recolorable voxel production. | pending | Owner-approved amendment 2026-12-26; pre-existing defect found during AC-08/09 correction. |
+| AC-10 | Correct source-qualified physical voxel geometry references and verify end-to-end ordinary and recolorable voxel production. | done | Parts now name the evaluated geometry (`src/authoring/lower.ts`); see AC-10 delivery below. |
 | REV-01 | Planner technical review. | pending | Planner-owned |
 | DOC-01 | Planner synchronizes affected project prose and closes/merges on authorization. | pending | Planner-owned |
 
@@ -55,7 +55,7 @@
 - A material built at run time (no source module, for example inside a model's build function) is declared by the asset as `tint_<key>`, so it is not shared across assets.
 - Library identity comes from the library module path, so moving the module or renaming the key changes it.
 - Verification: `check:static` pass, 654 unit tests (5 new: local key spelling a library id, two source files sharing a library material, equal local keys and colors, repeated references, voxel geometry); infrastructure 143 pass, about 185 s; native `compatibility` group 441,659 assertions, 61 s, zero cleanup failures. Its tint counts are unchanged; only the published ids differ. Rendering is untouched, so other native groups were not rerun.
-- **Found, not fixed (predates this milestone):** publishing a physical asset that contains a voxel geometry block, selected from a source file, fails with `ref.unknown: unknown geometry`. A plain gray asset fails the same way on merge base `90d93d4`. Voxel material identity was therefore tested on geometry evaluation directly.
+- **Found then, fixed under AC-10 (predates this milestone):** publishing a physical asset that contains a voxel geometry block, selected from a source file, fails with `ref.unknown: unknown geometry`. A plain gray asset fails the same way on merge base `90d93d4`. Voxel material identity was therefore tested on geometry evaluation directly.
 
 ## Depth precedence
 
@@ -112,3 +112,13 @@ bun run asset -- produce --workspace . --source productions/terrain_reference/ro
 ## Amendment handoff — 2026-12-26
 
 Planner accepted AC-01–09 at 9d232bb0531ce205feab1f315fd8432f82fe6f0b. Owner elected to fix the reported voxel geometry defect within M0026; AC-10 is pending. Prior evidence remains intact. REV-01 and DOC-01 remain pending until amended delivery is reviewed.
+
+## AC-10 delivery — voxel geometry lowering
+
+- **Diagnosis confirmed:** `tests/unit/authoring/voxel-lowering.test.ts` was run before the correction and failed 6 of 6 with `ref.unknown: unknown geometry 'authoring/workspace/...#g<hash>__<key>'`. Lowering dropped the temporary stubs named in `stubIds` but left the appearance parts naming them.
+- **Correction:** the existing `stubIds` mapping now also rewrites the geometry of the generated appearance's parts. Lowering emits no sublayers, so only layer parts are mapped. No new declaration form, no renderer or plugin change. Without source qualification both ids are equal, so unqualified authoring is unchanged.
+- **Regression coverage (6 tests, through source selection, lowering, compile and plan):** static, articulated, distinct and repeated geometries, three source-qualified assets in one composition, unqualified comparison, occupancy, column origin, bone and partition bindings, typed local, library and inline materials. No stub remains in a bundle.
+- **Native (`integration/groups/voxel.ts`, fixtures `tests/fixtures/voxel/assets.ts`):** CLI selection, realize and produce. A gray-only asset publishes no recolor dictionary or file. The tinted asset's color, depth and identity bytes equal its ordinary-white twin. Tinting through the dictionary matches painted twins within 1 channel value, untinted pixels exactly, with equal depth and identity, for a static asset (4 sprites) and a moving composition (80 sprites). Each recolor id lands on a component that declares that material. Evidence: `voxels` in `evidence.json` and `voxels.png` in the M0026 review folder.
+- **Verification:** `check:static` pass, 660 unit tests; infrastructure 143 pass, 181 s; native `compatibility` 696,339 assertions, 67 s; native `authoring`, `articulation`, `terrain` 37,938 assertions, 298 s; zero cleanup failures. The terrain run rewrote timing figures in the M0025-A1 review folder, which was restored. Groups without voxel or authored lowering were not rerun.
+- **Note:** a voxel geometry's content id covers its material ids, so the same geometry has a different hash with and without source qualification.
+- **Documentation sync hints:** no contract or schema change; source-selected physical assets may now use voxel geometry. The "Found, not fixed" bullet under the material identity correction is resolved by this entry.

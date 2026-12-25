@@ -12,6 +12,7 @@ import {
 import type { GroupContext } from "../context";
 import { type Pkg, produced, sheet } from "./compatibility";
 import { view } from "./continuity";
+import { voxelScenario } from "./voxel";
 
 const TINTED = "productions/appearance_reference/tinted.ts";
 const CUPBOARD = "productions/interaction_reference/cupboard.ts";
@@ -28,7 +29,7 @@ const encode = (v: number): number =>
   Math.round(
     255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055),
   );
-const tinted = (rgb: readonly number[], tint: string): number[] =>
+export const tinted = (rgb: readonly number[], tint: string): number[] =>
   [0, 1, 2].map((i) =>
     encode(
       linear(rgb[i] as number) *
@@ -226,7 +227,7 @@ async function recolorScenario(ctx: GroupContext): Promise<object> {
 }
 
 /** One composed frame of a package, its tintable pixels multiplied by the given tints. */
-async function tintView(
+export async function tintView(
   label: string,
   pkg: Pkg,
   tints: readonly string[],
@@ -522,6 +523,14 @@ export async function amendment(
     "recolorable materials: identity raster, tint oracle and unchanged ordinary output",
     async () => {
       evidence.recolor = await recolorScenario(ctx);
+      await record();
+    },
+  );
+  await ctx.scenario(
+    "compatibility",
+    "source-selected voxel assets: ordinary and recolorable production",
+    async () => {
+      evidence.voxels = await voxelScenario(ctx);
       await record();
     },
   );

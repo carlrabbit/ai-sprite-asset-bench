@@ -333,7 +333,7 @@ function lowerGenerated(
     channels: ["color", "depth"],
   });
 
-  // voxel geometry is already declared: the appearance refers to it by id, not by the stub
+  // voxel geometry is already declared under its content id: parts name that, not the stub
   const stubIds = new Map<string, string>(
     flat.pieces.flatMap((p, i) =>
       p.voxels
@@ -357,9 +357,23 @@ function lowerGenerated(
     declarations: [
       // recolorable materials keep their own source identity, not the asset's
       ...tints.values(),
-      ...own.declarations.filter(
-        (d) => !(d.kind === "geometry" && stubIds.has(d.id)),
-      ),
+      ...own.declarations
+        .filter((d) => !(d.kind === "geometry" && stubIds.has(d.id)))
+        .map((d) =>
+          d.kind === "appearance"
+            ? {
+                ...d,
+                layers: d.layers.map((l) => ({
+                  ...l,
+                  // lowered layers hold parts only, never sublayers
+                  parts: l.parts?.map((q) => ({
+                    ...q,
+                    geometry: stubIds.get(q.geometry) ?? q.geometry,
+                  })),
+                })),
+              }
+            : d,
+        ),
     ],
   };
   const sources = production.sources ?? [];

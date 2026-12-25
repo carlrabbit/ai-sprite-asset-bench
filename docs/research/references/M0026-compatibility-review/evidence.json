@@ -135,6 +135,45 @@
     "paintedOverTwo": 0,
     "tintedFabricShades": 43
   },
+  "voxels": {
+    "materials": [
+      {
+        "id": 1,
+        "materialId": "library/material/tintable_white/material.ts#tintable_white"
+      },
+      {
+        "id": 2,
+        "materialId": "workspace/tests/fixtures/voxel/assets.ts#cloth"
+      },
+      {
+        "id": 3,
+        "materialId": "workspace/tests/fixtures/voxel/assets.ts#tintable_white"
+      }
+    ],
+    "static": {
+      "sprites": 4,
+      "untinted": 1923,
+      "worst": 1,
+      "seen": {
+        "mixed/side assets.ts#cloth": 911,
+        "mixed/top assets.ts#cloth": 281,
+        "mixed/top assets.ts#tintable_white": 245,
+        "mixed/top material.ts#tintable_white": 277
+      }
+    },
+    "composed": {
+      "sprites": 80,
+      "untinted": 18285,
+      "worst": 1,
+      "seen": {
+        "second/side assets.ts#cloth": 4560,
+        "second/top assets.ts#cloth": 1420,
+        "second/top assets.ts#tintable_white": 1240,
+        "second/top material.ts#tintable_white": 1375,
+        "third/again assets.ts#cloth": 4557
+      }
+    }
+  },
   "interaction": {
     "participants": [
       {
