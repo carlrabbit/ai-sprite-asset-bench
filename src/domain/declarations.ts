@@ -149,6 +149,8 @@ const asset = z.strictObject({
   /** Component paths in authored preorder ("" is the root); absent: the root and every part. */
   components: list(z.string()).optional(),
   regions: list(region).optional(),
+  /** Author-asserted compatibility set ids; opaque, never resolved. */
+  compatibility: list(z.string()).optional(),
 });
 
 const space = z.enum(["local", "asset", "composition"]);

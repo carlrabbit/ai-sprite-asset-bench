@@ -1,0 +1,18 @@
+{
+  "sourceId": "authoring/workspace/productions/terrain_reference/rock/escarpment.ts#escarpment_combined",
+  "profileId": "workspace/productions/terrain_reference/rock/consumer-profile.ts#consumer",
+  "sprites": [
+    {
+      "layerId": "escarpment_combined/escarpment",
+      "priority": 0,
+      "offset": [
+        0,
+        -149
+      ],
+      "width": 385,
+      "height": 256,
+      "color": "escarpment_combined-escarpment-color.png",
+      "depth": "escarpment_combined-escarpment-depth.png"
+    }
+  ]
+}

@@ -8,19 +8,27 @@
 import {
   animation,
   type ChildInput,
+  composition,
+  instance,
   model,
   physicalAsset,
   production,
   rotate,
 } from "ai-sprite-asset-bench/author";
 import { ADULT_FRAMES, figureModel } from "../../library/model/humanoid/model";
-import { SEGMENTS } from "../../library/model/humanoid/parts";
+import { type Paint, SEGMENTS } from "../../library/model/humanoid/parts";
 import {
   humanoidBindings,
   humanoidRig,
 } from "../../library/model/humanoid/rig";
 
 export type LayerName = "body" | "clothing" | "equipment";
+
+// Compatibility sets are the author's assertion of what is meant to be worn together; nothing is
+// derived from the rig or the motion. The pack and staff are also cut to suit a larger adult.
+export const ADULT = "humanoid.adult.standard";
+export const LARGE_ADULT = "humanoid.adult.large";
+export const CHILD = "humanoid.child.standard";
 
 /** The figure's partitions that belong to the body; the others are clothing. */
 const BODY = new Set(["body", "hair"]);
@@ -51,13 +59,21 @@ const EQUIPMENT: readonly {
   },
 ];
 
+type Repaint = Partial<Record<Paint, Paint>>;
+
 /** `shared` puts all layers into one render partition (the combined reference). */
-function outfit(layers: readonly LayerName[], shared: boolean) {
+function outfit(
+  layers: readonly LayerName[],
+  shared: boolean,
+  repaint: Repaint = {},
+) {
   const has = (layer: LayerName): boolean => layers.includes(layer);
   const figure = figureModel(
     SEGMENTS.map((s) => ({
       ...s,
-      boxes: has(BODY.has(s.partition) ? "body" : "clothing") ? s.boxes : [],
+      boxes: has(BODY.has(s.partition) ? "body" : "clothing")
+        ? s.boxes.map(([paint, b]) => [repaint[paint] ?? paint, b] as const)
+        : [],
     })),
     ADULT_FRAMES,
   );
@@ -80,8 +96,9 @@ function outfit(layers: readonly LayerName[], shared: boolean) {
       inline: { pieces: has("equipment") ? e.pieces : [] },
     })),
   ];
+  const dyed = Object.keys(repaint).length > 0;
   return model({
-    key: `m0024_outfit_${layers.join("_")}${shared ? "_shared" : ""}`,
+    key: `m0024_outfit_${layers.join("_")}${shared ? "_shared" : ""}${dyed ? "_dyed" : ""}`,
     partitions: shared
       ? [{ name: "figure", priority: 0 }]
       : [
@@ -98,10 +115,23 @@ const bindings = Object.fromEntries([
   ...EQUIPMENT.map((e) => [e.key, e.bone]),
 ]);
 
-const published = (key: string, layers: readonly LayerName[], shared = false) =>
+const published = (
+  key: string,
+  layers: readonly LayerName[],
+  {
+    shared = false,
+    repaint,
+    compatibility = [ADULT],
+  }: {
+    shared?: boolean;
+    repaint?: Repaint;
+    compatibility?: readonly string[];
+  } = {},
+) =>
   physicalAsset({
     key,
-    model: outfit(layers, shared),
+    model: outfit(layers, shared, repaint),
+    compatibility,
     rig: humanoidRig,
     bindings,
     anchors: {
@@ -112,7 +142,13 @@ const published = (key: string, layers: readonly LayerName[], shared = false) =>
 
 export const body = published("body", ["body"]);
 export const clothing = published("clothing", ["clothing"]);
-export const equipment = published("equipment", ["equipment"]);
+/** Another appearance of the same set: interchangeable with `clothing` by declaration. */
+export const clothing_dyed = published("clothing_dyed", ["clothing"], {
+  repaint: { shirt: "trousers", sleeve: "trousers" },
+});
+export const equipment = published("equipment", ["equipment"], {
+  compatibility: [LARGE_ADULT, ADULT],
+});
 /** Everything, each layer still its own partition. */
 export const complete = published("complete", [
   "body",
@@ -123,8 +159,45 @@ export const complete = published("complete", [
 export const combined = published(
   "combined",
   ["body", "clothing", "equipment"],
-  true,
+  { shared: true },
 );
+
+/** A child-sized figure without a rig: it shares no set with the adult layers. */
+export const child_body = physicalAsset({
+  key: "child_body",
+  compatibility: [CHILD],
+  model: model({
+    key: "m0026_child",
+    children: [
+      {
+        key: "torso",
+        inline: {
+          pieces: [
+            box("legs", [-8, 0, -5], [8, 45, 5], "#4A5568"),
+            box("chest", [-11, 45, -7], [11, 80, 7], "#B7794A"),
+            box("head", [-9, 80, -8], [9, 100, 8], "#D9A57E"),
+          ],
+        },
+      },
+    ],
+  }),
+});
+
+/** Declares no set at all, which is valid for an ordinary asset. */
+export const crate = physicalAsset({
+  key: "crate",
+  model: model({
+    key: "m0026_crate",
+    children: [
+      {
+        key: "box",
+        inline: {
+          pieces: [box("box", [-20, 0, -20], [20, 40, 20], "#8C6A3F")],
+        },
+      },
+    ],
+  }),
+});
 
 /** Arms swing past the body and the staff crosses the legs, so occlusion changes over the clip. */
 export const swing = animation({
@@ -148,6 +221,34 @@ export const swing = animation({
       [0.5, [0, 20, 0]],
       [1, [0, -20, 0]],
     ]),
+  ],
+});
+
+/** Two packs of one asset among disjoint and undeclared neighbours, standing still. */
+export const lineup = composition({
+  key: "lineup",
+  instances: [
+    instance("wearer", body),
+    instance("jacket", clothing),
+    instance("pack_a", equipment),
+    instance("pack_b", equipment, { position: [1, 0, 0] }),
+    instance("bystander", child_body, { position: [2, 0, 0] }),
+    instance("cargo", crate, { position: [3, 0, 0] }),
+  ],
+});
+
+/** The same packs playing one clip from different starts. */
+export const march = composition({
+  key: "march",
+  duration: 1,
+  instances: [
+    instance("wearer", body, { play: { animation: swing, start: 0 } }),
+    instance("jacket", clothing, { play: { animation: swing, start: 0 } }),
+    instance("pack_b", equipment, {
+      position: [1, 0, 0],
+      play: { animation: swing, start: 0.25 },
+    }),
+    instance("cargo", crate, { position: [2, 0, 0] }),
   ],
 });
 

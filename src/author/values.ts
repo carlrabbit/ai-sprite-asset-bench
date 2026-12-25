@@ -263,6 +263,8 @@ export interface AssetDef extends Def<"asset"> {
   readonly appearance: AppearanceDef;
   readonly bounds?: { readonly min: V3; readonly max: V3 };
   readonly footprint?: { readonly min: V3; readonly max: V3 };
+  /** Author-asserted compatibility set ids (see `PhysicalAssetDef.compatibility`). */
+  readonly compatibility?: readonly string[];
   /** Component paths and carried regions; lowering sets these for physical assets. */
   readonly components?: InputOf<"asset">["components"];
   readonly regions?: InputOf<"asset">["regions"];
@@ -375,6 +377,12 @@ export interface PhysicalAssetDef extends Def<"physical"> {
    * `component/path:id`. The region's component must follow the anchor's bone.
    */
   readonly anchors?: Readonly<Record<string, string>>;
+  /**
+   * Author-asserted compatibility set ids (stable opaque strings), published per instance. Sharing
+   * an id declares that the assets are meant to be combined; nothing is verified or inferred, and
+   * sharing none means only that no compatibility was declared.
+   */
+  readonly compatibility?: readonly string[];
 }
 export const physicalAsset = (
   a: Omit<PhysicalAssetDef, "$def">,

@@ -597,6 +597,12 @@ export function resolveAsset(
       seen.add(ref);
       return { ...r, support: r.support === true };
     });
+    const sets = node.compatibility ?? [];
+    if (sets.some((s) => s.trim() === ""))
+      fail(
+        "asset.compatibility",
+        "every compatibility set id must be a nonempty string",
+      );
     if (!ok()) return undefined;
     return {
       kind: "asset",
@@ -610,6 +616,7 @@ export function resolveAsset(
       footprint,
       components,
       regions,
+      compatibility: [...new Set(sets)].sort(),
     };
   });
 }

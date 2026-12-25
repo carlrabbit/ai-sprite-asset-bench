@@ -406,6 +406,16 @@ export interface ManifestInstance {
   readonly rigId: string;
   readonly appearanceId: string;
   readonly poseId: string | null;
+  /** Author-asserted compatibility set ids of the asset, sorted; empty when none are declared. */
+  readonly compatibilitySets: readonly string[];
+  /**
+   * The source-qualified clip this instance plays and its start on the target's timeline; null
+   * when the instance plays none.
+   */
+  readonly clip: {
+    readonly animationId: string;
+    readonly startSeconds: number;
+  } | null;
   readonly bounds: { min: Vec3; max: Vec3 } | null;
   readonly footprint: { min: Vec3; max: Vec3 } | null;
   readonly samples: ManifestInstanceSample[];

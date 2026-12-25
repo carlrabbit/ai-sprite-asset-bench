@@ -59,3 +59,12 @@ export const PARTICLE_REVIEW_DIR = join(
   "references",
   "M0020-particle-review",
 );
+
+/** Tracked compatibility and depth precedence references (M0026). */
+export const COMPATIBILITY_REVIEW_DIR = join(
+  resolve(import.meta.dir, ".."),
+  "docs",
+  "research",
+  "references",
+  "M0026-compatibility-review",
+);

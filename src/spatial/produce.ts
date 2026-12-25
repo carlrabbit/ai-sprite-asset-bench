@@ -88,12 +88,17 @@ export function newInstances(
             max: tidyVec(b.max as [number, number, number]),
           }
         : null;
+    const clip = plan.motion.clips.find((c) => c.instance === inst.name);
     return {
       id: inst.name,
       assetId: inst.asset,
       rigId: inst.rig,
       appearanceId: inst.appearance,
       poseId: inst.pose,
+      compatibilitySets: asset?.compatibility ?? [],
+      clip: clip
+        ? { animationId: clip.animation, startSeconds: clip.start }
+        : null,
       bounds: box(asset?.bounds ?? null),
       footprint: box(asset?.footprint ?? null),
       samples: [],

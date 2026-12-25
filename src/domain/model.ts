@@ -178,6 +178,8 @@ export interface ResolvedAsset extends Declared {
   /** Component paths in authored preorder, "" first. */
   readonly components: readonly string[];
   readonly regions: readonly ResolvedRegion[];
+  /** Author-asserted compatibility set ids, unique and in code-unit order; may be empty. */
+  readonly compatibility: readonly string[];
 }
 
 // ---- poses and animations ------------------------------------------------------------------

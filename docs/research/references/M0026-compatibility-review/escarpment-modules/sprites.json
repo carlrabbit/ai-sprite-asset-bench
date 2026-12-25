@@ -1,0 +1,90 @@
+{
+  "sourceId": "authoring/workspace/productions/terrain_reference/rock/escarpment.ts#escarpment_modules",
+  "profileId": "workspace/productions/terrain_reference/rock/consumer-profile.ts#consumer",
+  "sprites": [
+    {
+      "layerId": "escarpment_modules/cliff_a",
+      "priority": 0,
+      "offset": [
+        0,
+        -97
+      ],
+      "width": 127,
+      "height": 136,
+      "color": "escarpment_modules-cliff_a-color.png",
+      "depth": "escarpment_modules-cliff_a-depth.png"
+    },
+    {
+      "layerId": "escarpment_modules/cliff_b",
+      "priority": 1,
+      "offset": [
+        58,
+        -141
+      ],
+      "width": 146,
+      "height": 147,
+      "color": "escarpment_modules-cliff_b-color.png",
+      "depth": "escarpment_modules-cliff_b-depth.png"
+    },
+    {
+      "layerId": "escarpment_modules/cliff_return",
+      "priority": 2,
+      "offset": [
+        135,
+        -149
+      ],
+      "width": 135,
+      "height": 112,
+      "color": "escarpment_modules-cliff_return-color.png",
+      "depth": "escarpment_modules-cliff_return-depth.png"
+    },
+    {
+      "layerId": "escarpment_modules/stair",
+      "priority": 3,
+      "offset": [
+        149,
+        -97
+      ],
+      "width": 150,
+      "height": 152,
+      "color": "escarpment_modules-stair-color.png",
+      "depth": "escarpment_modules-stair-depth.png"
+    },
+    {
+      "layerId": "escarpment_modules/terrace",
+      "priority": 4,
+      "offset": [
+        67,
+        -16
+      ],
+      "width": 128,
+      "height": 94,
+      "color": "escarpment_modules-terrace-color.png",
+      "depth": "escarpment_modules-terrace-depth.png"
+    },
+    {
+      "layerId": "escarpment_modules/boulder",
+      "priority": 5,
+      "offset": [
+        144,
+        41
+      ],
+      "width": 65,
+      "height": 52,
+      "color": "escarpment_modules-boulder-color.png",
+      "depth": "escarpment_modules-boulder-depth.png"
+    },
+    {
+      "layerId": "escarpment_modules/ground",
+      "priority": 6,
+      "offset": [
+        54,
+        -86
+      ],
+      "width": 331,
+      "height": 193,
+      "color": "escarpment_modules-ground-color.png",
+      "depth": "escarpment_modules-ground-depth.png"
+    }
+  ]
+}

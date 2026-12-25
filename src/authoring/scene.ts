@@ -74,6 +74,7 @@ export function authorPhysical(
     source: physicalSource(def, options.locate),
     ...(def.parameters ? { parameters: def.parameters } : {}),
     ...(def.variant ? { variant: def.variant } : {}),
+    ...(def.compatibility ? { compatibility: def.compatibility } : {}),
     ...(options.production ? { production: options.production } : {}),
     ...(def.rig
       ? {

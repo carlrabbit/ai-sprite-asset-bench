@@ -29,6 +29,8 @@ export interface AuthorRequest {
   readonly production?: ProductionOptions;
   /** Publish the model on a concrete rig instead of a single static root. */
   readonly articulation?: Articulation;
+  /** Author-asserted compatibility set ids of the asset. */
+  readonly compatibility?: readonly string[];
 }
 export interface Authored {
   readonly name: string;
@@ -77,6 +79,7 @@ export function author(reg: LoadedRegistry, req: AuthorRequest): Authored {
     req.production,
     req.articulation,
     req.source,
+    req.compatibility,
   );
   const planned = planRealization(lowered.model, {
     kind: "asset",

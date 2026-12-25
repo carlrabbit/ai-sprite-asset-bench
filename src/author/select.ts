@@ -4,6 +4,7 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { AuthoringError } from "../authoring/types";
+import { compileBundle } from "../domain";
 import type { Bundle } from "../domain/declarations";
 import { bundleOf, definitionsIn, physicalAssetsIn } from "./bundle";
 import { loadModule } from "./load";
@@ -160,11 +161,12 @@ export function selectDefinitions(
   cwd: string,
   prefix = "workspace/",
   library?: string,
+  what = "source",
 ): SelectedDefinitions {
   const locate = sourceLocator(workspace, cwd, prefix, library);
   const bySource = new Map<string, unknown[]>();
   for (const ref of refs) {
-    const s = selectSource(workspace, ref, cwd, "source");
+    const s = selectSource(workspace, ref, cwd, what);
     const list = bySource.get(s.rel) ?? [];
     list.push(s.value);
     bySource.set(s.rel, list);
@@ -185,6 +187,54 @@ export function selectDefinitions(
       bundles.push(bundleOf(`${prefix}${rel}`, defs, { locate }));
   }
   return { bundles, physical: [...physical], locate };
+}
+
+/**
+ * The production profiles of the selected profile sources, and nothing else of them: a profile
+ * source never adds assets, compositions or motion to the selection. A source selected twice is
+ * loaded once. Every source must provide a profile, and the profiles must compile on their own.
+ */
+export function selectProfiles(
+  workspace: string,
+  refs: readonly string[],
+  cwd: string,
+  prefix = "workspace/",
+  library?: string,
+): Bundle[] {
+  const selected = selectDefinitions(
+    workspace,
+    refs,
+    cwd,
+    prefix,
+    library,
+    "profile source",
+  );
+  const bundles = selected.bundles.map((b) => ({
+    ...b,
+    declarations: b.declarations.filter((d) => d.kind === "production"),
+  }));
+  for (const ref of refs) {
+    const s = selectSource(workspace, ref, cwd, "profile source");
+    const entry = `${prefix}${s.rel}`;
+    if (!bundles.some((b) => b.entries[0] === entry && b.declarations.length))
+      throw new AuthoringError(
+        "source.no-profiles",
+        `profile source '${ref}' exports no production profile`,
+        s.rel,
+      );
+  }
+  for (const b of bundles) {
+    const r = compileBundle(b);
+    if (!r.ok)
+      throw new AuthoringError(
+        "source.invalid-profile",
+        `the profiles of '${b.entries.join(", ")}' were rejected: ${r.diagnostics
+          .slice(0, 3)
+          .map((d) => `${d.code}: ${d.message}`)
+          .join("; ")}`,
+      );
+  }
+  return bundles;
 }
 
 /** The declaration bundles of the selected sources (see `selectDefinitions`). */

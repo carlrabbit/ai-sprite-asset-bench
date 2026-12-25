@@ -143,10 +143,20 @@ export function lower(
   articulation?: Articulation,
   /** Declaration source of the asset's own declarations (see `physicalSource`). */
   source: string = AUTHORED_SOURCE,
+  /** Author-asserted compatibility set ids of the asset. */
+  compatibility?: readonly string[],
 ): Lowered {
   // everything lowering creates belongs to the asset; authored rigs keep their own sources
   return generatedDefinitions(() =>
-    lowerGenerated(flat, assetName, colorOf, production, articulation, source),
+    lowerGenerated(
+      flat,
+      assetName,
+      colorOf,
+      production,
+      articulation,
+      source,
+      compatibility,
+    ),
   );
 }
 
@@ -157,6 +167,7 @@ function lowerGenerated(
   production: ProductionOptions,
   articulation: Articulation | undefined,
   source: string,
+  compatibility: readonly string[] | undefined,
 ): Lowered {
   if (flat.pieces.length === 0)
     throw new AuthoringError("lower.empty", "the model has no occupied pieces");
@@ -297,6 +308,7 @@ function lowerGenerated(
   });
   const root = asset({
     key: assetName,
+    ...(compatibility ? { compatibility } : {}),
     appearance: look,
     components: flat.components.map((c) => relative(c.path)),
     ...(regions.length ? { regions } : {}),

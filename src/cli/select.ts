@@ -4,10 +4,10 @@
 import { dirname, join, resolve } from "node:path";
 import { physicalAssetId } from "../author/bundle";
 import {
-  selectBundles,
   selectDefinitions,
   selectModel,
   selectModelOrAsset,
+  selectProfiles,
 } from "../author/select";
 import type { PhysicalAssetDef } from "../author/values";
 import { type Authored, type AuthorRequest, author } from "../authoring/asset";
@@ -17,6 +17,9 @@ import { assembleScene, type Scene } from "../authoring/scene";
 import { sizeOf } from "../authoring/spatial";
 import { AuthoringError, type Json } from "../authoring/types";
 import { wireForTarget } from "../authoring/wire";
+import { compileBundle } from "../domain";
+import type { Bundle } from "../domain/declarations";
+import { resolveDeclarationId } from "../realize/plan";
 import { many, one, type Parsed, UsageError } from "./args";
 import { DiskSource, diskImporter } from "./disk";
 
@@ -62,6 +65,19 @@ export function paramsOf(p: Parsed): Record<string, Json> {
   }
   return params;
 }
+/** The production profiles named by `--profile-source`, for either selection route. */
+function profilesOf(io: SelectIo, p: Parsed, workspace: string): Bundle[] {
+  const refs = many(p, "profile-source");
+  if (refs.length === 0) return [];
+  return selectProfiles(
+    workspace,
+    refs,
+    io.cwd,
+    "workspace/",
+    one(p, "library") ?? join(io.repoRoot, "library"),
+  );
+}
+
 function modelRequest(io: SelectIo, p: Parsed): AuthorRequest {
   const params = paramsOf(p);
   const use = one(p, "use");
@@ -80,16 +96,7 @@ function modelRequest(io: SelectIo, p: Parsed): AuthorRequest {
     one(p, "workspace") ??
       (specFile ? dirname(resolve(io.cwd, specFile)) : io.cwd),
   );
-  const profiles = many(p, "profile-source");
-  const sources = profiles.length
-    ? selectBundles(
-        workspace,
-        profiles,
-        io.cwd,
-        "workspace/",
-        one(p, "library") ?? join(io.repoRoot, "library"),
-      )
-    : [];
+  const sources = profilesOf(io, p, workspace);
   const production =
     one(p, "ppu") || sources.length
       ? {
@@ -197,13 +204,15 @@ export function select(
     "workspace/",
     library,
   );
+  // profiles only: the target and its geometry come from --source alone
+  const profiles = profilesOf(io, p, workspace);
   const scale = one(p, "ppu")
     ? { pixelsPerUnit: number(p, "ppu") as number }
     : {};
   const options = { locate: selected.locate, production: scale };
   if (composition) {
     const scene = assembleScene(reg, {
-      bundles: selected.bundles,
+      bundles: [...selected.bundles, ...profiles],
       physical: selected.physical,
       ...options,
     });
@@ -224,7 +233,7 @@ export function select(
     declarations: b.declarations.filter((d) => d.kind !== "composition"),
   }));
   const scene = assembleScene(reg, {
-    bundles: assetOnly,
+    bundles: [...assetOnly, ...profiles],
     physical: [def],
     ...options,
   });
@@ -239,6 +248,12 @@ export function select(
   };
 }
 
+/** The declared compatibility sets, omitted from a summary when the asset declares none. */
+function compatibilityOf(a: Authored): { compatibility_sets?: string[] } {
+  const sets = a.lowered.model.find("asset", a.lowered.assetId)?.compatibility;
+  return sets?.length ? { compatibility_sets: [...sets] } : {};
+}
+
 /** A scene target's declarations: production profiles and motion a caller can name. */
 export function sceneSummary(scene: Scene) {
   const names = (kind: string): string[] =>
@@ -246,6 +261,7 @@ export function sceneSummary(scene: Scene) {
   return {
     assets: scene.assets.map((a) => ({
       asset: a.lowered.assetId,
+      ...compatibilityOf(a),
       profile: a.lowered.profile,
       articulation: a.lowered.articulation,
     })),
@@ -264,6 +280,7 @@ export function summarize(
   const b = a.flat.bounds;
   return {
     asset: a.lowered.assetId,
+    ...compatibilityOf(a),
     profile: a.lowered.profile,
     profiles: a.lowered.profiles,
     occupied_size_cm: b ? sizeOf(b) : null,
@@ -307,6 +324,26 @@ export function summarize(
         }
       : {}),
   };
+}
+
+/**
+ * Refuses an unknown or ambiguous `--profile` of a physical target before any editor is needed,
+ * with the codes the editor's operation would report.
+ */
+export function checkProfile(
+  bundle: Bundle,
+  profile: string,
+  command: "produce" | "preview",
+): void {
+  const compiled = compileBundle(bundle);
+  // a rejected bundle is reported in full by the operation itself
+  if (!compiled.ok) return;
+  const id = resolveDeclarationId(compiled.model, "production", profile);
+  if (!id.ok)
+    throw new AuthoringError(
+      id.diagnostic.code.replace("realize.", `${command}.`),
+      id.diagnostic.message,
+    );
 }
 
 /** The `realize` operation's arguments for a selection (without the ownership key). */

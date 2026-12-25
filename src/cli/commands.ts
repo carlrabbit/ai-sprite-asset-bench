@@ -50,7 +50,7 @@ const MODEL_OPTIONS: readonly OptionDef[] = [
   ),
   opt(
     "profile-source",
-    "source-owned declarations such as production profiles; repeatable, inside the workspace",
+    "source module whose production profiles to add (nothing else of it is selected); repeatable, inside the workspace",
     "<source.ts[#export]>",
   ),
   LIBRARY,

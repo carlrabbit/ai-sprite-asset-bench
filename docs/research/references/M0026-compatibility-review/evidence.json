@@ -1,0 +1,118 @@
+{
+  "humanoid": {
+    "pixels": 29014,
+    "dyedPixels": 9388,
+    "colorDiffersFromCombined": 0
+  },
+  "ties": {
+    "collapsedWinners": {
+      "declared": {
+        "coincident": [
+          "high"
+        ],
+        "nearSameCode": [
+          "low"
+        ],
+        "adjacentCodes": [
+          "low"
+        ],
+        "equalPriority": [
+          "alpha"
+        ]
+      },
+      "reversed": {
+        "coincident": [
+          "low"
+        ],
+        "nearSameCode": [
+          "low"
+        ],
+        "adjacentCodes": [
+          "low"
+        ],
+        "equalPriority": [
+          "beta"
+        ]
+      }
+    }
+  },
+  "coincidentPlanes": {
+    "overlapPixels": 2720,
+    "highMinusLowCodes": {
+      "0": 2613,
+      "1": 81,
+      "-1": 26
+    }
+  },
+  "escarpment": {
+    "profile": {
+      "projection": "orthographic",
+      "pixelsPerUnit": 32,
+      "elevationDegrees": 35,
+      "fps": 10,
+      "depthMin": -16,
+      "depthMax": 16,
+      "ambient": 0.5,
+      "lightingSpace": "world",
+      "lights": [
+        {
+          "direction": [
+            -0.347832796,
+            0.795046392,
+            0.496903995
+          ],
+          "intensity": 0.55
+        }
+      ],
+      "channels": [
+        "color",
+        "depth",
+        "identity"
+      ]
+    },
+    "pixels": 56027,
+    "differences": [
+      {
+        "pixel": [
+          255,
+          -72
+        ],
+        "kind": "near-tie",
+        "storedCode": [
+          26233,
+          26233
+        ],
+        "combined": "cliff_return",
+        "composed": "ground",
+        "exactDepthMeters": {
+          "cliff_return": -3.190413906896298,
+          "ground": -3.1910182025644125
+        }
+      },
+      {
+        "pixel": [
+          154,
+          -8
+        ],
+        "kind": "color-boundary",
+        "storedCode": [
+          33153,
+          33153
+        ],
+        "combined": "stair",
+        "composed": "stair",
+        "exactDepthMeters": {
+          "stair": 0.18828112104038208,
+          "ground": -0.33472218908018314
+        }
+      }
+    ],
+    "storedMinusExactCodes": {
+      "0": 83780,
+      "1": 4398,
+      "2": 2,
+      "-2": 5,
+      "-1": 1793
+    }
+  }
+}
