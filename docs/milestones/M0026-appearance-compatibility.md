@@ -34,6 +34,7 @@ Out: runtime playback/compositor/shader implementation, arbitrary color replacem
 - **AC-07:** Publish authored interaction synchronization identities, participant roles, timeline mapping and registration for independently produced participants; verify a coordinated actor/object reference.
 - **AC-08:** Preserve explicit white-base material recolorability through authoring, library resolution, lowering and realization; enforce neutral grayscale detailing.
 - **AC-09:** Publish optional recolorable-material identity rasters and dictionary with consistent visible-surface selection; verify decoded tinting and affected production contracts.
+- **AC-10:** Correct source-qualified physical voxel geometry references and verify end-to-end ordinary and recolorable voxel production.
 - **REV-01:** Planner technical review.
 - **DOC-01:** Planner synchronizes affected project prose and closes/merges on authorization.
 
@@ -80,3 +81,21 @@ Extend the existing milestone, not a separate delivery. Preserve accepted AC-01�
 
 ### Amendment verification and readiness
 Source-level feasibility established for native scalar lighting, material identity up to plan, existing identity raster and clip evaluation. Library resolution/detail binding and independent interaction realization remain technical investigation tasks with executable checks; no planner native execution. Existing host and permissions unchanged. Run focused unit/infrastructure checks and static suite, then consolidated affected native groups; shared renderer changes require all affected groups (all if broadly affected). Preserve previous evidence, report new actual counts and cleanup, avoid rewriting unrelated tracked references. Planner owns prose sync and final review; update issue #35/#36 delivery status and consumer pin only after final merge. Amendment ready for independent delivery; no new product decision required.
+
+## Owner-approved amendment — physical voxel geometry lowering (2026-12-26)
+
+**AC-10:** Correct source-qualified physical voxel geometry references and verify end-to-end ordinary and recolorable voxel production.
+
+Baseline for this amendment: reviewed implementation 9d232bb0531ce205feab1f315fd8432f82fe6f0b. AC-01–09 accepted, including material identity correction; retain their evidence. This amendment addresses the pre-existing defect reported in the ledger that prevented end-to-end voxel recoloring verification. No separate issue or milestone required.
+
+### Investigation and recommended correction
+- Reported reproduction: a source-selected physical asset containing a voxel geometry block fails with ref.unknown: unknown geometry, including ordinary gray material on original merge base 90d93d4. Establish a focused failing regression before correcting.
+- src/authoring/voxels.ts evaluateGeometry builds content-addressed geometry declarations under AUTHORED_SOURCE. src/authoring/lower.ts lowerGenerated creates temporary geometry stubs in the asset's source namespace and constructs stubIds mapping from stub declaration ID to actual evaluated geometry ID. It filters stub declarations out of owned.declarations but never uses the destination values to rewrite appearance part geometry references. Source-qualified physical assets therefore retain dangling references. Confirm this diagnosis against the reproduction.
+- Prefer applying the existing mapping to generated appearance geometry references (including any applicable sublayer parts) before dropping stubs, preserving evaluated geometry declarations and their dependencies. Alternative localized correction is acceptable if justified. Preserve content-based deduplication, source qualification, material declaration identity, geometry origin/occupancy, component and partition binding, rig attachment and existing unqualified authoring. No renderer redesign, new declaration abstraction, or unrelated cleanup.
+
+### Verification and completion
+- Focused regression through actual source selection and scene/lowering/compilation, not just direct evaluateGeometry. Cover static and articulated physical assets, multiple distinct and repeated voxel geometries, multiple source-qualified assets in a composition, and existing unqualified path. Verify all references resolve to the actual evaluated geometry rather than a stub, with expected occupancy, dimensions, material identities and bindings. Include ordinary material reproduction and distinct recolorable local/library materials, including repeated references.
+- Extend executable native compatibility evidence with end-to-end source-selected voxel production. Decode color, depth, component identity and recolor raster/dictionary; verify ordinary pixels remain untinted, correct material IDs on visible voxel surfaces, and tinting preserves coverage/depth and matches the existing linear tint oracle. Verify ordinary-only voxel production emits no recolor raster. Include representative articulated or animated production and composed placement; keep fixtures compact. Preserve prior accepted evidence.
+- Run static checks, affected infrastructure tests and native compatibility plus other affected native geometry/authoring/scene groups as identified by source impact. Rerun broader suite if shared renderer behavior changes. Record actual commands, results, regression evidence, limitations and cleanup in AC-10 ledger entry. Existing execution environment and permissions unchanged. Planner retains review, documentation synchronization and merge authority.
+
+**Readiness:** ready for implementation. Diagnosis is source-level, not independently executed; implementation must confirm with failing regression. No unresolved product decision.
