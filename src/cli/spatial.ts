@@ -95,6 +95,7 @@ export async function produceHostFree(
       (fragment) => budget.add(fragment),
     );
     const instances = newInstances(model, plan);
+    budget.add(instances);
     const dir = path.resolve(outputDir);
     writer = new PackageWriter(
       checkDestination({ dir, parent: path.dirname(dir), fs, path }),
@@ -142,6 +143,7 @@ export async function produceHostFree(
           colorFiles: 0,
           depthFiles: 0,
           identityFiles: 0,
+          recolorFiles: 0,
           mapFiles: collector.mapFiles,
           spatialSamples:
             schedule.spatialTimes.length * profile.orientations.length,

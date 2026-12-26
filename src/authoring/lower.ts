@@ -13,7 +13,6 @@ import {
   geometry,
   type Layer,
   layer,
-  material,
   part,
   production as productionDef,
   rig,
@@ -27,7 +26,7 @@ import {
   articulate,
   rigIds,
 } from "./articulate";
-import { declaredMaterial, mangle } from "./materials";
+import { declaredMaterial, mangle, type TintDeclaration } from "./materials";
 import type { AssetPiece, FlatAsset } from "./model";
 import { eulerOf, sizeOf, type V3 } from "./spatial";
 import { AuthoringError, type CellCm } from "./types";
@@ -143,10 +142,23 @@ export function lower(
   articulation?: Articulation,
   /** Declaration source of the asset's own declarations (see `physicalSource`). */
   source: string = AUTHORED_SOURCE,
+  /** Author-asserted compatibility set ids of the asset. */
+  compatibility?: readonly string[],
+  /** The identity of a material key that names a recolorable library material. */
+  recolorableIdOf: (material: string) => string | null = () => null,
 ): Lowered {
   // everything lowering creates belongs to the asset; authored rigs keep their own sources
   return generatedDefinitions(() =>
-    lowerGenerated(flat, assetName, colorOf, production, articulation, source),
+    lowerGenerated(
+      flat,
+      assetName,
+      colorOf,
+      production,
+      articulation,
+      source,
+      compatibility,
+      recolorableIdOf,
+    ),
   );
 }
 
@@ -157,6 +169,8 @@ function lowerGenerated(
   production: ProductionOptions,
   articulation: Articulation | undefined,
   source: string,
+  compatibility: readonly string[] | undefined,
+  recolorableIdOf: (material: string) => string | null,
 ): Lowered {
   if (flat.pieces.length === 0)
     throw new AuthoringError("lower.empty", "the model has no occupied pieces");
@@ -174,10 +188,9 @@ function lowerGenerated(
       );
     return c;
   };
-  const materialOf = (key: string) => {
-    const d = declaredMaterial(key, colorChecked);
-    return typeof d === "string" ? d : material(d.key, d.color);
-  };
+  const tints = new Map<string, TintDeclaration>();
+  const materialOf = (key: string) =>
+    declaredMaterial(key, { colorOf: colorChecked, recolorableIdOf }, tints);
 
   const cells: CellCm[] = [];
   const partOf: string[] = [];
@@ -297,6 +310,7 @@ function lowerGenerated(
   });
   const root = asset({
     key: assetName,
+    ...(compatibility ? { compatibility } : {}),
     appearance: look,
     components: flat.components.map((c) => relative(c.path)),
     ...(regions.length ? { regions } : {}),
@@ -319,7 +333,7 @@ function lowerGenerated(
     channels: ["color", "depth"],
   });
 
-  // voxel geometry is already declared: the appearance refers to it by id, not by the stub
+  // voxel geometry is already declared under its content id: parts name that, not the stub
   const stubIds = new Map<string, string>(
     flat.pieces.flatMap((p, i) =>
       p.voxels
@@ -340,9 +354,27 @@ function lowerGenerated(
   );
   const owned: Bundle = {
     ...own,
-    declarations: own.declarations.filter(
-      (d) => !(d.kind === "geometry" && stubIds.has(d.id)),
-    ),
+    declarations: [
+      // recolorable materials keep their own source identity, not the asset's
+      ...tints.values(),
+      ...own.declarations
+        .filter((d) => !(d.kind === "geometry" && stubIds.has(d.id)))
+        .map((d) =>
+          d.kind === "appearance"
+            ? {
+                ...d,
+                layers: d.layers.map((l) => ({
+                  ...l,
+                  // lowered layers hold parts only, never sublayers
+                  parts: l.parts?.map((q) => ({
+                    ...q,
+                    geometry: stubIds.get(q.geometry) ?? q.geometry,
+                  })),
+                })),
+              }
+            : d,
+        ),
+    ],
   };
   const sources = production.sources ?? [];
   const reserved = [`${AUTHORED_SOURCE}#`, `${AUTHORED_SOURCE}/`];

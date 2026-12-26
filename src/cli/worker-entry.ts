@@ -2,14 +2,20 @@
 // realize arguments and a summary of what was authored).
 
 import { AuthoringError } from "../authoring/types";
-import { parseArgs, UsageError } from "./args";
+import { one, parseArgs, UsageError } from "./args";
 import { OperationError } from "./channel";
 import {
   isParticle,
   type ParticleSelection,
   particleSelection,
 } from "./particles";
-import { authoredSummary, loadReg, realizeRequest, select } from "./select";
+import {
+  authoredSummary,
+  checkProfile,
+  loadReg,
+  realizeRequest,
+  select,
+} from "./select";
 import { MARK } from "./worker";
 
 export interface EvaluationRequest {
@@ -17,6 +23,8 @@ export interface EvaluationRequest {
   readonly args: readonly string[];
   readonly cwd: string;
   readonly repoRoot: string;
+  /** The managed command the selection serves. */
+  readonly command?: string;
 }
 
 export type Evaluation =
@@ -43,9 +51,17 @@ async function evaluate(request: EvaluationRequest): Promise<Evaluation> {
   const reg = await loadReg(request, p);
   const chosen = select(request, p, reg);
   const authored = authoredSummary(chosen);
+  const realize = realizeRequest(chosen, p);
+  const profile = one(p, "profile");
+  if (profile !== undefined)
+    checkProfile(
+      realize.bundle,
+      profile,
+      request.command === "preview" ? "preview" : "produce",
+    );
   return {
     ok: true,
-    realize: realizeRequest(chosen, p),
+    realize,
     ...(authored ? { authored } : {}),
     ...(chosen.authored
       ? { defaultProfile: chosen.authored.lowered.profile }

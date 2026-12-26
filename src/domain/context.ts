@@ -153,6 +153,13 @@ export class Ctx {
   materialDeclaration(node: InputOf<"material">): ResolvedMaterial {
     return this.cached<ResolvedMaterial>(node.id, () => {
       const { document, name } = splitId(node.id);
+      const tint = node.recolorable ? { recolorable: true } : {};
+      if (node.recolorable && node.color.toUpperCase() !== "#FFFFFF")
+        this.error(
+          "material.recolorable-not-white",
+          `material '${name}' is recolorable, so its base color must be #FFFFFF (found ${node.color}); a tint multiplies the base`,
+          { declaration: node.id, expected: "#FFFFFF", actual: node.color },
+        );
       return {
         kind: "material",
         id: node.id,
@@ -165,6 +172,7 @@ export class Ctx {
           named: true,
           name,
           document,
+          ...tint,
         },
       };
     }) as ResolvedMaterial;

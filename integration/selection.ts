@@ -23,6 +23,7 @@ export const GROUP_NAMES = [
   "spatial",
   "continuity",
   "terrain",
+  "compatibility",
 ] as const;
 export type GroupName = (typeof GROUP_NAMES)[number];
 

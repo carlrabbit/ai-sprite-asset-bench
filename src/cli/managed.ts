@@ -581,7 +581,12 @@ export async function runJobs(
     dependencies.resolve ??
     ((job, s) =>
       evaluateSelection(
-        { args: job.args, cwd: io.cwd, repoRoot: io.repoRoot },
+        {
+          args: job.args,
+          command: job.command,
+          cwd: io.cwd,
+          repoRoot: io.repoRoot,
+        },
         s,
       ));
   const hosted = dependencies.hosted ?? ownedHost;

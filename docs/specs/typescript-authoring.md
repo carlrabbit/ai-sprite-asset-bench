@@ -53,3 +53,11 @@ Supersedes M0017's initial exclusion of orientation IK and advanced compatible-r
 ## Particle declarations
 
 The separate [particle source contract](../PARTICLES.md) defines typed visual/emitter/effect families and profiles, resolved data-only closure and configured identity. Physical declarations remain unchanged.
+
+## M0026 — Consumer appearance and voxel production
+
+`physicalAsset({ compatibility: [...] })` and typed assets accept optional authored compatibility set IDs. Nonblank IDs are unique in published metadata; membership is an assertion, not inferred equivalence. `animation({ sync: [{set, role, startSeconds?, position?, rotationDegrees?}] })` declares shared timeline and standalone placement; blank set/role, negative start or repeated set are invalid. Retargeted motions do not inherit synchronization; reuse under another placement requires a separate declaration. See [sprite production](sprite-production.md) for consumer timing and placement.
+
+`material(key, "#FFFFFF", { recolorable: true })` opts a declared material into tinting. Nonwhite bases are rejected. Slots may reference these materials; ordinary white, inline colors and palette entries do not opt in. Colored replacement effects bound to a recolorable face are rejected; use grayscale detail or separate ordinary material geometry. Recolorable identity follows the declaration module and key (library identity shared across producers); runtime-generated materials are asset-local. Source-selected physical voxel geometry preserves evaluated geometry references, occupancy, origin, material identity and articulation through lowering.
+
+`--profile-source` contributes production declarations only on model and scene routes. Each explicit reference must select a profile; duplicate references are deduplicated and invalid, missing or ambiguous profiles are diagnosed.

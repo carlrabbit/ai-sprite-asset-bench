@@ -72,8 +72,10 @@ export function authorPhysical(
     use: def.model,
     name: def.key,
     source: physicalSource(def, options.locate),
+    ...(options.locate ? { locate: options.locate } : {}),
     ...(def.parameters ? { parameters: def.parameters } : {}),
     ...(def.variant ? { variant: def.variant } : {}),
+    ...(def.compatibility ? { compatibility: def.compatibility } : {}),
     ...(options.production ? { production: options.production } : {}),
     ...(def.rig
       ? {

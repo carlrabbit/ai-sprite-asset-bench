@@ -106,6 +106,8 @@ interface PreparedEffect {
   /** The region frame inside its owning component. */
   readonly frame: Frame;
   readonly layer: RegionalLayer;
+  /** True when a cell is replaced by a color that is not a neutral gray. */
+  readonly colored: boolean;
 }
 
 export type DetailingResolver = (id: string) => DetailingDef;
@@ -170,6 +172,9 @@ function prepareEffects(
     const bound = bindSchema(op.config, e.parameters, `${at} <${e.use}>`);
     const grid = newGrid(width, height, step);
     op.run(grid, bound, at);
+    const colored = grid.cur.some(
+      ([r, g, b], k) => grid.marked[k] === 1 && !(r === g && g === b),
+    );
     out.push({
       ref,
       at,
@@ -184,6 +189,7 @@ function prepareEffects(
         stepCm: step,
         cells: encodeCells(grid),
       },
+      colored,
     });
     const clipped = (grid as unknown as { clipped?: number }).clipped ?? 0;
     if (clipped > 0)
@@ -299,6 +305,12 @@ export function prepareAppearance(
   const faces = effects.length > 0 ? planFaces(plan, info) : [];
   const relative = relativeMaps(flat);
   const bindings: Binding[] = [];
+  const tintable = new Set(
+    plan.materials.filter((m) => m.recolorable).map((m) => m.id),
+  );
+  const boxes = new Map(
+    (plan.instances[0]?.parts ?? []).map((p) => [p.name, p.boxes]),
+  );
   const bound: Appearance["report"]["faces"][number][] = [];
   const count = new Map<string, number>();
   const skipped = new Map<string, Map<string, string>>();
@@ -315,6 +327,18 @@ export function prepareAppearance(
         layers.push({ layer: e.layer.id, ...r.map });
     }
     if (layers.length === 0) continue;
+    const material = boxes.get(f.part)?.[f.box]?.material;
+    if (material !== undefined && tintable.has(material)) {
+      const bad = effects.find(
+        (e) => e.colored && layers.some((l) => l.layer === e.layer.id),
+      );
+      if (bad)
+        throw new AuthoringError(
+          "appearance.colored-on-recolorable",
+          `effect '${bad.at}' on region '${bad.ref}' replaces cells with a color that is not neutral gray and reaches a recolorable surface of '${f.component || "(root)"}'; use gray or brighten/darken there, and put colored decoration on its own non-recolorable geometry`,
+          bad.component,
+        );
+    }
     for (const l of layers) count.set(l.layer, (count.get(l.layer) ?? 0) + 1);
     const at = { part: f.part, box: f.box, face: f.face };
     bindings.push({ ...at, layers });

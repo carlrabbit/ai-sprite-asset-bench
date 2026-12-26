@@ -6,6 +6,7 @@ import { appearance } from "./appearance";
 import { articulation } from "./articulation";
 import { authoring } from "./authoring";
 import { cli } from "./cli";
+import { compatibility } from "./compatibility";
 import { composition } from "./composition";
 import { continuity } from "./continuity";
 import { example } from "./example";
@@ -45,6 +46,7 @@ export const GROUPS: Record<GroupName, (ctx: GroupContext) => Promise<void>> = {
   spatial,
   continuity,
   terrain,
+  compatibility,
   oriented: async (ctx) => {
     // Productions refuse to replace existing files: start from an empty review folder.
     await rm(ORIENTED_REVIEW_DIR, { recursive: true, force: true });

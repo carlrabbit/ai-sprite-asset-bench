@@ -68,6 +68,7 @@ const material = z.strictObject({
   kind: z.literal("material"),
   id: ref,
   color,
+  recolorable: z.boolean().optional(),
 });
 
 const geometry = z.strictObject({
@@ -149,6 +150,8 @@ const asset = z.strictObject({
   /** Component paths in authored preorder ("" is the root); absent: the root and every part. */
   components: list(z.string()).optional(),
   regions: list(region).optional(),
+  /** Author-asserted compatibility set ids; opaque, never resolved. */
+  compatibility: list(z.string()).optional(),
 });
 
 const space = z.enum(["local", "asset", "composition"]);
@@ -185,6 +188,15 @@ const animation = z.strictObject({
   duration: num,
   loop: z.boolean(),
   basePose: ref.optional(),
+  sync: list(
+    z.strictObject({
+      set: z.string(),
+      role: z.string(),
+      startSeconds: num.optional(),
+      position: vec3.optional(),
+      rotationDegrees: vec3.optional(),
+    }),
+  ).optional(),
   tracks: list(
     z.strictObject({
       property: z.enum(["rotate", "translate", "target"]),

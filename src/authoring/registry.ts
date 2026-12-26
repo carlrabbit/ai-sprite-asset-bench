@@ -164,6 +164,17 @@ export function loadRegistry(
     );
   };
 
+  const recolorableIdOf = (material: string): string | null => {
+    const e = material.includes(":") ? undefined : entry(material);
+    if (e?.manifest.kind !== "material") return null;
+    const value = load(e) as { key: string; recolorable?: unknown };
+    if (value.recolorable !== true) return null;
+    // the library module's own declaration identity, not the manifest id or the asset's
+    const ref = e.manifest.source as string;
+    const module = joinConfined(dirOf(e.path), ref.slice(0, ref.indexOf("#")));
+    return `library/${module}#${value.key}`;
+  };
+
   const parametersOf = (id: string): readonly ParamSpec[] => {
     const e = entry(id);
     if (!e || ["material", "palette"].includes(e.manifest.kind)) return [];
@@ -189,6 +200,7 @@ export function loadRegistry(
     definition,
     operation,
     colorOf,
+    recolorableIdOf,
     parametersOf,
     has: (id) => library.byId.has(id),
   };

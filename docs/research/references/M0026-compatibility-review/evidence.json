@@ -1,0 +1,289 @@
+{
+  "humanoid": {
+    "pixels": 29014,
+    "dyedPixels": 9388,
+    "colorDiffersFromCombined": 0
+  },
+  "ties": {
+    "collapsedWinners": {
+      "declared": {
+        "coincident": [
+          "high"
+        ],
+        "nearSameCode": [
+          "low"
+        ],
+        "adjacentCodes": [
+          "low"
+        ],
+        "equalPriority": [
+          "alpha"
+        ]
+      },
+      "reversed": {
+        "coincident": [
+          "low"
+        ],
+        "nearSameCode": [
+          "low"
+        ],
+        "adjacentCodes": [
+          "low"
+        ],
+        "equalPriority": [
+          "beta"
+        ]
+      }
+    }
+  },
+  "coincidentPlanes": {
+    "overlapPixels": 2720,
+    "highMinusLowCodes": {
+      "0": 2613,
+      "1": 81,
+      "-1": 26
+    }
+  },
+  "escarpment": {
+    "profile": {
+      "projection": "orthographic",
+      "pixelsPerUnit": 32,
+      "elevationDegrees": 35,
+      "fps": 10,
+      "depthMin": -16,
+      "depthMax": 16,
+      "ambient": 0.5,
+      "lightingSpace": "world",
+      "lights": [
+        {
+          "direction": [
+            -0.347832796,
+            0.795046392,
+            0.496903995
+          ],
+          "intensity": 0.55
+        }
+      ],
+      "channels": [
+        "color",
+        "depth",
+        "identity"
+      ]
+    },
+    "pixels": 56027,
+    "differences": [
+      {
+        "pixel": [
+          255,
+          -72
+        ],
+        "kind": "near-tie",
+        "storedCode": [
+          26233,
+          26233
+        ],
+        "combined": "cliff_return",
+        "composed": "ground",
+        "exactDepthMeters": {
+          "cliff_return": -3.190413906896298,
+          "ground": -3.1910182025644125
+        }
+      },
+      {
+        "pixel": [
+          154,
+          -8
+        ],
+        "kind": "color-boundary",
+        "storedCode": [
+          33153,
+          33153
+        ],
+        "combined": "stair",
+        "composed": "stair",
+        "exactDepthMeters": {
+          "stair": 0.18828112104038208,
+          "ground": -0.33472218908018314
+        }
+      }
+    ],
+    "storedMinusExactCodes": {
+      "0": 83780,
+      "1": 4398,
+      "2": 2,
+      "-2": 5,
+      "-1": 1793
+    }
+  },
+  "recolor": {
+    "materials": [
+      {
+        "id": 1,
+        "materialId": "library/material/tintable_white/material.ts#tintable_white"
+      },
+      {
+        "id": 2,
+        "materialId": "workspace/productions/appearance_reference/tinted.ts#fabric"
+      }
+    ],
+    "sprites": 60,
+    "fabric": 29770,
+    "trim": 22629,
+    "untinted": 24211,
+    "occludedByStrap": 100,
+    "paintedWorst": 1,
+    "paintedOverTwo": 0,
+    "tintedFabricShades": 43
+  },
+  "voxels": {
+    "materials": [
+      {
+        "id": 1,
+        "materialId": "library/material/tintable_white/material.ts#tintable_white"
+      },
+      {
+        "id": 2,
+        "materialId": "workspace/tests/fixtures/voxel/assets.ts#cloth"
+      },
+      {
+        "id": 3,
+        "materialId": "workspace/tests/fixtures/voxel/assets.ts#tintable_white"
+      }
+    ],
+    "static": {
+      "sprites": 4,
+      "untinted": 1923,
+      "worst": 1,
+      "seen": {
+        "mixed/side assets.ts#cloth": 911,
+        "mixed/top assets.ts#cloth": 281,
+        "mixed/top assets.ts#tintable_white": 245,
+        "mixed/top material.ts#tintable_white": 277
+      }
+    },
+    "composed": {
+      "sprites": 80,
+      "untinted": 18285,
+      "worst": 1,
+      "seen": {
+        "second/side assets.ts#cloth": 4560,
+        "second/top assets.ts#cloth": 1420,
+        "second/top assets.ts#tintable_white": 1240,
+        "second/top material.ts#tintable_white": 1375,
+        "third/again assets.ts#cloth": 4557
+      }
+    }
+  },
+  "interaction": {
+    "participants": [
+      {
+        "setId": "cupboard.pull.v1",
+        "role": "actor",
+        "startSeconds": 0,
+        "durationSeconds": 2.4,
+        "loop": false,
+        "position": [
+          -0.46,
+          0,
+          0.16
+        ],
+        "rotationDegrees": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "setId": "cupboard.pull.v1",
+        "role": "object",
+        "startSeconds": 0.75,
+        "durationSeconds": 0.8,
+        "loop": false,
+        "position": [
+          0,
+          0,
+          0.72
+        ],
+        "rotationDegrees": [
+          0,
+          180,
+          0
+        ]
+      },
+      {
+        "setId": "cupboard.pull.v1",
+        "role": "object",
+        "startSeconds": 0.6,
+        "durationSeconds": 0.95,
+        "loop": false,
+        "position": [
+          0,
+          0,
+          0.72
+        ],
+        "rotationDegrees": [
+          0,
+          180,
+          0
+        ]
+      },
+      {
+        "setId": "cupboard.pull.v1",
+        "role": "background",
+        "startSeconds": 0.3,
+        "durationSeconds": 0.5,
+        "loop": true,
+        "position": [
+          0,
+          0,
+          0.72
+        ],
+        "rotationDegrees": [
+          0,
+          180,
+          0
+        ]
+      },
+      {
+        "setId": "greeting.wave.v1",
+        "role": "actor",
+        "startSeconds": 0,
+        "durationSeconds": 1,
+        "loop": true,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotationDegrees": [
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "worstAnchorMeters": {
+      "actorGrip": 0.0009790814372165019,
+      "objectHandle": 1.2412670766236366e-16,
+      "handOnHandle": 0.00001752449896431224
+    },
+    "composedAgainstCoordinated": {
+      "t=0": {
+        "pixels": 1862,
+        "different": 0
+      },
+      "t=0.75": {
+        "pixels": 1966,
+        "different": 0
+      },
+      "t=1.25": {
+        "pixels": 2241,
+        "different": 0
+      },
+      "t=2.4": {
+        "pixels": 2411,
+        "different": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "id": "material.tintable_white",
+  "kind": "material",
+  "summary": "White a consumer may tint at runtime.",
+  "source": "material.ts#tintableWhite"
+}
