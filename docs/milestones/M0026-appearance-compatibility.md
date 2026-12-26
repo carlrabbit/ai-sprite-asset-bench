@@ -1,7 +1,7 @@
 # Milestone — Consumer-ready appearance and composition compatibility
 
 **ID:** M0026
-**State:** ready
+**State:** done (2026-12-26)
 **Type:** feature
 **Date:** 2026-12-25
 **Source baseline:** main 90d93d43195017224de750628af363cf1e5d159d
@@ -99,3 +99,7 @@ Baseline for this amendment: reviewed implementation 9d232bb0531ce205feab1f315fd
 - Run static checks, affected infrastructure tests and native compatibility plus other affected native geometry/authoring/scene groups as identified by source impact. Rerun broader suite if shared renderer behavior changes. Record actual commands, results, regression evidence, limitations and cleanup in AC-10 ledger entry. Existing execution environment and permissions unchanged. Planner retains review, documentation synchronization and merge authority.
 
 **Readiness:** ready for implementation. Diagnosis is source-level, not independently executed; implementation must confirm with failing regression. No unresolved product decision.
+
+## Closure (2026-12-26)
+
+AC-01–10 accepted at implementation revision 99339adbaa235e614b025b3d791ae971909d4e06. Planner reviewed source, tests and recorded evidence; final static 660 unit tests, infrastructure 143, native compatibility 696,339 assertions and additional affected native groups 37,938 assertions, zero cleanup failures. Prior full native evidence retained. Documentation synchronized; schema 3 retained for additive metadata. Planner did not independently execute native tests or visually inspect the final voxel reference. No outstanding implementation correction.
