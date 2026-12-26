@@ -1,0 +1,6 @@
+{ "models": "experiments/modeling/grocery-shop/models", "outDir": "experiments/modeling/grocery-shop/previews/stage1-blockout",
+  "runs": [ { "target": {"kind":"asset","id":"blockout.voxel#blockout_shop"}, "key": "grocery-experiment:blockout",
+    "entries": ["blockout.voxel","profiles.voxel"],
+    "previews": [
+      { "name": "orientation-p16", "request": {"mode":"orientation","pixelsPerUnit":16,"sheet":true,"sheetScale":2,"includeViews":false} },
+      { "name": "e30-p16", "request": {"mode":"profile","profile":"profiles.voxel#e30_p16"} } ] } ] }

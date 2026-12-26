@@ -1,0 +1,166 @@
+// Facade dressing: fascia sign board, striped awning, sills, rain-water pipe, services and lamps.
+import "materials.voxel" as m
+import "library.voxel" as lib
+
+// 3.0 x 0.75 m fascia board (16 vox/m), one voxel (6 cm) thick: cream border, original apple emblem and
+// the word FRESH in a 5x7 pixel face.
+geometry sign_board
+    size 48 12 1
+    density 16
+    palette
+        g m.green_dark
+        c m.cream_trim
+        a m.apple
+        l m.green_light
+        w m.wood_dark
+        h m.label_cream
+    slices z
+        0
+            cccccccccccccccccccccccccccccccccccccccccccccccc
+            cggggggggggggggggggggggggggggggggggggggggggggggc
+            cggggggwllgggggcccccgccccggcccccggccccgcgggcgggc
+            cggggaaaaaaggggcgggggcgggcgcgggggcgggggcgggcgggc
+            cgggahaaaaaagggcgggggcgggcgcgggggcgggggcgggcgggc
+            cgggaaaaaaaagggccccggccccggccccgggcccggcccccgggc
+            cgggaaaaaaaagggcgggggcgcgggcgggggggggcgcgggcgggc
+            cggggaaaaaaggggcgggggcggcggcgggggggggcgcgggcgggc
+            cgggggaagaaggggcgggggcgggcgcccccgccccggcgggcgggc
+            cggggggggggggggggggggggggggggggggggggggggggggggc
+            cggggggggggggggggggggggggggggggggggggggggggggggc
+            cccccccccccccccccccccccccccccccccccccccccccccccc
+
+// ---- striped canvas awning over the entrance and window B: 5.5 m wide, 1 m projection -------------------
+// cross-section (z 0..7 toward the street, y 0..5): sloped canvas plus a front valance, extruded along X
+geometry awning
+    size 44 6 8
+    density 8
+    palette
+        G m.green
+        C m.cream_trim
+    slices x
+        0..3
+            GG......
+            ..GG....
+            ....GG..
+            ......GG
+            .......G
+            .......G
+        4..7
+            CC......
+            ..CC....
+            ....CC..
+            ......CC
+            .......C
+            .......C
+        8..11
+            GG......
+            ..GG....
+            ....GG..
+            ......GG
+            .......G
+            .......G
+        12..15
+            CC......
+            ..CC....
+            ....CC..
+            ......CC
+            .......C
+            .......C
+        16..19
+            GG......
+            ..GG....
+            ....GG..
+            ......GG
+            .......G
+            .......G
+        20..23
+            CC......
+            ..CC....
+            ....CC..
+            ......CC
+            .......C
+            .......C
+        24..27
+            GG......
+            ..GG....
+            ....GG..
+            ......GG
+            .......G
+            .......G
+        28..31
+            CC......
+            ..CC....
+            ....CC..
+            ......CC
+            .......C
+            .......C
+        32..35
+            GG......
+            ..GG....
+            ....GG..
+            ......GG
+            .......G
+            .......G
+        36..39
+            CC......
+            ..CC....
+            ....CC..
+            ......CC
+            .......C
+            .......C
+        40..43
+            GG......
+            ..GG....
+            ....GG..
+            ......GG
+            .......G
+            .......G
+
+geometry sill_a
+    use lib.box
+        w 30
+        h 1
+        d 1
+        dens 8
+        mat m.concrete
+
+geometry sill_b
+    use lib.box
+        w 26
+        h 1
+        d 1
+        dens 8
+        mat m.concrete
+
+// ---- rain-water pipe and hopper at the rear (z -4.25..-4.0), hopper top meets the roof scupper ----------
+geometry downpipe
+    size 6 58 4
+    density 16
+    fill m.metal_dark from 0 52 0 to 5 57 3
+    remove from 1 57 1 to 4 57 2
+    fill m.metal from 2 0 1 to 3 51 2
+    fill m.metal_dark from 1 12 0 to 4 12 3
+    fill m.metal_dark from 1 32 0 to 4 32 3
+    fill m.metal_dark from 1 46 0 to 4 46 3
+
+// ---- electricity meter cabinet on the rear wall, projecting toward -Z (face at z index 0) -----------------
+geometry meter_box
+    size 14 18 3
+    density 16
+    fill m.metal_light all
+    fill m.metal_dark from 1 1 0 to 12 16 0
+    fill m.metal from 2 2 0 to 11 15 0
+    fill m.glass_dark from 4 10 0 to 9 14 0
+    fill m.glass from 5 11 0 to 8 13 0
+    fill m.frame from 6 4 0 to 7 5 0
+    fill m.metal_dark from 3 7 0 to 10 7 0
+    fill m.metal_dark from 3 8 0 to 10 8 0
+
+// ---- wall lamp (projects toward +X) --------------------------------------------------------------------
+geometry wall_lamp
+    size 5 5 7
+    density 16
+    fill m.metal_dark from 0 0 0 to 0 4 6
+    fill m.label_cream from 1 0 1 to 4 4 5
+    fill m.metal_dark from 1 4 0 to 4 4 6
+    fill m.metal_dark from 1 0 0 to 4 0 6
