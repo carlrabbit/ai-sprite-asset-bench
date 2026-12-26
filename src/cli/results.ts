@@ -3,6 +3,8 @@
 // the outcome of an operation that ran but cannot be confirmed.
 
 import type { LocalOperation } from "../handoff";
+import { BAKED_KIND } from "../particles/baked";
+import { particleFrameCount } from "../particles/timing";
 import { ORIENTATION_VIEWS } from "../preview/camera";
 import { HandoffError } from "./channel";
 
@@ -374,9 +376,40 @@ export function checkProduceParticles(
     need(isObj(production), "production");
     for (const member of ["outputDir", "manifestPath", "target"])
       need(isText(production[member]), `production.${member}`);
-    for (const member of ["schemaVersion", "resources", "bytesWritten"])
+    for (const member of ["schemaVersion", "bytesWritten"])
       need(isNumber(production[member]), `production.${member}`);
-    need(typeof production.effectData === "boolean", "production.effectData");
+    const animate = request.animate as
+      | { from: number; to: number; fps?: number; loop?: boolean }
+      | undefined;
+    if (animate === undefined) {
+      need(
+        production.kind === undefined,
+        "production.kind (not a resource one)",
+      );
+      need(isNumber(production.resources), "production.resources");
+      need(typeof production.effectData === "boolean", "production.effectData");
+    } else {
+      const { profile } = request.bundle as {
+        profile: { fps: number; views: unknown[]; orientations: unknown[] };
+      };
+      need(production.kind === BAKED_KIND, "production.kind (not a baked one)");
+      need(
+        production.sequences ===
+          profile.views.length * profile.orientations.length,
+        "production.sequences for every view and orientation",
+      );
+      need(
+        production.frames ===
+          particleFrameCount(
+            animate.from,
+            animate.to,
+            animate.fps ?? profile.fps,
+            animate.loop ?? false,
+          ),
+        "production.frames of the requested interval",
+      );
+      need(isNumber(production.playSeconds), "production.playSeconds");
+    }
     need(
       production.outputDir === request.outputDir,
       "production.outputDir (not the requested one)",

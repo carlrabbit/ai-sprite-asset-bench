@@ -68,3 +68,12 @@ export const COMPATIBILITY_REVIEW_DIR = join(
   "references",
   "M0026-compatibility-review",
 );
+
+/** Tracked baked effect references (M0027): contact sheet and numerical evidence. */
+export const BAKED_REVIEW_DIR = join(
+  resolve(import.meta.dir, ".."),
+  "docs",
+  "research",
+  "references",
+  "M0027-baked-particle-review",
+);

@@ -15,6 +15,7 @@ import type {
   ParticleImage,
   PreviewParticlesResult,
   ProduceParticlesResult,
+  ResourceProduction,
 } from "../../src/plugin/particles";
 import { encodePngBytes } from "../../src/preview/production";
 import { composeSheet, type SheetView } from "../../src/preview/sheet";
@@ -23,6 +24,7 @@ import { decodePng, fromBase64, pixelAt } from "../../tests/support/png";
 import { type GroupContext, op, realizeOk } from "../context";
 import { PARTICLE_REVIEW_DIR } from "../review";
 import { particlesOf } from "../scene";
+import { bakedParticles } from "./particles-baked";
 
 type Particles = ReturnType<typeof particlesOf>;
 
@@ -59,7 +61,7 @@ const evaluate = (ctx: GroupContext, req: unknown) =>
   );
 const produce = (ctx: GroupContext, req: unknown) =>
   okOp<ProduceParticlesResult>(ctx, "produceParticles", req).then(
-    (r) => r.production,
+    (r) => r.production as ResourceProduction,
   );
 const refused = async (ctx: GroupContext, name: string, req: unknown) => {
   const r = await op<{
@@ -489,4 +491,5 @@ export async function particles(ctx: GroupContext): Promise<void> {
   for (const r of REFERENCES)
     await ctx.scenario("particles", r.name, () => reference(ctx, r));
   if (evidence.length === REFERENCES.length) await sheet();
+  await bakedParticles(ctx);
 }

@@ -1,0 +1,149 @@
+{
+ "command": "bun run test:integration:blockbench particles",
+ "rows": [
+  "smoke",
+  "steam",
+  "steamAttached"
+ ],
+ "effects": [
+  {
+   "effect": "smoke",
+   "occurrenceId": "review",
+   "animation": {
+    "fromSeconds": 0,
+    "toSeconds": 5.4,
+    "fps": 12,
+    "playback": "once",
+    "playSeconds": 5.483300000000004
+   },
+   "frames": 66,
+   "sequences": [
+    [
+     92,
+     204,
+     -48,
+     -211
+    ],
+    [
+     97,
+     204,
+     -49,
+     -212
+    ],
+    [
+     95,
+     178,
+     -22,
+     -181
+    ],
+    [
+     92,
+     177,
+     -48,
+     -180
+    ]
+   ],
+   "bytesWritten": 478929,
+   "elapsedMs": 1149,
+   "exactVisiblePixels": 772216
+  },
+  {
+   "effect": "steam",
+   "occurrenceId": "review",
+   "animation": {
+    "fromSeconds": 0,
+    "toSeconds": 3.4,
+    "fps": 12,
+    "playback": "once",
+    "playSeconds": 3.483299999999999
+   },
+   "frames": 42,
+   "sequences": [
+    [
+     247,
+     60,
+     -109,
+     -88
+    ],
+    [
+     210,
+     89,
+     -154,
+     -110
+    ],
+    [
+     210,
+     102,
+     -24,
+     -75
+    ],
+    [
+     247,
+     95,
+     -109,
+     -64
+    ]
+   ],
+   "bytesWritten": 144056,
+   "elapsedMs": 3211,
+   "comparison": {
+    "overContext": 53609,
+    "contextOnly": 875041,
+    "free": 136731,
+    "partialAlpha": 190340,
+    "largestError": 1
+   }
+  },
+  {
+   "effect": "steamAttached",
+   "occurrenceId": "review",
+   "animation": {
+    "fromSeconds": 0,
+    "toSeconds": 3.4,
+    "fps": 12,
+    "playback": "once",
+    "playSeconds": 3.483299999999999
+   },
+   "frames": 42,
+   "sequences": [
+    [
+     188,
+     65,
+     -96,
+     -94
+    ],
+    [
+     203,
+     77,
+     -157,
+     -111
+    ],
+    [
+     183,
+     102,
+     -39,
+     -76
+    ],
+    [
+     188,
+     91,
+     -96,
+     -66
+    ]
+   ],
+   "bytesWritten": 148140,
+   "elapsedMs": 5186,
+   "comparison": {
+    "overContext": 34307,
+    "contextOnly": 894343,
+    "free": 125816,
+    "partialAlpha": 160118,
+    "largestError": 1
+   }
+  },
+  {
+   "effect": "physical registration",
+   "identicalPixels": 42328
+  }
+ ]
+}

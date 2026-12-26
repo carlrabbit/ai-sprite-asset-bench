@@ -6,6 +6,14 @@
 import { toBase64 } from "../authoring/wire";
 import { LengthBudget, RESPONSE_BUDGET } from "../domain/budget";
 import { IDENTITY, type Mat3, matQuat, mulVec } from "../domain/math";
+import {
+  assertListable,
+  BAKED_FRAME_DIR,
+  BAKED_KIND,
+  BAKED_SCHEMA_VERSION,
+  type BakedContext,
+  bakedManifestOf,
+} from "../particles/baked";
 import { composite, type OpaqueLayer } from "../particles/composite";
 import {
   attachmentKey,
@@ -34,18 +42,16 @@ import {
   renderVisual,
   unionCrop,
 } from "../particles/scene";
+import { particleFrameCount, particleTiming } from "../particles/timing";
 import {
   type ParticleBundle,
   ParticleError,
   parseParticleBundle,
   type ResolvedAttachment,
+  type ResolvedParticleProfile,
 } from "../particles/types";
-import {
-  animationFrameCount,
-  animationTiming,
-  encodeApngBytes,
-} from "../preview/apng";
-import { type Crop, cameraBasis } from "../preview/camera";
+import { type AnimationTiming, encodeApngBytes } from "../preview/apng";
+import { type CameraBasis, type Crop, cameraBasis } from "../preview/camera";
 import { encodePngBytes } from "../preview/production";
 import { quatMatrix, timeProblem } from "../realize/motion";
 import type { EmitFile } from "./local-operations";
@@ -87,15 +93,18 @@ export interface EvaluateParticlesRequest extends ParticleRequest {
   readonly times: readonly number[];
 }
 
+/** An interval of an effect; `fps` defaults to the profile's, `loop` to false. */
+export interface ParticleInterval {
+  readonly from: number;
+  readonly to: number;
+  readonly fps?: number;
+  readonly loop?: boolean;
+}
+
 export interface PreviewParticlesRequest extends ParticleRequest {
   /** One still sample (default 0); not together with `animate`. */
   readonly time?: number;
-  readonly animate?: {
-    readonly from: number;
-    readonly to: number;
-    readonly fps?: number;
-    readonly loop?: boolean;
-  };
+  readonly animate?: ParticleInterval;
   readonly views?: readonly string[];
   readonly orientations?: readonly string[];
 }
@@ -103,6 +112,8 @@ export interface PreviewParticlesRequest extends ParticleRequest {
 export interface ProduceParticlesRequest extends ParticleRequest {
   readonly outputDir: string;
   readonly interactive?: boolean;
+  /** Bake the complete effect over this interval instead of writing its resource package. */
+  readonly animate?: ParticleInterval;
 }
 
 export interface ParticleImage {
@@ -163,17 +174,30 @@ export type PreviewParticlesResult = Outcome<{
   };
 }>;
 
+interface PublishedPackage {
+  readonly outputDir: string;
+  readonly manifestPath: string;
+  readonly schemaVersion: number;
+  readonly target: string;
+  readonly bytesWritten: number;
+  readonly elapsedMs: number;
+}
+
+export interface ResourceProduction extends PublishedPackage {
+  readonly resources: number;
+  readonly effectData: boolean;
+}
+
+export interface BakedProduction extends PublishedPackage {
+  readonly kind: typeof BAKED_KIND;
+  /** Orientation and view sequences, each of `frames` PNG files. */
+  readonly sequences: number;
+  readonly frames: number;
+  readonly playSeconds: number;
+}
+
 export type ProduceParticlesResult = Outcome<{
-  readonly production: {
-    readonly outputDir: string;
-    readonly manifestPath: string;
-    readonly schemaVersion: number;
-    readonly target: string;
-    readonly resources: number;
-    readonly effectData: boolean;
-    readonly bytesWritten: number;
-    readonly elapsedMs: number;
-  };
+  readonly production: ResourceProduction | BakedProduction;
 }>;
 
 /** Fewer characters than any sample or frame entry of a result document serializes to. */
@@ -485,6 +509,131 @@ function pick<T extends { name: string }>(
   return indexed.filter((x) => names.includes(x.item.name));
 }
 
+/** One orientation and view of the profile, as every frame of it is drawn. */
+interface Sample {
+  readonly view: ResolvedParticleProfile["views"][number];
+  readonly viewIndex: number;
+  readonly orientation: ResolvedParticleProfile["orientations"][number];
+  readonly basis: CameraBasis;
+  readonly turn: Mat3;
+}
+
+function samplesOf(
+  profile: ResolvedParticleProfile,
+  views: ReturnType<typeof pick<ResolvedParticleProfile["views"][number]>>,
+  turns: ReturnType<
+    typeof pick<ResolvedParticleProfile["orientations"][number]>
+  >,
+): Sample[] {
+  return turns.flatMap((o) =>
+    views.map((v) => ({
+      view: v.item,
+      viewIndex: v.index,
+      orientation: o.item,
+      basis: cameraBasis(v.item.azimuth, profile.elevation),
+      turn: orientationMatrix(o.item.rotation),
+    })),
+  );
+}
+
+/** The opaque image and exact depth of the context's current native state, per sample. */
+function opaqueLayers(
+  context: NonNullable<Loaded["context"]>,
+  profile: ResolvedParticleProfile,
+  samples: readonly Sample[],
+): OpaqueLayer[] {
+  const lighting = {
+    ambient: profile.ambient,
+    space: profile.lightingSpace,
+    lights: profile.lights,
+    unlit: false,
+  };
+  const scene = gatherScene(context.owned);
+  return samples.map((s) => {
+    const { turn } = s;
+    const image = renderView(
+      context.owned,
+      scene,
+      { azimuth: s.view.azimuth, elevation: profile.elevation },
+      profile.pixelsPerUnit,
+      lighting,
+      0,
+      imageBudget(),
+      undefined,
+      turn,
+    );
+    return opaqueLayer({
+      image,
+      boxes: scene.map((c) =>
+        turn === IDENTITY ? c.corners : c.corners.map((p) => mulVec(turn, p)),
+      ),
+      basis: s.basis,
+      pixelsPerUnit: profile.pixelsPerUnit,
+    });
+  });
+}
+
+const boxesOf = (
+  particles: readonly Particle[],
+  profile: ResolvedParticleProfile,
+  s: Sample,
+) => particles.map((p) => particleBox(p, profile, s.basis, s.turn));
+
+/** One frame of a sample: the particles over, or only hidden by, the opaque layer. */
+function drawFrame(
+  boxes: ReturnType<typeof boxesOf>,
+  profile: ResolvedParticleProfile,
+  s: Sample,
+  crop: Crop,
+  layer: OpaqueLayer | undefined,
+  particlesOnly: boolean,
+): Uint8ClampedArray {
+  return composite({
+    particles: boxes,
+    basis: s.basis,
+    pixelsPerUnit: profile.pixelsPerUnit,
+    crop,
+    ambient: profile.ambient,
+    ...(layer ? { opaque: layer, particlesOnly } : {}),
+    maxBytes: imageBudget(),
+  });
+}
+
+/** The interval of a request, with the profile's defaults; refused before anything is sampled. */
+function intervalOf(
+  animate: ParticleInterval,
+  profile: ResolvedParticleProfile,
+) {
+  const { from, to } = animate;
+  const fps = animate.fps ?? profile.fps;
+  const loop = animate.loop ?? false;
+  if (
+    typeof from !== "number" ||
+    typeof to !== "number" ||
+    typeof fps !== "number" ||
+    typeof loop !== "boolean"
+  )
+    bad(
+      "particle.bad-request",
+      "animate takes numbers 'from', 'to' and 'fps' and a boolean 'loop'",
+    );
+  const checked = <T>(fn: () => T): T => {
+    try {
+      return fn();
+    } catch (e) {
+      return bad(
+        "particle.bad-request",
+        e instanceof Error ? e.message : String(e),
+      );
+    }
+  };
+  return {
+    count: checked(() => particleFrameCount(from, to, fps, loop)),
+    timing: (): AnimationTiming =>
+      checked(() => particleTiming(from, to, fps, loop)),
+  };
+}
+
 function previewNow(
   req: PreviewParticlesRequest,
   emit: EmitFile | undefined,
@@ -554,31 +703,18 @@ function previewNow(
   const evaluator = l.evaluator;
   if (req.time !== undefined && req.animate)
     bad("particle.bad-request", "give either time or animate");
-  const fps = req.animate?.fps ?? profile.fps;
   const loop = req.animate?.loop ?? false;
-  let timing: ReturnType<typeof animationTiming> | null = null;
+  let timing: AnimationTiming | null = null;
   if (req.animate) {
-    const { from, to } = req.animate;
-    try {
-      // decided from the count, before any frame entry exists
-      if (animationFrameCount(from, to, fps, loop) > MAX_SAMPLES) tooLong();
-      timing = animationTiming(from, to, fps, loop);
-    } catch (e) {
-      if (e instanceof ParticleError) throw e;
-      bad("particle.bad-request", e instanceof Error ? e.message : String(e));
-    }
+    const interval = intervalOf(req.animate, profile);
+    // decided from the count, before any frame entry exists
+    if (interval.count > MAX_SAMPLES) tooLong();
+    timing = interval.timing();
   }
   const times = checkTimes(
     timing ? timing.frames.map((f) => f.time) : [req.time ?? 0],
   );
-
-  const samples = turns.flatMap((o) => views.map((v) => ({ o, v })));
-  const basisOf = samples.map((s) =>
-    cameraBasis(s.v.item.azimuth, profile.elevation),
-  );
-  const turnOf: Mat3[] = samples.map((s) =>
-    orientationMatrix(s.o.item.rotation),
-  );
+  const samples = samplesOf(profile, views, turns);
 
   // ---- context: attachment frames and the opaque images, read while the native state is live
   const frames = new Map<number, Map<string, Frame>>();
@@ -590,45 +726,12 @@ function previewNow(
     const needed = [...new Set([...stills, ...wanted.keys()])].sort(
       (a, b) => a - b,
     );
-    const lighting = {
-      ambient: profile.ambient,
-      space: profile.lightingSpace,
-      lights: profile.lights,
-      unlit: false,
-    };
     inContext(context, needed, (at) => {
       const attachments = [...(wanted.get(at)?.values() ?? [])];
       if (attachments.length > 0)
         frames.set(at, readFrames(context, attachments));
-      if (!stills.has(at)) return;
-      const scene = gatherScene(context.owned);
-      opaque.set(
-        at,
-        samples.map((s, i) => {
-          const turn = turnOf[i] as Mat3;
-          const image = renderView(
-            context.owned,
-            scene,
-            { azimuth: s.v.item.azimuth, elevation: profile.elevation },
-            profile.pixelsPerUnit,
-            lighting,
-            0,
-            imageBudget(),
-            undefined,
-            turn,
-          );
-          return opaqueLayer({
-            image,
-            boxes: scene.map((c) =>
-              turn === IDENTITY
-                ? c.corners
-                : c.corners.map((p) => mulVec(turn, p)),
-            ),
-            basis: basisOf[i] as ReturnType<typeof cameraBasis>,
-            pixelsPerUnit: profile.pixelsPerUnit,
-          });
-        }),
-      );
+      if (stills.has(at))
+        opaque.set(at, opaqueLayers(context, profile, samples));
     });
   }
 
@@ -642,11 +745,7 @@ function previewNow(
   const stills: ParticleStill[] = [];
   const animations: ParticleAnimation[] = [];
   samples.forEach((s, i) => {
-    const basis = basisOf[i] as ReturnType<typeof cameraBasis>;
-    const turn = turnOf[i] as Mat3;
-    const boxes = particles.map((list) =>
-      list.map((p) => particleBox(p, profile, basis, turn)),
-    );
+    const boxes = particles.map((list) => boxesOf(list, profile, s));
     const layers = times.map((t) =>
       context ? opaque.get(contextTime(context, t))?.[i] : undefined,
     );
@@ -655,7 +754,7 @@ function previewNow(
     boxes.forEach((list, k) => {
       union = unionCrop(
         union,
-        particleCrop(list, basis, profile.pixelsPerUnit),
+        particleCrop(list, s.basis, profile.pixelsPerUnit),
       );
       const layer = layers[k];
       if (layer)
@@ -668,21 +767,18 @@ function previewNow(
     });
     const crop: Crop = union ?? EMPTY_CROP;
     assertLattice(crop);
-    const draw = (k: number) => {
-      const layer = layers[k];
-      return composite({
-        particles: boxes[k] as ReturnType<typeof particleBox>[],
-        basis,
-        pixelsPerUnit: profile.pixelsPerUnit,
+    const draw = (k: number) =>
+      drawFrame(
+        boxes[k] as ReturnType<typeof boxesOf>,
+        profile,
+        s,
         crop,
-        ambient: profile.ambient,
-        ...(layer ? { opaque: layer } : {}),
-        maxBytes: imageBudget(),
-      });
-    };
+        layers[k],
+        false,
+      );
     const image: ParticleImage = {
-      view: s.v.item.name,
-      orientation: s.o.item.name,
+      view: s.view.name,
+      orientation: s.orientation.name,
       width: crop.width,
       height: crop.height,
       offset: [crop.x, crop.y],
@@ -715,8 +811,200 @@ function previewNow(
   return done(counts, stills, animations);
 }
 
+/**
+ * Create the package directory, let `fill` write its files and give the manifest, and publish that
+ * last. A failure removes what this call created, or reports what it could not remove.
+ */
+function publishPackage(
+  outputDir: string,
+  writer: PackageWriter,
+  subdirs: readonly string[],
+  fill: () => string,
+): { manifestPath: string } | Extract<ProduceParticlesResult, { ok: false }> {
+  try {
+    writer.begin(subdirs);
+    return { manifestPath: writer.publish(fill()) };
+  } catch (e) {
+    const { leftover } = writer.abort();
+    const f = failure(e);
+    return {
+      ok: false,
+      failure: {
+        ...f.failure,
+        message: `${f.failure.message}. ${
+          leftover.length
+            ? `The package directory '${outputDir}' is INCOMPLETE and has no manifest.json; could not remove: ${leftover.join(", ")}`
+            : "No package was published; the files this call created were removed."
+        }`,
+        ...(leftover.length ? { incompleteOutput: leftover } : {}),
+      },
+    };
+  }
+}
+
+function bakedContext(l: Loaded): BakedContext | null {
+  const named = l.evaluator?.effect.context;
+  if (!named || !l.context) return null;
+  const domain = l.context.owned.plan.motion.domain;
+  return {
+    kind: named.kind,
+    id: named.id,
+    animation: named.animation ?? null,
+    pose: named.pose ?? null,
+    timeline:
+      l.context.session && domain
+        ? { durationSeconds: domain.duration, bounded: domain.bounded }
+        : null,
+  };
+}
+
+/**
+ * Bake the complete effect: one registered sequence of particle-only frames per orientation and
+ * view. Frames are evaluated, drawn and written one at a time; nothing of a frame is retained.
+ */
+function bakeNow(
+  req: ProduceParticlesRequest,
+  animate: ParticleInterval,
+  t0: number,
+): ProduceParticlesResult {
+  const l = load(req);
+  const evaluator =
+    l.evaluator ??
+    bad(
+      "particle.bad-request",
+      "a particle visual has no time; bake an effect",
+    );
+  const profile = l.bundle.profile;
+  const samples = samplesOf(
+    profile,
+    pick(profile.views, undefined, "view"),
+    pick(profile.orientations, undefined, "orientation"),
+  );
+  const interval = intervalOf(animate, profile);
+  assertListable(interval.count, samples.length);
+  const timing = interval.timing();
+  const times = timing.frames.map((f) => f.time);
+  const writer = new PackageWriter(
+    prepareDestination(req.outputDir, req.interactive === true),
+  );
+
+  // ---- attachment frames, then the canvas of each sequence: particles over the whole interval
+  const context = l.context;
+  const frames = new Map<number, Map<string, Frame>>();
+  const wanted = requestsFor(l, times);
+  if (context && wanted.size > 0)
+    inContext(
+      context,
+      [...wanted.keys()].sort((a, b) => a - b),
+      (at) => {
+        frames.set(
+          at,
+          readFrames(context, [...(wanted.get(at)?.values() ?? [])]),
+        );
+      },
+    );
+  const provider = providerOf(l, frames);
+  const unions: (Crop | null)[] = samples.map(() => null);
+  for (const t of times) {
+    const particles = evaluator.at(t, l.occurrence, provider);
+    samples.forEach((s, i) => {
+      unions[i] = unionCrop(
+        unions[i] ?? null,
+        particleCrop(
+          boxesOf(particles, profile, s),
+          s.basis,
+          profile.pixelsPerUnit,
+        ),
+      );
+    });
+  }
+  const crops = unions.map((u) => u ?? EMPTY_CROP);
+  crops.forEach(assertLattice);
+
+  const manifest = bakedManifestOf({
+    profile,
+    effect: evaluator.effect,
+    occurrenceId: l.occurrence,
+    context: bakedContext(l),
+    timing,
+    crops,
+  });
+  const json = `${JSON.stringify(manifest)}\n`;
+
+  // ---- frames, grouped by the context state that hides them
+  const deflate = deflater();
+  const draw = (indices: readonly number[], layers?: OpaqueLayer[]) => {
+    for (const k of indices) {
+      const particles = evaluator.at(
+        times[k] as number,
+        l.occurrence,
+        provider,
+      );
+      samples.forEach((s, i) => {
+        const crop = crops[i] as Crop;
+        const data = drawFrame(
+          boxesOf(particles, profile, s),
+          profile,
+          s,
+          crop,
+          layers?.[i],
+          true,
+        );
+        writer.write(
+          manifest.sequences[i]?.framePaths[k] as string,
+          encodePngBytes(crop.width, crop.height, data, deflate),
+        );
+      });
+    }
+  };
+  const published = publishPackage(
+    req.outputDir,
+    writer,
+    [BAKED_FRAME_DIR],
+    () => {
+      if (!context) draw(times.map((_, k) => k));
+      else {
+        const states = new Map<number, number[]>();
+        times.forEach((t, k) => {
+          const at = contextTime(context, t);
+          const indices = states.get(at) ?? [];
+          states.set(at, indices);
+          indices.push(k);
+        });
+        inContext(
+          context,
+          [...states.keys()].sort((a, b) => a - b),
+          (at) =>
+            draw(
+              states.get(at) as number[],
+              opaqueLayers(context, profile, samples),
+            ),
+        );
+      }
+      return json;
+    },
+  );
+  if ("ok" in published) return published;
+  return {
+    ok: true,
+    production: {
+      outputDir: req.outputDir,
+      manifestPath: published.manifestPath,
+      schemaVersion: BAKED_SCHEMA_VERSION,
+      kind: BAKED_KIND,
+      target: l.bundle.target.variantId,
+      sequences: samples.length,
+      frames: times.length,
+      playSeconds: timing.playSeconds,
+      bytesWritten: writer.bytes,
+      elapsedMs: Math.round(performance.now() - t0),
+    },
+  };
+}
+
 function produceNow(req: ProduceParticlesRequest): ProduceParticlesResult {
   const t0 = performance.now();
+  if (req.animate !== undefined) return bakeNow(req, req.animate, t0);
   // the context only proves that the attachments name real things; nothing of it is exported
   const l = load(req);
   const slots = resourceSlots(l.bundle);
@@ -724,9 +1012,7 @@ function produceNow(req: ProduceParticlesRequest): ProduceParticlesResult {
     prepareDestination(req.outputDir, req.interactive === true),
   );
   const deflate = deflater();
-  let manifestPath: string;
-  try {
-    writer.begin(["color"]);
+  const published = publishPackage(req.outputDir, writer, ["color"], () => {
     const resources: ResourceRecord[] = slots.map((slot) => {
       const image = renderVisual(
         slot.visual,
@@ -756,30 +1042,14 @@ function produceNow(req: ProduceParticlesRequest): ProduceParticlesResult {
         EFFECT_DATA_FILE,
         new TextEncoder().encode(`${JSON.stringify(data)}\n`),
       );
-    manifestPath = writer.publish(
-      `${JSON.stringify(manifestOf(l.bundle, resources))}\n`,
-    );
-  } catch (e) {
-    const { leftover } = writer.abort();
-    const f = failure(e);
-    return {
-      ok: false,
-      failure: {
-        ...f.failure,
-        message: `${f.failure.message}. ${
-          leftover.length
-            ? `The package directory '${req.outputDir}' is INCOMPLETE and has no manifest.json; could not remove: ${leftover.join(", ")}`
-            : "No package was published; the files this call created were removed."
-        }`,
-        ...(leftover.length ? { incompleteOutput: leftover } : {}),
-      },
-    };
-  }
+    return `${JSON.stringify(manifestOf(l.bundle, resources))}\n`;
+  });
+  if ("ok" in published) return published;
   return {
     ok: true,
     production: {
       outputDir: req.outputDir,
-      manifestPath,
+      manifestPath: published.manifestPath,
       schemaVersion: PARTICLE_SCHEMA_VERSION,
       target: l.bundle.target.variantId,
       resources: slots.length,

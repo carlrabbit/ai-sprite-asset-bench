@@ -10,6 +10,7 @@ import {
 import { assembleScene } from "../authoring/scene";
 import { wireForTarget } from "../authoring/wire";
 import { createEvaluator } from "../particles/evaluate";
+import { particleFrameCount } from "../particles/timing";
 import type { ParticleBundle } from "../particles/types";
 import type { RealizeRequest } from "../plugin/operations";
 import { has, many, one, type Parsed, UsageError } from "./args";
@@ -35,7 +36,10 @@ export interface ParticleSelection {
   readonly target: ParticleBundle["target"];
   /** The effect's physical context, to be realized once (without the ownership key). */
   readonly contextRealize?: Omit<RealizeRequest, "key">;
-  /** `previewParticles` arguments besides the closure and the context. */
+  /**
+   * `previewParticles` arguments besides the closure and the context; a production takes only
+   * their `animate`, which makes it a baked one.
+   */
   readonly preview?: Record<string, unknown>;
 }
 
@@ -50,7 +54,7 @@ const COMMON = [
 const ALLOWED: Readonly<Record<ParticleCommand, readonly string[]>> = {
   resolve: [...COMMON, "detail", "bundle-out"],
   inspect: [...COMMON, "bundle-out"],
-  produce: [...COMMON, "out"],
+  produce: [...COMMON, "out", "animate", "from", "to", "fps", "loop"],
   evaluate: [...COMMON, "out", "times"],
   preview: [
     ...COMMON,
@@ -130,7 +134,10 @@ export function checkParticleArgs(command: ParticleCommand, p: Parsed): void {
         ? "produce needs --out <new directory>"
         : "preview needs --out <file.png>",
     );
-  if (command === "produce") return;
+  if (command === "produce") {
+    checkTimingArgs(p, visual);
+    return;
+  }
   const mode = one(p, "mode");
   if (mode !== undefined && mode !== "profile")
     throw new UsageError(
@@ -138,6 +145,11 @@ export function checkParticleArgs(command: ParticleCommand, p: Parsed): void {
     );
   list(p, "views");
   list(p, "orientations");
+  checkTimingArgs(p, visual);
+}
+
+/** The timing options of preview and baked production; `--time` is a preview's alone. */
+function checkTimingArgs(p: Parsed, visual: boolean): void {
   const given = (flags: readonly string[]) => flags.filter((f) => has(p, f));
   const timed = given(["time", "animate", ...ANIMATION]);
   if (visual && timed.length)
@@ -221,6 +233,12 @@ function previewArgs(
     );
   const fps = number(p, "fps");
   const loop = one(p, "loop");
+  // the resolved interval, refused here before any editor is started
+  try {
+    particleFrameCount(from, to, fps ?? bundle.profile.fps, loop === "true");
+  } catch (e) {
+    throw new UsageError((e as Error).message);
+  }
   return {
     ...out,
     animate: {
@@ -353,7 +371,12 @@ export function produceParticlesOperation(
   outputDir: string,
   signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
-  const args = { ...request(selection, contextKey), outputDir };
+  const animate = selection.preview?.animate;
+  const args = {
+    ...request(selection, contextKey),
+    outputDir,
+    ...(animate === undefined ? {} : { animate }),
+  };
   return operate(client, "produceParticles", args, signal, (value) => {
     const r = checkProduceParticles(value, args);
     if (!r.ok)

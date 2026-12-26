@@ -1,6 +1,7 @@
 // Host-free particle renderer on the common orthographic lattice. Every particle is one solid
 // oriented box: per pixel its nearest hit only (never back or inner faces), composited far to near
-// with linear-light source-over over an optional opaque image with exact nearest depth.
+// with linear-light source-over over an optional opaque image with exact nearest depth (or, for
+// baked effects, only hidden by it).
 //
 // Pixel (x, y) of a crop samples the world ray p(d) = P + d*C with
 //   P = ((crop.x + x + 0.5) / ppu) * R - ((crop.y + y + 0.5) / ppu) * U;   larger d is nearer.
@@ -190,7 +191,8 @@ const BAND = 128;
 
 /**
  * Composite particles over an optional opaque layer into straight RGBA8 of `crop`. Pixels no
- * particle reaches keep the opaque bytes exactly (or stay transparent zero).
+ * particle reaches keep the opaque bytes exactly (transparent zero without a layer or with
+ * `particlesOnly`).
  */
 export function composite(input: {
   readonly particles: readonly ParticleBox[];
@@ -199,6 +201,11 @@ export function composite(input: {
   readonly crop: Crop;
   readonly ambient: number;
   readonly opaque?: OpaqueLayer;
+  /**
+   * The opaque layer only hides particles; its color stays out of the image, which then holds the
+   * visible particles alone (transparent zero elsewhere).
+   */
+  readonly particlesOnly?: boolean;
   readonly maxBytes?: number;
 }): Uint8ClampedArray {
   const { basis, pixelsPerUnit: ppu, crop, opaque, ambient } = input;
@@ -222,7 +229,7 @@ export function composite(input: {
     const i = oy * opaque.width + ox;
     return opaque.rgba[i * 4 + 3] ? i : -1;
   };
-  if (opaque)
+  if (opaque && !input.particlesOnly)
     for (let y = 0; y < crop.height; y++)
       for (let x = 0; x < crop.width; x++) {
         const i = under(x, y);

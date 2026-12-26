@@ -16,6 +16,7 @@ import {
 
 import {
   evaluateParticles,
+  type ParticleInterval,
   type ParticleRequest,
   previewParticles,
   produceParticles,
@@ -52,6 +53,13 @@ function particleRequest(o: Obj, what: string): ParticleRequest {
     ...optional("contextKey"),
     ...optional("occurrenceId"),
   };
+}
+/** The optional `animate` argument of the particle operations. */
+function interval(o: Obj, what: string): void {
+  if (o.animate === undefined) return;
+  const a = obj(o.animate, `${what} animate`);
+  if (typeof a.from !== "number" || typeof a.to !== "number")
+    throw new BadArguments(`${what}: 'animate' needs numeric 'from' and 'to'`);
 }
 function names(
   o: Obj,
@@ -120,20 +128,14 @@ export const handlers: Handlers = {
     const o = obj(args, "previewParticles");
     if (o.time !== undefined && typeof o.time !== "number")
       throw new BadArguments("previewParticles: 'time' must be seconds");
-    if (o.animate !== undefined) {
-      const a = obj(o.animate, "previewParticles animate");
-      if (typeof a.from !== "number" || typeof a.to !== "number")
-        throw new BadArguments(
-          "previewParticles: 'animate' needs numeric 'from' and 'to'",
-        );
-    }
+    interval(o, "previewParticles");
     return previewParticles(
       {
         ...particleRequest(o, "previewParticles"),
         ...(o.time === undefined ? {} : { time: o.time as number }),
         ...(o.animate === undefined
           ? {}
-          : { animate: o.animate as { from: number; to: number } }),
+          : { animate: o.animate as ParticleInterval }),
         ...names(o, "views"),
         ...names(o, "orientations"),
       },
@@ -142,10 +144,14 @@ export const handlers: Handlers = {
   },
   produceParticles: (args) => {
     const o = obj(args, "produceParticles");
+    interval(o, "produceParticles");
     // as for `produce`: no permission prompt on this route
     return produceParticles({
       ...particleRequest(o, "produceParticles"),
       outputDir: str(o, "outputDir", "produceParticles"),
+      ...(o.animate === undefined
+        ? {}
+        : { animate: o.animate as ParticleInterval }),
     });
   },
 };
