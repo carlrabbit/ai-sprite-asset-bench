@@ -1,7 +1,7 @@
 # Execution Obligation Ledger — M0026
 
 **Milestone:** docs/milestones/M0026-appearance-compatibility.md
-**Updated:** 2026-12-25
+**Updated:** 2026-12-26
 
 | ID | Material outcome | Status | Brief result / blocker |
 |---|---|---|---|
@@ -15,14 +15,14 @@
 | AC-08 | Preserve explicit white-base material recolorability through authoring, library resolution, lowering and realization; enforce neutral grayscale detailing. | done | `material(key, "#FFFFFF", { recolorable: true })` and library `material.tintable_white`; neutral detail enforced. Review correction: material identity, below. |
 | AC-09 | Publish optional recolorable-material identity rasters and dictionary with consistent visible-surface selection; verify decoded tinting and affected production contracts. | done | `sprites[].recolorPath` and manifest `recolor` dictionary; decoded tint checked against a painted render. Review correction: material identity, below. |
 | AC-10 | Correct source-qualified physical voxel geometry references and verify end-to-end ordinary and recolorable voxel production. | done | Parts now name the evaluated geometry (`src/authoring/lower.ts`); see AC-10 delivery below. |
-| REV-01 | Planner technical review. | pending | Planner-owned |
-| DOC-01 | Planner synchronizes affected project prose and closes/merges on authorization. | pending | Planner-owned |
+| REV-01 | Planner technical review. | done | AC-01–10 accepted at 99339adbaa235e614b025b3d791ae971909d4e06. |
+| DOC-01 | Planner synchronizes affected project prose and closes/merges on authorization. | done | Sprite production, TypeScript authoring and AUTHORING synchronized; milestone closed; owner authorized merge. |
 
 ## Delivered behavior
 
 - **Sets:** optional opaque strings. Blank ids are rejected (`asset.compatibility`); published unique and in code-unit order, `[]` when none. Nothing is resolved, inferred or verified. `resolve` shows `compatibility_sets` when non-empty. Library models selected with `--use` have no authoring field and publish `[]`.
 - **Clip:** `instances[].clip` is `{animationId, startSeconds}` or `null`. `animationId` is source-qualified (`workspace/<path>#key`), so producers must use the same workspace-relative source for ids to match.
-- **Schema:** still physical schema 3; the two instance fields are additive and always present. Planner may prefer a bump.
+- **Schema:** still physical schema 3; the two instance fields are additive and always present. Planner accepted additive schema 3.
 - **Profile sources:** contribute production declarations only, on both routes (the model route formerly merged every declaration). A repeated source, or one also given as `--source`, is loaded once. New `source.no-profiles` and `source.invalid-profile`; a missing file is `source.missing`.
 - **Unknown or ambiguous `--profile`** for `produce` and `preview` is now reported by CLI selection, before an editor starts, as `produce.`/`preview.` `unknown-target`/`ambiguous-target`. Ambiguity is between two sources declaring one local name; the qualified id selects one.
 
@@ -122,3 +122,7 @@ Planner accepted AC-01–09 at 9d232bb0531ce205feab1f315fd8432f82fe6f0b. Owner e
 - **Verification:** `check:static` pass, 660 unit tests; infrastructure 143 pass, 181 s; native `compatibility` 696,339 assertions, 67 s; native `authoring`, `articulation`, `terrain` 37,938 assertions, 298 s; zero cleanup failures. The terrain run rewrote timing figures in the M0025-A1 review folder, which was restored. Groups without voxel or authored lowering were not rerun.
 - **Note:** a voxel geometry's content id covers its material ids, so the same geometry has a different hash with and without source qualification.
 - **Documentation sync hints:** no contract or schema change; source-selected physical assets may now use voxel geometry. The "Found, not fixed" bullet under the material identity correction is resolved by this entry.
+
+## Planner closure (2026-12-26)
+
+All obligations accepted. Documentation synchronized and milestone marked done. Owner authorized merge and consumer issue closure. Final implementation evidence reviewed without independent native execution or visual inspection of the voxel reference. No further product changes.
