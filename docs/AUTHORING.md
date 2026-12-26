@@ -62,7 +62,7 @@ For motion design, mechanism selection, retargeting and a technique-oriented ref
 
 ## Visual effects
 
-Use `reference particles` and [particle authoring](PARTICLES.md). Select one source module with --particle or --effect; resolve/inspect are host-free, preview/evaluate/produce own the host. Batch may mix physical and particle production.
+Use `reference particles` and [particle authoring](PARTICLES.md). Select one source module with --particle or --effect; resolve/inspect are host-free, preview/evaluate/produce own the host. Batch may mix physical and particle production. Use produce --effect ... --animate to publish complete baked RGBA sequences; optional --from/--to/--fps/--loop follow preview timing. Without --animate, individual particle resources and logical effect data are published. See [baked production](PARTICLES.md#baked-effect-production-m0027) for registration and contextual occlusion limits.
 
 ## Spatial output
 Use source-owned profiles with `spatial.maps` and optional `spatial.times`; see [API](API.md#spatial-production-m0024). Static spatial-only production without native evaluation is host-free; preview rejects spatial-only profiles. Batch can mix host-free and native jobs. Results include identityFiles, mapFiles, spatialSamples, components and nativeHost. Map selection and size failures report production.map-selection and production.map-too-large. No engine-specific movement or vision rules are inferred.
