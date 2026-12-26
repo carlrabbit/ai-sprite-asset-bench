@@ -23,4 +23,7 @@
 
 | [M0025](milestones/M0025-modular-continuity.md) | Modular model continuity and continuous detailing | done | Continuous detailing and subdivision verification; A1 realistic terrain, numerical correction, composition and performance accepted 2026-12-24 |
 
+| [M0026](milestones/M0026-appearance-compatibility.md) | Consumer-ready appearance and composition compatibility | done | Compatibility memberships, synchronization, material recoloring, profile selection, depth precedence and voxel lowering; accepted 2026-12-26 |
+| [M0027](milestones/M0027-baked-particle-effects.md) | Baked particle effect production | done | Registered RGBA sequences, contextual occlusion, playback metadata and decoded verification; accepted 2026-12-26 |
+
 M0009 FRESH implementer-only (PR #12) and M0010 FRESH planner–implementer (PR #13) were produced independently from M0008 and remain unaccepted research evidence on their own branches. See [FRESH findings](research/fresh-production-authoring-retrospectives.md). Neither is a prerequisite or input library for M0011; no production closure or merge implied.
