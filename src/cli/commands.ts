@@ -135,6 +135,22 @@ const PRODUCE_OPTIONS: readonly OptionDef[] = [
     "production profile (default for an authored asset: <asset name>_production)",
     "<id>",
   ),
+  opt(
+    "animate",
+    "particle effects: bake the complete effect as registered particle-only PNG frames instead of its resource package",
+  ),
+  opt("from", "baked interval start (with --animate; default 0)", "<s>"),
+  opt(
+    "to",
+    "baked interval end (with --animate; default: the effect's end)",
+    "<s>",
+  ),
+  opt(
+    "fps",
+    "baked frame rate (with --animate; default: the profile's)",
+    "<n>",
+  ),
+  opt("loop", "repeat on playback: true or false (with --animate)", "<bool>"),
 ];
 
 export const COMMANDS: readonly CommandDef[] = [
@@ -261,7 +277,10 @@ export const COMMANDS: readonly CommandDef[] = [
     name: "produce",
     group: "Production and preview",
     summary: "write the sprite package of a selection",
-    usage: ["produce <model or source selection> --out <new directory>"],
+    usage: [
+      "produce <model or source selection> --out <new directory>",
+      "produce --source <source.ts> --effect <export> --animate --out <new directory>",
+    ],
     options: [...PRODUCE_OPTIONS, ...SELECTION, ...PARTICLE_OPTIONS],
     notes: [
       "Existing destinations are never replaced or merged; manifest.json is written last.",
@@ -269,12 +288,14 @@ export const COMMANDS: readonly CommandDef[] = [
       "spatial.times lists explicit sample seconds (else the visual frame times, or fps sampling). spatial.maps lists binary union maps: {name, space: ground|sprite, cellSize (meters, ground only), select: [{instance?, component?} or {instance?, region?}]}; a component selects its subtree, a region is 'id' or 'component/path:id'.",
       "A profile without views and channels produces only spatial outputs; for a static target without IK this runs without an editor.",
       "A particle visual or effect writes a particle package: color-only sprites, manifest.json and, for an effect, effect.json. --profile names a particle profile.",
+      "With --animate an effect is baked instead: frames/*.png (straight-alpha RGBA, particles only, hidden by the effect's context) for every profile orientation and view on one canvas each, and a self-contained manifest.json (kind baked_particle_effect). An endless effect needs --to; --loop repeats playback and does not make the simulation seamless.",
       PARTICLE_NOTE,
       MANAGED_NOTE,
     ],
     examples: [
       "produce --use model.window.frame --param width_cm=240 --out .tmp/window",
       "produce --source productions/particle_reference/smoke.ts --effect smoke --profile review --out .tmp/smoke",
+      "produce --source productions/particle_reference/valve.ts --effect steam --profile closeup --animate --out .tmp/steam",
     ],
   },
   {

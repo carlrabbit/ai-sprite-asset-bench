@@ -113,7 +113,7 @@ APNG preview is per selected view, using actual evaluated temporal samples, prof
 
 ## Particle packages (M0020)
 
-[Particle publication contract](../PARTICLES.md#rendering-and-publication) defines separate discriminated schema 1 RGBA-only packages and effect metadata. Physical schema 3 is independent of particle schema 1. Particle preview depth is transient, never published; no physical metadata or runtime simulation is supplied.
+[Particle publication contract](../PARTICLES.md#rendering-and-publication) defines separate discriminated schema 1 RGBA-only resource packages, effect metadata and M0027 baked_particle_effect packages. Baked packages contain registered particle-only PNG sequences, shared sample times/durations and resolved profile/context metadata. Authored opaque context occludes without contributing color; composite over matching context in linear light. No runtime particle depth interleaving. Physical schema 3 is independent of particle schema 1. Particle preview depth is transient, never published; no physical metadata or runtime simulation is supplied.
 
 ## Spatial production and component identity (M0024)
 

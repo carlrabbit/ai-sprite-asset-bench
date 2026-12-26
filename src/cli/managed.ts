@@ -175,6 +175,13 @@ export function checkManagedArgs(command: ManagedCommand, p: Parsed): void {
         : "preview needs --out <file.png>",
     );
   if (command === "produce") {
+    const timed = ["animate", "from", "to", "fps", "loop"].filter((f) =>
+      has(p, f),
+    );
+    if (timed.length)
+      throw new UsageError(
+        `--${timed.join(", --")} bake a particle effect (--effect); a physical production takes its times from its profile`,
+      );
     if (composition !== undefined && !one(p, "profile"))
       throw new UsageError(
         "producing a composition needs --profile <production id>",

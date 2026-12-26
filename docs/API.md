@@ -185,7 +185,7 @@ Failures carry `severity`, `phase`, `code`, `message` and, when known, the `decl
 
 ## Particles
 
-See [particle API and semantics](PARTICLES.md) for particleVisual, particleEmitter, particleEffect, configurable families, particle profiles and native operations. Particle definitions are not physical models.
+See [particle API and semantics](PARTICLES.md) for particleVisual, particleEmitter, particleEffect, configurable families, particle profiles and native operations. Particle definitions are not physical models. Native produceParticles accepts optional animate {from,to,fps?,loop?} for baked_particle_effect packages; omit it for resource publication. See [baked effect production](PARTICLES.md#baked-effect-production-m0027) for the manifest and playback contract.
 
 ## Spatial production (M0024)
 

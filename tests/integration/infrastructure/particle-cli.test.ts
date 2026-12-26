@@ -14,6 +14,7 @@ import { join, resolve } from "node:path";
 import { type Caller, HandoffError } from "../../../src/cli/channel";
 import { type Io, run } from "../../../src/cli/main";
 import type { HostedRun, HostPlan } from "../../../src/cli/managed";
+import { particleFrameCount } from "../../../src/particles/timing";
 
 const repoRoot = resolve(import.meta.dir, "../../..");
 const made: string[] = [];
@@ -78,6 +79,34 @@ function complete({ op, args }: Call): unknown {
         },
       },
     };
+  if (op === "produceParticles" && args.animate) {
+    const { animate, bundle } = args as {
+      animate: { from: number; to: number; fps?: number; loop?: boolean };
+      bundle: {
+        profile: { fps: number; views: Named[]; orientations: Named[] };
+      };
+    };
+    return {
+      ok: true,
+      production: {
+        outputDir: args.outputDir,
+        manifestPath: "m",
+        schemaVersion: 1,
+        kind: "baked_particle_effect",
+        target: "t",
+        sequences:
+          bundle.profile.views.length * bundle.profile.orientations.length,
+        frames: particleFrameCount(
+          animate.from,
+          animate.to,
+          animate.fps ?? bundle.profile.fps,
+          animate.loop ?? false,
+        ),
+        playSeconds: 1,
+        bytesWritten: 9,
+      },
+    };
+  }
   if (op === "produceParticles")
     return {
       ok: true,
@@ -424,6 +453,96 @@ export const forever = particleEffect({ key: "forever", seed: 1, emitters: [{ na
     );
   });
 
+  test("--animate bakes: one resolved interval, realized context, checked result", async () => {
+    const dir = scratch();
+    const produce = (name: string, ...more: string[]) => [
+      "produce",
+      ...VALVE,
+      "--animate",
+      "--out",
+      join(dir, name),
+      ...more,
+    ];
+    const host = standIn();
+    const r = await cli(produce("a"), host.hosted);
+    expect(r.code).toBe(0);
+    expect(host.ops()).toEqual(["realize", "produceParticles", "release"]);
+    const baked = host.calls[1]?.args.animate as { from: number; to: number };
+    expect(baked.from).toBe(0);
+    expect(baked.to).toBeCloseTo(3.4);
+    expect(Object.keys(baked).sort()).toEqual(["from", "to"]);
+    expect(r.json.production.kind).toBe("baked_particle_effect");
+    expect(r.json.production.sequences).toBe(4);
+
+    const explicit = standIn();
+    await cli(
+      produce("b", "--from", "1", "--to", "2", "--fps", "8", "--loop", "true"),
+      explicit.hosted,
+    );
+    expect(explicit.calls[1]?.args.animate).toEqual({
+      from: 1,
+      to: 2,
+      fps: 8,
+      loop: true,
+    });
+
+    // without --animate the resource package is asked for, and only that answers it
+    const plain = standIn();
+    await cli(["produce", ...VALVE, "--out", join(dir, "c")], plain.hosted);
+    expect(plain.calls[1]?.args.animate).toBeUndefined();
+
+    const resources = (c: Call) =>
+      complete({ ...c, args: { ...c.args, animate: undefined } });
+    // baked, but the frames of another interval
+    const baking = (c: Call) =>
+      complete({ ...c, args: { ...c.args, animate: { from: 0, to: 1 } } });
+    for (const [args, answer] of [
+      [produce("d"), resources],
+      [["produce", ...VALVE, "--out", join(dir, "e")], baking],
+      [produce("f"), baking],
+    ] as const) {
+      const wrong = standIn((c) =>
+        c.op === "produceParticles" ? answer(c) : undefined,
+      );
+      const result = await cli([...args], wrong.hosted);
+      expect(result.json.error.code).toBe("operation.result-invalid");
+    }
+  });
+
+  test("invalid baked requests are refused before anything starts", async () => {
+    const out = () => join(scratch(), "pkg");
+    const produce = (...more: string[]) => [
+      "produce",
+      ...PAIR,
+      "--out",
+      out(),
+      ...more,
+    ];
+    const cases = [
+      produce("--from", "0"),
+      produce("--loop", "true"),
+      produce("--time", "1"),
+      produce("--views", "front"),
+      produce("--animate", "--fps", "0"),
+      produce("--animate", "--fps", "70000"),
+      produce("--animate", "--from", "-1"),
+      produce("--animate", "--from", "2", "--to", "1"),
+      // after the effect's end, which is the default --to
+      produce("--animate", "--from", "100"),
+      produce("--animate", "--from", "1", "--to", "1", "--loop", "true"),
+      produce("--animate", "--loop", "maybe"),
+      ["produce", ...SAMPLE, "--particle", "gray", "--out", out(), "--animate"],
+      ["produce", "--use", "model.window.frame", "--out", out(), "--animate"],
+      ["produce", "--use", "model.window.frame", "--out", out(), "--fps", "8"],
+    ];
+    for (const args of cases) {
+      const host = standIn();
+      const r = await cli(args, host.hosted);
+      expect({ args, code: r.code }).toEqual({ args, code: 2 });
+      expect(host.plans).toEqual([]);
+    }
+  });
+
   test("cancellation after realizing stops before the particle operation", async () => {
     const stop = new AbortController();
     const host = standIn((c) => {
@@ -458,6 +577,10 @@ export const forever = particleEffect({ key: "forever", seed: 1, emitters: [{ na
               id: "effect",
               args: [...VALVE, "--out", join(dir, "e")],
             },
+            {
+              id: "baked",
+              args: [...PAIR, "--animate", "--out", `${second}-baked`],
+            },
           ],
         }),
       );
@@ -475,7 +598,12 @@ export const forever = particleEffect({ key: "forever", seed: 1, emitters: [{ na
       "realize",
       "produceParticles",
       "release",
+      "produceParticles",
     ]);
+    expect(host.calls.at(-1)?.args.animate).toBeDefined();
+    expect(r.json.jobs.at(-1).result.production.kind).toBe(
+      "baked_particle_effect",
+    );
     const clash = standIn();
     const overlapping = await cli(jobs(join(dir, "W", "inside")), clash.hosted);
     expect(overlapping.json.error.code).toBe("output.overlap");

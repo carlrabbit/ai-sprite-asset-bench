@@ -102,3 +102,67 @@ describe("compositing", () => {
     expect(left[0]).toBeGreaterThan(left[2] as number);
   });
 });
+
+describe("particles only: the opaque layer hides and contributes no color", () => {
+  /** A green layer over the whole crop whose surface is `depth` toward the camera. */
+  const wall = (depth: number): OpaqueLayer => {
+    const rgba = new Uint8ClampedArray(40 * 40 * 4);
+    for (let i = 0; i < rgba.length; i += 4) rgba.set([0, 255, 0, 255], i);
+    return {
+      rgba,
+      width: 40,
+      height: 40,
+      offset: [-20, -20],
+      depth: new Float64Array(40 * 40).fill(depth),
+    };
+  };
+  const only = (particles: ParticleBox[], opaque: OpaqueLayer) =>
+    composite({
+      particles,
+      basis: front,
+      pixelsPerUnit: 100,
+      crop: { x: -20, y: -20, width: 40, height: 40 },
+      ambient: 1,
+      opaque,
+      particlesOnly: true,
+    });
+  const srgb = (v: number) =>
+    Math.round(
+      255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055),
+    );
+  // nearest faces at d = 0.35 (red) and -0.15 (blue)
+  const two = [cube("a", 0.25, red, 0.5), cube("b", -0.25, blue, 0.25)];
+
+  test("behind, between and in front of the opaque surface", () => {
+    // both in front: blue, then red over it, in linear light over nothing
+    const alpha = 0.5 + 0.25 * 0.5;
+    const both = [
+      srgb(0.5 / alpha),
+      0,
+      srgb((0.25 * 0.5) / alpha),
+      Math.round(alpha * 255),
+    ];
+    expect(pixel(only(two, wall(-1)))).toEqual(both);
+    expect(pixel(only([...two].reverse(), wall(-1)))).toEqual(both);
+    expect(pixel(only(two, wall(0)))).toEqual([255, 0, 0, 128]);
+    expect(only(two, wall(1)).every((v) => v === 0)).toBe(true);
+  });
+
+  test("the surface wins an exact tie; an opaque-only pixel stays empty", () => {
+    const tied = [cube("a", 0, red)];
+    const depth = 0.1;
+    expect(only(tied, wall(depth)).every((v) => v === 0)).toBe(true);
+    expect(pixel(only(tied, wall(depth - 1e-9)))).toEqual([255, 0, 0, 128]);
+    // covered by the layer alone: no green anywhere
+    const image = only(tied, wall(-1));
+    expect(pixel(image, 15, 15)).toEqual([0, 0, 0, 0]);
+    for (let i = 0; i < image.length; i += 4) expect(image[i + 1]).toBe(0);
+  });
+
+  test("the preview's compositing over the layer is unchanged", () => {
+    const shown = render(two, front, wall(-1));
+    expect(pixel(shown, 15, 15)).toEqual([0, 255, 0, 255]);
+    expect(pixel(shown)[3]).toBe(255);
+    expect(pixel(shown)[1]).toBeGreaterThan(0);
+  });
+});
