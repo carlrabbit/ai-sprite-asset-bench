@@ -1,7 +1,7 @@
 # Milestone — Baked particle effect production
 
 **ID:** M0027
-**State:** ready
+**State:** done (2026-12-26)
 **Type:** feature
 **Date:** 2026-12-26
 **Source baseline:** main e6aa0e994b4fd7b61f200fc6ac11a19c75992e5d
@@ -66,4 +66,4 @@ Authority: AGENTS.md, docs/PROJECT-GUIDANCE.md, docs/ENGINEERING.md, docs/PARTIC
 
 ## Completion note
 
-Pending implementation and planner review.
+Accepted at implementation revision 0ee68b0a83c5d93096089c4f0be7d62c1fb79fc6. AC-01–06 accepted; schema 1 baked_particle_effect, shared timing, particle-only crop and contextual occlusion, individual PNG writes. Static 663 unit tests pass; infrastructure 150 pass/1 timeout reproduced on baseline; native particles and cli 2269 assertions pass, no cleanup failures. Smoke 264 frames exact preview agreement; contextual valve variants 168 frames each, maximum one channel level difference after extra quantization; physical registration 42328 pixels exact. Existing APNGs and repeated production byte-identical. No further implementation corrections. Very long intervals not measured; no arbitrary runtime interleaving or seamless-loop guarantee. Planner source/evidence review, not independent native execution or visual inspection. See execution ledger for actual executor, limitations and verification. Documentation synchronized; consumer pin to be reported after merge.
