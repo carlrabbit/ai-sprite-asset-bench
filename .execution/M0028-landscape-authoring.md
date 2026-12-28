@@ -55,3 +55,12 @@ Regeneration: see "Regeneration" in the inventory.
   palm fronds and the 0.4 m grass are coarse at 32 px/m.
 - Support regions are conservative rectangles; ground maps are whole-component footprints.
 - Consumer adoption and M063 navigation/perception tests were not performed.
+
+## Planner amendment M0028-A1
+Review not accepted pending correction. See docs/milestones/M0028-A1-delivery-correction.md.
+
+| ID | Outcome | Status | Evidence |
+|---|---|---|---|
+| A1-01 | Appearance continuity and larger composition | pending | |
+| A1-02 | Interruption-safe publication recovery | pending | |
+| A1-03 | Raster seam characterization | pending | |
