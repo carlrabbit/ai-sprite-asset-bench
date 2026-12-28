@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ENTRIES, type Family } from "./catalogue";
+import { ELEVATION, PIXELS_PER_METRE } from "./view";
 
 const arg = (name: string): string => {
   const i = process.argv.indexOf(`--${name}`);
@@ -103,10 +104,16 @@ M063, not final art direction.
 - Source revisions (from each package's provenance): ${[...revisions].map(([r, n]) => `${n} from \`${r}\``).join(", ")}
 - Packages: ${ENTRIES.length}, at \`Artifacts/Sprites/Shared/Terrain/<id>/\` under the Games root
 - Review evidence: \`Review/SpriteBench/M0028/\`
-- Profile (\`productions/landscape/profiles.ts\`): schema 3, 32 px/m, elevation 35°, camera azimuth
-  315° (one direction), world light ambient 0.5 + [-0.35, 0.8, 0.5] × 0.55, depth [-16, 16] m,
-  color and depth, 10 cm ground maps. Orientation: neutral only; place with yaw 0 and request
-  camera azimuth 315.
+- Profile (\`productions/landscape/profiles.ts\`, \`view.ts\`): schema 3, pixels per metre
+  \`22 * Math.SQRT2\` = ${PIXELS_PER_METRE}, elevation \`asin(7/11)\` in degrees =
+  ${ELEVATION}, camera azimuth 315 (one direction), world light ambient 0.5 +
+  [-0.35, 0.8, 0.5] × 0.55, depth [-16, 16] m, color and depth, 10 cm ground maps. Orientation:
+  neutral only; place with yaw 0 and request camera azimuth 315.
+- Registration: take scale and elevation from the manifest at full precision; do not round them.
+  Project a package origin with that basis, round to the nearest pixel, add the sprite offset. Keep
+  any camera offset a whole number of pixels. Steps of 0.5 m along X, Y and Z move a sprite by
+  (+11,-7), (0,-12) and (+11,+7) pixels, so modules on that interval join without rounding. Other
+  positions are allowed and are rounded to the nearest pixel.
 - Frame: +Y up, +Z front, origin at the footprint centre; y=0 is the upper surface of ground, pads,
   roads and walks, and the lower support or foot of everything else.
 
@@ -141,7 +148,7 @@ neighbours nor adapt to them.
 - Straight transitions of earth/sand, sand/basalt and earth/grass have a second interior
   (\`_r0_b\` ...) with identical edges, for long runs.
 - The review compositions select with a seeded hash of the tile position (\`chosen\` in
-  \`compositions.ts\`); \`ground_expanse\` shows 14 x 12 tiles at 32 px/m.
+  \`compositions.ts\`); \`ground_expanse\` shows 14 x 12 tiles.
 
 ## Interfaces and maps by family
 

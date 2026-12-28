@@ -25,6 +25,7 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { ENTRIES } from "./catalogue";
 import { readPng } from "./png";
+import { AZIMUTH, ELEVATION, PIXELS_PER_METRE } from "./view";
 
 export const RECEIPT = "SHA256SUMS";
 const PROVENANCE = "provenance.json";
@@ -89,15 +90,15 @@ export function checkPackage(root: string) {
   };
   if (m.schemaVersion !== 3) fail("not schema 3");
   if (
-    p.pixelsPerUnit !== 32 ||
-    p.elevationDegrees !== 35 ||
+    p.pixelsPerUnit !== PIXELS_PER_METRE ||
+    p.elevationDegrees !== ELEVATION ||
     p.depthMin !== -16 ||
     p.depthMax !== 16 ||
     p.ambient !== 0.5 ||
     p.lightingSpace !== "world" ||
     p.channels.join() !== "color,depth" ||
     m.directions.length !== 1 ||
-    m.directions[0].azimuthDegrees !== 315
+    m.directions[0].azimuthDegrees !== AZIMUTH
   )
     fail("not the common profile");
   const referenced = new Set(["manifest.json", PROVENANCE]);
@@ -463,13 +464,17 @@ if (import.meta.main) {
   } else if (command === "verify") {
     const terrain = join(games(), ...TERRAIN);
     let total = 0;
-    for (const e of ENTRIES) total += verifyPackage(join(terrain, e.id));
+    // every destination: its receipt closure and the common profile, so no mixed collection passes
+    for (const e of ENTRIES) {
+      total += verifyPackage(join(terrain, e.id));
+      checkPackage(join(terrain, e.id));
+    }
     const known = new Set(ENTRIES.map((e) => e.id));
     const other = readdirSync(terrain).filter(
       (n) => !known.has(n) && n !== "desktop.ini",
     );
     console.log(
-      `verified ${ENTRIES.length} packages, ${total} files; other entries under Terrain: ${other.join(", ") || "none"}`,
+      `verified ${ENTRIES.length} packages on the common profile, ${total} files; other entries under Terrain: ${other.join(", ") || "none"}`,
     );
   } else if (command === "demo")
     demo(resolve(arg("stage")), games(), resolve(arg("recovery")));

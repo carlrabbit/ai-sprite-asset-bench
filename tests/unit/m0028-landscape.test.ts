@@ -2,7 +2,14 @@
 // authored solids (10 cm cells). Production behaviour itself is verified by native production.
 
 import { beforeAll, describe, expect, test } from "bun:test";
+import {
+  AZIMUTH,
+  ELEVATION,
+  LATTICE_METRES,
+  PIXELS_PER_METRE,
+} from "../../productions/landscape/view";
 import { registerAuthorModule } from "../../src/author/load";
+import { validateProfile } from "../../src/preview/projection";
 
 interface Piece {
   readonly minCm: readonly [number, number, number];
@@ -71,6 +78,22 @@ function edge(id: string, side: "north" | "south" | "west" | "east"): string {
 }
 
 describe("M0028 landscape kit", () => {
+  test("the common view keeps 50 cm steps on whole pixels", () => {
+    const g = LATTICE_METRES;
+    const found = validateProfile(
+      {
+        pixelsPerUnit: PIXELS_PER_METRE,
+        elevation: ELEVATION,
+        azimuth: AZIMUTH,
+      },
+      { x: g, z: g, y: g },
+    );
+    expect(found.compatible).toBe(true);
+    expect(found.axes.x.integer).toEqual([11, -7]);
+    expect(found.axes.y?.integer).toEqual([0, -12]);
+    expect(found.axes.z.integer).toEqual([11, 7]);
+  });
+
   test("package identities are unique and path safe", () => {
     const ids = entries.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);

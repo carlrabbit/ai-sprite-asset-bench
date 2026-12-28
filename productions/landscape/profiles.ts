@@ -1,24 +1,15 @@
-// The common consumer profile (32 px/m, elevation 35, azimuth 315, world light, depth
-// [-16, 16] m) once per family, each with that family's physical ground maps (10 cm, metric
-// X/Z union projections of components; no traversal or sight meaning).
+// The common consumer profile (view.ts: hv05, world light, depth [-16, 16] m) once per family,
+// each with that family's physical ground maps (10 cm, metric X/Z union projections of
+// components; no traversal or sight meaning).
 
 import { production } from "ai-sprite-asset-bench/author";
+import { AZIMUTH, ELEVATION, LIGHTING, PIXELS_PER_METRE } from "./view";
 
 const VISUAL = {
-  elevation: 35,
-  views: [{ name: "front_right", azimuth: 315 }],
-  pixelsPerUnit: 32,
-  fps: 10,
-  depthRange: [-16, 16] as [number, number],
-  lightingSpace: "world" as const,
-  ambient: 0.5,
-  lights: [
-    {
-      direction: [-0.35, 0.8, 0.5] as [number, number, number],
-      intensity: 0.55,
-    },
-  ],
-  channels: ["color", "depth"] as ("color" | "depth")[],
+  elevation: ELEVATION,
+  views: [{ name: "front_right", azimuth: AZIMUTH }],
+  pixelsPerUnit: PIXELS_PER_METRE,
+  ...LIGHTING,
 };
 
 const profile = (key: string, maps: Record<string, readonly string[]>) =>

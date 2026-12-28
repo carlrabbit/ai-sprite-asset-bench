@@ -14,10 +14,11 @@ import { enlarge, loadPackage, sheet } from "./compose";
 import { EXPANSE, EXPANSE_TILES } from "./compositions";
 import { writePng } from "./png";
 import { BLOCK } from "./seams_control";
+import { AZIMUTH, ELEVATION, PIXELS_PER_METRE } from "./view";
 
-const BASIS = cameraBasis(315, 35);
-const PPU = 32;
-/** Two sprites rounded apart can differ by one pixel row of datum depth (0.045 m) on their own. */
+const BASIS = cameraBasis(AZIMUTH, ELEVATION);
+const PPU = PIXELS_PER_METRE;
+/** Two sprites rounded apart can differ by one pixel row of datum depth (0.039 m) on their own. */
 const PAIR_TOLERANCE_M = 0.05;
 
 interface Item {

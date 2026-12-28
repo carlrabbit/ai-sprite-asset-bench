@@ -7,15 +7,15 @@
 
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cameraBasis, dot, project } from "../../src/preview/camera";
+import { cameraBasis, dot, project, type Vec3 } from "../../src/preview/camera";
 import { drawText, textWidth } from "../../src/preview/font";
 import type { Rgba } from "../../src/preview/sheet";
 import { ENTRIES } from "./catalogue";
 import { COMPOSITIONS, type Composition, EXPANSE } from "./compositions";
 import { readPng, writePng } from "./png";
+import { AZIMUTH, ELEVATION, PIXELS_PER_METRE } from "./view";
 
-const BASIS = cameraBasis(315, 35);
-const PPU = 32;
+const PPU = PIXELS_PER_METRE;
 const BACKDROP = [30, 36, 44, 255] as const;
 
 /** The manifest fields the review tools read. */
@@ -52,7 +52,7 @@ interface Manifest {
   };
 }
 
-interface Sprite {
+export interface Sprite {
   readonly color: Rgba;
   readonly depth: Rgba;
   readonly offset: readonly [number, number];
@@ -109,26 +109,73 @@ const label = (image: Rgba, text: string, x: number, y: number, k = 1) =>
       image.data.set([235, 235, 225, 255], (py * image.width + px) * 4);
   });
 
-export function compose(root: string, scene: Composition) {
-  const items = scene.placements.map(([id, x, y, z]) => {
-    const sprite = loadPackage(root, id);
-    const at = project([x, y, z], [0, 0, 0], BASIS, PPU);
-    return {
-      sprite,
-      left: Math.round(at.x) + sprite.offset[0],
-      top: Math.round(at.y) + sprite.offset[1],
-      shift: dot([x, y, z], BASIS.C),
-    };
-  });
-  const x0 = Math.min(...items.map((i) => i.left)) - 8;
-  const y0 = Math.min(...items.map((i) => i.top)) - 8;
-  const width =
-    Math.max(...items.map((i) => i.left + i.sprite.color.width)) + 8 - x0;
-  const height =
-    Math.max(...items.map((i) => i.top + i.sprite.color.height)) + 8 - y0;
-  const out = canvas(width, height);
-  const nearest = new Float64Array(width * height).fill(-Infinity);
-  for (const { sprite, left, top, shift } of items) {
+/** Camera of a set of packages: what registration needs beside the sprites. */
+export interface ComposeView {
+  readonly pixelsPerUnit: number;
+  readonly elevation: number;
+}
+export const COMMON: ComposeView = { pixelsPerUnit: PPU, elevation: ELEVATION };
+
+export interface Item {
+  readonly sprite: Sprite;
+  /** Package origin, metres. */
+  readonly at: Vec3;
+}
+
+/** Where the sprite of a package at this origin lands, and the depth its origin adds. */
+export function place({ sprite, at }: Item, view: ComposeView) {
+  const basis = cameraBasis(AZIMUTH, view.elevation);
+  const p = project(at, [0, 0, 0], basis, view.pixelsPerUnit);
+  return {
+    sprite,
+    left: Math.round(p.x) + sprite.offset[0],
+    top: Math.round(p.y) + sprite.offset[1],
+    shift: dot(at, basis.C),
+  };
+}
+
+export interface Frame {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export function frameOf(
+  items: readonly Item[],
+  view: ComposeView,
+  padding: number,
+): Frame {
+  const placed = items.map((i) => place(i, view));
+  const x = Math.min(...placed.map((i) => i.left)) - padding;
+  const y = Math.min(...placed.map((i) => i.top)) - padding;
+  return {
+    x,
+    y,
+    width:
+      Math.max(...placed.map((i) => i.left + i.sprite.color.width)) +
+      padding -
+      x,
+    height:
+      Math.max(...placed.map((i) => i.top + i.sprite.color.height)) +
+      padding -
+      y,
+  };
+}
+
+/**
+ * The composition rule: registration by rounded origin, larger absolute depth wins, the first of
+ * equals stays. `depth` is -Infinity where no sprite covers.
+ */
+export function draw(
+  items: readonly Item[],
+  frame: Frame,
+  view: ComposeView,
+): { image: Rgba; depth: Float64Array } {
+  const out = canvas(frame.width, frame.height);
+  const nearest = new Float64Array(frame.width * frame.height).fill(-Infinity);
+  for (const item of items) {
+    const { sprite, left, top, shift } = place(item, view);
     const { color, depth, min, max } = sprite;
     for (let y = 0; y < color.height; y++)
       for (let x = 0; x < color.width; x++) {
@@ -137,13 +184,21 @@ export function compose(root: string, scene: Composition) {
         const q =
           (depth.data[i] as number) * 256 + (depth.data[i + 1] as number);
         const d = min + (q * (max - min)) / 65535 + shift;
-        const to = (top - y0 + y) * width + (left - x0 + x);
+        const to = (top - frame.y + y) * frame.width + (left - frame.x + x);
         if (d <= (nearest[to] as number)) continue;
         nearest[to] = d;
         out.data.set(color.data.subarray(i, i + 4), to * 4);
       }
   }
-  return out;
+  return { image: out, depth: nearest };
+}
+
+export function compose(root: string, scene: Composition) {
+  const items = scene.placements.map(([id, x, y, z]) => ({
+    sprite: loadPackage(root, id),
+    at: [x, y, z] as Vec3,
+  }));
+  return draw(items, frameOf(items, COMMON, 8), COMMON).image;
 }
 
 /** Labelled cells of equal size in rows, sprites bottom-centred. */
