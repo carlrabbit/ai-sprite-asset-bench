@@ -140,3 +140,12 @@ A2 results retained; profile recommendation not adopted. See docs/milestones/M00
 - One draw call per face lost the graphics context on the combined scene and read back blank without an error; draws are batched and blank captures now fail. All reported native figures come from the corrected renderer.
 - The A2 neighbourhood check in `measure.ts` could wrap rows; corrected. Two-pixel frame padding means A2 figures are unaffected.
 - No blocker. Outstanding decisions for planner and owner: whether to adopt a lattice profile (tf50 or hv05) or keep the current one; visual review of the crops. M0028 stays open.
+
+## Planner amendment M0028-A4
+Owner accepts hv05 and reusable calculator within M0028. A3-01 through A3-03 accepted as negative feasibility; conservative and hybrid rejected. See docs/milestones/M0028-A4-projection-adoption.md. Issue #41 tracks blank native capture separately. REV-01 remains pending.
+
+| ID | Outcome | Status |
+|---|---|---|
+| A4-01 | Durable projection search and validation module and CLI | pending |
+| A4-02 | Adopt hv05 and regenerate all 128 packages with native validation | pending |
+| A4-03 | Verified publication and preserved review evidence | pending |
