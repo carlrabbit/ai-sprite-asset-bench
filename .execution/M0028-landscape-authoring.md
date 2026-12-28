@@ -1,6 +1,6 @@
 # Execution obligation ledger — M0028
 Milestone: docs/milestones/M0028-landscape-authoring.md
-State: draft; publication authorization and executor mount confirmation outstanding.
+Planning review complete; owner authorized M0028 publication on 2026-12-28. Existing mount access is an executor preflight; all delivery obligations remain pending.
 
 | ID | Material outcome | Status | Result / blocker |
 |---|---|---|---|
