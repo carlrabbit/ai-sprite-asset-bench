@@ -3,6 +3,7 @@
 // the independently produced sprites and their joins, not a combined render.
 //
 //   bun productions/landscape/compose.ts --packages <dir of package directories> --out <new dir>
+//     [--before <M0028 packages>]   also the ground expanse as the first delivery could show it
 
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,7 +11,7 @@ import { cameraBasis, dot, project } from "../../src/preview/camera";
 import { drawText, textWidth } from "../../src/preview/font";
 import type { Rgba } from "../../src/preview/sheet";
 import { ENTRIES } from "./catalogue";
-import { COMPOSITIONS, type Composition } from "./compositions";
+import { COMPOSITIONS, type Composition, EXPANSE } from "./compositions";
 import { readPng, writePng } from "./png";
 
 const BASIS = cameraBasis(315, 35);
@@ -35,6 +36,15 @@ interface Manifest {
     }[];
   };
   readonly spatial: {
+    readonly samples: readonly {
+      readonly components: readonly {
+        readonly componentId: number;
+        readonly bounds: {
+          readonly min: readonly number[];
+          readonly max: readonly number[];
+        } | null;
+      }[];
+    }[];
     readonly maps: readonly {
       readonly name: string;
       readonly entries: readonly { readonly path: string | null }[];
@@ -216,6 +226,23 @@ if (import.meta.main) {
     writePng(join(out, `composition_${scene.name}.png`), image);
     writePng(join(out, `composition_${scene.name}_x2.png`), enlarge(image, 2));
     console.log(scene.name, image.width, image.height);
+  }
+  if (process.argv.includes("--before")) {
+    // The first delivery had two variants per material and one interior per straight transition:
+    // the same layout and selection, folded onto those identities.
+    const image = compose(arg("before"), {
+      ...EXPANSE,
+      placements: EXPANSE.placements.map(([id, x, y, z]) => [
+        id
+          .replace(/^(ground_[a-z]+)_c$/, "$1_a")
+          .replace(/^(ground_[a-z]+)_d$/, "$1_b")
+          .replace(/(_r\d+)_b$/, "$1"),
+        x,
+        y,
+        z,
+      ]),
+    });
+    writePng(join(out, "composition_ground_expanse_before.png"), image);
   }
   const groups: Record<string, (family: string, id: string) => boolean> = {
     ground: (f, id) => f === "ground" && id.startsWith("ground_"),

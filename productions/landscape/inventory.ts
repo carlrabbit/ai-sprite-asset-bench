@@ -186,7 +186,8 @@ nothing if neither copy verifies.
 Raster seam evidence (see \`RASTER-SEAMS.md\`):
 
 \`\`\`powershell
-bun run asset -- batch --file <jobs for productions/landscape/seams_control.ts>
+bun productions/landscape/batch.ts --control --out .tmp/control --jobs .tmp/control.json
+bun run asset -- batch --file .tmp/control.json
 bun productions/landscape/seams.ts --packages .tmp/stage --control .tmp/control --out .tmp/review
 \`\`\`
 

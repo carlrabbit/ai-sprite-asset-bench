@@ -17,8 +17,8 @@ import { BLOCK } from "./seams_control";
 
 const BASIS = cameraBasis(315, 35);
 const PPU = 32;
-/** Above the depth error a half pixel of origin rounding can cause (0.023 m), below one side row. */
-const TOLERANCE_M = 0.035;
+/** Two sprites rounded apart can differ by one pixel row of datum depth (0.045 m) on their own. */
+const PAIR_TOLERANCE_M = 0.05;
 
 interface Item {
   readonly root: string;
@@ -32,8 +32,41 @@ interface Raster {
   readonly height: number;
   readonly color: Uint8Array;
   readonly depth: Float64Array;
+  /**
+   * 1 where the winning sprite pixel is a side face: the ray through it crosses the ground datum
+   * y = 0 outside the sprite's produced footprint, so it cannot be that tile's top. Decided on the
+   * sprite's own lattice; no depth tolerance is involved.
+   */
+  readonly side: Uint8Array;
   /** Number of sprites covering each pixel. */
   readonly layers: Uint8Array;
+}
+
+/** Ground position [x, z] seen through the centre of a pixel relative to the origin. */
+function datum(px: number, py: number): [number, number] {
+  const u = (px + 0.5) / PPU;
+  const v = -(py + 0.5) / PPU;
+  const d = (-v * BASIS.U[1]) / BASIS.C[1];
+  return [
+    u * BASIS.R[0] + v * BASIS.U[0] + d * BASIS.C[0],
+    u * BASIS.R[2] + v * BASIS.U[2] + d * BASIS.C[2],
+  ];
+}
+
+/** Produced x and z extent of a package around its origin, metres. */
+function footprint(item: Item): [[number, number], [number, number]] {
+  const bounds = loadPackage(
+    item.root,
+    item.id,
+  ).manifest.spatial.samples[0]?.components.find(
+    (c) => c.componentId === 1,
+  )?.bounds;
+  if (!bounds) throw new Error(`${item.id}: no produced bounds`);
+  const axis = (i: number): [number, number] => [
+    bounds.min[i] as number,
+    bounds.max[i] as number,
+  ];
+  return [axis(0), axis(2)];
 }
 
 /** `shift` is the common fractional pixel position of the scene origin. */
@@ -41,17 +74,27 @@ function raster(
   items: readonly Item[],
   shift: readonly [number, number],
   frame: { x: number; y: number; width: number; height: number },
+  /**
+   * Candidate consumer remedy, measured only: move each sprite's depth along the ground plane by
+   * the same rounding that moved its pixels.
+   */
+  snapDepth = false,
 ): Raster {
   const { width, height } = frame;
   const color = new Uint8Array(width * height * 4);
   const depth = new Float64Array(width * height).fill(-Infinity);
   const layers = new Uint8Array(width * height);
+  const side = new Uint8Array(width * height);
   for (const item of items) {
     const sprite = loadPackage(item.root, item.id);
     const p = project(item.at, [0, 0, 0], BASIS, PPU);
     const left = Math.round(p.x + shift[0]) + sprite.offset[0] - frame.x;
     const top = Math.round(p.y + shift[1]) + sprite.offset[1] - frame.y;
-    const lift = dot(item.at, BASIS.C);
+    const rounded = Math.round(p.y + shift[1]) - (p.y + shift[1]);
+    const lift =
+      dot(item.at, BASIS.C) +
+      (snapDepth ? ((rounded / PPU) * BASIS.U[1]) / BASIS.C[1] : 0);
+    const [bx, bz] = footprint(item);
     for (let y = 0; y < sprite.color.height; y++)
       for (let x = 0; x < sprite.color.width; x++) {
         const i = (y * sprite.color.width + x) * 4;
@@ -62,19 +105,18 @@ function raster(
         const q =
           (sprite.depth.data[i] as number) * 256 +
           (sprite.depth.data[i + 1] as number);
-        const d = sprite.min + (q * (sprite.max - sprite.min)) / 65535 + lift;
+        const local = sprite.min + (q * (sprite.max - sprite.min)) / 65535;
+        const d = local + lift;
         layers[to] = (layers[to] as number) + 1;
         if (d <= (depth[to] as number)) continue;
         depth[to] = d;
+        const [gx, gz] = datum(x + sprite.offset[0], y + sprite.offset[1]);
+        side[to] = gx < bx[0] || gx > bx[1] || gz < bz[0] || gz > bz[1] ? 1 : 0;
         color.set(sprite.color.data.subarray(i, i + 4), to * 4);
       }
   }
-  return { width, height, color, depth, layers };
+  return { width, height, color, depth, side, layers };
 }
-
-/** Depth of the ground datum y = 0 seen through the centre of pixel row `row`. */
-const datumDepth = (row: number, shiftY: number) =>
-  (((row + 0.5 - shiftY) / PPU) * BASIS.U[1]) / BASIS.C[1];
 
 /** Pixel centre lies on the datum inside [x0,x1] x [z0,z1] metres, shrunk by `margin` pixels. */
 function inside(
@@ -100,6 +142,10 @@ interface Tally {
   uncovered: number;
   /** The winner lies below the ground datum: an exposed side face. */
   side: number;
+  /** Exposed: side pixels that only one sprite covers. */
+  sideAlone: number;
+  /** Depth winner: side pixels that beat another sprite's pixel. */
+  sideOverOther: number;
   /** Covered by two or more sprites. */
   overlap: number;
   /** Winner depth differs from the reference by more than the tolerance. */
@@ -111,6 +157,8 @@ const zero = (): Tally => ({
   pixels: 0,
   uncovered: 0,
   side: 0,
+  sideAlone: 0,
+  sideOverOther: 0,
   overlap: 0,
   depth: 0,
   color: 0,
@@ -140,16 +188,17 @@ function classify(
         mark([255, 0, 255]);
         continue;
       }
-      const below =
-        (out.depth[to] as number) < datumDepth(py, shift[1]) - TOLERANCE_M;
-      if (below) {
+      if (out.side[to]) {
         tally.side++;
-        mark([0, 255, 255]);
+        if (out.layers[to] === 1) tally.sideAlone++;
+        else tally.sideOverOther++;
+        // cyan: nothing else covers it; yellow: it won over another sprite's pixel.
+        mark(out.layers[to] === 1 ? [0, 255, 255] : [255, 230, 0]);
       }
       if (!reference) continue;
       if (
         Math.abs((out.depth[to] as number) - (reference.depth[to] as number)) >
-        TOLERANCE_M
+        PAIR_TOLERANCE_M
       )
         tally.depth++;
       if (
@@ -210,13 +259,17 @@ if (import.meta.main) {
   const frame = { x: -112, y: -80, width: 224, height: 176 };
   const block = [-2, 2, -2, 2] as const;
 
-  // The geometry statement the comparison rests on, from the produced packages' own frames.
+  // The geometry statement the comparison rests on: produced component bounds at the placements,
+  // and the projected origins.
+  const placedXZ = (t: Item) =>
+    footprint(t).map((axis, n) => axis.map((v) => v + (t.at[n * 2] as number)));
   const offsets = tiles.map((t) => {
     const p = project(t.at, [0, 0, 0], BASIS, PPU);
     return {
       id: t.id,
       originPx: [p.x, p.y],
       sprite: loadPackage(packages, t.id).offset,
+      placedXZ: placedXZ(t),
     };
   });
 
@@ -276,6 +329,17 @@ if (import.meta.main) {
   }
   writePng(join(out, "seams_crops.png"), sheet(crops, 3));
 
+  const snapped = zero();
+  for (const { shift } of phases)
+    classify(
+      raster(tiles, shift, frame, true),
+      frame,
+      shift,
+      block,
+      snapped,
+      raster(combined, shift, frame, true),
+    );
+
   // The larger composition at its own placement: there is no combined reference, only coverage.
   const items: Item[] = EXPANSE.placements.map(([id, x, y, z]) => ({
     root: packages,
@@ -293,20 +357,34 @@ if (import.meta.main) {
     expanse,
   );
   writePng(join(out, "seams_expanse_marked.png"), marked);
+  const expanseSnapped = zero();
+  classify(
+    raster(items, [0, 0], big, true),
+    big,
+    [0, 0],
+    [-half[0], half[0], -half[1], half[1]],
+    expanseSnapped,
+  );
 
   const report = {
     pixelsPerMetre: PPU,
-    toleranceMetres: TOLERANCE_M,
+    toleranceMetres: { againstCombined: PAIR_TOLERANCE_M },
     tileOrigins: offsets,
     sharedLatticeControl: exact,
     independentPlacementSweep: {
       phases: phases.length,
       total: sweep,
       phasesWithoutUncovered: phases.filter((p) => !p.tally.uncovered).length,
+      phasesWithoutSide: phases.filter((p) => !p.tally.side).length,
       maxUncovered: Math.max(...phases.map((p) => p.tally.uncovered)),
       maxSide: Math.max(...phases.map((p) => p.tally.side)),
     },
     expanse,
+    measuredConsumerRemedy: {
+      name: "depth moved with the rounded pixel position",
+      sweep: snapped,
+      expanse: expanseSnapped,
+    },
   };
   writeFileSync(
     join(out, "seams.json"),

@@ -2,6 +2,8 @@
 //
 //   bun productions/landscape/batch.ts --out <staging dir> --jobs <jobs.json> [--only id,id]
 //   bun run asset -- batch --file <jobs.json>
+//
+// `--control` writes the jobs of the disposable raster control (`seams_control.ts`) instead.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { ENTRIES } from "./catalogue";
@@ -15,27 +17,34 @@ const jobs = arg("jobs");
 if (!out || !jobs) throw new Error("--out and --jobs are required");
 const only = arg("only")?.split(",");
 mkdirSync(out, { recursive: true });
+const control = process.argv.includes("--control");
+const wanted = control
+  ? ["a", "b", "c", "d"].map((v) => ({ id: `control_${v}`, family: "ground" }))
+  : ENTRIES;
+const source = control ? "seams_control.ts" : "assets.ts";
 writeFileSync(
   jobs,
   `${JSON.stringify(
     {
-      jobs: ENTRIES.filter((e) => !only || only.includes(e.id)).map((e) => ({
-        id: e.id,
-        args: [
-          "--source",
-          "productions/landscape/assets.ts",
-          "--asset",
-          e.id,
-          "--workspace",
-          "productions",
-          "--profile-source",
-          "productions/landscape/profiles.ts",
-          "--profile",
-          e.family,
-          "--out",
-          `${out}/${e.id}`,
-        ],
-      })),
+      jobs: wanted
+        .filter((e) => !only || only.includes(e.id))
+        .map((e) => ({
+          id: e.id,
+          args: [
+            "--source",
+            `productions/landscape/${source}`,
+            "--asset",
+            e.id,
+            "--workspace",
+            "productions",
+            "--profile-source",
+            "productions/landscape/profiles.ts",
+            "--profile",
+            e.family,
+            "--out",
+            `${out}/${e.id}`,
+          ],
+        })),
     },
     null,
     1,
