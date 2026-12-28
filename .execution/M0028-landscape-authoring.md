@@ -87,3 +87,12 @@ Review not accepted pending correction. See docs/milestones/M0028-A1-delivery-co
 - Package recovery depends on reusing the same `--recovery` directory
   (`.tmp/recovery`); it holds nothing unresolved now.
 - Regeneration commands: productions/landscape/INVENTORY.md.
+
+## Planner amendment M0028-A2
+Delivery remains open pending raster composition feasibility investigation. See docs/milestones/M0028-A2-raster-composition-investigation.md. Production parameters may change following owner selection; existing published packages must not be replaced during investigation.
+
+| ID | Outcome | Status |
+|---|---|---|
+| A2-01 | Correct seam measurement and native references | pending |
+| A2-02 | Lattice-compatible profile feasibility | pending |
+| A2-03 | Alternatives and recommended composition contract | pending |
