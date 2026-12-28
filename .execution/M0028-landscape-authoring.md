@@ -12,7 +12,7 @@ Delivered 2026-12-28 from planning baseline 00386526. Production source revision
 | AC-05 | Native schema 3 packages and physical metadata | done | 106 packages on the common profile; covered depth -3.459..4.618 m inside [-16, 16]; coverage, references and profile checked per package; component maps and support regions inspected. |
 | AC-06 | Authorized publication, digest verification and safe replacement | done | 106 packages (573 files) published and verified through the G: mount; second publish unchanged; disposable-package replacement, rejection and recovery passed. Cloud sync completion not verified. |
 | DOC-01 | Maintained inventory, regeneration and textual evidence | done | productions/landscape/INVENTORY.md (generated); commands below. |
-| REV-01 | Planner technical and owner visual review | pending | Evidence at Review/SpriteBench/M0028. |
+| REV-01 | Planner technical and owner visual review | pending | Evidence at Review/SpriteBench/M0028, updated for A1. |
 
 ## Implementation facts and deviations
 Sources: `productions/landscape/` (kit, ground, landform, constructed, vegetation, catalogue,
@@ -61,6 +61,29 @@ Review not accepted pending correction. See docs/milestones/M0028-A1-delivery-co
 
 | ID | Outcome | Status | Evidence |
 |---|---|---|---|
-| A1-01 | Appearance continuity and larger composition | pending | |
-| A1-02 | Interruption-safe publication recovery | pending | |
-| A1-03 | Raster seam characterization | pending | |
+| A1-01 | Appearance continuity and larger composition | done | One field per material with four 2 m phase windows (a b / c d equals the 4 m tile; other adjacencies are seam tolerant, not continuous); two gravel windows; second interiors for three straight transitions; phased cliff and plateau tops and one more plateau block. 28 x 24 m `ground_expanse` with before/after. Visual acceptance is REV-01. |
+| A1-02 | Interruption-safe publication recovery | done | Recovery copy is created atomically and verified, restored before any retry, kept until the mounted destination verifies; receipt written last; nothing changes if neither copy verifies. 7 unit tests; mounted demonstration with a real process exit mid-copy on `_m0028_disposable`. |
+| A1-03 | Raster seam characterization | done | productions/landscape/RASTER-SEAMS.md. Cause: rounded sprite origins. Shared-lattice control 0 defects; delivered tiles 0 uncovered, exposed side and depth-winner pixels within 1 px of joins. Not fixed; remedies reported. |
+
+### A1 results (2026-12-28)
+
+- Packages: 128 (22 new identities). 111 sealed from `8a91418c10aeea966b77fa868241b9c05f197620`, 17
+  unchanged packages retained as published from `897bc8c5`. Two full productions of all 128
+  packages gave byte-identical native files.
+- Mounted publication: 89 replaced, 22 published, 17 unchanged; 128 packages, 683 files verified, no
+  other entries under Terrain; second publish 128 unchanged. Review folder: 29 files, digests verified.
+- `bun run check:static`: pass, 677 unit tests, catalog 70 records.
+- No framework, library or profile change. Cloud sync completion and M063 behaviour not verified.
+
+### A1 deviations and limitations
+
+- Ground colour features changed to divide 2 m (earth, sand, basalt, grass, soil face), and the
+  separate B palettes were removed, so 111 packages changed, including constructed ground and
+  vegetation that share the grass finish.
+- The field is not periodic: only the a-d block is exactly continuous.
+- Four windows per material and one shape per corner transition still repeat over large areas.
+- Raster seams remain (A1-03). Surfaces with nothing behind them were not measured.
+- The review folder is replaced without a recovery copy (it is regenerable); A1-02 covers packages.
+- Package recovery depends on reusing the same `--recovery` directory
+  (`.tmp/recovery`); it holds nothing unresolved now.
+- Regeneration commands: productions/landscape/INVENTORY.md.
