@@ -38,6 +38,8 @@ interface Raster {
    * sprite's own lattice; no depth tolerance is involved.
    */
   readonly side: Uint8Array;
+  /** 1 where any sprite offers a top surface pixel, whether or not it wins. */
+  readonly top: Uint8Array;
   /** Number of sprites covering each pixel. */
   readonly layers: Uint8Array;
 }
@@ -85,6 +87,7 @@ function raster(
   const depth = new Float64Array(width * height).fill(-Infinity);
   const layers = new Uint8Array(width * height);
   const side = new Uint8Array(width * height);
+  const topCandidates = new Uint8Array(width * height);
   for (const item of items) {
     const sprite = loadPackage(item.root, item.id);
     const p = project(item.at, [0, 0, 0], BASIS, PPU);
@@ -108,14 +111,17 @@ function raster(
         const local = sprite.min + (q * (sprite.max - sprite.min)) / 65535;
         const d = local + lift;
         layers[to] = (layers[to] as number) + 1;
+        // Every candidate is classified, winner or not.
+        const [gx, gz] = datum(x + sprite.offset[0], y + sprite.offset[1]);
+        const isSide = gx < bx[0] || gx > bx[1] || gz < bz[0] || gz > bz[1];
+        if (!isSide) topCandidates[to] = 1;
         if (d <= (depth[to] as number)) continue;
         depth[to] = d;
-        const [gx, gz] = datum(x + sprite.offset[0], y + sprite.offset[1]);
-        side[to] = gx < bx[0] || gx > bx[1] || gz < bz[0] || gz > bz[1] ? 1 : 0;
+        side[to] = isSide ? 1 : 0;
         color.set(sprite.color.data.subarray(i, i + 4), to * 4);
       }
   }
-  return { width, height, color, depth, side, layers };
+  return { width, height, color, depth, side, top: topCandidates, layers };
 }
 
 /** Pixel centre lies on the datum inside [x0,x1] x [z0,z1] metres, shrunk by `margin` pixels. */
@@ -142,10 +148,10 @@ interface Tally {
   uncovered: number;
   /** The winner lies below the ground datum: an exposed side face. */
   side: number;
-  /** Exposed: side pixels that only one sprite covers. */
-  sideAlone: number;
-  /** Depth winner: side pixels that beat another sprite's pixel. */
-  sideOverOther: number;
+  /** Coverage defect: a side wins where no sprite offers a top pixel. */
+  sideNoTop: number;
+  /** Depth-selection defect: a side wins although a top pixel was available. */
+  sideOverTop: number;
   /** Covered by two or more sprites. */
   overlap: number;
   /** Winner depth differs from the reference by more than the tolerance. */
@@ -157,8 +163,8 @@ const zero = (): Tally => ({
   pixels: 0,
   uncovered: 0,
   side: 0,
-  sideAlone: 0,
-  sideOverOther: 0,
+  sideNoTop: 0,
+  sideOverTop: 0,
   overlap: 0,
   depth: 0,
   color: 0,
@@ -190,10 +196,10 @@ function classify(
       }
       if (out.side[to]) {
         tally.side++;
-        if (out.layers[to] === 1) tally.sideAlone++;
-        else tally.sideOverOther++;
-        // cyan: nothing else covers it; yellow: it won over another sprite's pixel.
-        mark(out.layers[to] === 1 ? [0, 255, 255] : [255, 230, 0]);
+        if (out.top[to]) tally.sideOverTop++;
+        else tally.sideNoTop++;
+        // cyan: no top pixel exists there; yellow: a top pixel lost to it.
+        mark(out.top[to] ? [255, 230, 0] : [0, 255, 255]);
       }
       if (!reference) continue;
       if (

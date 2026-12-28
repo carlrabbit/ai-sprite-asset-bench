@@ -91,8 +91,26 @@ Review not accepted pending correction. See docs/milestones/M0028-A1-delivery-co
 ## Planner amendment M0028-A2
 Delivery remains open pending raster composition feasibility investigation. See docs/milestones/M0028-A2-raster-composition-investigation.md. Production parameters may change following owner selection; existing published packages must not be replaced during investigation.
 
-| ID | Outcome | Status |
-|---|---|---|
-| A2-01 | Correct seam measurement and native references | pending |
-| A2-02 | Lattice-compatible profile feasibility | pending |
-| A2-03 | Alternatives and recommended composition contract | pending |
+| ID | Outcome | Status | Evidence |
+|---|---|---|---|
+| A2-01 | Correct seam measurement and native references | done | seams.ts tracks top and side candidates separately (baseline selection defects 1428 sweep / 448 expanse; the earlier 2003 / 757 were inflated). productions/raster_lab compares composed parts with native combined renders, silhouettes included. |
+| A2-02 | Lattice-compatible profile feasibility | done | Required lattice: 1 m horizontal at one origin height in the delivered compositions. Eight profiles measured natively. Exact vertical steps always allow pixel-centre ties (proof in the report). |
+| A2-03 | Alternatives and recommended composition contract | done | productions/raster_lab/RASTER-COMPOSITION.md recommends 24√2 ppm, asin(7/12) elevation, 0.5 m horizontal grid. Not adopted: planner/owner decision. |
+
+### A2 results
+
+- Connected ground and escarpment: 1 differing pixel with the recommended profile, 33 623 today.
+- Whole Hii: 156 -> 32 differing pixels per 1000; remaining gross differences come from free or overlapping placements.
+- Higher resolution does not remove the seams. Depth-consistent placement removes only selection defects.
+
+### A2 limitations
+
+- The recommended profile has no vertical lattice. Joining terrain across origin heights needs v10 (about twice the pixels) or hv05 (39.5 degree elevation), both with a few tie pixels.
+- Finite set of scenes and positions; no proof for arbitrary placement. Conservative coverage and supplementary surface data were not prototyped.
+- No consumer code was available to check that it reads scale and elevation from the manifest or adds the camera after rounding.
+- Evidence is in Review/SpriteBench/M0028/A2 with its own SHA256SUMS. A later `publish.ts review` replaces the parent folder and would drop it. Cloud sync completion not verified.
+- check:static passed (682 tests). No published terrain package or production contract changed.
+
+### A2 proposed next implementation
+
+Owner decides the vertical-join requirement and accepts the look. Then adopt the profile in productions/landscape/profiles.ts, re-produce all 128 packages, re-run the lab and publish.
