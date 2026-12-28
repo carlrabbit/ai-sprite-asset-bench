@@ -48,6 +48,7 @@ import {
   isParticle,
   resolveSelection,
 } from "./particles";
+import { projection } from "./projection";
 import {
   ReferenceTopicError,
   TOPICS,
@@ -590,6 +591,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         }
         return ok(io, summarize(a, cmd === "inspect" || has(p, "detail")));
       }
+      case "projection":
+        return ok(io, projection(p));
       case "catalog": {
         const sub = p.positional[1];
         const root = resolve(

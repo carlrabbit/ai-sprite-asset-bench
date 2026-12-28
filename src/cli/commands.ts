@@ -368,6 +368,62 @@ export const COMMANDS: readonly CommandDef[] = [
     examples: ["batch --file .tmp/jobs.json"],
   },
   {
+    name: "projection",
+    group: "Resolution (pure)",
+    summary:
+      "find or check scales and elevations that keep placement steps on whole pixels",
+    usage: [
+      "projection search --ppu <n> --ppu-deviation <n> --elevation <deg> --elevation-deviation <deg> --azimuth <deg> --step <m> [--step-vertical <m>]",
+      "projection validate --ppu <n> --elevation <deg> --azimuth <deg> --step <m> [--step-vertical <m>]",
+    ],
+    options: [
+      opt("ppu", "pixels per metre (search: the desired value)", "<n>"),
+      opt(
+        "elevation",
+        "camera elevation in degrees (search: desired)",
+        "<deg>",
+      ),
+      opt("azimuth", "camera azimuth in degrees (search: desired)", "<deg>"),
+      opt("step", "horizontal placement interval of X and Z, metres", "<m>"),
+      opt("step-x", "interval along X, overriding --step", "<m>"),
+      opt("step-z", "interval along Z, overriding --step", "<m>"),
+      opt("step-vertical", "interval along Y; omit when not required", "<m>"),
+      opt(
+        "ppu-deviation",
+        "search: largest |scale - desired|; 0 fixes it",
+        "<n>",
+      ),
+      opt(
+        "elevation-deviation",
+        "search: largest deviation; 0 fixes it",
+        "<deg>",
+      ),
+      opt(
+        "azimuth-deviation",
+        "search: largest deviation (default 0: fixed)",
+        "<deg>",
+      ),
+      opt(
+        "limit",
+        "search: candidates returned (default 20, 0 = all); the total is always reported",
+        "<n>",
+      ),
+      opt(
+        "tolerance",
+        "largest residual in pixels (default 1e-9, at most 1e-6)",
+        "<px>",
+      ),
+    ],
+    notes: [
+      "Compatibility means sprite origins land on whole pixels. It does not promise seam free rasterization; see docs/PROJECTION.md.",
+      "An empty search is {ok:true, search:{status:'none'}}; invalid input is an error with exit status 2.",
+    ],
+    examples: [
+      "projection search --ppu 32 --ppu-deviation 4 --elevation 35 --elevation-deviation 6 --azimuth 315 --step 0.5 --step-vertical 0.5",
+      "projection validate --ppu 31.112698372208094 --elevation 39.52119635864218 --azimuth 315 --step 0.5 --step-vertical 0.5",
+    ],
+  },
+  {
     name: "reference",
     group: "Help",
     summary: "authoring reference topics from this checkout's documents",
