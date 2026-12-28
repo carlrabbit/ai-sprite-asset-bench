@@ -2,6 +2,8 @@
 // produced packages: [package id, x, y, z] in metres (package origin). They are examples of reuse,
 // not complete landscapes, and are composed from the delivered sprites by `compose.ts`.
 
+import { cellHash } from "../../src/authoring/rng";
+
 export type Placement = readonly [id: string, x: number, y: number, z: number];
 
 export interface Composition {
@@ -10,9 +12,23 @@ export interface Composition {
   readonly placements: readonly Placement[];
 }
 
+/** The consumer's selection: a seeded hash of the tile position among the published variants. */
+export function chosen(id: string, x: number, z: number): string {
+  const h = cellHash(2029, x, z);
+  const uniform = /^(ground_(earth|sand|basalt|grass))_[a-d]$/.exec(id);
+  if (uniform) return `${uniform[1]}_${"abcd"[h % 4]}`;
+  if (id === "ground_gravel_a") return `ground_gravel_${"ab"[h % 2]}`;
+  if (/^(earth_sand|sand_basalt|earth_grass)_straight_r\d+$/.test(id))
+    return h % 2 ? `${id}_b` : id;
+  return id;
+}
+
 /** Ground rows of 2 m tiles: `z` is the row centre, `x0` the first tile centre. */
 const row = (z: number, x0: number, ids: readonly string[]): Placement[] =>
-  ids.map((id, i): Placement => [id, x0 + 2 * i, 0, z]);
+  ids.map((id, i): Placement => {
+    const x = x0 + 2 * i;
+    return [chosen(id, x, z), x, 0, z];
+  });
 
 const E = "ground_earth_a";
 const F = "ground_earth_b";
@@ -36,7 +52,7 @@ export const HII: Composition = {
     // Square blocks continue the escarpment top; free-standing masses end it irregularly.
     ["plateau_200", -7.6, 0, -7.6],
     ["plateau_fill_200", -4, 0, -8],
-    ["plateau_fill_200", 0, 0, -8],
+    ["plateau_fill_200_b", 0, 0, -8],
     ["plateau_fill_200", 4, 0, -8],
     ["plateau_200", 7.6, 0, -7.8],
     ...row(-1, -9, [E, F, G, "earth_grass_straight_r180", E, F, E, G, H, E]),
@@ -220,4 +236,65 @@ export const CONNECTIONS: Composition = {
   ],
 };
 
-export const COMPOSITIONS = [HII, COAST, KOELE, CONNECTIONS];
+/** Vertex columns and rows of the expanse: 14 x 12 tiles of 2 m. */
+export const EXPANSE_TILES = { x: 14, z: 12 } as const;
+
+/** Material at a tile corner (vertex) of the expanse; earth elsewhere. */
+const vertex = (i: number, k: number): "earth" | "grass" | "sand" => {
+  const within = (cx: number, cz: number, rx: number, rz: number) =>
+    ((i - cx) / rx) ** 2 + ((k - cz) / rz) ** 2 <= 1;
+  if (within(4, 3.5, 3.2, 2.6) || within(6, 4.5, 2.4, 2.2)) return "grass";
+  if (within(10.5, 9, 3.2, 2.4) || k >= 11) return "sand";
+  return "earth";
+};
+
+/**
+ * Tile for four corner materials [north-west, north-east, south-east, south-west], following the
+ * turns of the published transition tiles.
+ */
+export function tileFor(corners: readonly string[]): string {
+  const other = corners.find((c) => c !== "earth");
+  if (!other) return "ground_earth_a";
+  if (corners.some((c) => c !== "earth" && c !== other))
+    throw new Error(`three materials meet: ${corners}`);
+  const at = corners.map((c) => (c === "earth" ? "a" : "b")).join("");
+  const pair = `earth_${other}`;
+  const found: Record<string, string> = {
+    bbbb: `ground_${other}_a`,
+    baab: `${pair}_straight_r0`,
+    aabb: `${pair}_straight_r90`,
+    abba: `${pair}_straight_r180`,
+    bbaa: `${pair}_straight_r270`,
+    baaa: `${pair}_corner_r0`,
+    aaab: `${pair}_corner_r90`,
+    aaba: `${pair}_corner_r180`,
+    abaa: `${pair}_corner_r270`,
+    abbb: `${pair}_inner_r0`,
+    bbba: `${pair}_inner_r90`,
+    bbab: `${pair}_inner_r180`,
+    babb: `${pair}_inner_r270`,
+  };
+  const id = found[at];
+  if (!id) throw new Error(`no tile for diagonal corners ${at}`);
+  return id;
+}
+
+/** A continuous ground of independent tiles: two material regions in red earth. */
+export const EXPANSE: Composition = {
+  name: "ground_expanse",
+  brief: "28 x 24 m of earth, grass and sand from independent 2 m tiles",
+  placements: Array.from({ length: EXPANSE_TILES.z }, (_, k) =>
+    Array.from({ length: EXPANSE_TILES.x }, (_, i): Placement => {
+      const id = tileFor([
+        vertex(i, k),
+        vertex(i + 1, k),
+        vertex(i + 1, k + 1),
+        vertex(i, k + 1),
+      ]);
+      const [x, z] = [2 * i - 13, 2 * k - 11];
+      return [chosen(id, x, z), x, 0, z];
+    }),
+  ).flat(),
+};
+
+export const COMPOSITIONS = [HII, COAST, KOELE, CONNECTIONS, EXPANSE];

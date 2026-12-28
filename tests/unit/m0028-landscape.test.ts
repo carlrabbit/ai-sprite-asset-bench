@@ -100,6 +100,34 @@ describe("M0028 landscape kit", () => {
     for (const [a, sa, b, sb] of pairs) expect(edge(a, sa)).toBe(edge(b, sb));
   });
 
+  test("second interiors differ inside and keep the same edges", () => {
+    const second = entries.filter((e) => /_straight_r\d+_b$/.test(e.id));
+    expect(second.length).toBe(12);
+    for (const { id } of second) {
+      const base = id.slice(0, -2);
+      for (const side of ["north", "south", "west", "east"] as const)
+        expect(edge(id, side)).toBe(edge(base, side));
+      const layout = (name: string) =>
+        JSON.stringify([...solid(name).cells].sort());
+      expect(layout(id)).not.toBe(layout(base));
+    }
+  });
+
+  test("neighbouring tiles of the ground expanse share every edge", async () => {
+    const { EXPANSE, EXPANSE_TILES } = await import(
+      "../../productions/landscape/compositions"
+    );
+    const at = (i: number, k: number) =>
+      EXPANSE.placements[k * EXPANSE_TILES.x + i]?.[0] as string;
+    for (let k = 0; k < EXPANSE_TILES.z; k++)
+      for (let i = 0; i < EXPANSE_TILES.x; i++) {
+        if (i + 1 < EXPANSE_TILES.x)
+          expect(edge(at(i, k), "east")).toBe(edge(at(i + 1, k), "west"));
+        if (k + 1 < EXPANSE_TILES.z)
+          expect(edge(at(i, k), "south")).toBe(edge(at(i, k + 1), "north"));
+      }
+  });
+
   test("joining sides of escarpment sections carry the identical cross section", () => {
     const section = (id: string, x: number) =>
       [...solid(id).cells.keys()]

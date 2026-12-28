@@ -110,6 +110,8 @@ export interface CliffSpec {
   readonly seed: number;
   /** Turned to face -X (runs along Z), as a separate configuration. */
   readonly facingWest?: boolean;
+  /** Appearance window: [x, z] of the origin in the plateau patch and finish fields, cm. */
+  readonly phaseCm?: readonly [number, number];
 }
 
 /** The stepped path of `path` modules: ten treads of 30 x 20 cm, 200 cm wide, ascending to -Z. */
@@ -126,6 +128,7 @@ const pathHeight = (z: number): number => {
 export function cliffAsset(spec: CliffSpec) {
   const form = spec.form ?? "straight";
   const height = (spec.heightCm ?? 200) / 10;
+  const [px, pz] = spec.phaseCm ?? [0, 0];
   const section: Section = height === 30 ? CLIFF.tallFace : CLIFF.face;
   const face = new Mass();
   const upper = new Mass();
@@ -187,13 +190,13 @@ export function cliffAsset(spec: CliffSpec) {
         const surface = !occupied(x, y + 1, z);
         if (inPath && z >= -18 && z < PATH.foot / 10) {
           // Tread body: earth treads, basalt risers.
-          path.set(x, y, z, "earthB", "stratumMid");
+          path.set(x, y, z, "earth", "stratumMid");
           continue;
         }
         const cap = y >= height - 2;
         const top = surface
           ? y === height - 1
-            ? plateauTop(x, z)
+            ? plateauTop(x + px / 10, z + pz / 10)
             : "ledge"
           : "stratum";
         const side = cap ? "cap" : "stratum";
@@ -227,7 +230,8 @@ export function cliffAsset(spec: CliffSpec) {
   if (spec.facingWest)
     for (const mass of [face, upper, apron, path, rubble]) turnWest(mass);
 
-  const built = (mass: Mass, prefix: string) => mass.build(prefix, cliffFinish);
+  const built = (mass: Mass, prefix: string) =>
+    mass.build(prefix, cliffFinish, spec.phaseCm);
   const children = [
     component(spec.name, "rockface", built(face, "f")),
     component(spec.name, "plateau", built(upper, "u")),
@@ -314,6 +318,8 @@ export interface ShelfSpec {
   readonly straightFront?: boolean;
   /** Square, edge-to-edge mass that continues a plateau behind the escarpment. */
   readonly square?: boolean;
+  /** Appearance window: [x, z] of the origin in the plateau patch and finish fields, cm. */
+  readonly phaseCm?: readonly [number, number];
 }
 
 /**
@@ -325,6 +331,8 @@ export function shelfAsset(spec: ShelfSpec) {
   const hx = spec.widthCm / 20;
   const hz = spec.depthCm / 20;
   const height = spec.heightCm / 10;
+  const [px, pz] = spec.phaseCm ?? [0, 0];
+  const top0 = (x: number, z: number) => plateauTop(x + px / 10, z + pz / 10);
   const body = new Mass();
   const outcrop = new Mass();
   const tiers = Math.max(2, Math.min(5, Math.round(height / 3)));
@@ -361,16 +369,12 @@ export function shelfAsset(spec: ShelfSpec) {
         if (spec.kind === "embankment") {
           surface = isTop
             ? top === height
-              ? plateauTop(x, z)
-              : "earthB"
+              ? top0(x, z)
+              : "earth"
             : "soilFace";
           side = y >= height - 2 ? "cap" : y < 3 ? "soilFaceDark" : "soilFace";
         } else if (spec.kind === "plateau") {
-          surface = isTop
-            ? top === height
-              ? plateauTop(x, z)
-              : "ledge"
-            : "stratum";
+          surface = isTop ? (top === height ? top0(x, z) : "ledge") : "stratum";
           side = y >= height - 2 ? "cap" : "stratum";
         } else {
           surface = isTop
@@ -400,10 +404,16 @@ export function shelfAsset(spec: ShelfSpec) {
           }
     }
 
-  const children = [component(spec.name, "body", body.build("b", cliffFinish))];
+  const children = [
+    component(spec.name, "body", body.build("b", cliffFinish, spec.phaseCm)),
+  ];
   if (outcrop.solid.size > 0)
     children.push(
-      component(spec.name, "outcrop", outcrop.build("o", cliffFinish)),
+      component(
+        spec.name,
+        "outcrop",
+        outcrop.build("o", cliffFinish, spec.phaseCm),
+      ),
     );
 
   // Conservative flat top: inside the largest inset of the top tier.

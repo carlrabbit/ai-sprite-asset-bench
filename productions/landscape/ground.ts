@@ -6,16 +6,7 @@
 import { model, physicalAsset } from "ai-sprite-asset-bench/author";
 import { component, frame, Mass, noise, support } from "./kit";
 
-export type GroundKind =
-  | "earth"
-  | "sand"
-  | "basalt"
-  | "grass"
-  | "gravel"
-  | "earthB"
-  | "sandB"
-  | "basaltB"
-  | "grassB";
+export type GroundKind = "earth" | "sand" | "basalt" | "grass" | "gravel";
 
 export type Turn = 0 | 1 | 2 | 3;
 
@@ -54,6 +45,10 @@ export interface TileSpec {
   readonly boundary?: Boundary["form"];
   readonly turn?: Turn;
   readonly sizeCm?: 200 | 400 | 800;
+  /** [x, z] of this tile's origin in the material fields, cm (see `Mass.build`). */
+  readonly phaseCm?: readonly [number, number];
+  /** Selects another interior shape of the boundary; edge crossings are unaffected. */
+  readonly interior?: number;
 }
 
 export function groundAsset(spec: TileSpec) {
@@ -62,6 +57,7 @@ export function groundAsset(spec: TileSpec) {
   const half = n / 2;
   const form = spec.boundary ?? "uniform";
   const turn = spec.turn ?? 0;
+  const interior = (spec.interior ?? 0) * 14;
   const mass = new Mass();
   for (let i = 0; i < n; i++)
     for (let k = 0; k < n; k++) {
@@ -69,10 +65,10 @@ export function groundAsset(spec: TileSpec) {
       const cx = i - half;
       const cz = k - half;
       let other = false;
-      if (form === "straight") other = cx < ragged(k, n, 3);
+      if (form === "straight") other = cx < ragged(k, n, 3 + interior);
       else if (form === "corner") {
-        const xa = k < half ? ragged(k, half, 5) : 0;
-        const za = i < half ? ragged(i, half, 9) : 0;
+        const xa = k < half ? ragged(k, half, 5 + interior) : 0;
+        const za = i < half ? ragged(i, half, 9 + interior) : 0;
         other = cx < xa && cz < za;
       }
       const kind = other ? (spec.b ?? spec.a) : spec.a;
@@ -87,8 +83,11 @@ export function groundAsset(spec: TileSpec) {
         );
     }
   // Exposed soil faces are layered: a darker seam near the base.
-  const built = mass.build("g", (facing, [, y], finish) =>
-    facing !== "top" && y <= -4 ? "soilFaceDark" : finish,
+  const built = mass.build(
+    "g",
+    (facing, [, y], finish) =>
+      facing !== "top" && y <= -4 ? "soilFaceDark" : finish,
+    spec.phaseCm,
   );
   const h = size / 2;
   return physicalAsset({

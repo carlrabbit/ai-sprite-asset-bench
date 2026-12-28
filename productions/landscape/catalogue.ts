@@ -51,30 +51,58 @@ const entry = (
 ): Entry => ({ id, family, use, build: () => build(id) });
 
 const ground: Entry[] = [];
+type Phase = readonly [number, number];
+/**
+ * Phases of the 2 m variants a..d: the four windows of one 4 x 4 m block. Placed as
+ * a b / c d (north row first) they show one continuous field; any other adjacency is seam
+ * tolerant: same field statistics, meeting on a feature edge, but not a continuation.
+ */
+export const PHASES: Readonly<Record<"a" | "b" | "c" | "d", Phase>> = {
+  a: [0, 0],
+  b: [200, 0],
+  c: [0, 200],
+  d: [200, 200],
+};
 const uniform = (
   kind: GroundKind,
   id: string,
   sizeCm: 200 | 400,
+  phaseCm: Phase,
   use: string,
 ) =>
   ground.push(
-    entry(id, "ground", use, (name) => groundAsset({ name, a: kind, sizeCm })),
+    entry(id, "ground", use, (name) =>
+      groundAsset({ name, a: kind, sizeCm, phaseCm }),
+    ),
   );
-uniform("earth", "ground_earth_a", 200, "red volcanic earth, 2 m");
-uniform("earthB", "ground_earth_b", 200, "red earth variant to break repeats");
-uniform("earth", "ground_earth_400", 400, "red earth coverage, 4 m");
-uniform("sand", "ground_sand_a", 200, "dry beach sand, 2 m");
-uniform("sandB", "ground_sand_b", 200, "sand variant to break repeats");
-uniform("sand", "ground_sand_400", 400, "sand coverage, 4 m");
-uniform("basalt", "ground_basalt_a", 200, "exposed flat basalt, 2 m");
-uniform("basaltB", "ground_basalt_b", 200, "basalt variant");
-uniform("grass", "ground_grass_a", 200, "dry grass cover, 2 m");
-uniform("grassB", "ground_grass_b", 200, "dry grass variant");
-uniform("grass", "ground_grass_400", 400, "dry grass coverage, 4 m");
-uniform("gravel", "ground_gravel_a", 200, "compacted constructed ground, 2 m");
+for (const [kind, label] of [
+  ["earth", "red volcanic earth"],
+  ["sand", "dry beach sand"],
+  ["basalt", "exposed flat basalt"],
+  ["grass", "dry grass cover"],
+] as const)
+  for (const [variant, phase] of Object.entries(PHASES))
+    uniform(
+      kind,
+      `ground_${kind}_${variant}`,
+      200,
+      phase,
+      `${label}, 2 m, phase [${phase}] cm`,
+    );
+uniform("gravel", "ground_gravel_a", 200, PHASES.a, "constructed ground, 2 m");
+uniform("gravel", "ground_gravel_b", 200, PHASES.b, "constructed ground, 2 m");
+// Phase [100, 100] is the a b / c d block seen from its centre.
+for (const kind of ["earth", "sand", "grass"] as const)
+  uniform(
+    kind,
+    `ground_${kind}_400`,
+    400,
+    [100, 100],
+    `${kind} coverage, 4 m, equal to the a-d block`,
+  );
 
 const TURNS = [0, 1, 2, 3] as const satisfies readonly Turn[];
-/** [pair name, material a, material b, include the swapped (inner) corner]. */
+/** [pair name, material a, material b, used in long runs (inner corner and second interior)]. */
 const PAIRS: readonly [string, GroundKind, GroundKind, boolean][] = [
   ["earth_sand", "earth", "sand", true],
   ["sand_basalt", "sand", "basalt", true],
@@ -82,19 +110,26 @@ const PAIRS: readonly [string, GroundKind, GroundKind, boolean][] = [
   ["earth_basalt", "earth", "basalt", false],
   ["grass_gravel", "grass", "gravel", false],
 ];
-for (const [pair, a, b, inner] of PAIRS) {
+let transitions = 0;
+for (const [pair, a, b, long] of PAIRS) {
   const forms = [
-    ["straight", a, b, "straight"],
-    ["corner", a, b, "corner"],
-    ...(inner ? [["inner", b, a, "corner"] as const] : []),
+    ["straight", a, b, "straight", 0],
+    ...(long ? [["straight", a, b, "straight", 1] as const] : []),
+    ["corner", a, b, "corner", 0],
+    ...(long ? [["inner", b, a, "corner", 0] as const] : []),
   ] as const;
-  for (const [form, first, second, boundary] of forms)
-    for (const turn of TURNS)
+  for (const [form, first, second, boundary, interior] of forms)
+    for (const turn of TURNS) {
+      const n = transitions++;
+      const phaseCm: Phase = [
+        400 + 200 * (n % 8),
+        400 + 200 * Math.floor(n / 8),
+      ];
       ground.push(
         entry(
-          `${pair}_${form}_r${turn * 90}`,
+          `${pair}_${form}_r${turn * 90}${interior ? "_b" : ""}`,
           "ground",
-          `${pair.replace("_", " to ")} ${form} boundary, yaw ${turn * 90}`,
+          `${pair.replace("_", " to ")} ${form} boundary, yaw ${turn * 90}${interior ? ", second interior" : ""}`,
           (name) =>
             groundAsset({
               name,
@@ -102,9 +137,12 @@ for (const [pair, a, b, inner] of PAIRS) {
               b: second as GroundKind,
               boundary,
               turn,
+              phaseCm,
+              interior,
             }),
         ),
       );
+    }
 }
 
 const cliffs: Entry[] = [
@@ -112,37 +150,39 @@ const cliffs: Entry[] = [
     cliffAsset({ name, seed: 5 }),
   ),
   entry("cliff_b", "cliff", "2 m escarpment section B", (name) =>
-    cliffAsset({ name, seed: 23 }),
+    cliffAsset({ name, seed: 23, phaseCm: [400, 0] }),
   ),
   entry("cliff_path", "path", "escarpment section with stepped path", (name) =>
-    cliffAsset({ name, form: "path", seed: 8 }),
+    cliffAsset({ name, form: "path", seed: 8, phaseCm: [800, 0] }),
   ),
   entry("cliff_return_left", "cliff", "outer corner, faces +Z and -X", (name) =>
-    cliffAsset({ name, form: "return_left", seed: 11 }),
+    cliffAsset({ name, form: "return_left", seed: 11, phaseCm: [1200, 0] }),
   ),
   entry(
     "cliff_return_right",
     "cliff",
     "outer corner, faces +Z and +X",
-    (name) => cliffAsset({ name, form: "return_right", seed: 13 }),
+    (name) =>
+      cliffAsset({ name, form: "return_right", seed: 13, phaseCm: [1600, 0] }),
   ),
   entry("cliff_end_left", "cliff", "termination descending toward -X", (name) =>
-    cliffAsset({ name, form: "end_left", seed: 31 }),
+    cliffAsset({ name, form: "end_left", seed: 31, phaseCm: [2000, 0] }),
   ),
   entry(
     "cliff_end_right",
     "cliff",
     "termination descending toward +X",
-    (name) => cliffAsset({ name, form: "end_right", seed: 37 }),
+    (name) =>
+      cliffAsset({ name, form: "end_right", seed: 37, phaseCm: [2400, 0] }),
   ),
   entry("cliff_west", "cliff", "2 m section facing -X, runs along Z", (name) =>
     cliffAsset({ name, seed: 5, facingWest: true }),
   ),
   entry("cliff_tall_a", "cliff", "3 m escarpment section A", (name) =>
-    cliffAsset({ name, heightCm: 300, seed: 43 }),
+    cliffAsset({ name, heightCm: 300, seed: 43, phaseCm: [2800, 0] }),
   ),
   entry("cliff_tall_b", "cliff", "3 m escarpment section B", (name) =>
-    cliffAsset({ name, heightCm: 300, seed: 47 }),
+    cliffAsset({ name, heightCm: 300, seed: 47, phaseCm: [3200, 0] }),
   ),
 ];
 
@@ -205,6 +245,22 @@ const landforms: Entry[] = [
         heightCm: 200,
         seed: 33,
         square: true,
+      }),
+  ),
+  entry(
+    "plateau_fill_200_b",
+    "landform",
+    "second top appearance of the square 2 m plateau block",
+    (name) =>
+      shelfAsset({
+        name,
+        kind: "plateau",
+        widthCm: 400,
+        depthCm: 400,
+        heightCm: 200,
+        seed: 33,
+        square: true,
+        phaseCm: [600, 1000],
       }),
   ),
   entry("plateau_200", "landform", "2 m free-standing plateau mass", (name) =>

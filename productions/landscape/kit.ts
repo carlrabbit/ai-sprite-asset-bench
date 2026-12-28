@@ -62,37 +62,23 @@ const grain = (seed: number, amplitude: number): Layer => ({
 
 /** Named surface finishes: broad broken colour plus a restrained 10 cm grain. */
 export const FINISHES: Readonly<Record<string, readonly Layer[]>> = {
+  // One field per ground material. Tile variants are different windows of the same field
+  // (`phaseCm`), and features divide the 2 m module so that any two windows meet on a feature edge.
   earth: [
-    vary(11, [30, 20], ["#99593B", "#94553A", "#9F5F40", "#99593B"]),
+    vary(11, [40, 20], ["#99593B", "#94553A", "#9F5F40", "#99593B"]),
     grain(12, 7),
   ],
-  earthB: [
-    vary(13, [40, 30], ["#99593B", "#A36444", "#935339", "#99593B"]),
-    grain(14, 7),
-  ],
   sand: [
-    vary(21, [40, 30], ["#C9B48C", "#CDB991", "#C4AE86", "#D2BF99"]),
+    vary(21, [40, 20], ["#C9B48C", "#CDB991", "#C4AE86", "#D2BF99"]),
     grain(22, 5),
   ],
-  sandB: [
-    vary(23, [30, 40], ["#C9B48C", "#D0BD96", "#C2AC84", "#C9B48C"]),
-    grain(24, 5),
-  ],
   basalt: [
-    vary(31, [30, 20], ["#494B46", "#3F413D", "#54564F", "#494B46"]),
+    vary(31, [40, 20], ["#494B46", "#3F413D", "#54564F", "#494B46"]),
     grain(32, 10),
   ],
-  basaltB: [
-    vary(33, [20, 30], ["#494B46", "#60615A", "#404240", "#494B46"]),
-    grain(34, 10),
-  ],
   grass: [
-    vary(41, [20, 30], ["#88824A", "#938C52", "#7C7843", "#9A8E55"]),
+    vary(41, [20, 40], ["#88824A", "#938C52", "#7C7843", "#9A8E55"]),
     grain(42, 9),
-  ],
-  grassB: [
-    vary(43, [30, 20], ["#88824A", "#7E7A45", "#A0965A", "#88824A"]),
-    grain(44, 9),
   ],
   gravel: [
     vary(51, [20, 20], ["#A39D8D", "#99937F", "#ABA595", "#A39D8D"]),
@@ -129,7 +115,7 @@ export const FINISHES: Readonly<Record<string, readonly Layer[]>> = {
   ],
   redseam: [vary(81, [30, 10], ["#77412F", "#825039"]), grain(72, 8)],
   soilFace: [
-    vary(83, [30, 10], ["#77412F", "#845038", "#6E3D2D", "#8A5539"]),
+    vary(83, [40, 10], ["#77412F", "#845038", "#6E3D2D", "#8A5539"]),
     grain(84, 8),
   ],
   soilFaceDark: [vary(85, [20, 10], ["#66382A", "#77412F"]), grain(84, 7)],
@@ -152,13 +138,9 @@ export const FINISHES: Readonly<Record<string, readonly Layer[]>> = {
 /** Base colour of the cells carrying each finish. */
 export const BASE: Readonly<Record<string, string>> = {
   earth: MAT.earth,
-  earthB: MAT.earth,
   sand: MAT.sand,
-  sandB: MAT.sand,
   basalt: MAT.basalt,
-  basaltB: MAT.basalt,
   grass: MAT.dryGrass,
-  grassB: MAT.dryGrass,
   gravel: MAT.gravel,
   paving: MAT.paving,
   joint: "#8C8575",
@@ -214,14 +196,18 @@ export class Mass {
 
   /**
    * Box pieces and finished planar regions of the mass. `override` may replace the finish of one
-   * exposed face (for strata that depend on position).
+   * exposed face (for strata that depend on position). `phaseCm` is the [x, z] position of the
+   * mass origin in the surface pattern fields: it selects which window of each field is shown and
+   * never moves geometry. Two masses whose phases differ by exactly their placement difference show
+   * one continuous field.
    */
   build(
     prefix: string,
     override?: (facing: Facing, cell: Cell, finish: string) => string,
+    phaseCm: readonly [number, number] = [0, 0],
   ) {
     const { regions, effects } = this.solid.surfaces(
-      [0, 0, 0],
+      [phaseCm[0], 0, phaseCm[1]],
       1600,
       FINISHES,
       (facing, cell) => {
