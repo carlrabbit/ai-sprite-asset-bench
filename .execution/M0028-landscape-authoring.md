@@ -146,10 +146,40 @@ Owner accepts hv05 and reusable calculator within M0028. A3-01 through A3-03 acc
 
 | ID | Outcome | Status |
 |---|---|---|
-| A4-01 | Durable projection search and validation module and CLI | pending |
-| A4-02 | Adopt hv05 and regenerate all 128 packages with native validation | pending |
-| A4-03 | Verified publication and preserved review evidence | pending |
+| A4-01 | Durable projection search and validation module and CLI | done: src/preview/projection.ts, `asset projection`, docs/PROJECTION.md, tests/unit/projection.test.ts |
+| A4-02 | Adopt hv05 and regenerate all 128 packages with native validation | done: productions/landscape/PROJECTION-ADOPTION.md |
+| A4-03 | Verified publication and preserved review evidence | done: 128 replaced and verified; Review/SpriteBench/M0028/A4 |
 
 ### A4 publication transition
 
 Started 2026-12-29: replacing all 128 published packages (32 px/m, 35 deg) with the sealed hv05 stage from c97e1c82. Until the verification below is recorded, the destination may hold both profiles and must not be adopted.
+
+Completed 2026-12-29: publish `{"replaced":128}`; `verify`: 128 packages on the common profile, 683
+files, no other entries under Terrain; second publish `{"unchanged":128}`; recovery directory empty.
+The destination holds the hv05 view only.
+
+### A4 results
+
+- View: 22*sqrt(2) px/m, asin(7/11) elevation, azimuth 315, 0.5 m lattice; full precision in manifests.
+- Source revision of the packages: c97e1c82f8caa48fcb80ad168f08dadfba42f4f6. Two full productions of
+  555 files byte identical. Equivalence check: 0 failures (metadata, maps, bounds, depth).
+- Native joins: lattice-only scenes have no holes, excess or depth differences over 10 cm (4-142
+  isolated colour pixels). Scenes with off-interval objects keep outline defects; holes there are
+  somewhat more frequent than in the previous view for Hii, Coast and Koele.
+- Verification: `check:static` 699 unit tests; 128 + 24 native batch jobs done. Blockbench 5.2.4,
+  Bun 1.4.5, Windows 11, owned disposable hosts.
+- Evidence: Review/SpriteBench/M0028/A4 (30 files, SHA256SUMS verified). A2, A3 and earlier review
+  files verified unchanged.
+- Commands: productions/landscape/INVENTORY.md.
+
+### A4 deviations, compatibility and open items
+
+- New tools: `joins*.ts`, `equivalence.ts`, `view.ts`; `compose.ts` exports its composition rule.
+  `publish.ts verify` now also checks the common profile of every destination package.
+- The review sheets in the parent review folder still show the 32 px/m delivery; left in place as
+  instructed. The A1 seam study was not repeated for the new view.
+- Consumer: no manifest reader found in carlrabbit/dotnet-ai-first-2d-game-engine at 92e014d; the
+  checks listed in PROJECTION-ADOPTION.md are outstanding. Consumers of the earlier packages must
+  drop any 32/35 assumption. Drive cloud sync not verified.
+- Isolated lattice-scene pixels: cause not examined.
+- Issue #41 not addressed. No blocker. REV-01 pending; M0028 stays open.
