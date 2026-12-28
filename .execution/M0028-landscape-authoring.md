@@ -149,3 +149,7 @@ Owner accepts hv05 and reusable calculator within M0028. A3-01 through A3-03 acc
 | A4-01 | Durable projection search and validation module and CLI | pending |
 | A4-02 | Adopt hv05 and regenerate all 128 packages with native validation | pending |
 | A4-03 | Verified publication and preserved review evidence | pending |
+
+### A4 publication transition
+
+Started 2026-12-29: replacing all 128 published packages (32 px/m, 35 deg) with the sealed hv05 stage from c97e1c82. Until the verification below is recorded, the destination may hold both profiles and must not be adopted.

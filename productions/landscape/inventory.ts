@@ -103,7 +103,7 @@ M063, not final art direction.
 
 - Source revisions (from each package's provenance): ${[...revisions].map(([r, n]) => `${n} from \`${r}\``).join(", ")}
 - Packages: ${ENTRIES.length}, at \`Artifacts/Sprites/Shared/Terrain/<id>/\` under the Games root
-- Review evidence: \`Review/SpriteBench/M0028/\`
+- Review evidence: \`Review/SpriteBench/M0028/\`; join checks of the current view in \`A4/\`
 - Profile (\`productions/landscape/profiles.ts\`, \`view.ts\`): schema 3, pixels per metre
   \`22 * Math.SQRT2\` = ${PIXELS_PER_METRE}, elevation \`asin(7/11)\` in degrees =
   ${ELEVATION}, camera azimuth 315 (one direction), world light ambient 0.5 +
@@ -190,7 +190,16 @@ copy. Keep the same \`--recovery\` directory across retries. It holds the last v
 package being replaced; the publisher restores from it before doing anything else and changes
 nothing if neither copy verifies.
 
-Raster seam evidence (see \`RASTER-SEAMS.md\`):
+Physical equivalence with an earlier collection, and joins against combined native renders:
+
+\`\`\`powershell
+bun productions/landscape/equivalence.ts --packages .tmp/stage --previous <earlier packages>
+bun productions/landscape/joins.ts jobs --out .tmp/refs --jobs .tmp/joins.json
+bun run asset -- batch --file .tmp/joins.json
+bun productions/landscape/joins.ts measure --references .tmp/refs --packages .tmp/stage --previous <earlier packages> --out .tmp/joins
+\`\`\`
+
+Raster seam evidence of the earlier view (see \`RASTER-SEAMS.md\`):
 
 \`\`\`powershell
 bun productions/landscape/batch.ts --control --out .tmp/control --jobs .tmp/control.json
@@ -205,9 +214,12 @@ One package: add \`--only <id>\` to the batch step. Compositions are placement l
 
 - One produced view. Other yaws need their own configurations; only those listed above exist.
   Ascents, terraces, escarpments (except \`cliff_west\`) and landforms have one orientation.
-- 2 m steps project to fractional pixels, so composing independent packages with rounded origins
-  leaves 1 px uncovered pixels and exposed side pixels along joins (\`RASTER-SEAMS.md\`). No raster
-  equivalence with a combined render is claimed; nothing is inflated, biased or dilated.
+- Modules placed on the 0.5 m interval compose without uncovered or extra pixels against combined
+  renders in the checked scenes; a few isolated pixels still differ in colour. Edges through pixel
+  centres are possible (both pixel components of a horizontal step are odd). No general raster
+  equivalence is claimed; nothing is inflated, biased or dilated.
+- Objects placed off the interval are rounded by up to half a pixel, which leaves isolated holes,
+  extra pixels, one texel shifts and depth differences along their outlines.
 - Four windows per material still repeat over large areas; transition corners have one shape each.
 - \`slope_100\` is a stepped ramp (10 cm steps), not a continuous incline. Neither it nor the stairs
   fit the 2 m escarpment section; \`cliff_path\` is the 2 m connection.
