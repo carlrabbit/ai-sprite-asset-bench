@@ -1,6 +1,6 @@
 # M0028 — Landscape asset authoring and publication
 **ID:** M0028
-**State:** draft
+**State:** ready
 **Type:** feature (content authoring)
 
 ## Implementation responsibility
@@ -32,12 +32,15 @@ Ground/material transitions, irregular landforms and compatible joins, elevation
 
 ## Validation
 Use focused static checks (bun run check:static), native owned Blockbench CLI resolve/inspect/produce and batch/shared session where useful. Verify actual independently produced adjoining ground and cliff sections at authored positions using registration/depth; distinguish raster rounding from physical gaps. Inspect straight/corner material boundaries, common cliff end section and conservative support regions, slope/stair end elevations, road cross-section, separate woody/foliage selections and contrasting physical maps. Verify depth range on actual outputs and manifest consistency across configurations; no exhaustive permutation matrix. Inspect actual review sheets at target scale for three briefs, not generic blockouts or palette-only vegetation variants. Verify receipt closure including manifest, missing/changed file rejection, staged replacement and recovery on disposable assigned package; do not simulate failure on valuable shared data. Record commands, versions, output sizes, relevant production timings and cleanup; no arbitrary performance thresholds or new instrumentation. Reuse prior native regression evidence; run affected checks if changes invalidate it. No unrelated native suites.
-**Feasibility:** checked source/API, vocabulary, prior terrain evidence and seed design; documented Windows/Bun/Blockbench native route from M0025; configured baseline Claude Haiku or Codex Luna owner-selected. Actual executor and mounted Games root access assumed, preflight before production/publication. No installation or provisioning authorized. If mount unavailable, complete local authoring/production and report publication blocked; do not claim delivery. Shared publication permission must be confirmed before external mutation.
+**Feasibility:** checked source/API, vocabulary, prior terrain evidence and seed design; documented Windows/Bun/Blockbench native route from M0025; configured baseline Claude Haiku or Codex Luna owner-selected. Actual executor and mounted Games root access assumed, preflight before production/publication. No installation or provisioning authorized. If mount unavailable, complete local authoring/production and report publication blocked; do not claim delivery. Owner explicitly authorized publication on 2026-12-28: create and replace M0028-owned packages under Games/Artifacts/Sprites/Shared/Terrain, publish evidence under Games/Review/SpriteBench/M0028, create staging/recovery copies and verify existing mount access. No further approval needed for these operations; unrelated packages, sharing changes and provisioning excluded.
 **Risks:** generic blockout, incompatible joins, phase resets, unsupported regions, wrong physical map selection, depth clipping, combined-only evidence, excessive invocation overhead, stale/incomplete shared packages. Checks above discriminate these.
 **Deferred:** actual consumer adoption and gameplay integration, final art direction, release qualification.
 
 ## Operational instructions
 Reconcile exact accepted planning baseline, read ledger and referenced authority. Preflight existing native tools and authorized Games root; stage locally. Keep ledger current, record deviations, continue independent work. Do not merge or perform planner documentation sync. Review gate after delivery.
+
+## Readiness review
+Planner reviewed against pinned guide v1.3.0, project guidance, planner-led modeling prompt, actual authoring sources, prior native terrain evidence, consumer review ac1b160 and matching ledger IDs. Design seeds are source-reviewed, not typechecked or native-executed; executor adapts them against live API. Existing mount access is an assumed preflight with local delivery fallback, not a claim of verified access. Owner publication authority recorded above. Ready for implementation; visual acceptance remains after delivery.
 
 ## Completion note
 Pending implementation.
