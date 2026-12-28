@@ -137,9 +137,13 @@ export interface Tally {
 }
 
 function near(image: Image, width: number, at: number, rgb: number): boolean {
+  const x = at % width;
   for (const dy of [-width, 0, width])
-    for (const dx of [-1, 0, 1])
+    for (const dx of [-1, 0, 1]) {
+      // no wrapping into the neighbouring row
+      if (x + dx < 0 || x + dx >= width) continue;
       if ((image.colour[at + dy + dx] ?? NONE) === rgb) return true;
+    }
   return false;
 }
 

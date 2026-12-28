@@ -120,6 +120,23 @@ A2 results retained; profile recommendation not adopted. See docs/milestones/M00
 
 | ID | Outcome | Status |
 |---|---|---|
-| A3-01 | Geometry-aware conservative raster prototype and coherent sample/depth semantics | pending |
-| A3-02 | Controlled native/reference comparisons, adversarial cases and visual evidence | pending |
-| A3-03 | Composition contract feasibility, cost and recommendation | pending |
+| A3-01 | Geometry-aware conservative raster prototype and coherent sample/depth semantics | done: CPU reference and native emulation agree on coverage |
+| A3-02 | Controlled native/reference comparisons, adversarial cases and visual evidence | done |
+| A3-03 | Composition contract feasibility, cost and recommendation | done: recommends against conservative rasterization |
+
+### A3 results
+
+- Finding: conservative coverage removes holes for any placement, but grows silhouettes (about 18-24 pixels per 1000), fills 57-92 % of small enclosed openings at grid placements and, with the unchanged composition rule, selects more wrong surfaces. A boundary-only class channel restores surface selection to the point-sampled level only.
+- Recommendation: reject conservative rasterization and the conservative hybrid; keep lattice-compatible projection as the candidate for grid-connected terrain. Arbitrary placement stays inexact under every approach examined.
+- Report, sources and commands: `productions/raster_lab/conservative/` (`CONSERVATIVE.md`); test `tests/unit/m0028-conservative.test.ts`.
+- Evidence: `Review/SpriteBench/M0028/A3/` in the shared Games workspace, verified against its `SHA256SUMS`. A2 evidence verified unchanged. No published package replaced.
+- Verification: `check:static` passed (688 unit tests). No file under `src/` changed.
+
+### A3 deviations and limitations
+
+- WebGL conservative rasterization is emulated in a disposable editor (screen bounding boxes, per-pixel triangle clipping); no hardware path was tested.
+- Surface identity, recolour and animation outputs are not implemented; yaw was checked for CPU/native agreement only; GPU memory was not measured; timings are single samples.
+- The lab renderer differs from production packages in a few pixels (hv05: ties with pixel centres on projected edges).
+- One draw call per face lost the graphics context on the combined scene and read back blank without an error; draws are batched and blank captures now fail. All reported native figures come from the corrected renderer.
+- The A2 neighbourhood check in `measure.ts` could wrap rows; corrected. Two-pixel frame padding means A2 figures are unaffected.
+- No blocker. Outstanding decisions for planner and owner: whether to adopt a lattice profile (tf50 or hv05) or keep the current one; visual review of the crops. M0028 stays open.
