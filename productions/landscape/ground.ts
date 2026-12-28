@@ -49,6 +49,11 @@ export interface TileSpec {
   readonly phaseCm?: readonly [number, number];
   /** Selects another interior shape of the boundary; edge crossings are unaffected. */
   readonly interior?: number;
+  /**
+   * [x, z] shift of the cells away from the asset origin, cm. Only the disposable raster control
+   * uses it (`seams_control.ts`); delivered tiles are centred on their origin.
+   */
+  readonly shiftCm?: readonly [number, number];
 }
 
 export function groundAsset(spec: TileSpec) {
@@ -58,6 +63,7 @@ export function groundAsset(spec: TileSpec) {
   const form = spec.boundary ?? "uniform";
   const turn = spec.turn ?? 0;
   const interior = (spec.interior ?? 0) * 14;
+  const [sx, sz] = spec.shiftCm ?? [0, 0];
   const mass = new Mass();
   for (let i = 0; i < n; i++)
     for (let k = 0; k < n; k++) {
@@ -75,9 +81,9 @@ export function groundAsset(spec: TileSpec) {
       const [x, z] = turnCell(cx, cz, turn);
       for (let y = -5; y < 0; y++)
         mass.set(
-          x,
+          x + sx / 10,
           y,
-          z,
+          z + sz / 10,
           y === -1 ? kind : "soilFace",
           y === -1 ? kind : "soilFace",
         );
@@ -96,11 +102,11 @@ export function groundAsset(spec: TileSpec) {
       key: spec.name,
       children: [component(spec.name, "ground", built)],
       regions: [
-        support("top", -h, h, 0, -h, h),
-        frame("north", [0, 0, -h]),
-        frame("south", [0, 0, h]),
-        frame("west", [-h, 0, 0]),
-        frame("east", [h, 0, 0]),
+        support("top", sx - h, sx + h, 0, sz - h, sz + h),
+        frame("north", [sx + 0, 0, sz + -h]),
+        frame("south", [sx + 0, 0, sz + h]),
+        frame("west", [sx + -h, 0, sz + 0]),
+        frame("east", [sx + h, 0, sz + 0]),
       ],
     }),
   });

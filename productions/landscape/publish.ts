@@ -1,7 +1,7 @@
 // M0028 publication to the shared Games workspace (docs/SHARED-ARTIFACTS.md). Only the package
 // directories of this collection are ever written, replaced or removed.
 //
-//   bun productions/landscape/publish.ts seal     --stage <dir> --revision <commit>
+//   bun productions/landscape/publish.ts seal     --stage <dir> --revision <commit> [--previous <dir>]
 //   bun productions/landscape/publish.ts publish  --stage <dir> --games <root> --recovery <dir>
 //   bun productions/landscape/publish.ts verify   --games <root>
 //   bun productions/landscape/publish.ts demo     --stage <dir> --games <root> --recovery <dir>
@@ -10,6 +10,7 @@
 // The Games root may also come from GAMES_ROOT. A receipt (`SHA256SUMS`) has one line per package
 // file except itself: 64 lowercase hex, two spaces, slash-separated relative path, sorted by path.
 
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -17,6 +18,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -134,11 +136,17 @@ export function checkPackage(root: string) {
 }
 
 /** Validates every staged package, then writes its provenance and receipt. */
-function seal(stage: string, revision: string) {
+function seal(stage: string, revision: string, kept: ReadonlySet<string>) {
   let near = -Infinity;
   let far = Infinity;
   for (const e of ENTRIES) {
     const root = join(stage, e.id);
+    if (kept.has(e.id)) {
+      const facts = checkPackage(root);
+      near = Math.max(near, facts.near);
+      far = Math.min(far, facts.far);
+      continue;
+    }
     writeFileSync(
       join(root, PROVENANCE),
       `${JSON.stringify(
@@ -163,66 +171,125 @@ function seal(stage: string, revision: string) {
     verifyPackage(root);
   }
   console.log(
-    `sealed ${ENTRIES.length} packages; covered depth ${far.toFixed(3)} .. ${near.toFixed(3)} m within [-16, 16]`,
+    `sealed ${ENTRIES.length - kept.size} packages, retained ${kept.size}; covered depth ${far.toFixed(3)} .. ${near.toFixed(3)} m within [-16, 16]`,
   );
 }
 
-/** An existing destination is replaced only if this collection published it. */
-function assertOwned(destination: string, id: string) {
-  const manifest = join(destination, "manifest.json");
+/** True when the directory is a complete package matching its own receipt. */
+const verified = (root: string): boolean => {
+  if (!existsSync(root)) return false;
+  try {
+    verifyPackage(root);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Only content this collection published is ever replaced or restored. */
+function assertOwned(root: string, id: string) {
+  const manifest = join(root, "manifest.json");
   if (!existsSync(manifest)) {
-    if (files(destination).length === 0) return;
-    throw new Error(`${destination}: unknown content, not replaced`);
+    if (files(root).length === 0) return;
+    throw new Error(`${root}: unknown content, not replaced`);
   }
   const source = JSON.parse(readFileSync(manifest, "utf8")).sourceId as string;
   if (id !== DISPOSABLE && !source.endsWith(`${OWNER}${id}`))
-    throw new Error(`${destination}: not an M0028 package, not replaced`);
+    throw new Error(`${root}: not an M0028 package, not replaced`);
+}
+
+/** Test hooks: `partial` runs after the first file is written, `written` before verification. */
+export interface Faults {
+  readonly partial?: (destination: string) => void;
+  readonly written?: (destination: string) => void;
 }
 
 /**
- * Replaces one assigned package directory with a sealed staged one: recovery copy first, mounted
- * digest verification after, restore on failure. `fault` injects a failure for the demonstration.
+ * Writes a verified package over a directory. The receipt goes last, so an interrupted copy never
+ * passes verification.
+ */
+function install(from: string, to: string, faults: Faults = {}) {
+  rmSync(to, { recursive: true, force: true });
+  const order = [...files(from).filter((p) => p !== RECEIPT), RECEIPT];
+  order.forEach((path, n) => {
+    mkdirSync(dirname(join(to, path)), { recursive: true });
+    cpSync(join(from, path), join(to, path));
+    if (n === 0) faults.partial?.(to);
+  });
+  faults.written?.(to);
+  verifyPackage(to);
+}
+
+/**
+ * Replaces one assigned package directory with a sealed staged one.
+ *
+ * The recovery directory is state that must be reused by every retry. `<recovery>/<id>` is the last
+ * verified published package: it appears only complete and verified, and is removed only once the
+ * destination verifies. `<id>.pending` records that this publisher was writing the destination.
+ * A retry over an unverified destination first restores the recovery copy; if neither verifies,
+ * nothing is changed.
  */
 export function replacePackage(
   staged: string,
   games: string,
   id: string,
   recovery: string,
-  fault?: (destination: string) => void,
+  faults: Faults = {},
 ): "unchanged" | "published" | "replaced" {
   verifyPackage(staged);
   const destination = join(games, ...TERRAIN, id);
-  const existed = existsSync(destination);
   const keep = join(recovery, id);
-  if (existed) {
+  const pending = join(recovery, `${id}.pending`);
+  const settle = () => {
+    rmSync(keep, { recursive: true, force: true });
+    rmSync(pending, { force: true });
+  };
+
+  // An earlier attempt left a recovery copy behind.
+  if (existsSync(keep) && !verified(destination)) {
+    if (!verified(keep))
+      throw new Error(
+        `${id}: neither destination nor recovery copy verifies; both left untouched (${keep})`,
+      );
+    assertOwned(keep, id);
+    install(keep, destination);
+    console.log(`${id}: restored the last verified package before retrying`);
+  }
+
+  const existed = existsSync(destination);
+  const good = existed && verified(destination);
+  if (good) {
     assertOwned(destination, id);
     if (
-      existsSync(join(destination, RECEIPT)) &&
       readFileSync(join(destination, RECEIPT), "utf8") ===
-        readFileSync(join(staged, RECEIPT), "utf8")
+      readFileSync(join(staged, RECEIPT), "utf8")
     ) {
-      try {
-        verifyPackage(destination);
-        return "unchanged";
-      } catch {
-        // fall through and rewrite the damaged copy
-      }
+      settle();
+      return "unchanged";
     }
-    rmSync(keep, { recursive: true, force: true });
-    cpSync(destination, keep, { recursive: true });
+    // The destination verifies, so any older recovery copy is resolved.
+    settle();
+    mkdirSync(recovery, { recursive: true });
+    const partial = `${keep}.partial`;
+    install(destination, partial);
+    renameSync(partial, keep);
+  } else if (existed && !existsSync(pending)) {
+    // Damaged, with nothing to recover: only replace what is recognisably ours.
+    assertOwned(destination, id);
   }
+
+  mkdirSync(recovery, { recursive: true });
+  writeFileSync(pending, readFileSync(join(staged, RECEIPT)));
   try {
-    rmSync(destination, { recursive: true, force: true });
-    mkdirSync(dirname(destination), { recursive: true });
-    cpSync(staged, destination, { recursive: true });
-    fault?.(destination);
-    verifyPackage(destination);
+    install(staged, destination, faults);
   } catch (error) {
-    rmSync(destination, { recursive: true, force: true });
-    if (existed) cpSync(keep, destination, { recursive: true });
+    // Restore, and keep the recovery copy unless the restored package verifies.
+    if (good) install(keep, destination);
+    else rmSync(destination, { recursive: true, force: true });
+    settle();
     throw error;
   }
-  rmSync(keep, { recursive: true, force: true });
+  settle();
   return existed ? "replaced" : "published";
 }
 
@@ -238,45 +305,117 @@ const rejects = (what: string, action: () => unknown) => {
   throw new Error(`${what} was accepted`);
 };
 
-/** Closure, rejection, replacement and recovery on a disposable assigned package only. */
+/** Closure, rejection, interruption and recovery on a disposable assigned package only. */
 function demo(stage: string, games: string, recovery: string) {
   const work = join(recovery, "demo");
   rmSync(work, { recursive: true, force: true });
-  const make = (name: string, edit: (root: string) => void) => {
+  const make = (name: string) => {
     const root = join(work, name);
     cpSync(join(stage, "ground_earth_a"), root, { recursive: true });
-    edit(root);
+    writeFileSync(join(root, "note.txt"), `${name}\n`);
+    if (name === "v1") writeFileSync(join(root, "obsolete.txt"), "v1\n");
     writeFileSync(join(root, RECEIPT), receiptOf(root));
     return root;
   };
-  const v1 = make("v1", (r) => writeFileSync(join(r, "obsolete.txt"), "v1\n"));
-  const v2 = make("v2", (r) => writeFileSync(join(r, "note.txt"), "v2\n"));
-  const v3 = make("v3", (r) => writeFileSync(join(r, "note.txt"), "v3\n"));
+  const [v1, v2, v3] = [make("v1"), make("v2"), make("v3")] as const;
   const destination = join(games, ...TERRAIN, DISPOSABLE);
+  const keep = join(recovery, DISPOSABLE);
   if (existsSync(destination)) throw new Error(`${destination} already exists`);
-  console.log(`v1 ${replacePackage(v1, games, DISPOSABLE, recovery)}`);
-  console.log(`v2 ${replacePackage(v2, games, DISPOSABLE, recovery)}`);
-  if (existsSync(join(destination, "obsolete.txt")))
-    throw new Error("obsolete file survived replacement");
-  console.log("obsolete v1 file removed by the replacement");
+  rmSync(keep, { recursive: true, force: true });
+  const note = (root: string) =>
+    readFileSync(join(root, "note.txt"), "utf8").trim();
+  const expect = (what: string, ok: boolean) => {
+    if (!ok) throw new Error(`demo failed: ${what}`);
+    console.log(what);
+  };
+  const run = (staged: string, faults?: Faults) =>
+    replacePackage(staged, games, DISPOSABLE, recovery, faults);
+
+  console.log(`v1 ${run(v1)}`);
+  console.log(`v2 ${run(v2)}`);
+  expect(
+    "successful replacement removed the obsolete v1 file",
+    !existsSync(join(destination, "obsolete.txt")),
+  );
   rejects("missing file", () =>
-    replacePackage(v3, games, DISPOSABLE, recovery, (d) =>
-      rmSync(join(d, "manifest.json")),
-    ),
+    run(v3, { written: (d) => rmSync(join(d, "manifest.json")) }),
   );
-  verifyPackage(destination);
   rejects("changed file", () =>
-    replacePackage(v3, games, DISPOSABLE, recovery, (d) =>
-      writeFileSync(join(d, "note.txt"), "damaged\n"),
-    ),
+    run(v3, {
+      written: (d) => writeFileSync(join(d, "note.txt"), "damaged\n"),
+    }),
   );
-  verifyPackage(destination);
-  if (readFileSync(join(destination, "note.txt"), "utf8") !== "v2\n")
-    throw new Error("recovery did not restore v2");
-  console.log("v2 restored and verified after both failed replacements");
+  expect(
+    "caught failures restored v2 and verified it",
+    verified(destination) && note(destination) === "v2",
+  );
+
+  // A real interruption: another process exits with the destination partly written.
+  const child = spawnSync(
+    process.execPath,
+    [
+      import.meta.filename,
+      "interrupt",
+      "--staged",
+      v3,
+      "--games",
+      games,
+      "--recovery",
+      recovery,
+    ],
+    { stdio: "inherit" },
+  );
+  expect("publisher process exited mid-copy", child.status === 9);
+  expect(
+    "left behind: partial destination and a verified v2 recovery copy",
+    !verified(destination) && verified(keep) && note(keep) === "v2",
+  );
+  rejects("retry with a failure of its own", () =>
+    run(v3, { written: (d) => rmSync(join(d, "manifest.json")) }),
+  );
+  expect(
+    "v2 restored again",
+    verified(destination) && note(destination) === "v2",
+  );
+  spawnSync(
+    process.execPath,
+    [
+      import.meta.filename,
+      "interrupt",
+      "--staged",
+      v3,
+      "--games",
+      games,
+      "--recovery",
+      recovery,
+    ],
+    { stdio: "inherit" },
+  );
+  console.log(`retry after a second interruption: v3 ${run(v3)}`);
+  expect(
+    "v3 verified on the mount, recovery copy released",
+    verified(destination) && note(destination) === "v3" && !existsSync(keep),
+  );
   rmSync(destination, { recursive: true, force: true });
   rmSync(work, { recursive: true, force: true });
   console.log("disposable package removed");
+}
+
+/** Replaces the sealed stage of every package whose native files did not change. */
+function retain(stage: string, previous: string): string[] {
+  const native = (root: string) =>
+    files(root)
+      .filter((p) => p !== RECEIPT && p !== PROVENANCE)
+      .map((p) => `${digest(join(root, p))}  ${p}`)
+      .join("\n");
+  return ENTRIES.filter((e) => {
+    const old = join(previous, e.id);
+    if (!verified(old) || native(old) !== native(join(stage, e.id)))
+      return false;
+    rmSync(join(stage, e.id), { recursive: true, force: true });
+    cpSync(old, join(stage, e.id), { recursive: true });
+    return true;
+  }).map((e) => e.id);
 }
 
 if (import.meta.main) {
@@ -294,7 +433,22 @@ if (import.meta.main) {
         throw new Error(`${root} is not a mounted Games workspace`);
     return root;
   };
-  if (command === "seal") seal(resolve(arg("stage")), arg("revision"));
+  if (command === "seal") {
+    const stage = resolve(arg("stage"));
+    const previous = process.argv.includes("--previous")
+      ? resolve(arg("previous"))
+      : null;
+    const kept = previous ? retain(stage, previous) : [];
+    seal(stage, arg("revision"), new Set(kept));
+    console.log(`retained: ${kept.join(" ") || "none"}`);
+  } else if (command === "interrupt")
+    replacePackage(
+      resolve(arg("staged")),
+      games(),
+      DISPOSABLE,
+      resolve(arg("recovery")),
+      { partial: () => process.exit(9) },
+    );
   else if (command === "publish") {
     const root = games();
     const stage = resolve(arg("stage"));
