@@ -114,3 +114,12 @@ Delivery remains open pending raster composition feasibility investigation. See 
 ### A2 proposed next implementation
 
 Owner decides the vertical-join requirement and accepts the look. Then adopt the profile in productions/landscape/profiles.ts, re-produce all 128 packages, re-run the lab and publish.
+
+## Planner amendment M0028-A3
+A2 results retained; profile recommendation not adopted. See docs/milestones/M0028-A3-conservative-rasterization.md. Parent delivery and REV-01 remain open. No replacement of published packages or A2 review evidence.
+
+| ID | Outcome | Status |
+|---|---|---|
+| A3-01 | Geometry-aware conservative raster prototype and coherent sample/depth semantics | pending |
+| A3-02 | Controlled native/reference comparisons, adversarial cases and visual evidence | pending |
+| A3-03 | Composition contract feasibility, cost and recommendation | pending |
