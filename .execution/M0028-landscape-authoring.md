@@ -224,3 +224,27 @@ Remaining limitations: completeness is numerical (rounding-noise boundary cases 
 refinement can be missed); the proof covers only diagonal azimuths with equal horizontal intervals;
 oracle did not cover two or three free parameters at once beyond the unit tests. The published A4
 evidence (projection_search.json, report copy) keeps the earlier field name and wording.
+
+## A4-01 search completeness contract — 2026-12-29 (baseline 449ec1a)
+
+Finding: a search whose refinement did not converge, or that discarded a candidate on the way,
+still returned `status: none`, and `found` did not say whether the list was all there is.
+
+Correction (no change to enumeration, refinement, validation or ordering):
+
+- `status` is `found`, `none` or `inconclusive`; new boolean `complete`.
+- `complete: true` only when all three deviations are 0. That request is now decided directly by
+  `validateProfile`, so `none` is established there and only there.
+- With a free parameter: `complete: false`, and no candidate gives `inconclusive`. Not proven safe:
+  widened integer ranges, rounding of dependent components, clamp-and-check of horizontal pairs, the
+  far-from-an-integer prefilter (weak near ±90 elevation), refinement (iteration cap, trust region,
+  dropped flat variables, singular systems).
+- CLI: representability and combination-limit refusals now have error code `unsupported` (before:
+  `usage`), still exit 2; invalid input stays `usage`. Help and docs/PROJECTION.md updated.
+
+Evidence: `check:static` 711 unit tests. New tests cover the three statuses, completeness, error
+codes, CLI serialization and hv05 (full-precision fixed search: found, complete, exact profile
+proven; ranged search: found, incomplete). Production untouched.
+
+Remaining limitations: ordinary searches with any free parameter never report completeness or
+`none`, even when the space is in fact empty; no enumeration-level proof was attempted.

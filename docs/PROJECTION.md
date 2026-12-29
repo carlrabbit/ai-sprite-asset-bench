@@ -73,17 +73,29 @@ bun run asset -- projection search --ppu 32 --ppu-deviation 4 --elevation 35 --e
 - `--step` sets the X and Z interval; `--step-x`, `--step-z` override it; `--step-vertical` adds Y.
 - Bounds are never widened, and the tolerance never applies to them. Bounds reaching outside the
   domain are clipped, and `search.bounds` shows what was searched.
-- Search and validation share one rule: there is one candidate for every set of integer steps that
+- Search and validation share one rule: a candidate stands for one set of integer steps that
   a profile within the bounds realizes to the tolerance, and every candidate passes `validate`. The
   candidate is the exact solution for those steps when it lies within the bounds; otherwise, for
   example with a fixed value slightly off it, the free values are adjusted and fixed values are
   reported as given.
-- The horizontal and vertical integer steps are enumerated over everything the bounds allow. The
-  adjustment of over-determined or bounded cases is a numerical local solve: a step set reachable
-  only within rounding noise of the tolerance can be missed, so completeness is not a proof. Bounds
+- The horizontal and vertical integer steps are enumerated over what the bounds allow. Bounds
   needing more than 20 million combinations are refused, not sampled.
-- `status: "none"` means the enumeration completed and found nothing. Invalid and unsupported
-  requests are errors (exit status 2); the message of the latter starts with `unsupported:`.
+- The result says what it establishes:
+
+  | `status` | `complete` | meaning |
+  | --- | --- | --- |
+  | `found` | `true` | the listed candidates are all there is |
+  | `found` | `false` | every candidate is valid; others may exist |
+  | `none` | `true` | no profile within the bounds meets the tolerance |
+  | `inconclusive` | `false` | nothing found; this is **not** evidence that nothing exists |
+
+  `complete` is `true` only when all three parameters are fixed: the search is then the validation
+  of that one profile. With any free parameter the numerical search is never reported complete: its
+  integer ranges, rounding, clamping, prefilter (weak near ±90 degrees elevation) and local
+  adjustment are not proven to keep every feasible step set. Such a search therefore never answers
+  `none`. `complete` is independent of `truncated`, which only reports `--limit`.
+- Errors exit with status 2 and are not results: code `usage` for invalid input, `unsupported` for
+  a request outside the representable range or the combination limit.
 - Candidates are ordered by `score` (root sum of squares of each deviation as a fraction of its
   allowed deviation), then scale, elevation, azimuth. The order is a distance from your wish, not a
   quality judgement. `--limit` (default 20, 0 = all) is disclosed by `total`, `returned` and
@@ -95,4 +107,4 @@ Results are one JSON document: `{ "ok": true, "search": { ... } }`.
 
 `searchProfiles(request)` and `validateProfile(profile, intervals, tolerancePx)` in
 `src/preview/projection.ts` return the same facts and throw `ProjectionError` on invalid input and
-its subclass `ProjectionUnsupportedError` outside the representable range.
+its subclass `ProjectionUnsupportedError` outside the representable range or the combination limit.

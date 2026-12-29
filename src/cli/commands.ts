@@ -416,7 +416,8 @@ export const COMMANDS: readonly CommandDef[] = [
     ],
     notes: [
       "Compatibility means sprite origins land on whole pixels. It does not promise seam free rasterization; see docs/PROJECTION.md.",
-      "An empty search is {ok:true, search:{status:'none'}}; invalid input is an error with exit status 2.",
+      "search.status is found, none (established: nothing exists) or inconclusive (nothing found, not ruled out). search.complete is true only with every parameter fixed.",
+      "Errors exit with status 2: code usage for invalid input, unsupported for requests doubles cannot decide.",
     ],
     examples: [
       "projection search --ppu 32 --ppu-deviation 4 --elevation 35 --elevation-deviation 6 --azimuth 315 --step 0.5 --step-vertical 0.5",

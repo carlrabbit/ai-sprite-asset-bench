@@ -107,10 +107,17 @@ export interface SearchCandidate extends Validation {
 
 export interface SearchResult {
   /**
-   * `none`: the enumeration completed and found no profile within the bounds that meets the
-   * tolerance. A request that cannot be enumerated throws instead.
+   * `found`: at least one validated candidate. `none`: it is established that no profile within
+   * the bounds meets the tolerance. `inconclusive`: no candidate was found, but the search cannot
+   * rule one out. A request that cannot be searched at all throws instead.
    */
-  readonly status: "found" | "none";
+  readonly status: "found" | "none" | "inconclusive";
+  /**
+   * True only when the candidates are established to be all there is: every parameter fixed, where
+   * the search is the validation of that one profile. With a free parameter the numerical search
+   * can miss feasible integer step sets, whether or not it found others.
+   */
+  readonly complete: boolean;
   /** The bounds actually searched, after clipping to the domain. */
   readonly bounds: {
     readonly pixelsPerUnit: readonly [number, number];
@@ -465,13 +472,16 @@ function fit(
 }
 
 /**
- * One candidate for every set of integer steps that a profile within the bounds realizes to the
+ * Candidates, one per set of integer steps that a profile within the bounds realizes to the
  * tolerance. The horizontal pixel components are enumerated as integers over everything the bounds
  * and tolerance allow, then the vertical screen component of one horizontal step. Each candidate is
  * the exact solution for those integers where it lies within the bounds; otherwise (a bound or an
  * interval makes it miss) the free parameters are refined within the bounds. Every candidate passes
- * validateProfile. Completeness is numerical: a step set reachable only within rounding noise of
- * the tolerance, or through a refinement that does not converge, can be missed.
+ * validateProfile.
+ *
+ * None of the eliminations on the way is proven to be safe for a free parameter (widened integer
+ * ranges, rounding of the dependent components, clamping, the far-from-an-integer prefilter which
+ * is weak near a pole, and the local refinement), so such a search is never reported complete.
  */
 export function searchProfiles(request: SearchRequest): SearchResult {
   const { pixelsPerUnit, elevation, azimuth, intervals } = request;
@@ -518,6 +528,38 @@ export function searchProfiles(request: SearchRequest): SearchResult {
     azimuth: wrap(azimuth.desired),
     turn,
   };
+  const result = (
+    candidates: readonly SearchCandidate[],
+    complete: boolean,
+  ): SearchResult => ({
+    status: candidates.length ? "found" : complete ? "none" : "inconclusive",
+    complete,
+    bounds: {
+      pixelsPerUnit: bounds.ppu,
+      elevation: range,
+      azimuth: { desired: bounds.azimuth, deviation: turn },
+    },
+    intervals,
+    tolerancePx: tolerance,
+    candidates,
+  });
+  // With every parameter fixed there is one profile to decide, and validation decides it.
+  if ([pixelsPerUnit, elevation, azimuth].every((a) => a.deviation === 0)) {
+    const check = validateProfile(
+      {
+        pixelsPerUnit: pixelsPerUnit.desired,
+        elevation: clean(elevation.desired),
+        azimuth: bounds.azimuth,
+      },
+      intervals,
+      tolerance,
+    );
+    const deviation = { pixelsPerUnit: 0, elevation: 0, azimuth: 0 };
+    return result(
+      check.compatible ? [{ ...check, deviation, score: 0 }] : [],
+      true,
+    );
+  }
   const sines = [Math.sin(range[0] * RAD), Math.sin(range[1] * RAD)] as const;
   const near = tolerance * REFINE_FACTOR;
   const nearInteger = (v: number) => Math.abs(v - Math.round(v)) <= near;
@@ -654,15 +696,5 @@ export function searchProfiles(request: SearchRequest): SearchResult {
       a.profile.elevation - b.profile.elevation ||
       a.profile.azimuth - b.profile.azimuth,
   );
-  return {
-    status: candidates.length ? "found" : "none",
-    bounds: {
-      pixelsPerUnit: bounds.ppu,
-      elevation: range,
-      azimuth: { desired: bounds.azimuth, deviation: turn },
-    },
-    intervals,
-    tolerancePx: tolerance,
-    candidates,
-  };
+  return result(candidates, false);
 }

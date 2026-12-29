@@ -419,6 +419,52 @@ describe("representable range", () => {
   });
 });
 
+describe("what a search establishes", () => {
+  const free = { desired: 35, deviation: 1e-6 };
+
+  test("a fixed incompatible profile is conclusively none", () => {
+    const found = searchProfiles(
+      request({
+        pixelsPerUnit: fixed(32),
+        elevation: fixed(35),
+      }),
+    );
+    expect(found).toMatchObject({ status: "none", complete: true });
+    expect(found.candidates).toEqual([]);
+  });
+
+  test("a fixed compatible profile is complete, and hv05 keeps its precision", () => {
+    const found = sound(
+      request({
+        pixelsPerUnit: fixed(HV05.pixelsPerUnit),
+        elevation: fixed(HV05.elevation),
+      }),
+    );
+    expect(found).toMatchObject({ status: "found", complete: true });
+    expect(found.candidates.map((c) => c.profile)).toEqual([HV05]);
+    expect(found.candidates[0]?.exactProfileProven).toBe(true);
+  });
+
+  test("a free parameter is never complete and never none", () => {
+    const found = sound(request());
+    expect(found).toMatchObject({ status: "found", complete: false });
+    expect(found.candidates.some((c) => same(c.profile, HV05))).toBe(true);
+    for (const over of [
+      { pixelsPerUnit: fixed(32), elevation: free },
+      { pixelsPerUnit: { desired: 32, deviation: 1e-6 }, elevation: fixed(35) },
+      {
+        pixelsPerUnit: fixed(32),
+        elevation: fixed(35),
+        azimuth: { desired: 315, deviation: 1e-6 },
+      },
+    ]) {
+      const empty = searchProfiles(request(over));
+      expect(empty.candidates).toEqual([]);
+      expect(empty).toMatchObject({ status: "inconclusive", complete: false });
+    }
+  });
+});
+
 describe("cli", () => {
   const search = [
     "search",
@@ -437,6 +483,49 @@ describe("cli", () => {
     "--step-vertical",
     "0.5",
   ];
+
+  test("status and completeness are serialized; error codes differ", async () => {
+    const fixedArgs = (ppu: string, elevation: string, deviation = "0") => [
+      "search",
+      "--ppu",
+      ppu,
+      "--ppu-deviation",
+      "0",
+      "--elevation",
+      elevation,
+      "--elevation-deviation",
+      deviation,
+      "--azimuth",
+      "315",
+      "--step",
+      "0.5",
+      "--step-vertical",
+      "0.5",
+    ];
+    for (const [argv, status, complete] of [
+      [fixedArgs("32", "35"), "none", true],
+      [fixedArgs("32", "35", "0.000001"), "inconclusive", false],
+      [
+        fixedArgs(String(HV05.pixelsPerUnit), String(HV05.elevation)),
+        "found",
+        true,
+      ],
+      [search, "found", false],
+    ] as const) {
+      const out = await cli(...argv);
+      expect(out.code).toBe(0);
+      expect(out.body.search).toMatchObject({ status, complete });
+    }
+    for (const [argv, code] of [
+      [fixedArgs("-1", "35"), "usage"],
+      [fixedArgs("1e17", "35"), "unsupported"],
+    ] as const) {
+      const out = await cli(...argv);
+      expect(out.code).toBe(2);
+      expect(out.body.ok).toBe(false);
+      expect(out.body.error.code).toBe(code);
+    }
+  });
 
   test("search discloses truncation; validate and errors", async () => {
     const all = await cli(...search, "--limit", "0");

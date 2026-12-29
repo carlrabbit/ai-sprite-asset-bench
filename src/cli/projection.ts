@@ -5,6 +5,7 @@ import {
   DEFAULT_TOLERANCE_PX,
   type Intervals,
   ProjectionError,
+  ProjectionUnsupportedError,
   searchProfiles,
   validateProfile,
 } from "../preview/projection";
@@ -96,7 +97,12 @@ export function projection(p: Parsed): object {
       },
     };
   } catch (error) {
-    if (error instanceof ProjectionError) throw new UsageError(error.message);
+    // unsupported keeps its own error code (main.ts); it is not a mistake in the request
+    if (
+      error instanceof ProjectionError &&
+      !(error instanceof ProjectionUnsupportedError)
+    )
+      throw new UsageError(error.message);
     throw error;
   }
 }
