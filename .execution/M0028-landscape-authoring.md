@@ -183,3 +183,8 @@ The destination holds the hv05 view only.
   drop any 32/35 assumption. Drive cloud sync not verified.
 - Isolated lattice-scene pixels: cause not examined.
 - Issue #41 not addressed. No blocker. REV-01 pending; M0028 stays open.
+
+## Planner production acceptance — 2026-12-29
+Owner authorizes closing the production delivery for consumer use independently of calculator correction. A4-02 and A4-03 accepted on committed technical evidence and reported mounted verification. A4-01 remains open for numerical search/validation consistency, safe integer representability and proof terminology corrections. M0028 and REV-01 remain open; no independent visual acceptance is inferred.
+
+Consumer delivery: 128 packages under Games/Artifacts/Sprites/Shared/Terrain/<id>, package source c97e1c82f8caa48fcb80ad168f08dadfba42f4f6, reviewed implementation 627d8d71ef1ee04e047f37a527c99a365a0ecaa4. Schema 3; P=22*sqrt(2)=31.112698372208094 px/m; elevation=asin(7/11)*180/pi=39.52119635864218 degrees; azimuth 315; 0.5 m XYZ lattice; depth [-16,16] m; unchanged physical metadata and maps. Consumer may adopt after its own digest closure and common-profile verification, including full-precision manifest reading and registration checks. Cloud synchronization not independently verified. Off-lattice placement remains supported but inexact. Review evidence: Review/SpriteBench/M0028/A4. Do not regenerate or replace this accepted collection for calculator-only corrections unless a material production defect is established.
