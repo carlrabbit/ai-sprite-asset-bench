@@ -8,6 +8,11 @@
 //   Y: (0,           -v  P cos E)
 // A profile is lattice compatible for a step when both components are integers. That is a fact
 // about where sprite origins land; it says nothing about how any geometry rasterizes.
+//
+// One rule for validation and search: a supplied profile is compatible when every residual, as
+// computed in doubles, is at most the tolerance. The tolerance applies to pixel residuals only,
+// never to parameter bounds. That is a numerical statement; that an *exact* real profile with those
+// integer steps exists is a separate proof (`exactProfileProven`).
 
 import { cameraBasis, project, type Vec3 } from "./camera";
 
@@ -16,6 +21,15 @@ export const DEFAULT_TOLERANCE_PX = 1e-9;
 export const MAX_TOLERANCE_PX = 1e-6;
 /** Integer combinations one search may visit before it is refused (never silently cut short). */
 export const MAX_COMBINATIONS = 20_000_000;
+/**
+ * Bound on the rounding error of one projected component, in units of eps times its magnitude
+ * (degree conversion, trigonometry, two or three products and a sum).
+ */
+const ROUNDING_ULPS = 8;
+/** Below this a double times a basis component can lose precision (subnormal intermediates). */
+const SMALLEST = 2 ** -1022 / Number.EPSILON;
+/** A rounded exact solution missing by at most this many tolerances is refined within the bounds. */
+const REFINE_FACTOR = 1000;
 
 /** Placement intervals in metres. `y` is absent when no vertical interval is required. */
 export interface Intervals {
@@ -76,10 +90,12 @@ export interface Validation {
   /** Steps after which the residual could add up to half a pixel; null when it is exactly zero. */
   readonly stepsToHalfPixel: number | null;
   /**
-   * `integer-identity`: compatibility is also proven in exact integer arithmetic (diagonal azimuth,
-   * equal horizontal intervals, intervals of whole micrometres). `numeric`: to the tolerance only.
+   * Proven in integer arithmetic: an exact real profile (scale and elevation at this azimuth) has
+   * precisely these integer steps. It does not say that the supplied doubles are that profile, nor
+   * that it lies within any search bounds. False means not proven, not disproven: the proof covers
+   * diagonal azimuths, equal horizontal intervals and (with Y) whole micrometres only.
    */
-  readonly evidence: "integer-identity" | "numeric";
+  readonly exactProfileProven: boolean;
 }
 
 export interface SearchCandidate extends Validation {
@@ -90,7 +106,10 @@ export interface SearchCandidate extends Validation {
 }
 
 export interface SearchResult {
-  /** `none`: no lattice profile exists within the bounds, to the tolerance. */
+  /**
+   * `none`: the enumeration completed and found no profile within the bounds that meets the
+   * tolerance. A request that cannot be enumerated throws instead.
+   */
   readonly status: "found" | "none";
   /** The bounds actually searched, after clipping to the domain. */
   readonly bounds: {
@@ -105,6 +124,12 @@ export interface SearchResult {
 }
 
 export class ProjectionError extends Error {}
+/** The request is valid but outside what this implementation can decide; not an empty result. */
+export class ProjectionUnsupportedError extends ProjectionError {
+  constructor(message: string) {
+    super(`unsupported: ${message}`);
+  }
+}
 
 const RAD = Math.PI / 180;
 const wrap = (a: number): number => ((a % 360) + 360) % 360;
@@ -149,6 +174,33 @@ function checkProfile(p: Profile): void {
 }
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+const lengths = (i: Intervals): number[] =>
+  i.y === undefined ? [i.x, i.z] : [i.x, i.z, i.y];
+
+/** Largest projected length (pixels) whose rounding error stays below the tolerance. */
+const largestPixels = (tolerance: number): number =>
+  tolerance / (ROUNDING_ULPS * Number.EPSILON);
+
+function checkRepresentable(
+  pixelsPerUnit: number,
+  intervals: Intervals,
+  tolerance: number,
+): void {
+  const g = lengths(intervals);
+  if (Math.min(pixelsPerUnit, ...g) < SMALLEST)
+    throw new ProjectionUnsupportedError(
+      `scale and intervals below ${SMALLEST} lose floating point precision`,
+    );
+  const longest = pixelsPerUnit * Math.max(...g);
+  if (!(longest <= largestPixels(tolerance)))
+    throw new ProjectionUnsupportedError(
+      `a step of ${longest} px cannot be resolved to ${tolerance} px in double precision (limit ${largestPixels(tolerance)} px)`,
+    );
+  if (!(pixelsPerUnit * Math.min(...g) > 2 * tolerance))
+    throw new ProjectionUnsupportedError(
+      "a step not longer than twice the tolerance cannot be told from no displacement",
+    );
+}
 
 function axis(
   p: Profile,
@@ -159,7 +211,7 @@ function axis(
   const q = project(
     [direction[0] * interval, direction[1] * interval, direction[2] * interval],
     [0, 0, 0],
-    cameraBasis(p.azimuth, p.elevation),
+    cameraBasis(wrap(p.azimuth), p.elevation),
     p.pixelsPerUnit,
   );
   const vector = [q.x, q.y] as const;
@@ -175,16 +227,15 @@ function axis(
   return { interval, vector, integer, residual, compatible, centreTies };
 }
 
-/** Whole micrometres, or null when the interval is not a whole number of them. */
+/** The interval as whole micrometres, only when it is exactly the double nearest that many. */
 const micrometres = (v: number): bigint | null => {
-  const scaled = v * 1e6;
-  const n = Math.round(scaled);
-  return Math.abs(scaled - n) < 1e-6 && n > 0 ? BigInt(n) : null;
+  const n = Math.round(v * 1e6);
+  return Number.isSafeInteger(n) && n > 0 && n / 1e6 === v ? BigInt(n) : null;
 };
 
 /**
  * At a diagonal azimuth and equal horizontal intervals g the steps are (±a, ±b) and (0, c) with
- * c^2 g^2 = 2 v^2 (a^2 - b^2). Holding in integers proves a profile with exactly these steps exists.
+ * c^2 g^2 = 2 v^2 (a^2 - b^2). Holding in integers proves an exact profile with these steps exists.
  */
 function proven(p: Profile, i: Intervals, axes: Validation["axes"]): boolean {
   if (wrap(p.azimuth) % 90 !== 45 || i.x !== i.z) return false;
@@ -192,7 +243,7 @@ function proven(p: Profile, i: Intervals, axes: Validation["axes"]): boolean {
     bigint,
     bigint,
   ];
-  if (b > a) return false;
+  if (a === 0n || b > a) return false;
   if (!axes.y || i.y === undefined) return true;
   const g = micrometres(i.x);
   const v = micrometres(i.y);
@@ -210,6 +261,7 @@ export function validateProfile(
   checkProfile(profile);
   checkIntervals(intervals);
   checkTolerance(tolerancePx);
+  checkRepresentable(profile.pixelsPerUnit, intervals, tolerancePx);
   const axes = {
     x: axis(profile, intervals.x, [1, 0, 0], tolerancePx),
     z: axis(profile, intervals.z, [0, 0, 1], tolerancePx),
@@ -229,31 +281,197 @@ export function validateProfile(
     axes,
     maxResidualPx,
     stepsToHalfPixel:
-      maxResidualPx === 0 ? null : Math.floor(0.5 / maxResidualPx),
-    evidence:
-      compatible && proven(profile, intervals, axes)
-        ? "integer-identity"
-        : "numeric",
+      maxResidualPx === 0
+        ? null
+        : Math.min(Number.MAX_SAFE_INTEGER, Math.floor(0.5 / maxResidualPx)),
+    exactProfileProven: compatible && proven(profile, intervals, axes),
   };
 }
 
-/** The desired value itself when the derived one differs only by floating point noise. */
+/** The desired value itself when the derived one differs only by rounding of the derivation. */
 const settle = (value: number, desired: number): number =>
-  Math.abs(value - desired) <= 1e-10 * Math.max(1, Math.abs(desired))
+  Math.abs(value - desired) <= 1e-12 * Math.max(1, Math.abs(desired))
     ? desired
     : value;
 
-/** Integers in [lo, hi], widened by floating point noise only. */
-function integers(lo: number, hi: number): [number, number] {
-  return [Math.ceil(lo - 1e-7), Math.floor(hi + 1e-7)];
+const clamp = (v: number, lo: number, hi: number): number =>
+  Math.min(hi, Math.max(lo, v));
+
+/** Projected components (X x,y; Z x,y; Y x,y) and their derivatives by P, E and A (degrees). */
+function model(
+  p: Profile,
+  intervals: Intervals,
+): { value: number[]; jacobian: [number, number, number][] } {
+  const basis = cameraBasis(p.azimuth, 0);
+  const [cA, sA] = [basis.R[0], -basis.R[2]];
+  const [cE, sE] = [Math.cos(p.elevation * RAD), Math.sin(p.elevation * RAD)];
+  const P = p.pixelsPerUnit;
+  const { x, z, y } = intervals;
+  const value = [x * P * cA, x * P * sE * sA, -z * P * sA, z * P * sE * cA];
+  const jacobian: [number, number, number][] = [
+    [x * cA, 0, -x * P * sA * RAD],
+    [x * sE * sA, x * P * cE * sA * RAD, x * P * sE * cA * RAD],
+    [-z * sA, 0, -z * P * cA * RAD],
+    [z * sE * cA, z * P * cE * cA * RAD, -z * P * sE * sA * RAD],
+  ];
+  if (y !== undefined) {
+    value.push(0, -y * P * cE);
+    jacobian.push([0, 0, 0], [-y * cE, y * P * sE * RAD, 0]);
+  }
+  return { value, jacobian };
+}
+
+/** Solution of a small square system, or null when it is singular. */
+function solve(rows: number[][]): number[] | null {
+  const n = rows.length;
+  const m = rows.map((r) => [...r]);
+  for (let c = 0; c < n; c++) {
+    let best = c;
+    for (let r = c + 1; r < n; r++)
+      if (Math.abs(m[r]?.[c] ?? 0) > Math.abs(m[best]?.[c] ?? 0)) best = r;
+    const pivot = m[best] as number[];
+    if (Math.abs(pivot[c] as number) < 1e-12) return null;
+    m[best] = m[c] as number[];
+    m[c] = pivot;
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const row = m[r] as number[];
+      const f = (row[c] as number) / (pivot[c] as number);
+      for (let k = c; k <= n; k++)
+        row[k] = (row[k] as number) - f * (pivot[k] as number);
+    }
+  }
+  return m.map((row, i) => (row[n] as number) / (row[i] as number));
+}
+
+/** Smallest t with every row a.d - b <= t * w, by enumerating the vertices of this small program. */
+function minimize(
+  rows: readonly { a: number[]; w: number; b: number }[],
+  unknowns: number,
+): number[] | null {
+  let best: number[] | null = null;
+  const chosen: number[][] = [];
+  const visit = (from: number) => {
+    if (chosen.length === unknowns + 1) {
+      const z = solve(chosen);
+      if (!z || (best && (z[unknowns] as number) >= (best[unknowns] as number)))
+        return;
+      const feasible = rows.every(
+        (r) =>
+          r.a.reduce((sum, a, k) => sum + a * (z[k] as number), 0) -
+            r.w * (z[unknowns] as number) <=
+          r.b + 1e-12 * (1 + Math.abs(r.b)),
+      );
+      if (feasible) best = z;
+      return;
+    }
+    for (let i = from; i < rows.length; i++) {
+      const r = rows[i] as (typeof rows)[number];
+      chosen.push([...r.a, -r.w, r.b]);
+      visit(i + 1);
+      chosen.pop();
+    }
+  };
+  visit(0);
+  return best;
+}
+
+interface Bounds {
+  readonly ppu: readonly [number, number];
+  readonly elevation: readonly [number, number];
+  readonly azimuth: number;
+  readonly turn: number;
 }
 
 /**
- * Every lattice compatible profile within the bounds. Exhaustive: the horizontal pixel steps are
- * enumerated as integers over everything the bounds allow, which determines scale and azimuth; the
- * vertical screen component of one horizontal step is enumerated the same way and determines the
- * elevation; each result is then verified with the production camera basis. At a fixed azimuth one
- * integer determines the other. Profiles with the same three values are one candidate.
+ * A profile within the bounds that validates with exactly the integer steps `target`, starting at
+ * `start` (already within the bounds); null when none is reached. Sequential linear min-max of the
+ * residuals over the free parameters. The corrections are of the order of the tolerance, where the
+ * linearization error is far below it.
+ */
+function fit(
+  start: Profile,
+  target: readonly number[],
+  bounds: Bounds,
+  intervals: Intervals,
+  tolerance: number,
+): Validation | null {
+  let p = start;
+  for (let round = 0; ; round++) {
+    const { value, jacobian } = model(p, intervals);
+    const residual = value.map((v, i) => v - (target[i] as number));
+    const worst = Math.max(...residual.map(Math.abs));
+    if (worst <= tolerance * 2) {
+      const check = validateProfile(p, intervals, tolerance);
+      const got = [check.axes.x, check.axes.z, check.axes.y].flatMap(
+        (a) => a?.integer ?? [],
+      );
+      if (check.compatible && got.every((v, i) => v === target[i]))
+        return check;
+    }
+    if (round === 6 || !(worst <= tolerance * REFINE_FACTOR)) return null;
+
+    const offset = angle(p.azimuth, bounds.azimuth);
+    const room: [number, number][] = [
+      [bounds.ppu[0] - p.pixelsPerUnit, bounds.ppu[1] - p.pixelsPerUnit],
+      [bounds.elevation[0] - p.elevation, bounds.elevation[1] - p.elevation],
+      [-bounds.turn - offset, bounds.turn - offset],
+    ];
+    // Unknowns are in pixels (parameter times its largest derivative).
+    const free = [0, 1, 2].flatMap((k) => {
+      const scale = Math.max(...jacobian.map((j) => Math.abs(j[k] as number)));
+      const [lo, hi] = room[k] as [number, number];
+      return hi > lo && scale > 1e-9 ? [{ k, scale, lo, hi }] : [];
+    });
+    if (!free.length) return null;
+    const rows = jacobian.flatMap((j, i) => {
+      const a = free.map((f) => (j[f.k] as number) / f.scale);
+      const r = residual[i] as number;
+      return [
+        { a, w: 1, b: -r },
+        { a: a.map((v) => -v), w: 1, b: r },
+      ];
+    });
+    free.forEach((f, n) => {
+      const unit = free.map((_, i) => (i === n ? 1 : 0));
+      const trust = 4 * worst;
+      rows.push(
+        { a: unit, w: 0, b: Math.max(0, Math.min(trust, f.hi * f.scale)) },
+        {
+          a: unit.map((v) => -v),
+          w: 0,
+          b: Math.max(0, Math.min(trust, -f.lo * f.scale)),
+        },
+      );
+    });
+    const z = minimize(rows, free.length);
+    if (!z) return null;
+    const d = [0, 0, 0];
+    free.forEach((f, n) => {
+      d[f.k] = (z[n] as number) / f.scale;
+    });
+    p = {
+      pixelsPerUnit: clamp(
+        p.pixelsPerUnit + (d[0] as number),
+        ...(bounds.ppu as [number, number]),
+      ),
+      elevation: clamp(
+        p.elevation + (d[1] as number),
+        ...(bounds.elevation as [number, number]),
+      ),
+      azimuth: d[2] ? wrap(p.azimuth + (d[2] as number)) : p.azimuth,
+    };
+  }
+}
+
+/**
+ * One candidate for every set of integer steps that a profile within the bounds realizes to the
+ * tolerance. The horizontal pixel components are enumerated as integers over everything the bounds
+ * and tolerance allow, then the vertical screen component of one horizontal step. Each candidate is
+ * the exact solution for those integers where it lies within the bounds; otherwise (a bound or an
+ * interval makes it miss) the free parameters are refined within the bounds. Every candidate passes
+ * validateProfile. Completeness is numerical: a step set reachable only within rounding noise of
+ * the tolerance, or through a refinement that does not converge, can be missed.
  */
 export function searchProfiles(request: SearchRequest): SearchResult {
   const { pixelsPerUnit, elevation, azimuth, intervals } = request;
@@ -275,61 +493,100 @@ export function searchProfiles(request: SearchRequest): SearchResult {
     elevation: elevation.desired,
     azimuth: azimuth.desired,
   });
+  // The largest scale must be representable; the smallest is clipped to what can be.
+  const top = pixelsPerUnit.desired + pixelsPerUnit.deviation;
+  checkRepresentable(top, intervals, tolerance);
+  const floor = Math.max(
+    SMALLEST,
+    (2.5 * tolerance) / Math.min(...lengths(intervals)),
+  );
   const ppu = [
-    Math.max(pixelsPerUnit.desired - pixelsPerUnit.deviation, Number.MIN_VALUE),
-    pixelsPerUnit.desired + pixelsPerUnit.deviation,
+    Math.min(
+      top,
+      Math.max(pixelsPerUnit.desired - pixelsPerUnit.deviation, floor),
+    ),
+    top,
   ] as const;
   const range = [
     Math.max(-90, elevation.desired - elevation.deviation),
     Math.min(90, elevation.desired + elevation.deviation),
   ] as const;
   const turn = Math.min(180, azimuth.deviation);
+  const bounds: Bounds = {
+    ppu,
+    elevation: range,
+    azimuth: wrap(azimuth.desired),
+    turn,
+  };
   const sines = [Math.sin(range[0] * RAD), Math.sin(range[1] * RAD)] as const;
-  const within = (value: number, lo: number, hi: number, slack: number) =>
-    value >= lo - slack && value <= hi + slack;
+  const near = tolerance * REFINE_FACTOR;
+  const nearInteger = (v: number) => Math.abs(v - Math.round(v)) <= near;
 
   let visited = 0;
   const spend = (n: number) => {
     visited += Math.max(0, n);
-    if (visited > MAX_COMBINATIONS)
-      throw new ProjectionError(
+    if (!(visited <= MAX_COMBINATIONS))
+      throw new ProjectionUnsupportedError(
         `the bounds allow more than ${MAX_COMBINATIONS} integer combinations; narrow the scale or azimuth deviation, or shorten the intervals`,
       );
   };
+  /** Integers within the tolerance (and refinement reach) of [lo, hi]. */
+  const integers = (lo: number, hi: number): [number, number] => [
+    Math.ceil(lo - near),
+    Math.floor(hi + near),
+  ];
 
   // Horizontal pixel components (a1 of the X step, a2 of the Z step) with their scale and azimuth.
-  const horizontal: { p: number; a: number }[] = [];
-  const consider = (a1: number, a2: number) => {
-    const u = a1 / intervals.x; // P cos A
-    const w = -a2 / intervals.z; // P sin A
-    const p = settle(Math.hypot(u, w), pixelsPerUnit.desired);
-    if (!(p > 0) || !within(p, ppu[0], ppu[1], 1e-9)) return;
-    const a = wrap(Math.atan2(w, u) / RAD);
-    if (Math.abs(angle(a, azimuth.desired)) > turn + 1e-9) return;
-    horizontal.push({ p, a });
+  const horizontal: { p: number; a: number; a1: number; a2: number }[] = [];
+  const consider = (a1: number, a2: number, p: number, derived: number) => {
+    const scale = clamp(settle(p, pixelsPerUnit.desired), ...bounds.ppu);
+    const offset = angle(derived, azimuth.desired);
+    const a =
+      turn === 0
+        ? bounds.azimuth
+        : Math.abs(offset) <= turn
+          ? derived
+          : wrap(azimuth.desired + clamp(offset, -turn, turn));
+    // Unmoved values reproduce (a1, a2) exactly; only a fixed or clamped one needs the check.
+    if (turn === 0 || scale !== p || a !== derived) {
+      const basis = cameraBasis(a, 0);
+      const x = intervals.x * scale * basis.R[0];
+      const z = intervals.z * scale * basis.R[2];
+      if (Math.abs(x - a1) > near || Math.abs(z - a2) > near) return;
+    }
+    horizontal.push({ p: scale, a, a1, a2 });
   };
   if (turn === 0) {
-    const basis = cameraBasis(azimuth.desired, 0);
+    const basis = cameraBasis(bounds.azimuth, 0);
     const [cos, sin] = [basis.R[0], -basis.R[2]];
     const alongX = Math.abs(cos) * intervals.x >= Math.abs(sin) * intervals.z;
-    // The larger component is enumerated; it fixes the scale.
+    // The larger component is enumerated; it fixes the scale and the other one.
     const factor = alongX ? intervals.x * cos : -intervals.z * sin;
-    const ends = [ppu[0] * factor, ppu[1] * factor] as const;
+    const ends = [bounds.ppu[0] * factor, bounds.ppu[1] * factor] as const;
     const [from, to] = integers(Math.min(...ends), Math.max(...ends));
     spend(to - from + 1);
     for (let n = from; n <= to; n++) {
-      const p = settle(n / factor, pixelsPerUnit.desired);
-      if (!(p > 0) || !within(p, ppu[0], ppu[1], 1e-9)) continue;
-      horizontal.push({ p, a: wrap(azimuth.desired) });
+      const p = clamp(n / factor, ...bounds.ppu);
+      const a1 = alongX ? n : clean(Math.round(intervals.x * p * cos));
+      const a2 = alongX ? clean(Math.round(-intervals.z * p * sin)) : n;
+      consider(a1, a2, n / factor, bounds.azimuth);
     }
   } else {
     const [n1, n2] = [
-      Math.floor(ppu[1] * intervals.x + 1e-7),
-      Math.floor(ppu[1] * intervals.z + 1e-7),
+      Math.floor(ppu[1] * intervals.x + near),
+      Math.floor(ppu[1] * intervals.z + near),
     ];
     spend((2 * n1 + 1) * (2 * n2 + 1));
+    const slack = (2 * near) / Math.min(intervals.x, intervals.z);
     for (let a1 = -n1; a1 <= n1; a1++)
-      for (let a2 = -n2; a2 <= n2; a2++) consider(a1, a2);
+      for (let a2 = -n2; a2 <= n2; a2++) {
+        const u = a1 / intervals.x; // P cos A
+        const w = -a2 / intervals.z; // P sin A
+        const p = Math.hypot(u, w);
+        // Cheap rejection of the many pairs far outside the scale bounds.
+        if ((a1 || a2) && p >= ppu[0] - slack && p <= ppu[1] + slack)
+          consider(a1, a2, p, wrap(Math.atan2(w, u) / RAD));
+      }
   }
 
   const found = new Map<string, SearchCandidate>();
@@ -339,26 +596,45 @@ export function searchProfiles(request: SearchRequest): SearchResult {
     // b = factor * sin E for the horizontal step with the larger vertical screen component.
     const bx = intervals.x * h.p * sin;
     const bz = intervals.z * h.p * cos;
-    const factor = Math.abs(bx) >= Math.abs(bz) ? bx : bz;
+    const alongX = Math.abs(bx) >= Math.abs(bz);
+    const factor = alongX ? bx : bz;
     const ends = [sines[0] * factor, sines[1] * factor] as const;
     const [from, to] = integers(Math.min(...ends), Math.max(...ends));
     spend(to - from + 1);
     for (let b = from; b <= to; b++) {
-      const s = b / factor;
-      if (Math.abs(s) > 1 + 1e-12) continue;
-      const derived = Math.asin(Math.max(-1, Math.min(1, s))) / RAD;
-      const e = clean(settle(derived, elevation.desired));
-      if (!within(e, range[0], range[1], 1e-9)) continue;
-      const check = validateProfile(
+      const ratio = b / factor;
+      const s =
+        Math.abs(Math.abs(ratio) - 1) < 1e-12 ? Math.sign(ratio) : ratio;
+      const derived = Math.asin(clamp(s, -1, 1)) / RAD;
+      const e = clean(clamp(settle(derived, elevation.desired), ...range));
+      const other = (alongX ? bz : bx) * Math.sin(e * RAD);
+      const rise =
+        intervals.y === undefined ? 0 : -intervals.y * h.p * Math.cos(e * RAD);
+      // Far from every integer: no refinement within reach can make it compatible.
+      if (!nearInteger(other) || !nearInteger(rise)) continue;
+      const o = clean(Math.round(other));
+      const target = [
+        h.a1,
+        alongX ? b : o,
+        h.a2,
+        alongX ? o : b,
+        ...(intervals.y === undefined ? [] : [0, clean(Math.round(rise))]),
+      ];
+      const key = target.join();
+      if (found.has(key)) continue;
+      const check = fit(
         { pixelsPerUnit: h.p, elevation: e, azimuth: h.a },
+        target,
+        bounds,
         intervals,
         tolerance,
       );
-      if (!check.compatible) continue;
+      if (!check) continue;
+      const got = check.profile;
       const deviation: Profile = {
-        pixelsPerUnit: clean(h.p - pixelsPerUnit.desired),
-        elevation: clean(e - elevation.desired),
-        azimuth: clean(angle(h.a, azimuth.desired)),
+        pixelsPerUnit: clean(got.pixelsPerUnit - pixelsPerUnit.desired),
+        elevation: clean(got.elevation - elevation.desired),
+        azimuth: clean(angle(got.azimuth, azimuth.desired)),
       };
       const share = (d: number, allowed: number) =>
         allowed > 0 ? d / allowed : 0;
@@ -367,7 +643,6 @@ export function searchProfiles(request: SearchRequest): SearchResult {
         share(deviation.elevation, elevation.deviation),
         share(deviation.azimuth, turn),
       );
-      const key = [h.p, e, h.a].map((v) => v.toFixed(9)).join();
       found.set(key, { ...check, deviation, score });
     }
   }
@@ -382,9 +657,9 @@ export function searchProfiles(request: SearchRequest): SearchResult {
   return {
     status: candidates.length ? "found" : "none",
     bounds: {
-      pixelsPerUnit: ppu,
+      pixelsPerUnit: bounds.ppu,
       elevation: range,
-      azimuth: { desired: wrap(azimuth.desired), deviation: turn },
+      azimuth: { desired: bounds.azimuth, deviation: turn },
     },
     intervals,
     tolerancePx: tolerance,

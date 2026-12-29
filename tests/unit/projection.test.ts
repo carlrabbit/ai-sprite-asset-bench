@@ -4,6 +4,7 @@ import { run } from "../../src/cli/main";
 import { cameraBasis, project } from "../../src/preview/camera";
 import {
   ProjectionError,
+  ProjectionUnsupportedError,
   type SearchRequest,
   searchProfiles,
   validateProfile,
@@ -45,7 +46,7 @@ async function cli(...argv: string[]) {
 }
 
 describe("validate", () => {
-  test("hv05 puts 50 cm steps on (11,-7), (0,-12) and (11,7), proven in integers", () => {
+  test("hv05 puts 50 cm steps on (11,-7), (0,-12) and (11,7), an exact profile proven to exist", () => {
     const v = validateProfile(HV05, HALF);
     expect(v.compatible).toBe(true);
     expect(v.axes.x.integer).toEqual([11, -7]);
@@ -53,7 +54,7 @@ describe("validate", () => {
     expect(v.axes.z.integer).toEqual([11, 7]);
     expect(v.axes.x.centreTies).toBe(true);
     expect(v.axes.y?.centreTies).toBe(false);
-    expect(v.evidence).toBe("integer-identity");
+    expect(v.exactProfileProven).toBe(true);
   });
 
   test("the A2 profiles and the incompatible baseline", () => {
@@ -218,12 +219,203 @@ describe("search", () => {
     expect(() =>
       searchProfiles(
         request({
-          pixelsPerUnit: { desired: 1e6, deviation: 1e6 },
+          pixelsPerUnit: { desired: 2e5, deviation: 2e5 },
           azimuth: { desired: 0, deviation: 180 },
           intervals: { x: 1, z: 1 },
         }),
       ),
     ).toThrow(/narrow/);
+  });
+});
+
+const fixed = (desired: number) => ({ desired, deviation: 0 });
+const flat = (
+  ppu: SearchRequest["pixelsPerUnit"],
+  over: Partial<SearchRequest> = {},
+): SearchRequest => ({
+  pixelsPerUnit: ppu,
+  elevation: fixed(0),
+  azimuth: fixed(0),
+  intervals: { x: 1, z: 1 },
+  tolerancePx: 1e-6,
+  ...over,
+});
+
+/** Every candidate validates and stays within the requested bounds. */
+function sound(r: SearchRequest) {
+  const found = searchProfiles(r);
+  for (const c of found.candidates) {
+    expect(
+      validateProfile(c.profile, r.intervals, r.tolerancePx).compatible,
+    ).toBe(true);
+    for (const k of ["pixelsPerUnit", "elevation", "azimuth"] as const)
+      expect(Math.abs(c.deviation[k])).toBeLessThanOrEqual(
+        r[k].deviation * (1 + 1e-9) + 1e-12,
+      );
+  }
+  return found;
+}
+
+describe("search agrees with validation", () => {
+  test("a fixed profile within tolerance of the lattice is found as supplied", () => {
+    const found = sound(flat(fixed(10.0000005)));
+    expect(found.status).toBe("found");
+    expect(found.candidates.map((c) => c.profile)).toEqual([
+      { pixelsPerUnit: 10.0000005, elevation: 0, azimuth: 0 },
+    ]);
+    expect(found.candidates[0]?.axes.x.integer).toEqual([10, 0]);
+    expect(found.candidates[0]?.exactProfileProven).toBe(false);
+  });
+
+  test("tolerance applies to residuals only, on both sides of the limit", () => {
+    for (const [ppu, ok] of [
+      [10.0000009, true],
+      [9.9999991, true],
+      [10.0000012, false],
+      [9.9999988, false],
+    ] as const) {
+      const profile = { pixelsPerUnit: ppu, elevation: 0, azimuth: 0 };
+      expect(validateProfile(profile, { x: 1, z: 1 }, 1e-6).compatible).toBe(
+        ok,
+      );
+      expect(sound(flat(fixed(ppu))).status).toBe(ok ? "found" : "none");
+    }
+    // bounds are not widened by the tolerance: 10 itself is outside this one
+    const above = sound(flat({ desired: 10.0000008, deviation: 2e-7 }));
+    expect(above.candidates).toHaveLength(1);
+    expect(above.candidates[0]?.profile.pixelsPerUnit).toBe(10.0000008 - 2e-7);
+  });
+
+  test("each parameter fixed off the exact profile by less than the tolerance", () => {
+    const base = {
+      intervals: HALF,
+      tolerancePx: 1e-6,
+      azimuth: fixed(315),
+    };
+    for (const [ppu, elevation] of [
+      [HV05.pixelsPerUnit + 1e-6, HV05.elevation],
+      [HV05.pixelsPerUnit, HV05.elevation + 1e-6],
+    ] as const) {
+      const profile = { pixelsPerUnit: ppu, elevation, azimuth: 315 };
+      expect(validateProfile(profile, HALF, 1e-6).compatible).toBe(true);
+      const found = sound({
+        ...base,
+        pixelsPerUnit: fixed(ppu),
+        elevation: fixed(elevation),
+      });
+      expect(found.candidates.map((c) => c.profile)).toEqual([profile]);
+    }
+    // fixed scale, free elevation: the refinement compensates what the exact solution cannot
+    const one = sound({
+      ...base,
+      pixelsPerUnit: fixed(HV05.pixelsPerUnit + 1e-6),
+      elevation: { desired: 39.5, deviation: 0.1 },
+    });
+    expect(one.status).toBe("found");
+    const turned = sound({
+      ...base,
+      pixelsPerUnit: fixed(HV05.pixelsPerUnit + 1e-6),
+      elevation: fixed(HV05.elevation),
+      azimuth: { desired: 315, deviation: 1 },
+    });
+    expect(turned.status).toBe("found");
+  });
+
+  test("random profiles near the lattice are all found", () => {
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 48271) % 2147483647;
+      return seed / 2147483647;
+    };
+    const exact = searchProfiles(request({ tolerancePx: 1e-6 })).candidates;
+    let checked = 0;
+    for (const c of exact) {
+      for (let i = 0; i < 40; i++) {
+        const profile = {
+          pixelsPerUnit: c.profile.pixelsPerUnit + (random() - 0.5) * 4e-6,
+          elevation: c.profile.elevation + (random() - 0.5) * 1e-5,
+          azimuth: 315,
+        };
+        if (!validateProfile(profile, HALF, 1e-6).compatible) continue;
+        checked++;
+        const found = searchProfiles({
+          pixelsPerUnit: fixed(profile.pixelsPerUnit),
+          elevation: fixed(profile.elevation),
+          azimuth: fixed(315),
+          intervals: HALF,
+          tolerancePx: 1e-6,
+        });
+        expect(found.candidates.map((f) => f.profile)).toEqual([profile]);
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
+  });
+});
+
+describe("representable range", () => {
+  const profile = (pixelsPerUnit: number) => ({
+    pixelsPerUnit,
+    elevation: 0,
+    azimuth: 0,
+  });
+  const steps = (g: number) => ({ x: g, z: g });
+
+  test("magnitudes that cannot be resolved are unsupported, not compatible", () => {
+    for (const [ppu, g] of [
+      [1e17 + 16, 1],
+      [2 ** 53, 1],
+      [1e308, 10],
+      [1e200, 1e200],
+      [1e-300, 1],
+      [1, 1e-320],
+      [1e-10, 1],
+    ] as const)
+      expect(() => validateProfile(profile(ppu), steps(g))).toThrow(
+        ProjectionUnsupportedError,
+      );
+    const limit = 1e-9 / (8 * Number.EPSILON);
+    expect(validateProfile(profile(limit), steps(1)).tolerancePx).toBe(1e-9);
+    expect(() => validateProfile(profile(limit * 1.01), steps(1))).toThrow(
+      /cannot be resolved/,
+    );
+    expect(() => validateProfile(profile(10), steps(1), 1e-300)).toThrow(
+      ProjectionUnsupportedError,
+    );
+  });
+
+  test("search refuses them instead of looping or reporting none", () => {
+    for (const r of [
+      flat(fixed(1e17)),
+      flat({ desired: 1e308, deviation: 1e308 }),
+      flat({ desired: 10, deviation: 1e300 }),
+      flat(fixed(10), { intervals: { x: 1e300, z: 1 } }),
+      flat(fixed(10), { intervals: { x: 1e-320, z: 1 } }),
+      flat(
+        { desired: 1e5, deviation: 1e5 },
+        {
+          azimuth: { desired: 0, deviation: 180 },
+        },
+      ),
+    ])
+      expect(() => searchProfiles(r)).toThrow(ProjectionUnsupportedError);
+  });
+
+  test("extreme finite angles and small residuals stay well defined", () => {
+    const v = validateProfile({ ...HV05, azimuth: 315 + 360 * 2 ** 40 }, HALF);
+    expect(v.compatible).toBe(true);
+    const far = validateProfile({ ...HV05, azimuth: 1e300 }, HALF);
+    expect(Number.isFinite(far.maxResidualPx)).toBe(true);
+    // a lower bound at or below zero is clipped to the smallest resolvable scale
+    const wide = sound(flat({ desired: 10, deviation: 20 }));
+    expect(wide.bounds.pixelsPerUnit[0]).toBeGreaterThan(0);
+    expect(wide.candidates).toHaveLength(30);
+  });
+
+  test("the proof needs intervals that are exactly whole micrometres", () => {
+    const off = { x: 0.5, z: 0.5, y: 0.5 + 1e-13 };
+    const v = validateProfile(HV05, off);
+    expect(v.compatible).toBe(true);
+    expect(v.exactProfileProven).toBe(false);
   });
 });
 

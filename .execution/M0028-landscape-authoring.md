@@ -188,3 +188,39 @@ The destination holds the hv05 view only.
 Owner authorizes closing the production delivery for consumer use independently of calculator correction. A4-02 and A4-03 accepted on committed technical evidence and reported mounted verification. A4-01 remains open for numerical search/validation consistency, safe integer representability and proof terminology corrections. M0028 and REV-01 remain open; no independent visual acceptance is inferred.
 
 Consumer delivery: 128 packages under Games/Artifacts/Sprites/Shared/Terrain/<id>, package source c97e1c82f8caa48fcb80ad168f08dadfba42f4f6, reviewed implementation 627d8d71ef1ee04e047f37a527c99a365a0ecaa4. Schema 3; P=22*sqrt(2)=31.112698372208094 px/m; elevation=asin(7/11)*180/pi=39.52119635864218 degrees; azimuth 315; 0.5 m XYZ lattice; depth [-16,16] m; unchanged physical metadata and maps. Consumer may adopt after its own digest closure and common-profile verification, including full-precision manifest reading and registration checks. Cloud synchronization not independently verified. Off-lattice placement remains supported but inexact. Review evidence: Review/SpriteBench/M0028/A4. Do not regenerate or replace this accepted collection for calculator-only corrections unless a material production defect is established.
+
+## A4-01 calculator correction — 2026-12-29 (baseline a97c382)
+
+Findings confirmed against the baseline:
+
+- F01: validation accepted pixel error up to the tolerance; search filtered exact solutions with
+  separate slacks (1e-9 on bounds, 1e-7 on integer ranges). P=10.0000005, E=0, A=0, 1 m, 1e-6 px
+  validated and searched as `none`.
+- F02: P=1e17 reported residual 0, P=1e308 a NaN residual, P=1e-300 "compatible".
+- F03: `evidence: integer-identity` read as a proof about the supplied doubles.
+
+Corrections (src/preview/projection.ts, docs/PROJECTION.md, tests/unit/projection.test.ts):
+
+- One rule: tolerance applies to pixel residuals only; bounds are strict; one candidate per integer
+  step set that an in-bounds profile realizes to the tolerance. Exact solution clamped into bounds,
+  then a local min-max solve over free parameters only. Every candidate passes validation.
+- Representability: projected lengths limited to tolerance / (8 eps) px; steps not longer than twice
+  the tolerance and scales or intervals below 2^-1022/eps refused. Refusals are
+  `ProjectionUnsupportedError` ("unsupported:"), distinct from `status: none`. Azimuth is wrapped
+  before projection. The 20 million combination guard stays.
+- `evidence` replaced by `exactProfileProven` (CLI output field change); the proof now requires
+  intervals that are exactly whole micrometres and a nonzero horizontal step.
+
+Evidence: `check:static` 707 unit tests; an ad hoc oracle (16,590 validating near-lattice profiles,
+3 interval sets, 5 azimuths, fixed and one-free-parameter searches) found 0 missed step sets and 0
+invalid candidates. Four sample searches return the same candidates as the baseline.
+
+Production: unchanged; nothing regenerated or republished. The calculator validates the accepted
+P=31.112698372208094, E=39.52119635864218, A=315 (residual 3.6e-15 px, exact profile proven) and
+search finds it within 32±4 / 35±6; search reports P as 31.112698372208083 (3 ulp, as at baseline,
+derived from the enumerated integers). No production defect found.
+
+Remaining limitations: completeness is numerical (rounding-noise boundary cases or a non-converging
+refinement can be missed); the proof covers only diagonal azimuths with equal horizontal intervals;
+oracle did not cover two or three free parameters at once beyond the unit tests. The published A4
+evidence (projection_search.json, report copy) keeps the earlier field name and wording.

@@ -14,7 +14,9 @@ Visual acceptance (REV-01) is open. No consumer has adopted or verified the resu
 
 Established with the calculator (`docs/PROJECTION.md`): within 32 ± 4 px/m and 35 ± 6 degrees at
 azimuth 315 it is the only lattice profile for 0.5 m X, Y and Z intervals
-(`projection_search.json`), and `validate` proves compatibility in integer arithmetic. Other bounds
+(`projection_search.json`), and
+`validate` accepts it within tolerance and proves in integer arithmetic that an exact profile with
+these steps exists. Other bounds
 give other candidates; the calculator prefers none. The owner selected hv05.
 Both pixel components of a horizontal step are odd, so edges through pixel
 centres are possible. Source of truth: `view.ts`; production manifests carry both numbers at full

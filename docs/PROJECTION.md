@@ -17,9 +17,18 @@ One step of `gx` metres along X, `gz` along Z or `v` along +Y projects to (x rig
 | Z | `(-gz P sin A, gz P sin E cos A)` |
 | Y | `(0, -v P cos E)` |
 
-A profile is **lattice compatible** when every requested component is an integer (residual at most
-the tolerance, 1e-9 px by default). That is a statement about where origins land. It is **not** a
-statement that rasterization is correct:
+Two different statements are made, and only the first is about the numbers you supply:
+
+- **Compatible (numerical).** Every requested component of the supplied floating point profile, as
+  computed in doubles, is within the tolerance (1e-9 px by default, at most 1e-6) of an integer.
+- **Exact profile proven (mathematical).** `exactProfileProven` says that a real profile exists,
+  at this azimuth, whose steps are *exactly* the reported integers. It is decided in integer
+  arithmetic and covers diagonal azimuths, equal horizontal intervals and, with Y, intervals of
+  whole micrometres. It does not say that the supplied doubles are that profile (they cannot hold
+  `22 * sqrt(2)` exactly), nor that it lies within search bounds. `false` means not proven, not
+  disproven.
+
+Both are statements about where origins land. Neither is a statement that rasterization is correct:
 
 - Silhouettes, textured faces and geometry off the lattice are still point sampled.
 - Objects placed off the interval are rounded to whole pixels like in any profile. The interval is
@@ -34,9 +43,14 @@ Whether a profile composes well for given assets is established by producing and
 **Precision.** Keep the numbers at full precision (compute `22 * Math.SQRT2` and
 `Math.asin(7 / 11) * 180 / Math.PI`, do not round them). A value rounded to nine digits already
 fails the default tolerance. `maxResidualPx` adds up with distance; `stepsToHalfPixel` states when
-it could reach half a pixel. Coordinates themselves carry relative floating point error of about
-1e-16. `evidence` is `integer-identity` when compatibility also holds in exact integer arithmetic
-(diagonal azimuth, equal horizontal intervals, whole micrometres), otherwise `numeric`.
+it could reach half a pixel. Coordinates themselves carry relative floating point error of 1e-16.
+
+**Representable range.** A request is refused as `unsupported` (an error, never an empty result)
+when doubles cannot decide it: a step longer than `tolerance / (8 * 2^-52)` pixels (about 563,000 px
+at the default tolerance), a step not longer than twice the tolerance, or a scale or interval so
+small (below about 1e-292) that products lose precision. For a search, the largest scale the bounds
+allow must be representable; a lower scale bound below what is resolvable is raised, as
+`search.bounds` shows.
 
 ## Check a profile
 
@@ -57,12 +71,19 @@ bun run asset -- projection search --ppu 32 --ppu-deviation 4 --elevation 35 --e
   it you accept (0 fixes the value). Scale and elevation deviations must be given; azimuth is fixed
   unless `--azimuth-deviation` is given, and may be any angle.
 - `--step` sets the X and Z interval; `--step-x`, `--step-z` override it; `--step-vertical` adds Y.
-- Bounds are never widened. Bounds reaching outside the domain are clipped, and `search.bounds`
-  shows what was searched.
-- The search is exhaustive over the integer pixel steps the bounds allow. Bounds needing more than
-  20 million combinations are refused, not sampled.
-- `status: "none"` means no profile within the bounds meets the tolerance. Invalid input is an error
-  (exit status 2).
+- Bounds are never widened, and the tolerance never applies to them. Bounds reaching outside the
+  domain are clipped, and `search.bounds` shows what was searched.
+- Search and validation share one rule: there is one candidate for every set of integer steps that
+  a profile within the bounds realizes to the tolerance, and every candidate passes `validate`. The
+  candidate is the exact solution for those steps when it lies within the bounds; otherwise, for
+  example with a fixed value slightly off it, the free values are adjusted and fixed values are
+  reported as given.
+- The horizontal and vertical integer steps are enumerated over everything the bounds allow. The
+  adjustment of over-determined or bounded cases is a numerical local solve: a step set reachable
+  only within rounding noise of the tolerance can be missed, so completeness is not a proof. Bounds
+  needing more than 20 million combinations are refused, not sampled.
+- `status: "none"` means the enumeration completed and found nothing. Invalid and unsupported
+  requests are errors (exit status 2); the message of the latter starts with `unsupported:`.
 - Candidates are ordered by `score` (root sum of squares of each deviation as a fraction of its
   allowed deviation), then scale, elevation, azimuth. The order is a distance from your wish, not a
   quality judgement. `--limit` (default 20, 0 = all) is disclosed by `total`, `returned` and
@@ -73,4 +94,5 @@ Results are one JSON document: `{ "ok": true, "search": { ... } }`.
 ## From TypeScript
 
 `searchProfiles(request)` and `validateProfile(profile, intervals, tolerancePx)` in
-`src/preview/projection.ts` return the same facts and throw `ProjectionError` on invalid input.
+`src/preview/projection.ts` return the same facts and throw `ProjectionError` on invalid input and
+its subclass `ProjectionUnsupportedError` outside the representable range.
