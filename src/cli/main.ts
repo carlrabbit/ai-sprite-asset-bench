@@ -30,6 +30,7 @@ import { formatJson } from "../authoring/json";
 import type { LoadedRegistry } from "../authoring/registry";
 import { sizeOf } from "../authoring/spatial";
 import { AuthoringError, type Scalar } from "../authoring/types";
+import { ProjectionUnsupportedError } from "../preview/projection";
 import { has, many, one, type Parsed, parseArgs, UsageError } from "./args";
 import { OperationError } from "./channel";
 import { commandByName, commandHelp, overview } from "./commands";
@@ -48,6 +49,7 @@ import {
   isParticle,
   resolveSelection,
 } from "./particles";
+import { projection } from "./projection";
 import {
   ReferenceTopicError,
   TOPICS,
@@ -590,6 +592,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         }
         return ok(io, summarize(a, cmd === "inspect" || has(p, "detail")));
       }
+      case "projection":
+        return ok(io, projection(p));
       case "catalog": {
         const sub = p.positional[1];
         const root = resolve(
@@ -667,6 +671,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     }
   } catch (e) {
     if (e instanceof UsageError) return fail(io, "usage", e.message, {}, 2);
+    if (e instanceof ProjectionUnsupportedError)
+      return fail(io, "unsupported", e.message, {}, 2);
     if (e instanceof AuthoringError)
       return fail(io, e.code, e.message, {
         ...(e.path ? { path: e.path } : {}),
